@@ -77,7 +77,10 @@ export class EcadRendererService {
                     )
             )
         }
-        const kicadDocument = KicadExtensionResolver.nativeModel(documentModel)
+        const kicadDocument = EcadRendererService.#kicadNativeModelFor(
+            documentModel,
+            'schematic'
+        )
         if (kicadDocument) {
             return EcadRendererService.#renderCached(
                 EcadRendererService.#schematicSvgCache,
@@ -153,7 +156,10 @@ export class EcadRendererService {
                     )
             )
         }
-        const kicadDocument = KicadExtensionResolver.nativeModel(documentModel)
+        const kicadDocument = EcadRendererService.#kicadNativeModelFor(
+            documentModel,
+            'pcb'
+        )
         if (kicadDocument) {
             const renderDocumentModel =
                 KicadPcbFootprintPadAxisNormalizer.apply(kicadDocument)
@@ -246,7 +252,10 @@ export class EcadRendererService {
                 )
             )
         }
-        const kicadDocument = KicadExtensionResolver.nativeModel(documentModel)
+        const kicadDocument = EcadRendererService.#kicadNativeModelFor(
+            documentModel,
+            'pcb'
+        )
         if (kicadDocument) {
             const hitTestDocumentModel =
                 KicadPcbFootprintPadAxisNormalizer.apply(kicadDocument)
@@ -336,7 +345,10 @@ export class EcadRendererService {
         if (altiumDocument) {
             return AltiumPcbInteractionLayerModel.resolve(altiumDocument)
         }
-        const kicadDocument = KicadExtensionResolver.nativeModel(documentModel)
+        const kicadDocument = EcadRendererService.#kicadNativeModelFor(
+            documentModel,
+            'pcb'
+        )
         if (kicadDocument) {
             return KicadPcbInteractionLayerModel.resolve(kicadDocument)
         }
@@ -378,6 +390,22 @@ export class EcadRendererService {
         return EcadRendererService.#isKiCad(documentModel)
             ? KicadBomTableRenderer.render(rows)
             : AltiumBomTableRenderer.render(rows)
+    }
+    /**
+     * Resolves the retained native KiCad model for one view section. Native
+     * library models (symbol or footprint libraries) carry symbols or
+     * footprints instead of a schematic sheet or board, so their canonical
+     * CircuitJSON elements are the drawable form of that view.
+     * @param {object} documentModel Document model.
+     * @param {'schematic' | 'pcb'} section Native view section.
+     * @returns {object | null}
+     */
+    static #kicadNativeModelFor(documentModel, section) {
+        const nativeModel = KicadExtensionResolver.nativeModel(documentModel)
+        if (!nativeModel || nativeModel[section]) return nativeModel
+        return EcadRendererService.#isCircuitJson(documentModel)
+            ? null
+            : nativeModel
     }
     /**
      * Returns true for KiCad document models.

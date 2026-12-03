@@ -51,6 +51,39 @@ export class EcadDocumentType {
     }
 
     /**
+     * Returns whether the document is a part library (symbols, footprints or
+     * integrated parts) rather than a design document. Uses the parser-owned
+     * native document kind, which every library parser suffixes with
+     * `library`.
+     * @param {unknown} documentModel Loaded document.
+     * @returns {boolean} Whether this is a library document.
+     */
+    static isLibrary(documentModel) {
+        const format = String(documentModel?.source?.format || '')
+        const kinds = [
+            documentModel?.extensions?.[format]?.kind,
+            documentModel?.kind
+        ]
+        return kinds.some((kind) => /(?:^|-)library$/u.test(String(kind || '')))
+    }
+
+    /**
+     * Returns the number of folder levels above the source file, so documents
+     * at the project root rank ahead of nested copies such as backups.
+     * @param {unknown} documentModel Loaded document.
+     * @returns {number} Folder depth of the source path.
+     */
+    static pathDepth(documentModel) {
+        return Math.max(
+            0,
+            EcadDocumentType.fileName(documentModel)
+                .replaceAll('\\', '/')
+                .split('/')
+                .filter(Boolean).length - 1
+        )
+    }
+
+    /**
      * Returns whether the document's primary view is a PCB.
      * @param {unknown} documentModel Loaded document.
      * @returns {boolean} Whether this is a PCB document.

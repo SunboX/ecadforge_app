@@ -254,6 +254,14 @@ export class AppControllerDocumentSelection {
             score -= 20
         }
 
+        // Part libraries only preview parts; design documents come first.
+        if (EcadDocumentType.isLibrary(documentModel)) {
+            score -= 100
+        }
+
+        // Prefer the project root over nested copies such as backups.
+        score -= EcadDocumentType.pathDepth(documentModel)
+
         return score
     }
 

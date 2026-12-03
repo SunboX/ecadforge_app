@@ -1,5 +1,6 @@
 import { EcadFormatRegistry } from './core/ecad/EcadFormatRegistry.mjs'
 import { EcadDocumentDiagnostics } from './core/ecad/EcadDocumentDiagnostics.mjs'
+import { EcadDocumentType } from './core/ecad/EcadDocumentType.mjs'
 
 /**
  * Resolves which loaded document can render a requested top-level view.
@@ -87,17 +88,52 @@ export class DocumentViewCompatibility {
             return preferredDocument.id
         }
 
-        const compatibleDocument = documents.find((entry) =>
-            DocumentViewCompatibility.supportsView(
-                entry.documentModel,
-                viewName
-            )
+        const compatibleDocument = DocumentViewCompatibility.#bestCompatible(
+            documents,
+            viewName
         )
         if (compatibleDocument) {
             return compatibleDocument.id
         }
 
         return preferredDocumentId || documents[0]?.id || ''
+    }
+
+    /**
+     * Picks the compatible document a user most likely means: design documents
+     * before part libraries, then the shallowest source path (project root
+     * before nested copies), then load order.
+     * @param {{ id: string, documentModel: object }[]} documents Loaded docs.
+     * @param {string} viewName Requested view id.
+     * @returns {{ id: string, documentModel: object } | null}
+     */
+    static #bestCompatible(documents, viewName) {
+        let best = null
+        let bestRank = null
+        for (const entry of documents) {
+            if (
+                !DocumentViewCompatibility.supportsView(
+                    entry.documentModel,
+                    viewName
+                )
+            ) {
+                continue
+            }
+            const rank = [
+                EcadDocumentType.isLibrary(entry.documentModel) ? 1 : 0,
+                EcadDocumentType.pathDepth(entry.documentModel)
+            ]
+            // Strictly better only, so ties keep the earlier load order.
+            if (
+                !bestRank ||
+                rank[0] < bestRank[0] ||
+                (rank[0] === bestRank[0] && rank[1] < bestRank[1])
+            ) {
+                best = entry
+                bestRank = rank
+            }
+        }
+        return best
     }
 
     /**
