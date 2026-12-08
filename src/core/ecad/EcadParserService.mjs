@@ -1,3 +1,4 @@
+import { EcadProjectProgress } from './EcadProjectProgress.mjs'
 import { Parser as AltiumParser } from 'altium-toolkit/parser'
 import { ProjectLoader as AltiumProjectLoader } from 'altium-toolkit/project'
 import { Parser as CircuitJsonParser } from 'circuitjson-toolkit/parser'
@@ -102,7 +103,7 @@ export class EcadParserService {
     /**
      * Parses a selected batch of source entries.
      * @param {{ name: string, buffer: ArrayBuffer }[]} entries Source entries.
-     * @param {{ worker?: boolean | 'auto' }} [options] Toolkit execution options.
+     * @param {{ worker?: boolean | 'auto', onProgress?: (row: { key: string, completed: number, total: number }) => void }} [options] Toolkit execution options.
      * @returns {Promise<{ documents: object[], diagnostics: object[], assets: object[], project: object | null }>}
      */
     async parseEntries(entries, options = {}) {
@@ -182,17 +183,74 @@ export class EcadParserService {
                 }
             ]
         ]
+        const activeGroups = groups.filter(
+            ([_loader, groupEntries]) => groupEntries.length
+        )
+        let finishedGroups = 0
+        const report = options.onProgress
+        const aggregate =
+            report &&
+            new EcadProjectProgress(activeGroups.map((group) => group[1]))
+        if (activeGroups.length > 1)
+            report?.({
+                key: 'progress.formats',
+                completed: 0,
+                total: activeGroups.length
+            })
         const loadedGroups = await Promise.all(
-            groups
-                .filter(([_loader, groupEntries]) => groupEntries.length)
-                .map(([loader, groupEntries, label, loaderOptions]) =>
-                    this.#loadProjectEntries(
+            activeGroups.map(
+                async (
+                    [loader, groupEntries, label, loaderOptions],
+                    groupIndex
+                ) => {
+                    if (report) {
+                        if (loader === this.#altiumProjectLoader)
+                            loaderOptions.documentProgress = true
+                        loaderOptions.onProgress = (row) => {
+                            if (row.stage !== 'project') return
+                            const fraction = aggregate.update(groupIndex, row)
+                            const name = row.detail?.split(/[\\/]/).at(-1) || ''
+                            if (row.document) {
+                                const { phase, completed, total } = row.document
+                                report({
+                                    key: 'progress.' + phase,
+                                    fraction,
+                                    completed,
+                                    total,
+                                    detail:
+                                        name +
+                                        ' · ' +
+                                        (row.completed + 1) +
+                                        ' / ' +
+                                        row.total
+                                })
+                            } else if (activeGroups.length === 1) {
+                                report({
+                                    key: 'progress.parsing',
+                                    fraction,
+                                    completed: row.completed,
+                                    total: row.total,
+                                    detail: name
+                                })
+                            }
+                        }
+                    }
+                    const group = await this.#loadProjectEntries(
                         loader,
                         groupEntries,
                         label,
                         loaderOptions
                     )
-                )
+                    if (activeGroups.length > 1)
+                        report?.({
+                            key: 'progress.formats',
+                            fraction: aggregate.finish(groupIndex),
+                            completed: ++finishedGroups,
+                            total: activeGroups.length
+                        })
+                    return group
+                }
+            )
         )
         for (const loaded of loadedGroups) {
             if (loaded.diagnostic) {
@@ -271,7 +329,7 @@ export class EcadParserService {
     /**
      * Parses a selected batch through the default parser service.
      * @param {{ name: string, buffer: ArrayBuffer }[]} entries Source entries.
-     * @param {{ worker?: boolean | 'auto' }} [options] Toolkit execution options.
+     * @param {{ worker?: boolean | 'auto', onProgress?: (row: { key: string, completed: number, total: number }) => void }} [options] Toolkit execution options.
      * @returns {Promise<{ documents: object[], diagnostics: object[], assets: object[], project: object | null }>}
      */
     static parseEntries(entries, options = {}) {

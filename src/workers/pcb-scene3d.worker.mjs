@@ -21,6 +21,14 @@ class PcbScene3dWorkerRuntime {
             const sceneDescription = await EcadScene3dService.prepare(
                 payload?.documentModel || {},
                 {
+                    onProgress: payload.reportProgress
+                        ? (progress) =>
+                              globalThis.postMessage({
+                                  type: 'scene3d:progress',
+                                  requestId,
+                                  progress
+                              })
+                        : undefined,
                     sessionAssets: payload?.sessionAssets || []
                 }
             )

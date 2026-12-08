@@ -6,7 +6,7 @@ import { LocalFileSelectionCollector } from './LocalFileSelectionCollector.mjs'
 export class AppViewLocalFileBinder {
     /**
      * Binds local intake inputs.
-     * @param {{ fileInput?: HTMLInputElement | null, folderInput?: HTMLInputElement | null, windowRef?: Window | object | null, callback: (files: File[]) => void }} options Binding options.
+     * @param {{ fileInput?: HTMLInputElement | null, folderInput?: HTMLInputElement | null, windowRef?: Window | object | null, activity?: object, callback: (files: File[]) => void }} options Binding options.
      * @returns {void}
      */
     static bind(options) {
@@ -16,7 +16,7 @@ export class AppViewLocalFileBinder {
 
     /**
      * Binds the normal file picker.
-     * @param {{ fileInput?: HTMLInputElement | null, windowRef?: Window | object | null, callback: (files: File[]) => void }} options Binding options.
+     * @param {{ fileInput?: HTMLInputElement | null, windowRef?: Window | object | null, activity?: object, callback: (files: File[]) => void }} options Binding options.
      * @returns {void}
      */
     static #bindFileInput(options) {
@@ -28,7 +28,10 @@ export class AppViewLocalFileBinder {
             options.callback(
                 await LocalFileSelectionCollector.collectFileInputSelection(
                     selectedFiles,
-                    { windowRef: options.windowRef || globalThis }
+                    {
+                        windowRef: options.windowRef || globalThis,
+                        activity: options.activity
+                    }
                 )
             )
         })
@@ -36,7 +39,7 @@ export class AppViewLocalFileBinder {
 
     /**
      * Binds the directory picker.
-     * @param {{ folderInput?: HTMLInputElement | null, windowRef?: Window | object | null, callback: (files: File[]) => void }} options Binding options.
+     * @param {{ folderInput?: HTMLInputElement | null, windowRef?: Window | object | null, activity?: object, callback: (files: File[]) => void }} options Binding options.
      * @returns {void}
      */
     static #bindFolderInput(options) {
@@ -47,7 +50,8 @@ export class AppViewLocalFileBinder {
             event.preventDefault()
             const selectedFiles =
                 await LocalFileSelectionCollector.collectFolderInputSelection({
-                    windowRef
+                    windowRef,
+                    activity: options.activity
                 })
             if (selectedFiles.length) {
                 options.callback(selectedFiles)

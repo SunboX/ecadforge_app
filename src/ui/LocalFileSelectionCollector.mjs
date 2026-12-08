@@ -8,7 +8,7 @@ export class LocalFileSelectionCollector {
      * Expands a normal file-picker selection with one optional KiCad companion
      * directory when the browser exposes the File System Access API.
      * @param {File[]} files Files selected from the native file picker.
-     * @param {{ windowRef?: Window | { showDirectoryPicker?: (options?: object) => Promise<any> } | null }} [options] Browser integration options.
+     * @param {{ windowRef?: Window | { showDirectoryPicker?: (options?: object) => Promise<any> } | null, activity?: object }} [options] Browser integration options.
      * @returns {Promise<File[]>}
      */
     static async collectFileInputSelection(files, options = {}) {
@@ -26,11 +26,13 @@ export class LocalFileSelectionCollector {
             return selectedFiles
         }
 
+        let scan
         try {
             const directoryHandle = await windowRef.showDirectoryPicker({
                 id: 'kicad-companion-assets',
                 mode: 'read'
             })
+            scan = options.activity?.start('progress.scanning')
             const companionFiles =
                 await LocalFileSelectionCollector.#collectCompanionFiles(
                     directoryHandle
@@ -42,12 +44,14 @@ export class LocalFileSelectionCollector {
             ])
         } catch {
             return selectedFiles
+        } finally {
+            scan?.finish()
         }
     }
 
     /**
      * Collects supported ECAD files from a browser-selected directory handle.
-     * @param {{ windowRef?: Window | { showDirectoryPicker?: (options?: object) => Promise<any> } | null }} [options] Browser integration options.
+     * @param {{ windowRef?: Window | { showDirectoryPicker?: (options?: object) => Promise<any> } | null, activity?: object }} [options] Browser integration options.
      * @returns {Promise<File[]>}
      */
     static async collectFolderInputSelection(options = {}) {
@@ -56,18 +60,24 @@ export class LocalFileSelectionCollector {
             return []
         }
 
+        let directoryHandle
         try {
-            const directoryHandle = await windowRef.showDirectoryPicker({
+            directoryHandle = await windowRef.showDirectoryPicker({
                 id: 'local-project-folder',
                 mode: 'read'
             })
-            return LocalFileSelectionCollector.#collectDirectoryFiles(
+        } catch {
+            return []
+        }
+        const scan = options.activity?.start('progress.scanning')
+        try {
+            return await LocalFileSelectionCollector.#collectDirectoryFiles(
                 directoryHandle,
                 [],
                 LocalFileSelectionCollector.#isSupportedFolderFile
             )
-        } catch {
-            return []
+        } finally {
+            scan?.finish()
         }
     }
 

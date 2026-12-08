@@ -7,11 +7,21 @@ globalThis.addEventListener('message', async (event) => {
     }
 
     try {
+        const options = { worker: false }
+        if (payload.reportProgress) {
+            options.onProgress = (progress) =>
+                globalThis.postMessage({
+                    type: 'parser:progress',
+                    requestId: payload.requestId,
+                    progress
+                })
+        }
         const result =
             payload.type === 'parse:entries'
-                ? await EcadParserService.parseEntries(payload.entries || [], {
-                      worker: false
-                  })
+                ? await EcadParserService.parseEntries(
+                      payload.entries || [],
+                      options
+                  )
                 : await EcadParserService.parseEntries(
                       [
                           {
@@ -19,7 +29,7 @@ globalThis.addEventListener('message', async (event) => {
                               buffer: payload.buffer
                           }
                       ],
-                      { worker: false }
+                      options
                   )
 
         globalThis.postMessage({

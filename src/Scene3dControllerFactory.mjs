@@ -47,7 +47,9 @@ export class Scene3dControllerFactory {
             new LazyScene3dController(
                 viewportNode,
                 documentModel,
-                options,
+                options.documentId && factoryOptions.activity
+                    ? { ...options, activity: factoryOptions.activity }
+                    : options,
                 loadRuntimeFactory
             )
     }
@@ -156,10 +158,12 @@ export class Scene3dControllerFactory {
                 try {
                     return await workerClient.prepareScene(
                         documentModel,
-                        resolvedAssets
+                        resolvedAssets,
+                        options.onProgress
                     )
                 } catch (_error) {
                     return sceneService.prepare(documentModel, {
+                        onProgress: options.onProgress,
                         sessionAssets: resolvedAssets
                     })
                 }

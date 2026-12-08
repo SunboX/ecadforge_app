@@ -1,3 +1,4 @@
+import { ImportActivityProgress } from './ui/ImportActivityProgress.mjs'
 import { EcadFormatRegistry } from './core/ecad/EcadFormatRegistry.mjs'
 import { EcadParserService } from './core/ecad/EcadParserService.mjs'
 import { AppControllerDocumentSelection } from './AppControllerDocumentSelection.mjs'
@@ -29,6 +30,7 @@ import { PrivacySafeAnalytics } from './PrivacySafeAnalytics.mjs'
 export class AppController {
     /** @type {import('./core/AppState.mjs').AppState} */
     #state
+    #activity
     /** @type {import('./ui/AppView.mjs').AppView} */
     #view
     /** @type {{ getLocale: () => string, setLocale: (locale: string) => void, translate: (key: string) => string, applyToDom: (node: Document) => void } | null} */
@@ -82,6 +84,7 @@ export class AppController {
      * parser?: { parseArrayBuffer?: (fileName: string, buffer: ArrayBuffer) => object, parseEntries?: (entries: { name: string, buffer: ArrayBuffer }[]) => Promise<object> | object },
      * fetcher?: (url: string) => Promise<Response>,
      * githubSourceLoader?: { loadUrl: (url: string) => Promise<object>, loadGitHubPath?: (path: string, ref?: string) => Promise<object> },
+     * activity?: import('./ui/LoadActivityIndicator.mjs').LoadActivityIndicator,
      * analytics?: { track: (eventName: string, properties?: object) => void },
      * selectedPartExportService?: { export: (options: object) => Promise<{ archiveName: string, archiveBytes: Uint8Array }> },
      * pcbAssemblyExportService?: { export: (options: object) => Promise<{ fileName: string, bytes: Uint8Array, contentType: string, diagnostics?: object[] }> },
@@ -92,6 +95,7 @@ export class AppController {
     constructor(dependencies) {
         this.#state = dependencies.state
         this.#view = dependencies.view
+        this.#activity = dependencies.activity
         this.#i18n = dependencies.i18n || null
         this.#createWorker = dependencies.workerFactory || null
         this.#parser = dependencies.parser || EcadParserService
@@ -127,9 +131,13 @@ export class AppController {
     async init() {
         this.#state.subscribe((snapshot, changedPaths) => {
             this.#view.render(snapshot, changedPaths)
+            this.#activity?.place?.()
         })
 
-        this.#view.bindFileSelection((files) => this.#handleFiles(files))
+        this.#view.bindFileSelection(
+            (files) => this.#handleFiles(files),
+            this.#activity
+        )
         this.#view.bindDrop((files) => this.#handleFiles(files))
         this.#view.bindViewChange((viewName) => {
             const snapshot = this.#state.patch(
@@ -317,19 +325,18 @@ export class AppController {
             statusMessage: this.#translate('status.loading')
         })
 
+        const progress =
+            this.#activity && new ImportActivityProgress(this.#activity, true)
         try {
-            const parserFiles = AppControllerLocalFileParserFiles.resolve(
+            const entries = await AppControllerLocalFileParserFiles.read(
                 nativeFiles,
-                companionFiles
-            )
-            const entries = await Promise.all(
-                parserFiles.map((file) =>
-                    AppControllerParserData.buildParserEntry(file)
-                )
+                companionFiles,
+                progress
             )
             if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
-            const parseResult = await this.#parseEntries(entries)
+            const parseResult = await this.#parseEntries(entries, progress)
             if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
+            progress?.complete()
             const snapshotAfterLoad = this.#applyParseResult(parseResult, {
                 adoptPreferredView: shouldAdoptPreferredView,
                 statusMessage: this.#translate('status.loaded')
@@ -350,6 +357,8 @@ export class AppController {
                 sourceType: 'local',
                 errorBucket: 'parse'
             })
+        } finally {
+            progress?.finish()
         }
     }
 
@@ -727,75 +736,59 @@ export class AppController {
      * @param {{ name: string, buffer: ArrayBuffer }[]} entries Source entries.
      * @returns {Promise<{ documents: object[], assets: object[], diagnostics: object[], project: object | null }>}
      */
-    async #parseEntries(entries) {
-        if (this.#worker) {
-            const workerEntries = entries.map((entry) => ({
-                name: entry.name,
-                buffer: entry.buffer.slice(0)
-            }))
-            try {
-                return await this.#parseEntriesWithWorker(workerEntries)
-            } catch (error) {
-                if (AppControllerWorkerRequests.isFailure(error)) {
+    async #parseEntries(entries, currentImport) {
+        const progress =
+            currentImport ||
+            (this.#activity && new ImportActivityProgress(this.#activity))
+        progress?.update('progress.parsing')
+        try {
+            if (this.#worker) {
+                try {
+                    const id = 'parse-request-' + this.#workerRequestSequence++
+                    return await AppControllerWorkerRequests.parse(
+                        this.#worker,
+                        this.#pendingWorkerParses,
+                        id,
+                        entries,
+                        progress
+                    )
+                } catch (error) {
+                    if (!AppControllerWorkerRequests.isFailure(error))
+                        throw error
                     this.#worker = AppControllerWorkerRequests.terminate(
                         this.#worker
                     )
-                    return this.#parseEntriesDirect(entries)
                 }
-
-                throw error
             }
+            return await this.#parseEntriesDirect(entries, progress)
+        } finally {
+            if (!currentImport) progress?.finish()
         }
-
-        return this.#parseEntriesDirect(entries)
     }
 
     /**
      * Parses one selected source batch without a worker.
+     * @param {object} [progress] Request-scoped activity.
      * @param {{ name: string, buffer: ArrayBuffer }[]} entries Source entries.
      * @returns {Promise<{ documents: object[], assets: object[], diagnostics: object[], project: object | null }>}
      */
-    async #parseEntriesDirect(entries) {
+    async #parseEntriesDirect(entries, progress) {
         if (typeof this.#parser.parseEntries === 'function') {
             return AppControllerParserData.normalizeParseResult(
-                await this.#parser.parseEntries(entries)
+                await this.#parser.parseEntries(
+                    entries,
+                    progress
+                        ? {
+                              onProgress: (row) => progress.report(row)
+                          }
+                        : {}
+                )
             )
         }
 
         return AppControllerParserData.normalizeParseResult({
             documents: entries.map((entry) =>
                 this.#parser.parseArrayBuffer(entry.name, entry.buffer)
-            )
-        })
-    }
-
-    /**
-     * Dispatches one parse request batch through the worker and resolves the
-     * matching response by request id.
-     * @param {{ name: string, buffer: ArrayBuffer }[]} entries Source entries.
-     * @returns {Promise<{ documents: object[], assets: object[], diagnostics: object[], project: object | null }>}
-     */
-    #parseEntriesWithWorker(entries) {
-        return new Promise((resolve, reject) => {
-            if (!this.#worker) {
-                reject(new Error('Parser worker is unavailable.'))
-                return
-            }
-
-            const requestId = 'parse-request-' + this.#workerRequestSequence++
-            this.#pendingWorkerParses.set(requestId, {
-                resolve,
-                reject,
-                normalizing: false,
-                abortController: new AbortController()
-            })
-            this.#worker.postMessage(
-                {
-                    type: 'parse:entries',
-                    requestId,
-                    entries
-                },
-                entries.map((entry) => entry.buffer)
             )
         })
     }
@@ -814,7 +807,12 @@ export class AppController {
         const { requestId, request } = matched
         if (request.normalizing) return
 
+        if (payload.type === 'parser:progress') {
+            if (payload.progress) request.progress?.report(payload.progress)
+            return
+        }
         if (payload.type === 'parser:success') {
+            request.progress?.update('progress.preparingView')
             request.normalizing = true
             void AppControllerParserData.normalizeStructuredCloneParseResultAsync(
                 payload,

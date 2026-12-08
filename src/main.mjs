@@ -1,3 +1,4 @@
+import { LoadActivityIndicator } from './ui/LoadActivityIndicator.mjs'
 import { AppController } from './AppController.mjs'
 import { AnalyticsTrackerLoader } from './AnalyticsTrackerLoader.mjs'
 import { AnalyticsConsent } from './AnalyticsConsent.mjs'
@@ -43,11 +44,20 @@ async function bootstrap() {
     )
     const modelSearchService =
         Scene3dControllerFactory.createModelSearchService()
+    const activity = new LoadActivityIndicator(
+        document.querySelector('#loadActivity'),
+        (key) => i18n.translate(key)
+    )
+    state.subscribe((snapshot) =>
+        activity.setFallback(
+            snapshot.parseStatus === 'loading' ? snapshot.statusMessage : ''
+        )
+    )
     const view = new AppView(document, {
         createScene3dController: Scene3dControllerFactory.create(
             import.meta.url,
             () => Date.now(),
-            { modelSearchService }
+            { modelSearchService, activity }
         ),
         translate: (key) => i18n.translate(key)
     })
@@ -85,6 +95,7 @@ async function bootstrap() {
         workerFactory: () => new Worker(parserWorkerUrl, { type: 'module' }),
         modelSearchService,
         startupSource,
+        activity,
         analytics
     })
     const webMcpAdapter = new WebMcpAdapter({

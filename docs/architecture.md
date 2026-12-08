@@ -75,6 +75,8 @@ This is still not full binary reconstruction. It is a browser-first recovery str
 
 ## Data Flow
 
+File intake and parsing share one overall progress bar, and scene preparation through final model placement share a second. Each bar sits beside its panel’s loading message. Percentages estimate completed work from input sizes and geometry counts, with measured object counts shown separately. The active document, native record counts, and geometry batches come from the corresponding parser or renderer. Once the board becomes interactive, outstanding model placement counts move into its toolbar. A 3D board can already accept input while its external model placements finish loading. Changing documents or leaving the 3D tab ends the old viewport’s activity.
+
 1. User selects or drops Altium files, KiCad files, Gerber/Excellon files, fabrication ZIPs, CircuitJSON JSON, a KiCad project folder/ZIP, or STEP/STP, WRL/VRML, GLB/GLTF, STL, OBJ, and 3MF companion model files
 2. `AppController` classifies every supported companion format, including 3MF
    and the distinct `.vrml` format, stores the unchanged 3D asset in session

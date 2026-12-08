@@ -1,0 +1,39 @@
+.load-activity {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0.35rem 0.8rem;
+    width: min(100%, 22rem);
+    color: var(--text);
+    font-size: 0.875rem;
+    text-align: start;
+}
+.load-activity[hidden],
+.view-tabs__activity:empty,
+.view-tabs__activity:has(.load-activity[hidden]),
+.load-activity [data-load-detail]:empty,
+.viewer-loading:has(.load-activity:not([hidden])) > .viewer-loading__pulse,
+.scene-3d__loading-content:has(.load-activity:not([hidden]))
+    > .viewer-loading__pulse {
+    display: none;
+}
+.load-activity progress {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: 0.45rem;
+    accent-color: var(--accent);
+}
+.load-activity [data-load-count] {
+    font-variant-numeric: tabular-nums;
+}
+.load-activity [data-load-detail] {
+    grid-column: 1 / -1;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+.view-tabs__activity,
+.scene-3d__toolbar .load-activity {
+    flex: 1 1 14rem;
+    max-width: 22rem;
+    margin-inline: 0.5rem;
+}

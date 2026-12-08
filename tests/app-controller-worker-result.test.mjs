@@ -440,3 +440,65 @@ test('AppController never applies an id-less stale result to a newer request', a
         ['first-id-board.PcbDoc', 'second-id-board.PcbDoc']
     )
 })
+
+test('file import reports worker progress only for its own request and closes after normalization', async () => {
+    const view = new WorkerResultView()
+    const worker = new WorkerResultWorker()
+    const updates = []
+    const state = new AppState()
+    const controller = new AppController({
+        state,
+        view,
+        workerFactory: () => worker,
+        activity: {
+            start(phase) {
+                updates.push([phase])
+                return {
+                    update: (...args) => updates.push(args),
+                    finish: () => updates.push([phase, 'closed'])
+                }
+            }
+        }
+    })
+    await controller.init()
+    const pending = view.chooseFiles([
+        new WorkerResultFile('test-board.PcbDoc')
+    ])
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const { requestId, reportProgress } = worker.messages[0]
+    assert.equal(reportProgress, true)
+    const row = { key: 'progress.parsing', completed: 0, total: 1 }
+    worker.emitMessage({
+        type: 'parser:progress',
+        requestId: 'old-request',
+        progress: row
+    })
+    worker.emitMessage({ type: 'parser:progress', requestId, progress: row })
+    assert.equal(
+        updates.filter(
+            ([key, count]) => key === 'progress.parsing' && count === 0
+        ).length,
+        1
+    )
+    worker.emitMessage({
+        type: 'parser:success',
+        requestId,
+        documents: [createNativeDocument('test-board.PcbDoc')]
+    })
+    await pending
+    assert.equal(
+        updates.filter(
+            (event) => event[0] === 'progress.reading' && event.length === 1
+        ).length,
+        1
+    )
+    assert.ok(
+        updates.some(
+            ([key, , , , fraction]) =>
+                key === 'progress.importDone' && fraction === 1
+        )
+    )
+    assert.deepEqual(updates.at(-1), ['progress.reading', 'closed'])
+    assert.equal(state.getSnapshot().documents.length, 1)
+    controller.dispose()
+})

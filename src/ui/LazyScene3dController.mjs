@@ -1,3 +1,5 @@
+import { SceneRenderProgress } from './SceneRenderProgress.mjs'
+
 /**
  * Defers loading the heavy 3D runtime until a 3D viewport is actually mounted.
  */
@@ -10,6 +12,7 @@ export class LazyScene3dController {
 
     /** @type {object} */
     #options
+    #progress
 
     /** @type {() => Promise<(viewportNode: HTMLElement, documentModel: any, options?: object) => any>} */
     #loadControllerFactory
@@ -48,6 +51,57 @@ export class LazyScene3dController {
         this.#viewportNode = viewportNode
         this.#documentModel = documentModel
         this.#options = options || {}
+        this.#progress = options?.activity?.start('progress.scene', 'scene')
+        if (this.#progress) {
+            const aggregate = new SceneRenderProgress()
+            let runtimeStarted = false
+            let foreground = { stage: 'scene' }
+            let modelCount = ''
+            this.#options = {
+                ...options,
+                onProgress: (row) => {
+                    if (row.stage === 'error') {
+                        this.#progress.finish()
+                        return
+                    }
+                    if (row.stage === 'board') runtimeStarted = true
+                    const fraction = aggregate.update(row)
+                    if (row.stage === 'complete') {
+                        this.#progress.update(
+                            'progress.sceneDone',
+                            undefined,
+                            undefined,
+                            '',
+                            1
+                        )
+                        this.#progress.finish()
+                        return
+                    }
+                    if (row.stage === 'models') {
+                        modelCount =
+                            row.completed +
+                            ' / ' +
+                            row.total +
+                            ' ' +
+                            (options.translate?.('progress.modelCount') ||
+                                '3D models')
+                    }
+                    if (!row.background) foreground = row
+                    this.#progress.update(
+                        'progress.' + foreground.stage,
+                        foreground.completed,
+                        foreground.total,
+                        foreground.stage === 'models' ? '' : modelCount,
+                        fraction
+                    )
+                },
+                setLoadingVisible: (visible) => {
+                    options.setLoadingVisible?.(visible)
+                    options.activity.place()
+                    if (!visible && !runtimeStarted) this.#progress.finish()
+                }
+            }
+        }
         this.#loadControllerFactory = loadControllerFactory
         this.#controller = null
         this.#isDisposed = false
@@ -110,6 +164,7 @@ export class LazyScene3dController {
      * @returns {void}
      */
     dispose() {
+        this.#progress?.finish()
         this.#isDisposed = true
         this.#controller?.dispose?.()
         this.#controller = null
@@ -161,6 +216,7 @@ export class LazyScene3dController {
      * @returns {void}
      */
     #reportLoadFailure(error) {
+        this.#progress?.finish()
         this.#options?.setLoadingVisible?.(false)
         const diagnosticsNode = this.#viewportNode
             ?.closest?.('.scene-3d')

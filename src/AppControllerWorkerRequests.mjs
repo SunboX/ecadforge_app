@@ -3,6 +3,45 @@
  */
 export class AppControllerWorkerRequests {
     /**
+     * Transfers copies so that a worker failure can retry the original inputs.
+     * @param {Worker} worker Active parser worker.
+     * @param {Map} requests Pending requests.
+     * @param {string} requestId Unique request id.
+     * @param {object[]} sources Named input buffers.
+     * @param {object} [progress] Request-scoped activity.
+     * @returns {Promise<object>} Parsed project.
+     */
+    static parse(worker, requests, requestId, sources, progress) {
+        const entries = sources.map(({ name, buffer }) => ({
+            name,
+            buffer: buffer.slice(0)
+        }))
+        return new Promise((resolve, reject) => {
+            requests.set(requestId, {
+                resolve,
+                reject,
+                progress,
+                normalizing: false,
+                abortController: new AbortController()
+            })
+            try {
+                worker.postMessage(
+                    {
+                        type: 'parse:entries',
+                        requestId,
+                        entries,
+                        reportProgress: Boolean(progress)
+                    },
+                    entries.map((entry) => entry.buffer)
+                )
+            } catch (error) {
+                requests.delete(requestId)
+                reject(error)
+            }
+        })
+    }
+
+    /**
      * Finds the exact request claimed by a worker response. Request ids are
      * mandatory because an id-less late response cannot be distinguished from
      * the result of a newer request.

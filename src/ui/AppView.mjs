@@ -275,9 +275,11 @@ export class AppView {
     /**
      * Binds file input changes.
      * @param {(files: File[]) => void} callback
+     * @param {object} [activity] Optional progress indicator for folder enumeration.
      */
-    bindFileSelection(callback) {
+    bindFileSelection(callback, activity) {
         AppViewLocalFileBinder.bind({
+            activity,
             fileInput: this.#fileInput,
             folderInput: this.#folderInput,
             windowRef: this.#document.defaultView || globalThis,

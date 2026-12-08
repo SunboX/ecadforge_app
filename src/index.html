@@ -139,7 +139,7 @@
                             "price": 0,
                             "priceCurrency": "EUR"
                         },
-                        "softwareVersion": "1.13.61",
+                        "softwareVersion": "1.13.62",
                         "mainEntityOfPage": {
                             "@id": "https://ecadforge.app/#webpage"
                         }
@@ -874,6 +874,18 @@
                     </svg>
                     <span data-i18n="view.diagnostics">Diagnostics</span>
                 </a>
+                <div class="view-tabs__activity">
+                    <div id="loadActivity" class="load-activity" hidden>
+                        <span
+                            id="loadActivityLabel"
+                            data-load-label
+                            role="status"
+                        ></span>
+                        <span data-load-count aria-hidden="true"></span>
+                        <progress aria-label="Overall progress"></progress>
+                        <span data-load-detail></span>
+                    </div>
+                </div>
                 <span class="view-tabs__status" data-i18n="viewStatus.ready">
                     Ready for a local file, folder, sample, or Git URL
                 </span>
