@@ -975,3 +975,10 @@ test('altium-toolkit narrows TrueType silkscreen glyphs for 3D', () => {
     assert.ok(scene.detail.silkscreen.bottom.texts[0].sizeY < 60)
     assert.equal(scene.detail.silkscreen.bottom.texts[1].sizeY, 100)
 })
+
+test('an explicit black board core is retained in the 3D scene', () => {
+    const scene = PcbScene3dBuilder.build({
+        pcb: { appearance3d: { boardCoreColor: 0 } }
+    })
+    assert.equal(scene.board.edgeColor, 0)
+})
