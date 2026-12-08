@@ -185,3 +185,39 @@ test('altium-toolkit realigns placements after board outline refinement', () => 
     assert.equal(scene.components[0].positionMil.x, -10)
     assert.equal(scene.externalPlacements[0].positionMil.x, -10)
 })
+
+test('3D silkscreen respects text visibility inside and outside the board', () => {
+    const scene = PcbScene3dBuilder.build({
+        pcb: {
+            boardOutline: { minX: 0, minY: 0, widthMil: 100, heightMil: 100 },
+            primitiveLayers: [{ layerId: 33, name: 'Top Overlay' }],
+            texts: [
+                {
+                    text: 'hidden inside',
+                    visible: false,
+                    layerId: 33,
+                    x: 30,
+                    y: 30
+                },
+                {
+                    text: 'hidden outside',
+                    visible: false,
+                    layerId: 33,
+                    x: 150,
+                    y: 30
+                },
+                {
+                    text: 'visible note',
+                    visible: true,
+                    layerId: 33,
+                    x: 150,
+                    y: 30
+                }
+            ]
+        }
+    })
+    assert.deepEqual(
+        scene.detail.silkscreen.top.texts.map((t) => [t.text, t.x, t.y]),
+        [['visible note', 150, 30]]
+    )
+})
