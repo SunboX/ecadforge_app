@@ -67,6 +67,7 @@ For schematic embedded images, the parser also attempts OLE stream lookup when a
 
 - `34`: designator labels
 - `44`, `45`, `46`, `48`: multipart implementation ownership support
+- `OwnerIndex` is resolved by the toolkit as a native object number: objects count from the record after the stream header and continue through the auxiliary record stream. The ownership hierarchy therefore stays a few levels deep however many parts a sheet places.
 - Hidden owner designator records remain available as component metadata but must not create synthesized schematic fallback labels.
 
 ## Implemented Semantics

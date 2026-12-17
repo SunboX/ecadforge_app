@@ -36,6 +36,10 @@
 - Verify canonical KiCad 3D preserves `source.format`, keeps omitted trace,
   pour, and via mask-opening values covered, and leaves explicit openings
   exposed with the correct material groups.
+- Load a generated native Altium sheet with many placed parts through the
+  project loader and verify the project reports no diagnostics and the sheet
+  renders its first and last part; owner-number resolution details stay in the
+  toolkit-owned suite
 - Verify real project loading resolves native project strings and the
   toolkit-owned renderer suppresses hidden fallback labels without an app
   rewrite helper
