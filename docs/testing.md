@@ -42,8 +42,15 @@
   toolkit-owned suite
 - Load a generated native Altium sheet with two sheet symbols through the
   project loader and verify every sheet entry is drawn on the outline of the
-  sheet symbol that owns it; numbering and net-membership details stay in the
-  toolkit-owned suite
+  sheet symbol that owns it, with field names in mixed case and in upper
+  case; numbering and net-membership details stay in the toolkit-owned suite
+- Load a generated native Altium sheet with two harness connectors in the
+  auxiliary record stream through the project loader and verify every harness
+  entry and type label is drawn on the connector that owns it, with field
+  names in mixed case and in upper case
+- Resolve the paints of a rendered harness connector and its entry labels
+  against the light and the dark viewer stylesheet and verify the labels keep
+  a contrast of at least 3:1 on the connector body
 - Verify real project loading resolves native project strings and the
   toolkit-owned renderer suppresses hidden fallback labels without an app
   rewrite helper

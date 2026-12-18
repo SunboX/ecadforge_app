@@ -68,6 +68,9 @@ For schematic embedded images, the parser also attempts OLE stream lookup when a
 - `34`: designator labels
 - `44`, `45`, `46`, `48`: multipart implementation ownership support
 - `OwnerIndex` is resolved by the toolkit as a native object number: objects count from the record after the stream header and continue through the auxiliary record stream. The ownership hierarchy therefore stays a few levels deep however many parts a sheet places.
+- A record flagged with `OwnerIndexAdditionalList` counts the objects of its own stream instead. Such a record without a stored `OwnerIndex` belongs to the first object of its stream, because a field whose value is zero is not written.
+- Native field names are read without regard to letter case, so a stream that spells them in upper case resolves the same way.
+- The toolkit links the other owned records by the same numbering: parameter sets and their parameters, template-owned records, code symbol entries and texts, and the model list, models, map definers and parameters of a part. Each of these read models changes only where the records of its family all address an earlier record of the kind that owns them; any other document keeps the historical lookup.
 - Hidden owner designator records remain available as component metadata but must not create synthesized schematic fallback labels.
 
 ## Implemented Semantics
@@ -79,6 +82,12 @@ For schematic embedded images, the parser also attempts OLE stream lookup when a
 - The toolkit reads the `OwnerIndex` of a sheet entry as the native object number of its sheet symbol when every sheet entry of the document addresses an earlier sheet symbol that way. A document that links its entries through other values keeps the historical lookup by record position and `IndexInSheet`.
 - `DistanceFromTop` is interpreted using the same `x10` whole-unit convention documented in the reference material, plus the optional fractional part `DistanceFromTop_Frac1`, which is read without regard to letter case.
 - Every net lists the sheet entries that end on its wires.
+- The name and the child file name of a sheet symbol come from the `RECORD=32` and `RECORD=33` records that the symbol owns, unless the symbol record carries its own. Both records stay on the sheet as the texts that are drawn.
+
+### Harness connectors
+
+- `RECORD=215` is drawn as a harness connector, `RECORD=216` as its entries and `RECORD=217` as its type label; `RECORD=218` is drawn as a signal harness.
+- A harness entry or type label is drawn on the connector that its `OwnerIndex` addresses as a native object number. Harness records usually sit in the auxiliary record stream and count the objects of that stream.
 
 ### Explicit junctions
 
@@ -133,7 +142,6 @@ The following record families are known from the reference projects but are not 
 - `9`: piecharts
 - `10`: rounded rectangles
 - `39`: template files
-- `215`, `216`, `217`, `218`: harness connector family
 
 Deferral reasons vary:
 

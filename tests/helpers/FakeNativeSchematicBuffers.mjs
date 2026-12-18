@@ -1,5 +1,10 @@
 import { OleCompoundDocumentWriter } from 'altium-toolkit/extensions'
 
+// Header record that opens every native schematic record stream. It is not
+// an object, so the record that follows it is object zero of its stream.
+const STREAM_HEADER =
+    '|HEADER=Protel for Windows - Schematic Capture Binary File Version 5.0'
+
 /**
  * Encodes text records as one native length-prefixed schematic stream.
  * @param {string[]} records Text records in serialization order.
@@ -38,7 +43,7 @@ function createFramedStream(records) {
  */
 export function createNativeSheetRecords(width, height) {
     return [
-        '|HEADER=Protel for Windows - Schematic Capture Binary File Version 5.0',
+        STREAM_HEADER,
         '|RECORD=31|CustomX=' +
             width +
             '|CustomY=' +
@@ -51,15 +56,47 @@ export function createNativeSheetRecords(width, height) {
 }
 
 /**
+ * Spells every field name of the given text records in upper case and keeps
+ * the field values. Native field names are not case sensitive, and some
+ * native streams store all of them in upper case.
+ * @param {string[]} records Text records.
+ * @returns {string[]}
+ */
+export function spellFieldNamesInUpperCase(records) {
+    return records.map((record) =>
+        record
+            .split('|')
+            .map((field) => {
+                const separator = field.indexOf('=')
+
+                return separator < 0
+                    ? field
+                    : field.slice(0, separator).toUpperCase() +
+                          field.slice(separator)
+            })
+            .join('|')
+    )
+}
+
+/**
  * Creates a generated native schematic file from its text records.
- * @param {string[]} records Text records in serialization order, starting
- * with the stream header and the sheet.
+ * @param {string[]} records Text records of the primary stream in
+ * serialization order, starting with the stream header and the sheet.
+ * @param {string[]} [auxiliaryRecords] Text records of the auxiliary stream
+ * after its stream header. The first of them is object zero of that stream.
  * @returns {ArrayBuffer}
  */
-export function createNativeSchematicBuffer(records) {
-    const bytes = OleCompoundDocumentWriter.write({
-        streams: new Map([['FileHeader', createFramedStream(records)]])
-    })
+export function createNativeSchematicBuffer(records, auxiliaryRecords) {
+    const streams = new Map([['FileHeader', createFramedStream(records)]])
+
+    if (auxiliaryRecords) {
+        streams.set(
+            'Additional',
+            createFramedStream([STREAM_HEADER, ...auxiliaryRecords])
+        )
+    }
+
+    const bytes = OleCompoundDocumentWriter.write({ streams })
 
     return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)
 }

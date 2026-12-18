@@ -263,6 +263,14 @@
     box-shadow: inset 0 0 0 1px rgb(117 161 181 / 5%);
 }
 
+/* Harness connector bodies carry their entry labels in the default ink, so
+   they take the dark symbol fill instead of the light pin marker fill. */
+[data-theme='dark']
+    :is(.schematic-svg, .document-preview__svg--schematic)
+    .schematic-harness-connector__body {
+    fill: var(--schematic-fill-color);
+}
+
 [data-theme='dark'] .pcb-svg {
     background: radial-gradient(ellipse at top, #172730, #0b151c 75%);
     border-color: var(--border-soft);

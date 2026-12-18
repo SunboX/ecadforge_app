@@ -4,7 +4,8 @@ import { EcadParserService } from '../../src/core/ecad/EcadParserService.mjs'
 import { EcadRendererService } from '../../src/core/ecad/EcadRendererService.mjs'
 import {
     createNativeSchematicBuffer,
-    createNativeSheetRecords
+    createNativeSheetRecords,
+    spellFieldNamesInUpperCase
 } from '../helpers/FakeNativeSchematicBuffers.mjs'
 
 /**
@@ -54,13 +55,13 @@ function createSheetEntryRecord(ownerObjectNumber, name, side, distance) {
 }
 
 /**
- * Creates a generated native schematic with two sheet symbols. The
- * drawing-order values of the symbols differ from their object numbers, so an
- * entry reaches its symbol through the object number only.
- * @returns {ArrayBuffer}
+ * Lists the records of a generated native schematic with two sheet symbols.
+ * The drawing-order values of the symbols differ from their object numbers,
+ * so an entry reaches its symbol through the object number only.
+ * @returns {string[]}
  */
-function createHierarchySchematicBuffer() {
-    return createNativeSchematicBuffer([
+function createHierarchySchematicRecords() {
+    return [
         ...createNativeSheetRecords(600, 400),
         // Object 1 with its two entries as objects 2 and 3.
         createSheetSymbolRecord(4, 100, 300, 120, 100),
@@ -71,7 +72,7 @@ function createHierarchySchematicBuffer() {
         createSheetEntryRecord(4, 'LANE_C', 2, 3),
         createSheetEntryRecord(4, 'LANE_D', 3, 7),
         createSheetEntryRecord(4, 'LANE_E', 0, 4)
-    ])
+    ]
 }
 
 /**
@@ -110,10 +111,13 @@ function readSheetEntryAnchors(markup) {
 }
 
 /**
- * Verifies a hierarchical sheet loads through the project loader and draws
- * every sheet entry on the outline of the sheet symbol that owns it.
+ * Loads a generated hierarchical sheet through the project loader and checks
+ * that every sheet entry is drawn on the outline of the sheet symbol that
+ * owns it.
+ * @param {string[]} records Text records of the generated schematic.
+ * @returns {Promise<void>}
  */
-test('EcadParserService draws native Altium sheet entries on their sheet symbols', async () => {
+async function assertSheetEntriesOnTheirSheetSymbols(records) {
     const result = await EcadParserService.parseEntries([
         {
             name: 'Neutral_Tree.PrjPcb',
@@ -126,7 +130,7 @@ DocumentPath=Sheets/01_Tree.SchDoc
         },
         {
             name: 'Sheets/01_Tree.SchDoc',
-            buffer: createHierarchySchematicBuffer()
+            buffer: createNativeSchematicBuffer(records)
         }
     ])
     const sheet = result.documents.find((documentModel) =>
@@ -153,4 +157,24 @@ DocumentPath=Sheets/01_Tree.SchDoc
         LANE_D: { x: narrow.x + 70, y: narrow.y + narrow.height },
         LANE_E: { x: narrow.x, y: narrow.y + 40 }
     })
+}
+
+/**
+ * Verifies a hierarchical sheet loads through the project loader and draws
+ * every sheet entry on the outline of the sheet symbol that owns it.
+ */
+test('EcadParserService draws native Altium sheet entries on their sheet symbols', async () => {
+    await assertSheetEntriesOnTheirSheetSymbols(
+        createHierarchySchematicRecords()
+    )
+})
+
+/**
+ * Verifies the same sheet draws the same way when its stream spells every
+ * field name in upper case, as some native files do.
+ */
+test('EcadParserService draws native Altium sheet entries of upper-case streams on their sheet symbols', async () => {
+    await assertSheetEntriesOnTheirSheetSymbols(
+        spellFieldNamesInUpperCase(createHierarchySchematicRecords())
+    )
 })
