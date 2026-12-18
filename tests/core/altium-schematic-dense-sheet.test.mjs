@@ -1,38 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { OleCompoundDocumentWriter } from 'altium-toolkit/extensions'
 import { EcadParserService } from '../../src/core/ecad/EcadParserService.mjs'
 import { EcadRendererService } from '../../src/core/ecad/EcadRendererService.mjs'
+import {
+    createNativeSchematicBuffer,
+    createNativeSheetRecords
+} from '../helpers/FakeNativeSchematicBuffers.mjs'
 
 const PART_COUNT = 96
-
-/**
- * Encodes text records as one native length-prefixed schematic stream.
- * @param {string[]} records Text records in serialization order.
- * @returns {Uint8Array}
- */
-function createFramedStream(records) {
-    const frames = records.map((record) => {
-        const payload = new TextEncoder().encode(record + '\0')
-        const frame = new Uint8Array(4 + payload.length)
-
-        new DataView(frame.buffer).setUint16(0, payload.length, true)
-        frame.set(payload, 4)
-
-        return frame
-    })
-    const bytes = new Uint8Array(
-        frames.reduce((total, frame) => total + frame.length, 0)
-    )
-    let offset = 0
-
-    for (const frame of frames) {
-        bytes.set(frame, offset)
-        offset += frame.length
-    }
-
-    return bytes
-}
 
 /**
  * Lists the records of one placed part in native order: the part, its pin and
@@ -86,13 +61,7 @@ function createPartRecords(objectNumber, label, x) {
  * @returns {ArrayBuffer}
  */
 function createDenseSchematicBuffer(partCount) {
-    const records = [
-        '|HEADER=Protel for Windows - Schematic Capture Binary File Version 5.0',
-        '|RECORD=31|CustomX=1200|CustomY=300|VisibleGridSize=10' +
-            '|SnapGridSize=5|BorderOn=F|TitleBlockOn=F|CustomMarginWidth=10' +
-            '|CustomXZones=6|CustomYZones=4|FontIdCount=1|Size1=10' +
-            '|FontName1=Times New Roman|Bold1=F|Rotation1=0'
-    ]
+    const records = createNativeSheetRecords(1200, 300)
 
     for (let index = 0; index < partCount; index += 1) {
         // The sheet is object zero and every part spans seven objects.
@@ -101,11 +70,7 @@ function createDenseSchematicBuffer(partCount) {
         )
     }
 
-    const bytes = OleCompoundDocumentWriter.write({
-        streams: new Map([['FileHeader', createFramedStream(records)]])
-    })
-
-    return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)
+    return createNativeSchematicBuffer(records)
 }
 
 /**

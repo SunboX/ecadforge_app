@@ -76,7 +76,9 @@ For schematic embedded images, the parser also attempts OLE stream lookup when a
 
 - `RECORD=15` is normalized as a sheet symbol with top-left origin, width, height, fill, stroke, and authored render order.
 - `RECORD=16` is normalized relative to its parent sheet symbol using `OwnerIndex`, `Side`, `DistanceFromTop`, `IOType`, `Style`, and text color fields.
-- `DistanceFromTop` is interpreted using the same `x10` whole-unit convention documented in the reference material, plus optional `_FRAC1` support.
+- The toolkit reads the `OwnerIndex` of a sheet entry as the native object number of its sheet symbol when every sheet entry of the document addresses an earlier sheet symbol that way. A document that links its entries through other values keeps the historical lookup by record position and `IndexInSheet`.
+- `DistanceFromTop` is interpreted using the same `x10` whole-unit convention documented in the reference material, plus the optional fractional part `DistanceFromTop_Frac1`, which is read without regard to letter case.
+- Every net lists the sheet entries that end on its wires.
 
 ### Explicit junctions
 

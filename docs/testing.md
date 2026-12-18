@@ -40,6 +40,10 @@
   project loader and verify the project reports no diagnostics and the sheet
   renders its first and last part; owner-number resolution details stay in the
   toolkit-owned suite
+- Load a generated native Altium sheet with two sheet symbols through the
+  project loader and verify every sheet entry is drawn on the outline of the
+  sheet symbol that owns it; numbering and net-membership details stay in the
+  toolkit-owned suite
 - Verify real project loading resolves native project strings and the
   toolkit-owned renderer suppresses hidden fallback labels without an app
   rewrite helper
