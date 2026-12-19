@@ -72,6 +72,8 @@ The current parser is intentionally pragmatic:
    cells, the canonical source components, the placement rows, and the parts
    of retained native models. `AppViewBomPanelRenderer` filters the rendered
    rows while the user types and keeps search and sort order per document.
+   The row value is resolved in `circuitjson-toolkit`: a typed electrical field
+   first, then the display value, which holds the comment of an Altium part.
 7. Feed schematic, PCB, BOM, interactive 3D, and diagnostics views from the
    common document envelope. BOM and shared services consume CircuitJSON.
    Fidelity-sensitive Altium/KiCad 2D views use the retained native extension;

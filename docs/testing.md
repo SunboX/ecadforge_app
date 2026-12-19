@@ -96,6 +96,10 @@ npm run build:static
   `tests/core/ecad-bom-row-search-index.test.mjs`: electrical value parsing
   and type-grouped ordering, per-column BOM sorting, and the search text built
   from every part parameter
+- `tests/core/altium-bom-values.test.mjs`: BOM rows of a generated native
+  Altium sheet and board carry the comment of each part as value, split by
+  value within one footprint, sort by electrical type, and stay without a value
+  where a board part has no comment
 - `tests/ui/app-view-bom-panel.test.mjs` and
   `tests/ui/app-view-bom-panel-interaction.test.mjs`: BOM panel markup,
   translated search and sort controls, filtering while typing, header sorting,
