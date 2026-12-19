@@ -1,10 +1,14 @@
 import { EcadBomRowAttributes } from './EcadBomRowAttributes.mjs'
+import { EcadBomRowSorter } from './EcadBomRowSorter.mjs'
 
 const TRANSLATION_FALLBACKS = {
     'bom.designators': 'Designators',
     'bom.empty': 'No BOM rows were recovered from this file.',
+    'bom.noMatches': 'No BOM rows match your search.',
     'bom.pattern': 'Pattern',
     'bom.quantity': 'Qty',
+    'bom.search': 'Search BOM',
+    'bom.sortBy': 'Sort by {column}',
     'bom.source': 'Source',
     'bom.value': 'Value',
     'preview.groupedRows': 'grouped rows',
@@ -16,9 +20,9 @@ const TRANSLATION_FALLBACKS = {
  */
 export class EcadLocalizedBomRenderer {
     /**
-     * Renders localized BOM rows.
+     * Renders localized BOM rows with a search field and sortable columns.
      * @param {object[]} rows BOM rows.
-     * @param {{ isKiCad?: boolean, selectedComponentKey?: string, translate: (key: string) => string }} options Render options.
+     * @param {{ isKiCad?: boolean, selectedComponentKey?: string, sort?: { column?: string, direction?: string } | null, searchIndex?: { get: (row: object) => string | undefined } | null, translate: (key: string) => string }} options Render options.
      * @returns {string}
      */
     static render(rows, options) {
@@ -33,13 +37,34 @@ export class EcadLocalizedBomRenderer {
             return EcadLocalizedBomRenderer.#empty(isKiCad, translate)
         }
 
-        const tableMarkup = EcadLocalizedBomRenderer.#table(
-            normalizedRows,
-            EcadLocalizedBomRenderer.#columnKeys(isKiCad),
-            translate,
-            selectedComponentKey
+        const columnKeys = EcadLocalizedBomRenderer.#columnKeys(isKiCad)
+        const sort = EcadBomRowSorter.normalizeSort(options?.sort, columnKeys)
+        const countMarkup = EcadLocalizedBomRenderer.#count(
+            normalizedRows.length
         )
-        if (isKiCad) return tableMarkup
+        const tableMarkup =
+            EcadLocalizedBomRenderer.#table(
+                EcadBomRowSorter.sort(normalizedRows, sort),
+                columnKeys,
+                translate,
+                selectedComponentKey,
+                sort,
+                options?.searchIndex || null
+            ) +
+            '<p class="bom-panel__no-matches" data-bom-no-matches hidden>' +
+            EcadLocalizedBomRenderer.#escape(
+                EcadLocalizedBomRenderer.#translate(translate, 'bom.noMatches')
+            ) +
+            '</p>'
+        // KiCad tables have no panel header, so the toolbar shows the count.
+        if (isKiCad) {
+            return (
+                EcadLocalizedBomRenderer.#toolbar(
+                    translate,
+                    '<p class="bom-panel__count">' + countMarkup + '</p>'
+                ) + tableMarkup
+            )
+        }
 
         return (
             '<section class="bom-panel"><header class="bom-panel__header"><h3>' +
@@ -47,7 +72,7 @@ export class EcadLocalizedBomRenderer {
                 EcadLocalizedBomRenderer.#translate(translate, 'view.bom')
             ) +
             '</h3><p>' +
-            normalizedRows.length +
+            countMarkup +
             ' ' +
             EcadLocalizedBomRenderer.#escape(
                 EcadLocalizedBomRenderer.#translate(
@@ -56,8 +81,51 @@ export class EcadLocalizedBomRenderer {
                 )
             ) +
             '</p></header>' +
+            EcadLocalizedBomRenderer.#toolbar(translate, '') +
             tableMarkup +
             '</section>'
+        )
+    }
+
+    /**
+     * Renders the row count. The panel rewrites it to "matches / total"
+     * while a search is active.
+     * @param {number} rowCount Number of BOM rows.
+     * @returns {string}
+     */
+    static #count(rowCount) {
+        return (
+            '<span data-bom-count data-bom-total="' +
+            rowCount +
+            '" aria-live="polite">' +
+            rowCount +
+            '</span>'
+        )
+    }
+
+    /**
+     * Renders the search field.
+     * @param {(key: string) => string} translate Translation lookup.
+     * @param {string} trailingMarkup Markup shown next to the search field.
+     * @returns {string}
+     */
+    static #toolbar(translate, trailingMarkup) {
+        const label = EcadLocalizedBomRenderer.#escape(
+            EcadLocalizedBomRenderer.#translate(translate, 'bom.search')
+        )
+        return (
+            '<div class="bom-panel__toolbar"><label class="bom-panel__search">' +
+            '<span class="sr-only">' +
+            label +
+            '</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' +
+            '<circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" /></svg>' +
+            '<input type="search" data-bom-filter placeholder="' +
+            label +
+            '" aria-label="' +
+            label +
+            '"></label>' +
+            trailingMarkup +
+            '</div>'
         )
     }
 
@@ -82,16 +150,25 @@ export class EcadLocalizedBomRenderer {
 
     /**
      * Renders a localized BOM table.
-     * @param {object[]} rows BOM rows.
+     * @param {object[]} rows Sorted BOM rows.
      * @param {string[]} columnKeys Ordered column keys.
      * @param {(key: string) => string} translate Translation lookup.
      * @param {string} selectedComponentKey Selected component key.
+     * @param {{ column: string, direction: 'asc' | 'desc' }} sort Active sort.
+     * @param {{ get: (row: object) => string | undefined } | null} searchIndex Search text by row.
      * @returns {string}
      */
-    static #table(rows, columnKeys, translate, selectedComponentKey) {
+    static #table(
+        rows,
+        columnKeys,
+        translate,
+        selectedComponentKey,
+        sort,
+        searchIndex
+    ) {
         const headerMarkup = columnKeys
             .map((columnKey) =>
-                EcadLocalizedBomRenderer.#headerCell(columnKey, translate)
+                EcadLocalizedBomRenderer.#headerCell(columnKey, translate, sort)
             )
             .join('')
         const bodyMarkup = rows
@@ -99,7 +176,8 @@ export class EcadLocalizedBomRenderer {
                 EcadLocalizedBomRenderer.#row(
                     row,
                     columnKeys,
-                    selectedComponentKey
+                    selectedComponentKey,
+                    searchIndex
                 )
             )
             .join('')
@@ -114,21 +192,39 @@ export class EcadLocalizedBomRenderer {
     }
 
     /**
-     * Renders one header cell.
+     * Renders one header cell whose button sorts the table by its column.
      * @param {string} columnKey BOM column key.
      * @param {(key: string) => string} translate Translation lookup.
+     * @param {{ column: string, direction: 'asc' | 'desc' }} sort Active sort.
      * @returns {string}
      */
-    static #headerCell(columnKey, translate) {
+    static #headerCell(columnKey, translate, sort) {
+        const label = EcadLocalizedBomRenderer.#translate(
+            translate,
+            'bom.' + columnKey
+        )
+        const title = EcadLocalizedBomRenderer.#translate(
+            translate,
+            'bom.sortBy'
+        ).replace('{column}', label)
+        const ariaSort =
+            sort.column !== columnKey
+                ? ''
+                : sort.direction === 'desc'
+                  ? ' aria-sort="descending"'
+                  : ' aria-sort="ascending"'
+
         return (
-            '<th>' +
-            EcadLocalizedBomRenderer.#escape(
-                EcadLocalizedBomRenderer.#translate(
-                    translate,
-                    'bom.' + columnKey
-                )
-            ) +
-            '</th>'
+            '<th scope="col"' +
+            ariaSort +
+            '><button type="button" class="bom-table__sort" data-bom-sort="' +
+            EcadLocalizedBomRenderer.#escape(columnKey) +
+            '" title="' +
+            EcadLocalizedBomRenderer.#escape(title) +
+            '">' +
+            EcadLocalizedBomRenderer.#escape(label) +
+            '<span class="bom-table__sort-indicator" aria-hidden="true"></span>' +
+            '</button></th>'
         )
     }
 
@@ -137,9 +233,10 @@ export class EcadLocalizedBomRenderer {
      * @param {object} row BOM row.
      * @param {string[]} columnKeys Ordered column keys.
      * @param {string} selectedComponentKey Selected component key.
+     * @param {{ get: (row: object) => string | undefined } | null} searchIndex Search text by row.
      * @returns {string}
      */
-    static #row(row, columnKeys, selectedComponentKey) {
+    static #row(row, columnKeys, selectedComponentKey, searchIndex) {
         const cellMarkup = columnKeys
             .map((columnKey) =>
                 EcadLocalizedBomRenderer.#cell(
@@ -149,7 +246,17 @@ export class EcadLocalizedBomRenderer {
                 )
             )
             .join('')
-        const attributes = EcadBomRowAttributes.render(row)
+        const attributes =
+            ' data-bom-search="' +
+            EcadLocalizedBomRenderer.#escape(
+                EcadLocalizedBomRenderer.#searchText(
+                    row,
+                    columnKeys,
+                    searchIndex
+                )
+            ) +
+            '"' +
+            EcadBomRowAttributes.render(row)
         if (!EcadLocalizedBomRenderer.#isSelected(row, selectedComponentKey)) {
             return '<tr' + attributes + '>' + cellMarkup + '</tr>'
         }
@@ -163,6 +270,28 @@ export class EcadLocalizedBomRenderer {
             cellMarkup +
             '</tr>'
         )
+    }
+
+    /**
+     * Resolves the lowercase text one row is searched by. Without a document
+     * index the visible cells are the searchable parameters.
+     * @param {object} row BOM row.
+     * @param {string[]} columnKeys Ordered column keys.
+     * @param {{ get: (row: object) => string | undefined } | null} searchIndex Search text by row.
+     * @returns {string}
+     */
+    static #searchText(row, columnKeys, searchIndex) {
+        const indexed =
+            row && typeof row === 'object' ? searchIndex?.get(row) : ''
+        if (indexed) return indexed
+
+        return columnKeys
+            .map((columnKey) =>
+                EcadLocalizedBomRenderer.#cellValue(row, columnKey)
+            )
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase()
     }
 
     /**

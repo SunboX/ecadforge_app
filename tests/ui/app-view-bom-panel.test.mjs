@@ -193,8 +193,14 @@ function renderBomMarkup(sourceFormat, options = {}) {
  */
 test('AppView wraps KiCad BOM tables in the report overflow panel', () => {
     const markup = renderBomMarkup('kicad')
+    const panelMatches = markup.match(/class="bom-panel"/g) || []
 
-    assert.match(markup, /^<div class="bom-panel"><table class="bom-table"/)
+    assert.match(
+        markup,
+        /^<div class="bom-panel"><div class="bom-panel__toolbar">/
+    )
+    assert.match(markup, /<table class="bom-table">/)
+    assert.equal(panelMatches.length, 1)
 })
 
 /**
@@ -222,13 +228,95 @@ test('AppView translates BOM table headings', () => {
     const translate = (key) => translations[key] || key
     const markup = renderBomMarkup('kicad', { translate })
 
-    assert.match(markup, /<th>Lokale Referenzen<\/th>/)
-    assert.match(markup, /<th>Lokale Menge<\/th>/)
-    assert.match(markup, /<th>Lokaler Wert<\/th>/)
-    assert.match(markup, /<th>Lokales Muster<\/th>/)
-    assert.match(markup, /<th>Lokale Quelle<\/th>/)
-    assert.doesNotMatch(markup, /<th>Designators<\/th>/)
-    assert.doesNotMatch(markup, /<th>Qty<\/th>/)
+    assert.match(
+        markup,
+        /<button[^>]*data-bom-sort="designators"[^>]*>Lokale Referenzen</
+    )
+    assert.match(
+        markup,
+        /<button[^>]*data-bom-sort="quantity"[^>]*>Lokale Menge</
+    )
+    assert.match(markup, /<button[^>]*data-bom-sort="value"[^>]*>Lokaler Wert</)
+    assert.match(
+        markup,
+        /<button[^>]*data-bom-sort="pattern"[^>]*>Lokales Muster</
+    )
+    assert.match(
+        markup,
+        /<button[^>]*data-bom-sort="source"[^>]*>Lokale Quelle</
+    )
+    assert.doesNotMatch(markup, />Designators</)
+    assert.doesNotMatch(markup, />Qty</)
+})
+
+/**
+ * Verifies the BOM search field and sort hints use the app translations.
+ */
+test('AppView translates the BOM search field and sort hints', () => {
+    const translations = {
+        'bom.noMatches': 'Lokal keine Treffer',
+        'bom.search': 'Lokale Suche',
+        'bom.sortBy': 'Lokal sortieren: {column}',
+        'bom.value': 'Lokaler Wert'
+    }
+    const translate = (key) => translations[key] || key
+    const markup = renderBomMarkup('altium', { translate })
+
+    assert.match(
+        markup,
+        /<input type="search" data-bom-filter placeholder="Lokale Suche" aria-label="Lokale Suche">/
+    )
+    assert.match(markup, /title="Lokal sortieren: Lokaler Wert"/)
+    assert.match(
+        markup,
+        /<p class="bom-panel__no-matches" data-bom-no-matches hidden>Lokal keine Treffer<\/p>/
+    )
+})
+
+/**
+ * Verifies BOM rows are ordered by designator until another column is chosen.
+ */
+test('AppView sorts BOM rows by designator by default', () => {
+    const markup = renderBomMarkup('kicad', {
+        bom: [
+            { designators: ['R10'], quantity: 1, value: '1k' },
+            { designators: ['C2'], quantity: 1, value: '100n' },
+            { designators: ['R2'], quantity: 1, value: '470' }
+        ]
+    })
+    const order = [...markup.matchAll(/<tr[^>]*><td>([^<]+)<\/td>/g)].map(
+        (match) => match[1]
+    )
+
+    assert.deepEqual(order, ['C2', 'R2', 'R10'])
+    assert.match(
+        markup,
+        /<th scope="col" aria-sort="ascending"><button[^>]*data-bom-sort="designators"/
+    )
+    assert.equal((markup.match(/aria-sort=/g) || []).length, 1)
+})
+
+/**
+ * Verifies each BOM row carries the lowercase text the search field filters by.
+ */
+test('AppView renders searchable text on every BOM row', () => {
+    const markup = renderBomMarkup('kicad', {
+        bom: [
+            {
+                designators: ['C1'],
+                quantity: 1,
+                value: '100n',
+                pattern: 'Package:Demo',
+                source: 'Device:C'
+            }
+        ]
+    })
+    const searchText = /data-bom-search="([^"]*)"/.exec(markup)?.[1] || ''
+
+    for (const term of ['c1', '100n', 'package:demo', 'device:c']) {
+        assert.ok(searchText.includes(term), 'expected ' + term)
+    }
+    assert.match(markup, /data-bom-count data-bom-total="1"/)
 })
 
 /**
@@ -257,7 +345,11 @@ test('AppView highlights the selected BOM row by exact designator', () => {
 
     assert.match(
         markup,
-        /<tr class="bom-table__row--selected" data-bom-selected-component-key="R10">/
+        /<tr class="bom-table__row--selected" data-bom-selected-component-key="R10"[^>]*>/
+    )
+    assert.equal(
+        (markup.match(/class="bom-table__row--selected"/g) || []).length,
+        1
     )
     assert.match(
         markup,

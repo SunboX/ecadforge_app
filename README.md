@@ -19,7 +19,7 @@ LIVE: [https://ecadforge.app/](https://ecadforge.app/)
 - GitHub raw/blob URL loading for supported ECAD files, Gerber/Excellon files, CircuitJSON JSON, and KiCad project triplets
 - Schematic SVG view derived from recovered record geometry, text, symbols, and highlightable nets
 - PCB SVG view with recovered board outline, layer stack, fabrication layers, component placements, aligned and knockout PCB text, reset/fit viewport control, top/bottom component filters, in-board view settings, persistent diagnostic focus, optional rats-nest connectivity, trace-length budget labels, solder-mask/paste inspection layers, source-net group metadata, group/anchor-offset overlays, bounds measurement zoom/selection, clipped SVG/PNG bounds export, and highlightable nets where available
-- BOM grouping from recovered component metadata
+- BOM grouping from recovered component metadata, searchable across all part parameters and sortable by every column, with values grouped by electrical type
 - Interactive 3D PCB viewer with pan, orbit, zoom, bare-board Gerber
   fabrication scenes with source-continuous profile/cutout topology and
   canonical plated-slot geometry, embedded STEP extraction, and companion-model lookup for

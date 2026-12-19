@@ -63,7 +63,15 @@ The current parser is intentionally pragmatic:
    canonical fallback. KiCad native PCB rendering, hit testing, and interaction
    layers follow the same rule. No native rows are copied onto the document
    envelope, and the app does not clone or rewrite source renderer models.
-6. Build additive BOM and connectivity metadata where supported
+6. Build additive BOM and connectivity metadata where supported. The BOM tab
+   renders these rows through `EcadLocalizedBomRenderer`:
+   `EcadBomRowSorter` orders them by the chosen column,
+   `EcadBomValueClassifier` reads value text such as `4k7`, `100n` or `10uF`
+   into an electrical type and a magnitude so values sort by type first, and
+   `EcadBomRowSearchIndex` collects the searchable text of a row from its own
+   cells, the canonical source components, the placement rows, and the parts
+   of retained native models. `AppViewBomPanelRenderer` filters the rendered
+   rows while the user types and keeps search and sort order per document.
 7. Feed schematic, PCB, BOM, interactive 3D, and diagnostics views from the
    common document envelope. BOM and shared services consume CircuitJSON.
    Fidelity-sensitive Altium/KiCad 2D views use the retained native extension;

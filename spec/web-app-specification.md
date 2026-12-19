@@ -29,7 +29,7 @@ Build a browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design f
    component meshes or fallback bodies, material alpha/colors, bounding-box CAD
    flags, and optional GLTF/GLB board-face artwork textures. Opt-in missing-model
    search retains fetched STEP/WRL assets as session data for view/export reuse.
-9. The `BOM` tab renders grouped component rows from recovered metadata.
+9. The `BOM` tab renders grouped component rows from recovered metadata. A search field filters the rows by every parameter known for their parts (BOM cells, source component fields, placement fields, and retained native part properties); several terms must all match. Each column header sorts the table ascending and, on the next click, descending; designators sort ascending by default. The value column always sorts by electrical type first (resistance, capacitance, inductance, frequency, voltage, current, power, then unitless numbers, text, and empty values) and by magnitude within a type, so the direction only reverses the order inside each type. Search and sort order are kept per document while the session lasts.
 10. The `Diagnostics` tab exposes parser recovery, connectivity, and warning messages. PCB views with in-board diagnostics also provide grouped issue navigation, marker focus, and message copy actions.
 11. The UI reads app metadata (version) from `/api/app-meta` and falls back to `/api/app-meta.php` on PHP-only hosts, with both endpoints sourcing the version from `package.json`.
 12. The app test suite validates app integration, interaction behavior, server behavior, and project structure; parser, deterministic renderer, and non-interactive scene-data behavior is validated in the shared toolkit packages.

@@ -26,6 +26,7 @@ import {
 } from 'gerber-toolkit/extensions'
 import { PcbComponentSelectionModel } from '../PcbComponentSelectionModel.mjs'
 import { EcadCircuitJsonRendererService } from './EcadCircuitJsonRendererService.mjs'
+import { EcadBomRowSearchIndex } from './EcadBomRowSearchIndex.mjs'
 import { EcadDocumentBom } from './EcadDocumentBom.mjs'
 import { EcadFormatRegistry } from './EcadFormatRegistry.mjs'
 import { EcadGerberFabrication } from './EcadGerberFabrication.mjs'
@@ -369,7 +370,7 @@ export class EcadRendererService {
     /**
      * Renders BOM rows.
      * @param {object} documentModel Document model.
-     * @param {{ selectedComponentKey?: string, translate?: ((key: string) => string) | null }} [options] BOM render options.
+     * @param {{ selectedComponentKey?: string, sort?: { column?: string, direction?: string } | null, translate?: ((key: string) => string) | null }} [options] BOM render options.
      * @returns {string}
      */
     static renderBom(documentModel, options = {}) {
@@ -379,7 +380,9 @@ export class EcadRendererService {
             return EcadLocalizedBomRenderer.render(rows, {
                 isKiCad: EcadRendererService.#isKiCad(documentModel),
                 translate,
-                selectedComponentKey: options.selectedComponentKey
+                selectedComponentKey: options.selectedComponentKey,
+                sort: options.sort,
+                searchIndex: EcadBomRowSearchIndex.resolve(documentModel, rows)
             })
         }
 

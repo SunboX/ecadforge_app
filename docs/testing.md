@@ -86,6 +86,15 @@ npm run build:static
 - `tests/core/ecad-format-registry-canonical.test.mjs`: canonical source
   identity, viewer compatibility, shared context reuse, render reuse, and BOM
   derivation
+- `tests/core/ecad-bom-value-classifier.test.mjs`,
+  `tests/core/ecad-bom-row-sorter.test.mjs`, and
+  `tests/core/ecad-bom-row-search-index.test.mjs`: electrical value parsing
+  and type-grouped ordering, per-column BOM sorting, and the search text built
+  from every part parameter
+- `tests/ui/app-view-bom-panel.test.mjs` and
+  `tests/ui/app-view-bom-panel-interaction.test.mjs`: BOM panel markup,
+  translated search and sort controls, filtering while typing, header sorting,
+  and search and sort state kept across re-renders per document
 - `tests/core/ecad-native-fidelity-routing.test.mjs`: native-first Altium/KiCad
   schematic routing, native KiCad PCB/hit/layer routing, canonical fallback,
   and canonical BOM behavior

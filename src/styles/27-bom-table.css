@@ -1,0 +1,116 @@
+/* BOM search field and sortable column headers. */
+.bom-panel__toolbar {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    flex-wrap: wrap;
+}
+
+.bom-panel__search {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.55rem;
+    flex: 1 1 14rem;
+    max-width: 30rem;
+    padding: 0.62rem 0.78rem;
+    border: 1px solid rgba(95, 112, 124, 0.14);
+    border-radius: 0.8rem;
+    background: rgba(255, 255, 255, 0.72);
+    color: var(--muted);
+}
+
+.bom-panel__search:focus-within {
+    outline: 3px solid rgba(15, 116, 108, 0.22);
+    outline-offset: 2px;
+}
+
+.bom-panel__search .icon {
+    width: 1rem;
+    height: 1rem;
+    stroke: currentColor;
+    stroke-width: 2;
+    fill: none;
+}
+
+.bom-panel__search input {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+}
+
+.bom-panel__search input::placeholder {
+    color: rgba(64, 78, 91, 0.62);
+}
+
+.bom-panel__count,
+.bom-panel__no-matches {
+    margin: 0;
+    color: var(--muted);
+}
+
+.bom-panel__count {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.bom-table th[aria-sort] {
+    color: var(--text);
+}
+
+/* Negative margins keep the header text aligned with the cells below. */
+.bom-table__sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: -0.3rem -0.45rem;
+    padding: 0.3rem 0.45rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.bom-table__sort:hover {
+    background: rgba(95, 112, 124, 0.12);
+    color: var(--text);
+}
+
+.bom-table__sort:focus-visible {
+    outline: 3px solid rgba(15, 116, 108, 0.22);
+    outline-offset: 1px;
+}
+
+.bom-table__sort-indicator::before {
+    content: '\2195';
+    opacity: 0.4;
+}
+
+.bom-table th[aria-sort='ascending'] .bom-table__sort-indicator::before {
+    content: '\25B2';
+    opacity: 1;
+}
+
+.bom-table th[aria-sort='descending'] .bom-table__sort-indicator::before {
+    content: '\25BC';
+    opacity: 1;
+}
+
+[data-theme='dark'] .bom-panel__search {
+    background: var(--surface-raised);
+    border-color: var(--border);
+}
+
+[data-theme='dark'] .bom-panel__search input::placeholder {
+    color: var(--muted);
+    opacity: 1;
+}
