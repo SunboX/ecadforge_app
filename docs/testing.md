@@ -56,6 +56,14 @@
 - Resolve the paints of a rendered harness connector and its entry labels
   against the light and the dark viewer stylesheet and verify the labels keep
   a contrast of at least 3:1 on the connector body
+- Resolve the colors a CircuitJSON schematic states against the dark viewer
+  stylesheet and verify texts and lines keep a contrast of at least 3:1, and
+  that the rail and landing previews carry the same colors
+- Load a generated KiCad 6 sheet, which stores `(color 0 0 0 0)` for every
+  stroke without a chosen color, through the project loader and verify it draws
+  the same lines as a sheet that leaves the color out
+- Load a generated KiCad symbol library with two symbols through the project
+  loader and verify they lie side by side with readable names
 - Verify real project loading resolves native project strings and the
   toolkit-owned renderer suppresses hidden fallback labels without an app
   rewrite helper

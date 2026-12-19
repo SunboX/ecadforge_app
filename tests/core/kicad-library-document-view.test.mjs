@@ -103,6 +103,42 @@ test('KiCad symbol and footprint libraries render their parts instead of an empt
     assert.match(pcbSvg, /<svg[^>]*pcb-svg/u)
 })
 
+test('KiCad symbol libraries show their symbols side by side with readable names', async () => {
+    const names = ['Fake_Part', 'Fake_Other_Part']
+    const symbols = /\(symbol "Fake_Part"[\s\S]*\)(?=\)\s*$)/u.exec(
+        FAKE_SYMBOL_LIBRARY
+    )[0]
+    const [library] = await loadSession([
+        entry(
+            'fake.kicad_sym',
+            FAKE_SYMBOL_LIBRARY.replace(
+                symbols,
+                names
+                    .map((name) => symbols.replaceAll('Fake_Part', name))
+                    .join('\n')
+            )
+        )
+    ])
+    const svg = EcadRendererService.renderSchematic(library.documentModel)
+    const height = Number(/viewBox="[^"]* ([\d.]+)"/u.exec(svg)[1])
+    const texts = new Map(
+        [
+            ...svg.matchAll(
+                /<text class="schematic-text" x="([^"]*)" y="([^"]*)"[^>]* font-size="([^"]*)"[^>]*>([^<]*)</gu
+            )
+        ].map(([, x, y, size, text]) => [
+            text,
+            { x: Number(x), y: Number(y), size: Number(size) }
+        ])
+    )
+
+    const [first, second] = names.map((name) => texts.get(name))
+    assert.equal(Math.hypot(first.x - second.x, first.y - second.y) > 10, true)
+    for (const { size } of [first, second]) {
+        assert.equal(size / height > 0.02, true)
+    }
+})
+
 test('Folder loads activate root design documents ahead of nested copies and libraries', async () => {
     const documents = await loadSession([
         entry('Lab/archive/copy-01/lab.kicad_pcb', FAKE_BOARD),

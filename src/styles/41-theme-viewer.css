@@ -271,6 +271,24 @@
     fill: var(--schematic-fill-color);
 }
 
+/* CircuitJSON drawings show the colors of their document and repeat each one as
+   a custom property. Every such color keeps its hue and swaps dark for light.
+   Browsers that cannot derive colors inherit the defaults of the drawing,
+   which follow the variables above. */
+[data-theme='dark']
+    .schematic-svg--circuitjson
+    [stroke]:not([stroke^='var('], [stroke='none']) {
+    stroke: oklch(
+        from var(--schematic-authored-stroke) calc(0.96 - 0.65 * l) c h
+    );
+}
+
+[data-theme='dark']
+    .schematic-svg--circuitjson
+    [fill]:not([fill^='var('], [fill='none']) {
+    fill: oklch(from var(--schematic-authored-fill) calc(0.96 - 0.65 * l) c h);
+}
+
 [data-theme='dark'] .pcb-svg {
     background: radial-gradient(ellipse at top, #172730, #0b151c 75%);
     border-color: var(--border-soft);
