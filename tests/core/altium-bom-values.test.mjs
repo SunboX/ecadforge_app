@@ -33,16 +33,18 @@ const ROWS_BY_VALUE = [
 ]
 
 /**
- * Creates a generated native schematic that places the given parts.
- * @param {{ designator: string, comment: string }[]} parts Placed parts.
+ * Creates a generated native schematic that places the given parts. No wire
+ * is drawn, so the pins of the parts are on no net.
+ * @param {{ designator: string, comment: string, pins?: number }[]} parts Placed parts.
  * @returns {ArrayBuffer}
  */
 function createSchematicBuffer(parts) {
     const records = createNativeSheetRecords(1200, 300)
 
     parts.forEach((part, index) => {
-        // The sheet is object zero and every part spans three objects.
-        const owner = 1 + index * 3
+        // The stream header is not an object and the sheet is object zero,
+        // so the next record takes the number of records before it less one.
+        const owner = records.length - 1
         const x = 100 + index * 120
         const owned = '|OwnerIndex=' + owner + '|IndexInSheet=-1|OwnerPartId=-1'
 
@@ -66,6 +68,22 @@ function createSchematicBuffer(parts) {
                 '|Location.Y=100|FontID=1|Name=Comment|Text=' +
                 part.comment
         )
+
+        for (let pin = 1; pin <= (part.pins || 0); pin += 1) {
+            records.push(
+                '|RECORD=2|OwnerIndex=' +
+                    owner +
+                    '|OwnerPartId=1|PinConglomerate=48|PinLength=10' +
+                    '|Location.X=' +
+                    x +
+                    '|Location.Y=' +
+                    (100 + pin * 20) +
+                    '|Name=' +
+                    pin +
+                    '|Designator=' +
+                    pin
+            )
+        }
     })
 
     return createNativeSchematicBuffer(records)
@@ -104,6 +122,22 @@ test('Altium schematic BOM rows carry values and split by value', async () => {
     )
 
     assert.deepEqual(listByValue(rows), ROWS_BY_VALUE)
+})
+
+test('Altium schematic parts off every net add no BOM rows of their pins', async () => {
+    const rows = await loadBomRows(
+        'neutral_sheet.SchDoc',
+        createSchematicBuffer([
+            { designator: 'R1', comment: '10k', pins: 2 },
+            { designator: 'S1', comment: 'PUSH-A', pins: 4 },
+            { designator: 'R2', comment: '10k', pins: 2 }
+        ])
+    )
+
+    assert.deepEqual(listByValue(rows), [
+        ['10k', ['R1', 'R2']],
+        ['PUSH-A', ['S1']]
+    ])
 })
 
 test('Altium board BOM rows carry values and split by value', async () => {

@@ -107,7 +107,8 @@ npm run build:static
 - `tests/core/altium-bom-values.test.mjs`: BOM rows of a generated native
   Altium sheet and board carry the comment of each part as value, split by
   value within one footprint, sort by electrical type, and stay without a value
-  where a board part has no comment
+  where a board part has no comment; schematic parts whose pins are on no net
+  add no rows named after those pins
 - `tests/ui/app-view-bom-panel.test.mjs` and
   `tests/ui/app-view-bom-panel-interaction.test.mjs`: BOM panel markup,
   translated search and sort controls, filtering while typing, header sorting,
