@@ -44,6 +44,11 @@
   project loader and verify every sheet entry is drawn on the outline of the
   sheet symbol that owns it, with field names in mixed case and in upper
   case; numbering and net-membership details stay in the toolkit-owned suite
+- Load a generated native Altium sheet whose sheet symbols draw, hide, or
+  lack the text that names them and verify the sheet and its CircuitJSON form,
+  opened as a document of its own, both draw every stored name once and no
+  hidden name, with field names in mixed case and in upper case, and that a
+  symbol without such a text keeps its generated label
 - Load a generated native Altium sheet with two harness connectors in the
   auxiliary record stream through the project loader and verify every harness
   entry and type label is drawn on the connector that owns it, with field

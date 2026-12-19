@@ -83,6 +83,7 @@ For schematic embedded images, the parser also attempts OLE stream lookup when a
 - `DistanceFromTop` is interpreted using the same `x10` whole-unit convention documented in the reference material, plus the optional fractional part `DistanceFromTop_Frac1`, which is read without regard to letter case.
 - Every net lists the sheet entries that end on its wires.
 - The name and the child file name of a sheet symbol come from the `RECORD=32` and `RECORD=33` records that the symbol owns, unless the symbol record carries its own. Both records stay on the sheet as the texts that are drawn.
+- A sheet symbol carries `show_label: false` in the CircuitJSON form of the sheet when the sheet presents its label itself: the `RECORD=32` record the symbol owns, or its `RECORD=33` record where the symbol has no name, is drawn as a text at its authored position or is hidden. The shared CircuitJSON renderer then generates no second label, so a sheet opened from its CircuitJSON form shows each name once, as the native drawing does. A symbol that owns no such record keeps the generated label.
 
 ### Harness connectors
 
