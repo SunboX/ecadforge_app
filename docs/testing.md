@@ -115,7 +115,9 @@ npm run build:static
   and which area lies on top where several overlap
 - `tests/ui/altium-schematic-component-areas.test.mjs` and
   `tests/ui/kicad-schematic-component-areas.test.mjs`: the same cases on
-  generated native Altium and KiCad sheets, read and drawn like an opened file
+  generated native Altium and KiCad sheets, read and drawn like an opened file,
+  with the pins of every symbol, also of every unit of a KiCad component that
+  is placed in several units
 - `tests/core/altium-schematic-connections.test.mjs`: generated native Altium
   sheets connect objects that touch without a wire, keep wires apart that
   differ in their decimals only, count a component drawn in several parts once

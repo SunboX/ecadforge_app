@@ -51,12 +51,13 @@ async function drawSheet(selectedKey) {
     const pin =
         '(pin passive line (at -10.16 0 0) (length 2.54)' +
         ` (name "A" ${FONT}) (number "1" ${FONT}))`
+    const secondPin = pin.replace('"A"', '"B"').replace('"1"', '"2"')
     const source = `(kicad_sch (version 20231120) (generator "made")
         (uuid "sheet") (paper "A4")
         (lib_symbols
             ${createSymbol('BOX', BOX + pin)}
             ${createSymbol('ZIG', `(polyline (pts (xy -5.08 0) (xy -2.54 2.54) (xy 2.54 -2.54) (xy 5.08 0)) ${STYLE})`)}
-            ${createSymbol('TWIN', BOX, BOX)})
+            ${createSymbol('TWIN', BOX + pin, BOX + secondPin)})
         ${placeSymbol('BOX', 'U1', [50, 50])}
         ${placeSymbol('ZIG', 'R1', [100, 50])}
         ${placeSymbol('BOX', 'U2', [150, 50], { angle: 90 })}
@@ -78,14 +79,15 @@ async function drawSheet(selectedKey) {
 }
 
 /**
- * Verifies the drawing of native KiCad symbols is covered and framed: one with
- * a rectangle, one of lines only, and one that is turned.
+ * Verifies the drawing of native KiCad symbols is covered and framed with
+ * their pins: one with a rectangle, one of lines only, and one that is turned.
  */
 test('KiCad symbols are covered where they are drawn', async () => {
+    // The pin of U1 reaches out to the left, the one of turned U2 downwards.
     const extents = {
-        U1: [42.38, 44.92, 57.62, 55.08],
+        U1: [39.84, 44.92, 57.62, 55.08],
         R1: [94.92, 47.46, 105.08, 52.54],
-        U2: [144.92, 42.38, 155.08, 57.62]
+        U2: [144.92, 42.38, 155.08, 60.16]
     }
 
     for (const [key, extent] of Object.entries(extents)) {
@@ -112,14 +114,22 @@ test('a KiCad sheet symbol is covered', async () => {
 })
 
 /**
- * Verifies the units of one KiCad component never share an area that spans the
- * sheet between them.
+ * Verifies every unit of one KiCad component is covered and framed on its own,
+ * over its body and its pin, and never shares an area that spans the sheet
+ * between the units.
  */
 test('KiCad units of one component keep their own areas', async () => {
     const markup = await drawSheet('U3')
+    const frames = Probe.frames(markup).sort((one, other) => one.x - other.x)
+    const extents = [
+        [39.84, 114.92, 57.62, 125.08],
+        [189.84, 114.92, 207.62, 125.08]
+    ]
 
-    assert.equal(Probe.pick(markup, 50, 120), 'U3')
-    assert.equal(Probe.pick(markup, 200, 120), 'U3')
+    assert.equal(frames.length, 2)
+    for (const [index, extent] of extents.entries()) {
+        Probe.assertCovered(markup, 'U3', extent)
+        Probe.assertFramed(frames[index], extent)
+    }
     assert.equal(Probe.pick(markup, 125, 120), '')
-    assert.equal(Probe.frames(markup).length, 2)
 })
