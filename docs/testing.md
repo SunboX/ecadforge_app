@@ -164,6 +164,19 @@ npm run build:static
   consent request, and keeps a text contrast of at least 4.5:1 in both themes
 - `tests/ui/app-view-content-reuse.test.mjs`: an open board or schematic stays
   mounted while another file loads or fails to load
+- `tests/i18n-catalog.test.mjs`: every language file has every English
+  fallback key and every key that the source names, all files share one key
+  set of non-empty texts with the placeholders of the English text, and
+  `en.json` equals the English fallback
+- `tests/ui/viewer-sidebar-pseudo-locale.test.mjs`: every sidebar panel, the
+  format coverage, the Gerber files, and the PCB measurement tools, rendered
+  in a marked test language, show no English text of the app in their text or
+  in their `aria-label`, `title`, `placeholder`, and `alt` attributes
+- `tests/ui/pcb-assembly-export-progress-text.test.mjs`,
+  `tests/app-controller-export-messages.test.mjs`, and
+  `tests/core/pcb-assembly-export-service.test.mjs`: export progress, results,
+  and failures in German, a stage for every step of a real GLB export, and the
+  English service text for a phase without its own text
 - `tests/core/ecad-native-fidelity-routing.test.mjs`: native-first Altium/KiCad
   schematic routing, native KiCad PCB/hit/layer routing, canonical fallback,
   and canonical BOM behavior
@@ -199,6 +212,11 @@ nothing. A headless browser shows no folder dialog: replace
 `window.showDirectoryPicker` with a function that returns a folder of
 `navigator.storage.getDirectory()`, and delete such a folder after taking its
 handle to get a folder that cannot be read.
+
+After changes to interface text, open the KiCad demo in German at desktop
+width and at 390 and 768 pixels width. Go through every sidebar tab, the PCB
+measurement tools, and a GLB assembly export. No English text of the app may
+remain, and no text may reach beyond its panel.
 
 ## Rules
 

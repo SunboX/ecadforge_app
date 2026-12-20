@@ -2,6 +2,7 @@ import { NetSelectionModel } from '../core/NetSelectionModel.mjs'
 import { EcadDocumentConnectivity } from '../core/ecad/EcadDocumentConnectivity.mjs'
 import { EcadDocumentType } from '../core/ecad/EcadDocumentType.mjs'
 import { EcadFormatRegistry } from '../core/ecad/EcadFormatRegistry.mjs'
+import { UiText } from './UiText.mjs'
 
 /**
  * Renders the sidebar net browser.
@@ -18,7 +19,8 @@ export class ViewerSidebarNetRenderer {
             snapshot?.documentModel,
             String(snapshot?.activeDocumentId || ''),
             snapshot?.selectedNets || {},
-            ViewerSidebarNetRenderer.#previewNetName(snapshot)
+            ViewerSidebarNetRenderer.#previewNetName(snapshot),
+            translate
         )
 
         return (
@@ -56,9 +58,16 @@ export class ViewerSidebarNetRenderer {
      * @param {string} documentId Active document id.
      * @param {{ [documentId: string]: string }} selectedNets Selected net map.
      * @param {string} previewKey Previewed net key.
+     * @param {(key: string) => string} translate Translation lookup.
      * @returns {{ color: string, detail: string, documentId: string, key: string, label: string, preview: boolean, search: string, selected: boolean }[]}
      */
-    static #resolveRows(documentModel, documentId, selectedNets, previewKey) {
+    static #resolveRows(
+        documentModel,
+        documentId,
+        selectedNets,
+        previewKey,
+        translate
+    ) {
         const selectedKey = NetSelectionModel.resolveSelectedKey(
             selectedNets,
             documentId
@@ -82,7 +91,8 @@ export class ViewerSidebarNetRenderer {
                 const detail = showDetail
                     ? ViewerSidebarNetRenderer.#formatNetDetail(
                           nets,
-                          pinsByNetId
+                          pinsByNetId,
+                          translate
                       )
                     : ''
                 return {
@@ -245,9 +255,10 @@ export class ViewerSidebarNetRenderer {
      * that does not tell which pins a net connects gets no number.
      * @param {any[]} nets Net metadata rows.
      * @param {Map<string, string[]>} pinsByNetId Pin ids by source net id.
+     * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
-    static #formatNetDetail(nets, pinsByNetId) {
+    static #formatNetDetail(nets, pinsByNetId, translate) {
         const connected = nets
             .map((net) => pinsByNetId.get(String(net?.sourceNetId || '')))
             .filter(Boolean)
@@ -257,7 +268,12 @@ export class ViewerSidebarNetRenderer {
                   .map((net) => ViewerSidebarNetRenderer.#ownPinCount(net))
                   .find((value) => value !== undefined)
         if (count === undefined) return ''
-        return count + (Number(count) === 1 ? ' pin' : ' pins')
+        return UiText.formatCount(
+            translate,
+            count,
+            'sidebar.pinCountOne',
+            'sidebar.pinCountOther'
+        )
     }
 
     /**

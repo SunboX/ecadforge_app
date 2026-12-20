@@ -48,7 +48,7 @@ export class PcbAssemblyExportService {
 
     /**
      * Exports one PCB assembly.
-     * @param {{ format?: string, documentModel?: object, sceneDescription?: object, sessionAssets?: object[], includeModels?: boolean, renderFallbackBodies?: boolean, boardDrillQuality?: string, drawFauxBoard?: boolean, boardTextureFormat?: string, boardTextureResolution?: number, boardTextureShowNotes?: boolean, projectBaseUrl?: string, modelUrlResolver?: (url: string, context: object) => string | object | null | undefined, allowNetworkModelFetch?: boolean, modelFetch?: (url: string, options: object) => Promise<any>, modelFetchTimeoutMs?: number, authHeaders?: Record<string, string>, modelCache?: Map<string, Promise<Uint8Array>>, includeSceneMetadata?: boolean, sceneCameraPreset?: string, sceneCameraAspectRatio?: number, sceneCameraFovDegrees?: number, onProgress?: (progress: { value: number, message: string }) => void }} options Export options.
+     * @param {{ format?: string, documentModel?: object, sceneDescription?: object, sessionAssets?: object[], includeModels?: boolean, renderFallbackBodies?: boolean, boardDrillQuality?: string, drawFauxBoard?: boolean, boardTextureFormat?: string, boardTextureResolution?: number, boardTextureShowNotes?: boolean, projectBaseUrl?: string, modelUrlResolver?: (url: string, context: object) => string | object | null | undefined, allowNetworkModelFetch?: boolean, modelFetch?: (url: string, options: object) => Promise<any>, modelFetchTimeoutMs?: number, authHeaders?: Record<string, string>, modelCache?: Map<string, Promise<Uint8Array>>, includeSceneMetadata?: boolean, sceneCameraPreset?: string, sceneCameraAspectRatio?: number, sceneCameraFovDegrees?: number, onProgress?: (progress: { value: number, message: string, phase: 'scene' | 'geometry' | 'write' | 'encode' | 'ready', stage?: string, completed?: number, total?: number, format?: string }) => void }} options Export options. During the geometry phase `stage`, `completed` and `total` come from the 3D library.
      * @returns {Promise<{ fileName: string, bytes: Uint8Array, contentType: string, diagnostics: object[], meshCount: number }>}
      */
     async export(options = {}) {
@@ -58,7 +58,8 @@ export class PcbAssemblyExportService {
         PcbAssemblyExportService.#reportProgress(
             onProgress,
             5,
-            'Preparing 3D scene data'
+            'Preparing 3D scene data',
+            { phase: 'scene' }
         )
         const sceneDescription = await this.#resolveSceneDescription(options)
         const assemblyName =
@@ -66,7 +67,7 @@ export class PcbAssemblyExportService {
             '-assembly'
         const buildProgress = PcbAssemblyGeometryBuildProgress.create(
             sceneDescription,
-            onProgress,
+            PcbAssemblyExportService.#geometryProgress(onProgress),
             { startValue: 10, endValue: 72 }
         )
         const geometry = await PcbAssemblyGeometryBuilder.build(
@@ -81,7 +82,8 @@ export class PcbAssemblyExportService {
         PcbAssemblyExportService.#reportProgress(
             onProgress,
             75,
-            'Writing ' + format.toUpperCase() + ' assembly'
+            'Writing ' + format.toUpperCase() + ' assembly',
+            { phase: 'write', format }
         )
         const boardTextures = await this.#renderBoardTextures(format, options)
         const payload = PcbAssemblyExportService.#writeAssembly(
@@ -97,12 +99,14 @@ export class PcbAssemblyExportService {
         PcbAssemblyExportService.#reportProgress(
             onProgress,
             92,
-            'Encoding ' + format.toUpperCase() + ' download'
+            'Encoding ' + format.toUpperCase() + ' download',
+            { phase: 'encode', format }
         )
         PcbAssemblyExportService.#reportProgress(
             onProgress,
             100,
-            'Export ready'
+            'Export ready',
+            { phase: 'ready' }
         )
 
         return {
@@ -452,16 +456,31 @@ export class PcbAssemblyExportService {
     }
 
     /**
-     * Emits a coarse export progress update.
-     * @param {((progress: { value: number, message: string }) => void) | null} onProgress Progress callback.
+     * Emits a coarse export progress update. Next to the English message it
+     * names the phase of the export, so that the user interface can show the
+     * step in its own language.
+     * @param {((progress: { value: number, message: string, phase: string, format?: string }) => void) | null} onProgress Progress callback.
      * @param {number} value Progress value from 0 to 100.
      * @param {string} message Human-readable progress message.
+     * @param {{ phase: string, format?: string }} detail Phase of the export and, while writing, the export format.
      * @returns {void}
      */
-    static #reportProgress(onProgress, value, message) {
+    static #reportProgress(onProgress, value, message, detail) {
         onProgress?.({
             value,
-            message
+            message,
+            ...detail
         })
+    }
+
+    /**
+     * Marks the progress of the geometry build as the geometry phase. The 3D
+     * library reports its own stage and counts within that phase.
+     * @param {((progress: object) => void) | null} onProgress Progress callback.
+     * @returns {((progress: { value: number, message: string, stage?: string, completed?: number, total?: number }) => void) | null}
+     */
+    static #geometryProgress(onProgress) {
+        if (!onProgress) return null
+        return (progress) => onProgress({ ...progress, phase: 'geometry' })
     }
 }

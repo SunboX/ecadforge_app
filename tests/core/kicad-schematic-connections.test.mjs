@@ -29,6 +29,15 @@ test('KiCad nets connect all pins of their parts', async () => {
         RAIL: ['R1.1', 'U1.1', 'U1.2']
     })
     assert.deepEqual(listNetDetails(sheet), { LANE: '1 pin', RAIL: '3 pins' })
+
+    const german = {
+        'sidebar.pinCountOne': '{count} Pin',
+        'sidebar.pinCountOther': '{count} Pins'
+    }
+    assert.deepEqual(
+        listNetDetails(sheet, (key) => german[key] || key),
+        { LANE: '1 Pin', RAIL: '3 Pins' }
+    )
 })
 
 /**
@@ -155,12 +164,13 @@ function listPinsByNet(sheet) {
 /**
  * Reads the pin counts that the net list of the sidebar shows.
  * @param {object} sheet Loaded sheet.
+ * @param {(key: string) => string} [translate] Translation lookup.
  * @returns {Record<string, string>}
  */
-function listNetDetails(sheet) {
+function listNetDetails(sheet, translate = (key) => key) {
     const html = ViewerSidebarNetRenderer.render(
         { activeDocumentId: 'doc-1', documentModel: sheet, selectedNets: {} },
-        (key) => key
+        translate
     )
 
     return Object.fromEntries(

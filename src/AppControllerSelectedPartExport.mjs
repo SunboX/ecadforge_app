@@ -1,4 +1,5 @@
 import { AppControllerParserData } from './AppControllerParserData.mjs'
+import { UiText } from './ui/UiText.mjs'
 
 /**
  * Handles selected-part ECAD library exports from sidebar actions.
@@ -6,10 +7,11 @@ import { AppControllerParserData } from './AppControllerParserData.mjs'
 export class AppControllerSelectedPartExport {
     /**
      * Exports the selected part as a target ECAD library ZIP.
-     * @param {{ change?: { documentId?: string, componentKey?: string, format?: string }, state: { getSnapshot: () => object, setValue?: (key: string, value: any) => object }, view: object, selectedPartExportService: { export: (options: object) => Promise<{ archiveName: string, archiveBytes: Uint8Array }> }, modelSearchService?: { resolveSessionAssets?: (documentModel: object, options: { enabled?: boolean, sessionAssets?: object[] }) => Promise<object[]> } | null }} options Export handling options.
+     * @param {{ change?: { documentId?: string, componentKey?: string, format?: string }, state: { getSnapshot: () => object, setValue?: (key: string, value: any) => object }, view: object, selectedPartExportService: { export: (options: object) => Promise<{ archiveName: string, archiveBytes: Uint8Array }> }, modelSearchService?: { resolveSessionAssets?: (documentModel: object, options: { enabled?: boolean, sessionAssets?: object[] }) => Promise<object[]> } | null, translate?: ((key: string) => string) | null }} options Export handling options.
      * @returns {Promise<void>}
      */
     static async handle(options) {
+        const translate = UiText.createTranslator(options.translate)
         const snapshot = options.state.getSnapshot()
         const change = options.change || {}
         const documentId = String(
@@ -45,11 +47,17 @@ export class AppControllerSelectedPartExport {
                 archive.archiveBytes,
                 'application/zip'
             )
-            options.view.setStatus?.('Exported ' + archive.archiveName)
-        } catch (error) {
             options.view.setStatus?.(
-                'Selected part export failed: ' +
-                    String(error?.message || error),
+                UiText.format(translate, 'export.done', {
+                    fileName: archive.archiveName
+                })
+            )
+        } catch (error) {
+            // The exporter's own wording of the failure stays as it is.
+            options.view.setStatus?.(
+                UiText.format(translate, 'export.selectedPartFailed', {
+                    error: String(error?.message || error)
+                }),
                 'error'
             )
         }

@@ -19,12 +19,44 @@ const FALLBACK_MESSAGES = {
     'diagnostics.none': 'No diagnostics were emitted for this file.',
     'diagnostics.title': 'Parser diagnostics',
     'empty.copy':
-        'Supports .SchDoc, .PcbDoc, .PrjPcb, .json, .kicad_pro and .kicad_pcb. Your files stay on your device.',
+        'Supports .SchDoc, .PcbDoc, .PrjPcb, .json, Gerber/Excellon files, fabrication ZIPs, .kicad_pro and .kicad_pcb. Your files stay on your device.',
     'empty.title': 'Drop a design file here or start with a sample project',
+    'export.assemblyFailed': 'PCB assembly export failed: {error}',
+    'export.assemblyName': 'PCB assembly',
+    'export.assemblyPreparing': 'Preparing PCB assembly export',
+    'export.assemblyTitle': 'Exporting PCB assembly',
+    'export.done': 'Exported {fileName}',
+    'export.doneWithWarningsOne': 'Exported {fileName} with {count} warning',
+    'export.doneWithWarningsOther': 'Exported {fileName} with {count} warnings',
+    'export.manufacturingFailed': 'Manufacturing export failed: {error}',
+    'export.selectedPartFailed': 'Selected part export failed: {error}',
+    'exportProgress.board': 'Building board substrate',
+    'exportProgress.copperArcs': 'Building copper arcs {completed}/{total}',
+    'exportProgress.copperFills': 'Building copper fills {completed}/{total}',
+    'exportProgress.copperTexts': 'Building copper labels {completed}/{total}',
+    'exportProgress.copperTracks': 'Building copper tracks {completed}/{total}',
+    'exportProgress.encode': 'Encoding {format} download',
+    'exportProgress.geometry': 'Building assembly geometry',
+    'exportProgress.geometryDone': 'Geometry meshes ready',
+    'exportProgress.models': 'Loading component models {completed}/{total}',
+    'exportProgress.pads': 'Building pads {completed}/{total}',
+    'exportProgress.paste': 'Building solder paste {completed}/{total}',
+    'exportProgress.ready': 'Export ready',
+    'exportProgress.scene': 'Preparing 3D scene data',
+    'exportProgress.silkscreenArcs':
+        'Building silkscreen arcs {completed}/{total}',
+    'exportProgress.silkscreenFills':
+        'Building silkscreen fills {completed}/{total}',
+    'exportProgress.silkscreenTexts':
+        'Building silkscreen labels {completed}/{total}',
+    'exportProgress.silkscreenTracks':
+        'Building silkscreen tracks {completed}/{total}',
+    'exportProgress.vias': 'Building vias {completed}/{total}',
+    'exportProgress.write': 'Writing {format} assembly',
     'github.open': 'Open Git URL',
     'link.localParsing': 'How local parsing works',
     'link.pcbStyler': 'Need clean assembly images? Try PCB Styler',
-    'link.privacy': 'Privacy & security',
+    'link.privacy': 'Privacy policy',
     'link.supportedFormats': 'Supported formats',
     'pcbStyler.export': 'Export or reopen in PCB Styler',
     'pcbStyler.dismiss': 'Close PCB Styler tip',
@@ -144,13 +176,26 @@ const FALLBACK_MESSAGES = {
     'sidebar.asset': 'Asset',
     'sidebar.assets': 'Session assets',
     'sidebar.boardOverview': 'Board overview',
-    'sidebar.boardProperties': 'Board properties',
     'sidebar.back': 'Back',
     'sidebar.components': 'Components',
     'sidebar.copyComponentName': 'Copy component name',
     'sidebar.copyNetName': 'Copy net name',
+    'sidebar.coverageNoGaps': 'No present coverage gaps.',
+    'sidebar.coveragePreserved': 'Preserved as metadata.',
+    'sidebar.coveragePresent': '{count} present',
+    'sidebar.coverageRendered': '{count} rendered',
+    'sidebar.coverageTitle': 'Format coverage',
+    'sidebar.coverageVariantsOne': '{count} variant',
+    'sidebar.coverageVariantsOther': '{count} variants',
+    'sidebar.exportFabricationNotes': 'Fabrication notes JSON',
+    'sidebar.exportPickPlace': 'Pick-and-place CSV',
+    'sidebar.exportRoutingDsn': 'Routing DSN',
     'sidebar.footprints': 'Footprints',
     'sidebar.front': 'Front',
+    'sidebar.gerberComposite': 'Composite',
+    'sidebar.gerberFile': 'Gerber file',
+    'sidebar.gerberFiles': 'Gerber files',
+    'sidebar.gerberStack': 'Gerber stack',
     'sidebar.help': 'Help',
     'sidebar.helpInspect': 'Inspect parser diagnostics and document metadata.',
     'sidebar.helpOpen': 'Open local files, folders, samples, or Git sources.',
@@ -158,11 +203,13 @@ const FALLBACK_MESSAGES = {
         'Switch documents and viewer panels without reloading.',
     'sidebar.hide': 'Hide sidebar',
     'sidebar.info': 'Info',
-    'sidebar.infoDimensions': 'Dimensions',
-    'sidebar.infoHeight': 'Height',
     'sidebar.infoSize': 'Size',
     'sidebar.infoTitle': 'Title',
-    'sidebar.infoWidth': 'Width',
+    'sidebar.interactionComponentsOne': '{count} component',
+    'sidebar.interactionComponentsOther': '{count} components',
+    'sidebar.interactionGroup': 'Group',
+    'sidebar.interactionMembersOne': '{count} member',
+    'sidebar.interactionMembersOther': '{count} members',
     'sidebar.lastUpdated': 'Last updated',
     'sidebar.layerGroupAdhesive': 'Adhesive',
     'sidebar.layerGroupCopper': 'Copper',
@@ -196,7 +243,6 @@ const FALLBACK_MESSAGES = {
     'sidebar.noNets': 'No net metadata was recovered.',
     'sidebar.noObjects': 'No object counts are available.',
     'sidebar.objects': 'Objects',
-    'sidebar.objectFills': 'Fills',
     'sidebar.objectAnchorOffsets': 'Anchor offsets',
     'sidebar.objectBottomComponents': 'Bottom components',
     'sidebar.objectCourtyards': 'Courtyards',
@@ -219,7 +265,6 @@ const FALLBACK_MESSAGES = {
     'sidebar.objectZones': 'Zones',
     'sidebar.openDocuments': 'Open documents',
     'sidebar.otherSide': 'Other',
-    'sidebar.pageProperties': 'Page properties',
     'sidebar.preferences': 'Preferences',
     'sidebar.preferenceDensity': 'Panel density',
     'sidebar.preferenceDensityValue': 'Compact',
@@ -229,6 +274,8 @@ const FALLBACK_MESSAGES = {
     'sidebar.preferenceThemeValue': 'App palette',
     'sidebar.presets': 'Presets',
     'sidebar.pcbInteraction': 'PCB interaction',
+    'sidebar.pinCountOne': '{count} pin',
+    'sidebar.pinCountOther': '{count} pins',
     'sidebar.presetAll': 'All',
     'sidebar.presetBack': 'Back',
     'sidebar.presetCopper': 'Copper',
@@ -285,11 +332,57 @@ export class UiText {
     }
 
     /**
+     * Translates one key and fills its `{name}` placeholders. A placeholder
+     * without a value stays as it is.
+     * @param {((key: string) => string) | null | undefined} translate Translation lookup.
+     * @param {string} key Message key.
+     * @param {Record<string, unknown>} [values] Placeholder values by name.
+     * @returns {string}
+     */
+    static format(translate, key, values = {}) {
+        return UiText.translate(translate, key).replace(
+            /\{(\w+)\}/g,
+            (placeholder, name) =>
+                Object.hasOwn(values, name) ? String(values[name]) : placeholder
+        )
+    }
+
+    /**
+     * Translates a message about an amount: the first key for exactly one,
+     * the second for every other amount, with the amount as `{count}`.
+     * @param {((key: string) => string) | null | undefined} translate Translation lookup.
+     * @param {number} count Amount the message counts.
+     * @param {string} oneKey Message key for exactly one.
+     * @param {string} otherKey Message key for every other amount.
+     * @param {Record<string, unknown>} [values] Further placeholder values.
+     * @returns {string}
+     */
+    static formatCount(translate, count, oneKey, otherKey, values = {}) {
+        return UiText.format(
+            translate,
+            Number(count) === 1 ? oneKey : otherKey,
+            {
+                ...values,
+                count
+            }
+        )
+    }
+
+    /**
      * Returns fallback copy for one key.
      * @param {string} key Message key.
      * @returns {string}
      */
     static fallback(key) {
         return FALLBACK_MESSAGES[key] || key
+    }
+
+    /**
+     * Returns a copy of every English fallback message by key, so that the
+     * language files can be checked against it.
+     * @returns {Record<string, string>}
+     */
+    static fallbackMessages() {
+        return { ...FALLBACK_MESSAGES }
     }
 }

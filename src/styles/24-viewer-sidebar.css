@@ -438,6 +438,12 @@ body.is-viewer-mode.is-viewer-report
     min-width: 0;
 }
 
+/* Translated counts can be longer than the sidebar is wide. */
+.viewer-sidebar__support-coverage header {
+    flex-wrap: wrap;
+    row-gap: 0.2rem;
+}
+
 .viewer-sidebar__support-coverage h4,
 .viewer-sidebar__simulation-setup h4,
 .viewer-sidebar__simulation-results h4 {

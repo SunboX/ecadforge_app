@@ -1,4 +1,5 @@
 import { EcadGerberFabrication } from '../core/ecad/EcadGerberFabrication.mjs'
+import { UiText } from './UiText.mjs'
 
 /**
  * Renders Gerber-specific file controls inside the project sidebar.
@@ -9,9 +10,11 @@ export class ViewerSidebarGerberRenderer {
      * @param {{ id: string, documentModel: any }} entry Document entry.
      * @param {string | undefined} activeDocumentId Active document id.
      * @param {{ activeView?: string, gerberRenderSelections?: { [documentId: string]: { renderMode?: string, layerId?: string, layerIds?: string[] } } }} snapshot Viewer snapshot.
+     * @param {((key: string) => string) | null} [translate] Translation lookup.
      * @returns {string}
      */
-    static renderFileRows(entry, activeDocumentId, snapshot) {
+    static renderFileRows(entry, activeDocumentId, snapshot, translate = null) {
+        const t = UiText.createTranslator(translate)
         const documentId = String(entry?.id || '')
         const documentModel = entry?.documentModel || {}
         if (
@@ -34,17 +37,21 @@ export class ViewerSidebarGerberRenderer {
         )
 
         return (
-            '<div class="viewer-sidebar__gerber-files" role="group" aria-label="Gerber files">' +
+            '<div class="viewer-sidebar__gerber-files" role="group" aria-label="' +
+            ViewerSidebarGerberRenderer.#escapeHtml(t('sidebar.gerberFiles')) +
+            '">' +
             ViewerSidebarGerberRenderer.#renderCompositeRow(
                 documentId,
-                selection.renderMode !== 'separated'
+                selection.renderMode !== 'separated',
+                t
             ) +
             layers
                 .map((layer) =>
                     ViewerSidebarGerberRenderer.#renderLayerRow(
                         documentId,
                         layer,
-                        selection
+                        selection,
+                        t
                     )
                 )
                 .join('') +
@@ -56,9 +63,10 @@ export class ViewerSidebarGerberRenderer {
      * Renders the composite Gerber stack row.
      * @param {string} documentId Document id.
      * @param {boolean} selected Whether composite rendering is active.
+     * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
-    static #renderCompositeRow(documentId, selected) {
+    static #renderCompositeRow(documentId, selected, translate) {
         return (
             '<button class="viewer-sidebar__row viewer-sidebar__row--button viewer-sidebar__row--gerber-file' +
             (selected ? ' is-active' : '') +
@@ -66,7 +74,15 @@ export class ViewerSidebarGerberRenderer {
             ViewerSidebarGerberRenderer.#escapeHtml(documentId) +
             '" data-gerber-render-mode="composite" aria-pressed="' +
             (selected ? 'true' : 'false') +
-            '"><strong>Composite</strong><span>Gerber stack</span></button>'
+            '"><strong>' +
+            ViewerSidebarGerberRenderer.#escapeHtml(
+                translate('sidebar.gerberComposite')
+            ) +
+            '</strong><span>' +
+            ViewerSidebarGerberRenderer.#escapeHtml(
+                translate('sidebar.gerberStack')
+            ) +
+            '</span></button>'
         )
     }
 
@@ -75,9 +91,10 @@ export class ViewerSidebarGerberRenderer {
      * @param {string} documentId Document id.
      * @param {object} layer Source layer.
      * @param {{ renderMode: string, layerId: string, layerIds: string[] }} selection Active selection.
+     * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
-    static #renderLayerRow(documentId, layer, selection) {
+    static #renderLayerRow(documentId, layer, selection, translate) {
         const layerId = String(layer?.id || '')
         const selected =
             selection.renderMode === 'separated' &&
@@ -98,7 +115,7 @@ export class ViewerSidebarGerberRenderer {
             ViewerSidebarGerberRenderer.#escapeHtml(label) +
             '</strong><span>' +
             ViewerSidebarGerberRenderer.#escapeHtml(
-                ViewerSidebarGerberRenderer.#formatLayerDetail(layer)
+                ViewerSidebarGerberRenderer.#formatLayerDetail(layer, translate)
             ) +
             '</span></button>'
         )
@@ -154,15 +171,17 @@ export class ViewerSidebarGerberRenderer {
     }
 
     /**
-     * Formats one Gerber source layer detail label.
+     * Formats one Gerber source layer detail label. The role is the layer
+     * identifier from the Gerber toolkit and stays as it is.
      * @param {object} layer Source layer.
+     * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
-    static #formatLayerDetail(layer) {
+    static #formatLayerDetail(layer, translate) {
         const role = String(layer?.role || '')
             .replace(/-/g, ' ')
             .trim()
-        return role || 'Gerber file'
+        return role || translate('sidebar.gerberFile')
     }
 
     /**

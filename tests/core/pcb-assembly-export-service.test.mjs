@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PcbAssemblyExportService } from '../../src/core/PcbAssemblyExportService.mjs'
+import { PcbAssemblyExportProgressText } from '../../src/ui/PcbAssemblyExportProgressText.mjs'
+import { UiText } from '../../src/ui/UiText.mjs'
 
 /**
  * Builds a compact scene description with board, fabrication details, and
@@ -516,10 +518,21 @@ test('PcbAssemblyExportService reports measured export progress steps', async ()
     assert.ok(progressEvents.length > 8)
     assert.deepEqual(progressEvents.at(0), {
         value: 5,
-        message: 'Preparing 3D scene data'
+        message: 'Preparing 3D scene data',
+        phase: 'scene'
     })
     assert.equal(progressEvents.at(-1).value, 100)
     assert.equal(progressEvents.at(-1).message, 'Export ready')
+    assert.equal(progressEvents.at(-1).phase, 'ready')
+    assert.deepEqual(
+        [...new Set(progressEvents.map((event) => event.phase))],
+        ['scene', 'geometry', 'write', 'encode', 'ready']
+    )
+    assert.ok(
+        progressEvents
+            .filter((event) => ['write', 'encode'].includes(event.phase))
+            .every((event) => event.format === 'step')
+    )
     assert.ok(
         progressEvents.every(
             (event, index) =>
@@ -549,6 +562,59 @@ test('PcbAssemblyExportService reports measured export progress steps', async ()
     assert.ok(
         progressEvents.some(
             (event) => event.message === 'Encoding STEP download'
+        )
+    )
+})
+
+/**
+ * Verifies every export step carries what the interface needs to show it in
+ * the user's language, also the geometry steps of the 3D library.
+ */
+test('PcbAssemblyExportService progress can be shown in any language', async () => {
+    const progressEvents = []
+    const service = new PcbAssemblyExportService({
+        modelMeshLoader: createModelMeshLoader()
+    })
+    const english = UiText.fallbackMessages()
+    // Marks every message, so text without marks bypassed the translation.
+    const translate = (key) =>
+        Object.hasOwn(english, key) ? '[[' + english[key] + ']]' : key
+
+    await service.export({
+        format: 'glb',
+        documentModel: { fileName: 'fake-board.kicad_pcb' },
+        sceneDescription: createSceneDescription(),
+        onProgress(progress) {
+            progressEvents.push(progress)
+        }
+    })
+
+    const geometryEvents = progressEvents.filter(
+        (event) => event.phase === 'geometry'
+    )
+    assert.ok(geometryEvents.length > 3)
+    assert.ok(geometryEvents.every((event) => event.stage))
+    for (const event of progressEvents) {
+        const message = PcbAssemblyExportProgressText.message(event, translate)
+        assert.match(message, /^\[\[.+\]\]$/u, event.message)
+        assert.doesNotMatch(message, /\{\w+\}/u, event.message)
+    }
+    assert.ok(
+        progressEvents.some(
+            (event) =>
+                PcbAssemblyExportProgressText.message(event, translate) ===
+                '[[Building copper tracks ' +
+                    event.completed +
+                    '/' +
+                    event.total +
+                    ']]'
+        )
+    )
+    assert.ok(
+        progressEvents.some(
+            (event) =>
+                PcbAssemblyExportProgressText.message(event, translate) ===
+                '[[Encoding GLB download]]'
         )
     )
 })

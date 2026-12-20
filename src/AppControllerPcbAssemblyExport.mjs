@@ -1,4 +1,6 @@
 import { AppControllerParserData } from './AppControllerParserData.mjs'
+import { PcbAssemblyExportProgressText } from './ui/PcbAssemblyExportProgressText.mjs'
+import { UiText } from './ui/UiText.mjs'
 import { ManufacturingService } from 'circuitjson-toolkit/manufacturing'
 
 const MANUFACTURING_FORMATS = new Set(
@@ -11,10 +13,11 @@ const MANUFACTURING_FORMATS = new Set(
 export class AppControllerPcbAssemblyExport {
     /**
      * Exports the active PCB assembly or manufacturing metadata.
-     * @param {{ change?: { documentId?: string, format?: string }, state: { getSnapshot: () => object, setValue?: (key: string, value: any) => object }, view: { showExportProgress?: (progress: { title?: string, value?: number, message?: string }) => void, updateExportProgress?: (progress: { value?: number, message?: string }) => void, hideExportProgress?: () => void, downloadBytes?: (fileName: string, bytes: Uint8Array, contentType: string) => void, setStatus?: (message: string, status?: string) => void }, pcbAssemblyExportService: { export: (options: { format?: string, documentId?: string, documentModel?: object | null, documents?: object[], sessionAssets?: object[], boardTextureFormat?: string, onProgress?: (progress: { value: number, message: string }) => void }) => Promise<{ fileName: string, bytes: Uint8Array, contentType: string, diagnostics?: object[] }> }, modelSearchService?: { resolveSessionAssets?: (documentModel: object, options: { enabled?: boolean, sessionAssets?: object[] }) => Promise<object[]> } | null }} options Export handling options.
+     * @param {{ change?: { documentId?: string, format?: string }, state: { getSnapshot: () => object, setValue?: (key: string, value: any) => object }, view: { showExportProgress?: (progress: { title?: string, value?: number, message?: string }) => void, updateExportProgress?: (progress: { value?: number, message?: string }) => void, hideExportProgress?: () => void, downloadBytes?: (fileName: string, bytes: Uint8Array, contentType: string) => void, setStatus?: (message: string, status?: string) => void }, pcbAssemblyExportService: { export: (options: { format?: string, documentId?: string, documentModel?: object | null, documents?: object[], sessionAssets?: object[], boardTextureFormat?: string, onProgress?: (progress: { value: number, message: string, phase?: string, stage?: string, completed?: number, total?: number, format?: string }) => void }) => Promise<{ fileName: string, bytes: Uint8Array, contentType: string, diagnostics?: object[] }> }, modelSearchService?: { resolveSessionAssets?: (documentModel: object, options: { enabled?: boolean, sessionAssets?: object[] }) => Promise<object[]> } | null, translate?: ((key: string) => string) | null }} options Export handling options.
      * @returns {Promise<void>}
      */
     static async handle(options) {
+        const translate = UiText.createTranslator(options.translate)
         const snapshot = options.state.getSnapshot()
         const change = options.change || {}
         const documentId = String(
@@ -29,16 +32,17 @@ export class AppControllerPcbAssemblyExport {
             AppControllerPcbAssemblyExport.#handleManufacturingDownload(
                 options,
                 documentModel,
-                format
+                format,
+                translate
             )
             return
         }
 
         try {
             options.view.showExportProgress?.({
-                title: 'Exporting PCB assembly',
+                title: translate('export.assemblyTitle'),
                 value: 0,
-                message: 'Preparing PCB assembly export'
+                message: translate('export.assemblyPreparing')
             })
             const sessionAssets =
                 await AppControllerPcbAssemblyExport.#resolveSessionAssets(
@@ -56,7 +60,12 @@ export class AppControllerPcbAssemblyExport {
                     format
                 ),
                 onProgress: (progress) =>
-                    options.view.updateExportProgress?.(progress)
+                    options.view.updateExportProgress?.(
+                        PcbAssemblyExportProgressText.localize(
+                            progress,
+                            translate
+                        )
+                    )
             })
 
             options.view.downloadBytes?.(
@@ -65,12 +74,17 @@ export class AppControllerPcbAssemblyExport {
                 exportResult.contentType
             )
             options.view.setStatus?.(
-                AppControllerPcbAssemblyExport.#statusMessage(exportResult)
+                AppControllerPcbAssemblyExport.#statusMessage(
+                    exportResult,
+                    translate
+                )
             )
         } catch (error) {
+            // The exporter's own wording of the failure stays as it is.
             options.view.setStatus?.(
-                'PCB assembly export failed: ' +
-                    String(error?.message || error),
+                UiText.format(translate, 'export.assemblyFailed', {
+                    error: String(error?.message || error)
+                }),
                 'error'
             )
         } finally {
@@ -94,9 +108,15 @@ export class AppControllerPcbAssemblyExport {
      * @param {{ view: { downloadBytes?: (fileName: string, bytes: Uint8Array, contentType: string) => void, setStatus?: (message: string, status?: string) => void } }} options Export handling options.
      * @param {object | null} documentModel Active document model.
      * @param {string} format Export format.
+     * @param {(key: string) => string} translate Translation lookup.
      * @returns {void}
      */
-    static #handleManufacturingDownload(options, documentModel, format) {
+    static #handleManufacturingDownload(
+        options,
+        documentModel,
+        format,
+        translate
+    ) {
         try {
             const download = ManufacturingService.export(documentModel, {
                 id: format
@@ -106,11 +126,16 @@ export class AppControllerPcbAssemblyExport {
                 download.data,
                 download.mediaType
             )
-            options.view.setStatus?.('Exported ' + download.fileName)
+            options.view.setStatus?.(
+                UiText.format(translate, 'export.done', {
+                    fileName: download.fileName
+                })
+            )
         } catch (error) {
             options.view.setStatus?.(
-                'Manufacturing export failed: ' +
-                    String(error?.message || error),
+                UiText.format(translate, 'export.manufacturingFailed', {
+                    error: String(error?.message || error)
+                }),
                 'error'
             )
         }
@@ -211,20 +236,28 @@ export class AppControllerPcbAssemblyExport {
     /**
      * Builds the user-facing export status message.
      * @param {{ fileName?: string, diagnostics?: object[] }} exportResult Export result.
+     * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
-    static #statusMessage(exportResult) {
+    static #statusMessage(exportResult, translate) {
         const diagnostics = Array.isArray(exportResult?.diagnostics)
             ? exportResult.diagnostics
             : []
         const warnings = diagnostics.filter(
             (diagnostic) => diagnostic?.severity === 'warning'
         ).length
-
-        return (
-            'Exported ' +
-            String(exportResult?.fileName || 'PCB assembly') +
-            (warnings ? ' with ' + warnings + ' warning(s)' : '')
+        const fileName = String(
+            exportResult?.fileName || translate('export.assemblyName')
         )
+
+        return warnings
+            ? UiText.formatCount(
+                  translate,
+                  warnings,
+                  'export.doneWithWarningsOne',
+                  'export.doneWithWarningsOther',
+                  { fileName }
+              )
+            : UiText.format(translate, 'export.done', { fileName })
     }
 }

@@ -362,6 +362,27 @@ provide component metadata, board summaries, design rules, and fabrication
 signals when present, but schematic connectivity tools return a clear error if
 schematic connectivity is unavailable.
 
+## Interface Text
+
+- `src/i18n/<locale>.json` holds every interface text in English, German,
+  Spanish, French, Brazilian Portuguese, Vietnamese, and Simplified Chinese.
+  `src/I18n.mjs` loads the catalog of the chosen language.
+- `src/ui/UiText.mjs` and `src/AppControllerMessages.mjs` keep the English
+  texts as fallback for the time before a catalog has loaded and for tests.
+  Every fallback key is in every catalog with the same `{name}` placeholders,
+  and `en.json` has the same English text.
+- Renderers and controllers get a `translate(key)` function for every text the
+  app writes itself. `UiText.format` fills placeholders, and
+  `UiText.formatCount` chooses the `One` key for a count of one and the `Other`
+  key for any other count.
+- Export services describe their progress with a `phase` and, for the 3D
+  geometry, a `stage` with `completed` and `total` counts.
+  `src/ui/PcbAssemblyExportProgressText.mjs` turns this into text of the chosen
+  language and keeps the English text of the service for a phase or stage it
+  does not know.
+- Names from design files, layer names from the file format, and technical
+  messages of parsers and exporters stay as they are.
+
 ## Styling
 
 - `src/style.css` is the stylesheet entrypoint

@@ -1,3 +1,5 @@
+import { UiText } from './UiText.mjs'
+
 /**
  * Renders transient PCB hover and bounds interaction candidates in the sidebar.
  */
@@ -5,10 +7,11 @@ export class ViewerSidebarInteractionInspectorRenderer {
     /**
      * Renders the current PCB interaction inspector.
      * @param {{ activeDocumentId?: string, pcbInteractionPreview?: object }} snapshot Viewer snapshot.
-     * @param {(key: string) => string} translate Translation lookup.
+     * @param {((key: string) => string) | null} translate Translation lookup.
      * @returns {string}
      */
     static render(snapshot, translate) {
+        const t = UiText.createTranslator(translate)
         const preview = snapshot?.pcbInteractionPreview
         const candidates = Array.isArray(preview?.candidates)
             ? preview.candidates
@@ -29,7 +32,7 @@ export class ViewerSidebarInteractionInspectorRenderer {
             ) +
             '"><h4>' +
             ViewerSidebarInteractionInspectorRenderer.#escapeHtml(
-                translate('sidebar.pcbInteraction')
+                t('sidebar.pcbInteraction')
             ) +
             '</h4><div class="viewer-sidebar__interaction-point">' +
             ViewerSidebarInteractionInspectorRenderer.#formatPoint(
@@ -41,7 +44,8 @@ export class ViewerSidebarInteractionInspectorRenderer {
                     ViewerSidebarInteractionInspectorRenderer.#renderCandidate(
                         candidate,
                         index,
-                        preview.selectedCandidate
+                        preview.selectedCandidate,
+                        t
                     )
                 )
                 .join('') +
@@ -54,9 +58,10 @@ export class ViewerSidebarInteractionInspectorRenderer {
      * @param {object} candidate Candidate row.
      * @param {number} index Candidate index.
      * @param {object | null} selectedCandidate Selected candidate.
+     * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
-    static #renderCandidate(candidate, index, selectedCandidate) {
+    static #renderCandidate(candidate, index, selectedCandidate, translate) {
         const selected =
             candidate &&
             selectedCandidate &&
@@ -88,7 +93,10 @@ export class ViewerSidebarInteractionInspectorRenderer {
                 detail || '-'
             ) +
             '</span>' +
-            ViewerSidebarInteractionInspectorRenderer.#renderGroups(candidate) +
+            ViewerSidebarInteractionInspectorRenderer.#renderGroups(
+                candidate,
+                translate
+            ) +
             '</span>'
         )
     }
@@ -96,9 +104,10 @@ export class ViewerSidebarInteractionInspectorRenderer {
     /**
      * Renders group summary rows for one candidate.
      * @param {object} candidate Candidate row.
+     * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
-    static #renderGroups(candidate) {
+    static #renderGroups(candidate, translate) {
         const groups = Array.isArray(candidate?.groups) ? candidate.groups : []
         if (!groups.length) return ''
         return (
@@ -106,7 +115,8 @@ export class ViewerSidebarInteractionInspectorRenderer {
             groups
                 .map((group) =>
                     ViewerSidebarInteractionInspectorRenderer.#renderGroup(
-                        group
+                        group,
+                        translate
                     )
                 )
                 .join('') +
@@ -117,17 +127,22 @@ export class ViewerSidebarInteractionInspectorRenderer {
     /**
      * Renders one group summary.
      * @param {object} group Group summary.
+     * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
-    static #renderGroup(group) {
+    static #renderGroup(group, translate) {
         const detail = [
-            ViewerSidebarInteractionInspectorRenderer.#plural(
+            ViewerSidebarInteractionInspectorRenderer.#countLabel(
                 group.componentCount,
-                'component'
+                translate,
+                'sidebar.interactionComponentsOne',
+                'sidebar.interactionComponentsOther'
             ),
-            ViewerSidebarInteractionInspectorRenderer.#plural(
+            ViewerSidebarInteractionInspectorRenderer.#countLabel(
                 group.memberCount,
-                'member'
+                translate,
+                'sidebar.interactionMembersOne',
+                'sidebar.interactionMembersOther'
             ),
             group.anchorAlignment,
             group.positionMode,
@@ -146,7 +161,7 @@ export class ViewerSidebarInteractionInspectorRenderer {
             ) +
             '"><strong>' +
             ViewerSidebarInteractionInspectorRenderer.#escapeHtml(
-                group.name || group.id || 'Group'
+                group.name || group.id || translate('sidebar.interactionGroup')
             ) +
             '</strong><span>' +
             ViewerSidebarInteractionInspectorRenderer.#escapeHtml(detail) +
@@ -155,15 +170,17 @@ export class ViewerSidebarInteractionInspectorRenderer {
     }
 
     /**
-     * Formats a plural count label.
+     * Formats a counted label, or nothing when there is nothing to count.
      * @param {unknown} value Count value.
-     * @param {string} noun Singular noun.
+     * @param {(key: string) => string} translate Translation lookup.
+     * @param {string} oneKey Message key for exactly one.
+     * @param {string} otherKey Message key for every other amount.
      * @returns {string}
      */
-    static #plural(value, noun) {
+    static #countLabel(value, translate, oneKey, otherKey) {
         const count = Number(value)
         if (!Number.isFinite(count) || count <= 0) return ''
-        return count + ' ' + noun + (count === 1 ? '' : 's')
+        return UiText.formatCount(translate, count, oneKey, otherKey)
     }
 
     /**

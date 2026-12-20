@@ -1,4 +1,5 @@
 import { PcbInteractionPrimitiveModel } from 'circuitjson-toolkit/extensions'
+import { UiText } from './UiText.mjs'
 
 /**
  * Renders PCB measurement toolbar controls and SVG overlays.
@@ -284,11 +285,7 @@ export class PcbMeasurementRenderer {
                 y,
                 x + width,
                 y + height,
-                PcbMeasurementRenderer.#translated(
-                    translate,
-                    'pcbView.copyMeasurementBounds',
-                    'Copy measurement bounds'
-                )
+                UiText.translate(translate, 'pcbView.copyMeasurementBounds')
             ) +
             PcbMeasurementRenderer.#actionButtons(
                 x,
@@ -406,11 +403,7 @@ export class PcbMeasurementRenderer {
                         minY,
                         maxX,
                         maxY,
-                        PcbMeasurementRenderer.#translated(
-                            translate,
-                            labelKey,
-                            labelKey
-                        )
+                        UiText.translate(translate, labelKey)
                     )
                 )
                 .join('') +
@@ -466,18 +459,6 @@ export class PcbMeasurementRenderer {
             return '<svg aria-hidden="true" viewBox="0 0 18 18" width="14" height="14"><rect x="4" y="4" width="10" height="10" rx="1"></rect><circle cx="7" cy="7" r="1"></circle><path d="m5 13 3-3 2 2 1-1 2 2"></path></svg>'
         }
         return '<svg aria-hidden="true" viewBox="0 0 18 18" width="14" height="14"><path d="M6 4h8v8"></path><path d="M14 4 5 13"></path><path d="M5 8v5h5"></path></svg>'
-    }
-
-    /**
-     * Resolves translated text with a fallback.
-     * @param {((key: string) => string) | null} translate Translation lookup.
-     * @param {string} key Message key.
-     * @param {string} fallback Fallback text.
-     * @returns {string}
-     */
-    static #translated(translate, key, fallback) {
-        const value = typeof translate === 'function' ? translate(key) : ''
-        return value && value !== key ? value : fallback
     }
 
     /**

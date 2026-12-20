@@ -1,3 +1,5 @@
+import { UiText } from './UiText.mjs'
+
 /**
  * Renders parsed element coverage metadata in the sidebar overview.
  */
@@ -5,9 +7,11 @@ export class ViewerSidebarSupportCoverageRenderer {
     /**
      * Renders support coverage markup.
      * @param {object | null | undefined} supportMatrix Support matrix metadata.
+     * @param {((key: string) => string) | null} [translate] Translation lookup.
      * @returns {string}
      */
-    static render(supportMatrix) {
+    static render(supportMatrix, translate = null) {
+        const t = UiText.createTranslator(translate)
         const totals = supportMatrix?.totals || null
         const rows = Array.isArray(supportMatrix?.rows)
             ? supportMatrix.rows
@@ -22,22 +26,36 @@ export class ViewerSidebarSupportCoverageRenderer {
 
         return (
             '<section class="viewer-sidebar__support-coverage">' +
-            '<header><h4>Format coverage</h4><span>' +
+            '<header><h4>' +
             ViewerSidebarSupportCoverageRenderer.#escapeHtml(
-                String(totals.presentElementTypes || 0)
+                t('sidebar.coverageTitle')
             ) +
-            ' present</span><span>' +
+            '</h4><span>' +
             ViewerSidebarSupportCoverageRenderer.#escapeHtml(
-                String(totals.renderedElementTypes || 0)
+                UiText.format(t, 'sidebar.coveragePresent', {
+                    count: totals.presentElementTypes || 0
+                })
             ) +
-            ' rendered</span><span>' +
+            '</span><span>' +
             ViewerSidebarSupportCoverageRenderer.#escapeHtml(
-                String(totals.presentVariantValues || 0)
+                UiText.format(t, 'sidebar.coverageRendered', {
+                    count: totals.renderedElementTypes || 0
+                })
             ) +
-            ' variants</span></header>' +
-            ViewerSidebarSupportCoverageRenderer.#renderGapList(gaps) +
+            '</span><span>' +
+            ViewerSidebarSupportCoverageRenderer.#escapeHtml(
+                UiText.formatCount(
+                    t,
+                    totals.presentVariantValues || 0,
+                    'sidebar.coverageVariantsOne',
+                    'sidebar.coverageVariantsOther'
+                )
+            ) +
+            '</span></header>' +
+            ViewerSidebarSupportCoverageRenderer.#renderGapList(gaps, t) +
             ViewerSidebarSupportCoverageRenderer.#renderVariantGapList(
-                variantGaps
+                variantGaps,
+                t
             ) +
             '</section>'
         )
@@ -79,11 +97,18 @@ export class ViewerSidebarSupportCoverageRenderer {
     /**
      * Renders coverage gap rows.
      * @param {object[]} rows Gap rows.
+     * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
-    static #renderGapList(rows) {
+    static #renderGapList(rows, translate) {
         if (!rows.length) {
-            return '<p class="viewer-sidebar__support-coverage-empty">No present coverage gaps.</p>'
+            return (
+                '<p class="viewer-sidebar__support-coverage-empty">' +
+                ViewerSidebarSupportCoverageRenderer.#escapeHtml(
+                    translate('sidebar.coverageNoGaps')
+                ) +
+                '</p>'
+            )
         }
 
         return (
@@ -97,7 +122,10 @@ export class ViewerSidebarSupportCoverageRenderer {
                         ) +
                         '</strong><span>' +
                         ViewerSidebarSupportCoverageRenderer.#escapeHtml(
-                            ViewerSidebarSupportCoverageRenderer.#note(row)
+                            ViewerSidebarSupportCoverageRenderer.#note(
+                                row,
+                                translate
+                            )
                         ) +
                         '</span></li>'
                 )
@@ -109,9 +137,10 @@ export class ViewerSidebarSupportCoverageRenderer {
     /**
      * Renders variant coverage gap rows.
      * @param {object[]} rows Gap rows.
+     * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
-    static #renderVariantGapList(rows) {
+    static #renderVariantGapList(rows, translate) {
         if (!rows.length) return ''
         return (
             '<ul class="viewer-sidebar__support-coverage-variants">' +
@@ -130,7 +159,10 @@ export class ViewerSidebarSupportCoverageRenderer {
                         ) +
                         '</span><span>' +
                         ViewerSidebarSupportCoverageRenderer.#escapeHtml(
-                            String(row.note || 'Preserved as metadata.')
+                            String(
+                                row.note ||
+                                    translate('sidebar.coveragePreserved')
+                            )
                         ) +
                         '</span></li>'
                 )
@@ -140,18 +172,21 @@ export class ViewerSidebarSupportCoverageRenderer {
     }
 
     /**
-     * Resolves one short support note.
+     * Resolves one short support note. Notes and capabilities come from the
+     * format toolkit and stay as they are; only the app's own fallback is
+     * translated.
      * @param {object} row Support matrix row.
+     * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
-    static #note(row) {
+    static #note(row, translate) {
         if (Array.isArray(row?.notes) && row.notes.length) {
             return String(row.notes[0] || '')
         }
         const capabilities = Object.entries(row?.capabilities || {})
             .map(([key, value]) => key + ': ' + value)
             .join(', ')
-        return capabilities || 'Preserved as metadata.'
+        return capabilities || translate('sidebar.coveragePreserved')
     }
 
     /**

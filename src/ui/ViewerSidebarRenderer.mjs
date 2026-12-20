@@ -321,7 +321,8 @@ export class ViewerSidebarRenderer {
             ViewerSidebarGerberRenderer.renderFileRows(
                 entry,
                 activeDocumentId,
-                snapshot
+                snapshot,
+                translate
             )
         )
     }

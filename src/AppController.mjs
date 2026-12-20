@@ -15,8 +15,7 @@ import { GitHubSourceModelLinker } from './GitHubSourceModelLinker.mjs'
 import { GitHubParsePlan } from './GitHubParsePlan.mjs'
 import { AppControllerPcbStateHandlers } from './AppControllerPcbStateHandlers.mjs'
 import { AppControllerPublicState } from './AppControllerPublicState.mjs'
-import { AppControllerSelectedPartExport } from './AppControllerSelectedPartExport.mjs'
-import { AppControllerPcbAssemblyExport } from './AppControllerPcbAssemblyExport.mjs'
+import { AppControllerExportBindings } from './AppControllerExportBindings.mjs'
 import { AppControllerSessionAssetHandler } from './AppControllerSessionAssetHandler.mjs'
 import { AppControllerLifecycle } from './AppControllerLifecycle.mjs'
 import { AppControllerWorkerRequests } from './AppControllerWorkerRequests.mjs'
@@ -199,23 +198,13 @@ export class AppController {
         this.#view.bindPcbLayerPresetSelection?.((change) => {
             AppControllerPcbStateHandlers.handleLayerPreset(this.#state, change)
         })
-        this.#view.bindSelectedPartExport?.((change) => {
-            return AppControllerSelectedPartExport.handle({
-                change,
-                state: this.#state,
-                view: this.#view,
-                selectedPartExportService: this.#selectedPartExportService,
-                modelSearchService: this.#modelSearchService
-            })
-        })
-        this.#view.bindPcbAssemblyExport?.((change) => {
-            return AppControllerPcbAssemblyExport.handle({
-                change,
-                state: this.#state,
-                view: this.#view,
-                pcbAssemblyExportService: this.#pcbAssemblyExportService,
-                modelSearchService: this.#modelSearchService
-            })
+        AppControllerExportBindings.bind({
+            state: this.#state,
+            view: this.#view,
+            selectedPartExportService: this.#selectedPartExportService,
+            pcbAssemblyExportService: this.#pcbAssemblyExportService,
+            modelSearchService: this.#modelSearchService,
+            translate: (key) => this.#translate(key)
         })
         this.#view.bindModelSearchPreferenceChange?.((enabled) => {
             void AppControllerModelSearchPreferenceHandler.handle(

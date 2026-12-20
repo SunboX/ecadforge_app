@@ -42,7 +42,8 @@ export class ViewerSidebarOverviewRenderer {
                 translate
             ) +
             ViewerSidebarSupportCoverageRenderer.render(
-                EcadDocumentSupportMatrix.resolve(documentModel)
+                EcadDocumentSupportMatrix.resolve(documentModel),
+                translate
             ) +
             SimulationResultPanelRenderer.render(documentModel) +
             ViewerSidebarOverviewRenderer.#renderOverviewMeta(
@@ -84,7 +85,9 @@ export class ViewerSidebarOverviewRenderer {
                       }
                   ]
                 : []
-        actions.push(...ViewerSidebarManufacturingActions.build(documentModel))
+        actions.push(
+            ...ViewerSidebarManufacturingActions.build(documentModel, translate)
+        )
         if (!actions.length) return ''
 
         return (
