@@ -36,7 +36,8 @@ function createFramedStream(records) {
 /**
  * Lists the two records that open a generated native schematic stream: the
  * stream header and the sheet. The sheet is object zero, so every record
- * appended afterwards takes the next native object number.
+ * appended afterwards takes the next native object number. It is marked as a
+ * custom sheet, because a stored size counts for such a sheet only.
  * @param {number} width Sheet width.
  * @param {number} height Sheet height.
  * @returns {string[]}
@@ -48,7 +49,7 @@ export function createNativeSheetRecords(width, height) {
             width +
             '|CustomY=' +
             height +
-            '|VisibleGridSize=10' +
+            '|UseCustomSheet=T|VisibleGridSize=10' +
             '|SnapGridSize=5|BorderOn=F|TitleBlockOn=F|CustomMarginWidth=10' +
             '|CustomXZones=6|CustomYZones=4|FontIdCount=1|Size1=10' +
             '|FontName1=Times New Roman|Bold1=F|Rotation1=0'

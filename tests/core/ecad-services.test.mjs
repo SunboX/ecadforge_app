@@ -157,6 +157,7 @@ test('EcadParserService parses uppercase Altium schematic fields', () => {
     const source = new TextEncoder().encode(
         '|HEADER=Schematic Document' +
             '|RECORD=31|CUSTOMX=200|CUSTOMY=120|VISIBLEGRIDSIZE=10|SNAPGRIDSIZE=5' +
+            '|USECUSTOMSHEET=T' +
             '|BORDERON=F|TITLEBLOCKON=F|CUSTOMMARGINWIDTH=10|CUSTOMXZONES=6|CUSTOMYZONES=4' +
             '|FONTIDCOUNT=1|SIZE1=10|FONTNAME1=Times New Roman|BOLD1=F|ROTATION1=0' +
             '|RECORD=13|LOCATION.X=20|LOCATION.Y=40|CORNER.X=90|CORNER.Y=40' +
@@ -217,6 +218,7 @@ test('EcadParserService renders prefixed Altium schematic records without intern
             '|HEADER=Schematic Document',
             '|FONTNAME1=Times New Roman|SIZE1=10|BORDERON=T|CUSTOMX=300' +
                 '|RECORD=31|CUSTOMY=180|VISIBLEGRIDSIZE=10|SNAPGRIDSIZE=5' +
+                '|USECUSTOMSHEET=T' +
                 '|CUSTOMMARGINWIDTH=10|CUSTOMXZONES=6|CUSTOMYZONES=4|FONTIDCOUNT=1',
             '|X4=20|Y4=30|X1=20|Y1=80' +
                 '|RECORD=7|LOCATIONCOUNT=4|X2=80|Y2=80|X3=80|Y3=30' +

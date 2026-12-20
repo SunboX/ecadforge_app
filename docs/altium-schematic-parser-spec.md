@@ -75,12 +75,26 @@ For schematic embedded images, the parser also attempts OLE stream lookup when a
 
 ## Implemented Semantics
 
+The rules below name what the app relies on. The toolkit describes them in full in its [schematic model format](https://github.com/SunboX/altium-toolkit/blob/main/docs/schematic-model-format.md).
+
+### Coordinates and sheet size
+
+- A native record stores a number as whole units and the remainder in a companion field whose name ends in `_Frac`. The toolkit joins both parts for every number of a sheet. Objects that are drawn off the grid of whole units stay at their stored place, and wires that lie less than one unit apart stay separate nets.
+- `RECORD=31` stores a custom size with every sheet, but that size counts only when the record sets `UseCustomSheet`. Every other sheet has the size, the border, and the zones of the standard format that `SheetStyle` names, upright when `WorkspaceOrientation` says so. A record without `SheetStyle` names the first format, A4.
+- A sheet whose size the record does not tell, such as one whose `SheetStyle` names no standard format, keeps the size that is estimated from its content.
+
+### Components drawn in several parts
+
+- The parts of one component share its `source_component`, so the BOM, the component list, and the net list count the component and each of its pins once. Its value is the one of its first part.
+- Parts whose designator still holds a `?` stay components of their own.
+
 ### Sheet symbols and entries
 
 - `RECORD=15` is normalized as a sheet symbol with top-left origin, width, height, fill, stroke, and authored render order.
 - `RECORD=16` is normalized relative to its parent sheet symbol using `OwnerIndex`, `Side`, `DistanceFromTop`, `IOType`, `Style`, and text color fields.
 - The toolkit reads the `OwnerIndex` of a sheet entry as the native object number of its sheet symbol when every sheet entry of the document addresses an earlier sheet symbol that way. A document that links its entries through other values keeps the historical lookup by record position and `IndexInSheet`.
 - `DistanceFromTop` is interpreted using the same `x10` whole-unit convention documented in the reference material, plus the optional fractional part `DistanceFromTop_Frac1`, which is read without regard to letter case.
+- A sheet entry is drawn inside its sheet symbol, with its connection point on the outline of the symbol. The wire and the net label that end there stay readable.
 - Every net lists the sheet entries that end on its wires.
 - The name and the child file name of a sheet symbol come from the `RECORD=32` and `RECORD=33` records that the symbol owns, unless the symbol record carries its own. Both records stay on the sheet as the texts that are drawn.
 - A sheet symbol carries `show_label: false` in the CircuitJSON form of the sheet when the sheet presents its label itself: the `RECORD=32` record the symbol owns, or its `RECORD=33` record where the symbol has no name, is drawn as a text at its authored position or is hidden. The shared CircuitJSON renderer then generates no second label, so a sheet opened from its CircuitJSON form shows each name once, as the native drawing does. A symbol that owns no such record keeps the generated label.
@@ -88,12 +102,14 @@ For schematic embedded images, the parser also attempts OLE stream lookup when a
 ### Harness connectors
 
 - `RECORD=215` is drawn as a harness connector, `RECORD=216` as its entries and `RECORD=217` as its type label; `RECORD=218` is drawn as a signal harness.
+- A harness connector opens on the side that its record stores.
 - A harness entry or type label is drawn on the connector that its `OwnerIndex` addresses as a native object number. Harness records usually sit in the auxiliary record stream and count the objects of that stream.
 
 ### Explicit junctions
 
 - `RECORD=29` is preserved as authored junction data.
 - Synthesized viewer junctions still exist separately and must not be conflated with authored junction records.
+- Wires that cross at an authored junction are one net. Wires that cross without one stay different nets.
 
 ### Bus entries
 
@@ -108,10 +124,11 @@ For schematic embedded images, the parser also attempts OLE stream lookup when a
 - If the embedded payload is found, the parser stores a MIME type and base64 payload.
 - If the embedded payload is missing or unreadable, the parser preserves the placement record and emits a warning diagnostic instead of failing the schematic parse.
 
-### Net labels
+### Net labels and other texts
 
 - `RECORD=25` labels are preserved as visible text nodes and are also used for net naming.
 - Orientation `1` and `3` are normalized to a visible vertical rotation.
+- Net labels, designators, and parameters lie at the point their record stores, with the part of the text on it that the justification names. The drawing stands the text on that point, so no wire runs through it.
 
 ### Connectivity model
 
@@ -125,6 +142,8 @@ The parser builds a single-sheet normalized net model from:
 - explicit junctions
 - bus-entry endpoints
 - sheet-entry connection points
+
+Objects are connected by their place, with or without a wire. A power port on a pin end, two pin ends that meet, and a port on a sheet entry each form a net, and a port connects at both of its ends. Two points are one place when they differ by at most 0.16 units on each axis, which is 0.04 mm. The ends of wires meet only when they touch or at a junction.
 
 Name precedence is:
 

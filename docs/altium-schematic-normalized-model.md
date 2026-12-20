@@ -101,6 +101,13 @@ Future features should prefer authored data where it exists and fall back to syn
 
 ## Collection Details
 
+Coordinates and sizes can have decimals. They are the exact numbers that the native records state.
+
+### `sheet`
+
+- `width` and `height` are the size of the whole sheet, and the border lies inside it.
+- `paperSize` names the standard format, such as `A4`, or is `Custom` for a sheet that has exactly its stored size.
+
 ### `sheetSymbols`
 
 ```text
@@ -212,6 +219,7 @@ These are authored `RECORD=29` junctions only.
 ```
 
 `segments` is currently the grouped wire-segment list for one single-sheet net.
+It is empty for a net whose objects touch without a wire.
 
 ### Net Geometry Diagnostics
 

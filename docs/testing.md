@@ -109,6 +109,12 @@ npm run build:static
   value within one footprint, sort by electrical type, and stay without a value
   where a board part has no comment; schematic parts whose pins are on no net
   add no rows named after those pins
+- `tests/core/altium-schematic-connections.test.mjs`: generated native Altium
+  sheets connect objects that touch without a wire, keep wires apart that
+  differ in their decimals only, count a component drawn in several parts once
+  in the BOM and in the net list, and have the size of their standard format
+  or their custom size. A generated sheet that means its stored size has to
+  set `UseCustomSheet=T`
 - `tests/ui/app-view-bom-panel.test.mjs` and
   `tests/ui/app-view-bom-panel-interaction.test.mjs`: BOM panel markup,
   translated search and sort controls, filtering while typing, header sorting,

@@ -160,7 +160,11 @@ function createSchematicFidelityModel() {
                         key: 'schematic-record-1',
                         recordIndex: 1,
                         recordType: '31',
-                        fields: { RECORD: '31', SHEETSTYLE: '1' }
+                        fields: {
+                            RECORD: '31',
+                            SHEETSTYLE: '1',
+                            USECUSTOMSHEET: 'T'
+                        }
                     },
                     {
                         key: 'schematic-record-2',
@@ -261,7 +265,7 @@ test('published Altium renderer restores complete schematic fidelity', () => {
     assert.doesNotMatch(markup, /#9fc5e8/iu)
     assert.match(markup, />OBSERVATORY GROUP</u)
     assert.doesNotMatch(markup, />=organization</u)
-    assert.match(markup, /class="schematic-label" x="99"[^>]*>R42</u)
-    assert.match(markup, /class="schematic-label" x="118"[^>]*>62R</u)
-    assert.match(markup, /class="schematic-label" x="128"[^>]*>0\.5W</u)
+    assert.match(markup, /class="schematic-label" x="97\.06"[^>]*>R42</u)
+    assert.match(markup, /class="schematic-label" x="107\.06"[^>]*>62R</u)
+    assert.match(markup, /class="schematic-label" x="117\.06"[^>]*>0\.5W</u)
 })

@@ -14,6 +14,7 @@ function createNeutralFreeGraphicSchematicBuffer() {
         [
             '|HEADER=Schematic Document',
             '|RECORD=31|CustomX=100|CustomY=100|VisibleGridSize=10|SnapGridSize=5' +
+                '|UseCustomSheet=T' +
                 '|BorderOn=F|TitleBlockOn=F|CustomMarginWidth=10|CustomXZones=4|CustomYZones=4' +
                 '|FontIdCount=1|Size1=10|FontName1=Times New Roman|Bold1=F|Rotation1=0',
             '|RECORD=6|IndexInSheet=1|OwnerPartID=-1|LineWidth=1|Color=255|LocationCount=4' +
@@ -39,7 +40,8 @@ function createNeutralOffSheetFreeGraphicSchematicBuffer() {
     const source = new TextEncoder().encode(
         [
             '|HEADER=Schematic Document',
-            '|RECORD=31|CustomX=100|CustomY=80|VisibleGridSize=10|SnapGridSize=1' +
+            '|RECORD=31|CustomX=100|CustomY=100|VisibleGridSize=10|SnapGridSize=1' +
+                '|UseCustomSheet=T' +
                 '|BorderOn=T|TitleBlockOn=F|CustomMarginWidth=5|CustomXZones=2|CustomYZones=2' +
                 '|FontIdCount=1|Size1=10|FontName1=Times New Roman|Bold1=F|Rotation1=0',
             '|RECORD=6|IndexInSheet=1|OwnerPartID=-1|LineWidth=1|Color=0|LocationCount=2' +
@@ -118,6 +120,6 @@ test('EcadParserService drops off-sheet ownerless Altium free graphic lines', ()
     assert.doesNotMatch(markup, /#ff0000/i)
     assert.match(
         markup,
-        /<rect class="sheet-backdrop" x="0" y="0" width="130" height="100"/
+        /<rect class="sheet-backdrop" x="0" y="0" width="100" height="100"/
     )
 })

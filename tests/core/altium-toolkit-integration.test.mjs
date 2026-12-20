@@ -188,6 +188,7 @@ test('altium-toolkit renders default input markers from omitted formal electrica
     const records = [
         '|HEADER=Schematic Document',
         '|RECORD=31|CustomX=260|CustomY=180|VisibleGridSize=10|SnapGridSize=5' +
+            '|UseCustomSheet=T' +
             '|BorderOn=F|TitleBlockOn=F|CustomMarginWidth=10|CustomXZones=6|CustomYZones=4' +
             '|FontIdCount=1|Size1=10|FontName1=Times New Roman|Bold1=F|Rotation1=0',
         '|RECORD=6|OwnerIndex=800|OwnerPartId=1|LineWidth=1|Color=11796480' +
