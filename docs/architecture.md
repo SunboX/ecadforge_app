@@ -186,6 +186,23 @@ File intake and parsing share one overall progress bar, and scene preparation th
     rendering it again while another file loads would announce the whole drawing
     along with the message.
 
+    No chosen file is dropped silently. `EcadParserService` names every file
+    that did not open as a parse diagnostic with `opened: false`,
+    `severity: 'error'`, its `fileName`, the toolkit error `code`, and the
+    message `Failed to parse <file>: <reason>`. `EcadParseFailures` builds these
+    rows from the error of a loader that opened nothing, whose
+    `details.diagnostics` list the entries, and from the error diagnostics of a
+    loaded project that name an entry without a document of its own. When
+    nothing opened, the thrown error names the first three failures and counts
+    the others. Otherwise `AppControllerParseStatus` shows the documents with an
+    error message that names the failures, so it stays until it is closed. The
+    project files that a Git address loads after its first document report the
+    same way over that document, also when they add no document, and a batch of
+    them that fails as a whole shows its error over it. The toolkits decide
+    what a file holds: altium-toolkit rejects a `.SchDoc` or `.PcbDoc` of which
+    no Altium record can be read, such as a Git LFS pointer, instead of
+    returning an empty sheet.
+
 7. `AppView` renders the active tab from the normalized model, applies selected
    symbol/footprint/net highlights, mounts the 2D PCB interaction controller for
    board selection, view settings, reset/fit, opt-in hover focus,

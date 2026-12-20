@@ -187,6 +187,20 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - Main remains the account-free viewer; these disclosures do not enable purchases
   or import parked account/billing features.
 
+## Files that cannot be opened
+
+- A chosen file of which not one record of its format can be read, such as a
+  Git LFS pointer, a web page saved under the name of the file, or an empty
+  file, fails to load whatever its name says. It never opens as an empty sheet,
+  board, library, or project. The message names the file and the reason, and
+  for a Git LFS pointer the remedy.
+- When some files of a selection, a folder, or a project open and others do
+  not, the readable files open and an error message names every file that did
+  not open: the first three with their reason, the others counted. It stays
+  until it is closed.
+- Files loaded through a GitHub or GitLab address follow the same rules, also
+  the project files that are loaded after the first document has opened.
+
 ## Status messages over an open document
 
 - While a document is open, every status message is visible over the viewer in

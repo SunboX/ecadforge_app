@@ -36,6 +36,12 @@
 - Verify canonical KiCad 3D preserves `source.format`, keeps omitted trace,
   pour, and via mask-opening values covered, and leaves explicit openings
   exposed with the correct material groups.
+- Open made-up Git LFS pointers, web pages, and empty files named `.SchDoc` or
+  `.PcbDoc` alone, beside a readable sheet, over an open document, behind a
+  GitHub address, and among the project files that a GitHub folder loads after
+  its first sheet: the readable sheet opens, and the error message names every
+  file that did not open with its reason, the first three in full and the rest
+  counted, also in the language of the page
 - Load a generated native Altium sheet with many placed parts through the
   project loader and verify the project reports no diagnostics and the sheet
   renders its first and last part; owner-number resolution details stay in the
@@ -181,7 +187,9 @@ screenshots.
 After changes to file intake or status messages, open a bundled demo and then a
 broken ZIP file, for example one that consists of the six bytes
 `50 4B 03 04 00 00`. The error has to appear over the viewer in both themes and
-at phone width, and the demo has to stay open.
+at phone width, and the demo has to stay open. Then choose a readable `.SchDoc`
+together with a Git LFS pointer saved as `.SchDoc`: the sheet opens and the
+error names the pointer.
 
 After changes to folder intake, choose a folder that holds no design file, for
 example one with a text file and a picture in a subfolder, once on the landing

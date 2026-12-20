@@ -8,6 +8,7 @@ import { ProjectLoader as GerberProjectLoader } from 'gerber-toolkit/project'
 import { Parser as KicadParser } from 'kicad-toolkit/parser'
 import { ProjectLoader as KicadProjectLoader } from 'kicad-toolkit/project'
 import { EcadFormatRegistry } from './EcadFormatRegistry.mjs'
+import { EcadParseFailures } from './EcadParseFailures.mjs'
 
 const MODEL_COMPANION_FORMATS = new Set([
     'wrl',
@@ -253,19 +254,33 @@ export class EcadParserService {
             )
         )
         for (const loaded of loadedGroups) {
-            if (loaded.diagnostic) {
-                diagnostics.push(loaded.diagnostic)
+            if (loaded.failures) {
+                diagnostics.push(...loaded.failures)
                 continue
             }
             const result = loaded.result
-            documents.push(...EcadParserService.#documentsFromResult(result))
-            diagnostics.push(...(result.diagnostics || []))
+            const groupDocuments =
+                EcadParserService.#documentsFromResult(result)
+            documents.push(...groupDocuments)
+            diagnostics.push(
+                ...EcadParseFailures.fromResult(
+                    loaded.fileNames,
+                    result,
+                    groupDocuments
+                )
+            )
             assets.push(...(result.assets || []))
             project = result.project || project
         }
 
         if (!documents.length && diagnostics.length) {
-            throw new Error(diagnostics[0].message)
+            // Every file that did not open is named, not only the first.
+            const failures = EcadParseFailures.of(diagnostics)
+            throw new Error(
+                failures.length
+                    ? EcadParseFailures.describe(failures)
+                    : diagnostics[0].message
+            )
         }
 
         return {
@@ -282,24 +297,24 @@ export class EcadParserService {
      * @param {{ name: string, buffer: ArrayBuffer }[]} entries App entries.
      * @param {string} label Fallback diagnostic source.
      * @param {object} options Common project-loader options.
-     * @returns {Promise<{ result: object | null, diagnostic: object | null }>} Load attempt.
+     * @returns {Promise<{ result: object | null, failures: object[] | null, fileNames: string[] }>} Load attempt with the files that did not open when nothing did.
      */
     async #loadProjectEntries(loader, entries, label, options) {
+        const fileNames = entries.map((entry) => entry.name)
         try {
             return {
                 result: await loader.loadAsync(
                     EcadParserService.#projectEntries(entries),
                     options
                 ),
-                diagnostic: null
+                failures: null,
+                fileNames
             }
         } catch (error) {
             return {
                 result: null,
-                diagnostic: EcadParserService.#buildParseDiagnostic(
-                    entries[0]?.name || label,
-                    error
-                )
+                failures: EcadParseFailures.fromError(fileNames, label, error),
+                fileNames
             }
         }
     }
@@ -350,25 +365,6 @@ export class EcadParserService {
             fileName,
             buffer
         )
-    }
-
-    /**
-     * Creates one file-scoped parser diagnostic.
-     * @param {string} fileName Source file name.
-     * @param {unknown} error Parser error.
-     * @returns {{ severity: string, fileName: string, message: string }}
-     */
-    static #buildParseDiagnostic(fileName, error) {
-        const message =
-            error instanceof Error && error.message
-                ? error.message
-                : 'Unknown parser error.'
-
-        return {
-            severity: 'error',
-            fileName,
-            message: 'Failed to parse ' + fileName + ': ' + message
-        }
     }
 
     /**

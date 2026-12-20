@@ -51,6 +51,20 @@ PORT=3100 npm start
 - Some Altium constructs are still parsed through printable-record recovery only, unsupported advanced KiCad S-expression items are emitted as diagnostics where possible, and Gerber archives need matching fabrication layers to form a useful composite view.
 - Start by checking whether the file still yields component placements, layer stack data, fabrication layers, or text records.
 
+## An Altium file is reported as a Git LFS pointer
+
+A repository that keeps its Altium files in Git LFS holds a small pointer file
+in their place when it is cloned without Git LFS or downloaded as a ZIP
+archive. ECAD Forge reports such a file as `This file is a Git LFS pointer, not
+an Altium document.` with the size of the stored file, and opens the other
+chosen files. Install Git LFS, run `git lfs pull` in the clone, and open the
+file again. The raw address of GitHub also answers with the pointer for such a
+file, so it cannot be opened through a GitHub address yet.
+
+A file that is empty or holds no Altium record at all, such as a web page saved
+under the name of the file, is reported in the same way. It no longer opens as
+an empty sheet.
+
 ## Copper appears inside a mounting-hole clearance
 
 Altium numeric region kinds distinguish solid copper from polygon cutouts,

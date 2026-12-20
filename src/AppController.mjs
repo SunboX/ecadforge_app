@@ -7,6 +7,7 @@ import { AppControllerMessages } from './AppControllerMessages.mjs'
 import { DocumentPreferredViewResolver } from './DocumentPreferredViewResolver.mjs'
 import { DemoProjectRegistry } from './DemoProjectRegistry.mjs'
 import { AppControllerParserData } from './AppControllerParserData.mjs'
+import { AppControllerParseStatus } from './AppControllerParseStatus.mjs'
 import { AppControllerLocalFileParserFiles } from './AppControllerLocalFileParserFiles.mjs'
 import { AppControllerDeepLinkState } from './AppControllerDeepLinkState.mjs'
 import { GitHubSourceLoader } from './GitHubSourceLoader.mjs'
@@ -574,17 +575,15 @@ export class AppController {
                 parseResult,
                 this.#state.getSnapshot().documents
             )
-            const hasNewContent =
-                filteredResult.documents.length || filteredResult.assets.length
-            if (!hasNewContent) return
             this.#applyParseResult(filteredResult, {
                 allowEmptyDocuments: true,
                 preserveActiveDocument: true,
                 statusMessage: this.#translate('status.loadedGithub')
             })
-        } catch (_error) {
-            // A deferred project document should not replace the already
-            // rendered deep-linked document with an error state.
+        } catch (error) {
+            // The rendered document stays, and the failure is shown over it.
+            if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
+            this.#handleParseError(AppControllerMessages.getErrorMessage(error))
         }
     }
 
@@ -708,7 +707,7 @@ export class AppController {
 
     /**
      * Applies parser assets and documents to state.
-     * @param {{ documents: object[], assets: object[] }} parseResult Parse result.
+     * @param {{ documents: object[], assets: object[], diagnostics?: object[] }} parseResult Parse result.
      * @param {{ adoptPreferredView?: boolean, allowEmptyDocuments?: boolean, preserveActiveDocument?: boolean, preferredDocument?: string, preferredView?: string, statusMessage?: string }} options
      * @returns {{ activeView: string, locale: string, parseStatus: string, statusMessage: string, documents: { id: string, documentModel: object }[], activeDocumentId: string, sessionAssets: { name: string, relativePath: string, file: any, format: string }[], activeFileName: string, documentModel: object | null }}
      */
@@ -726,11 +725,13 @@ export class AppController {
             )
         }
 
-        if (!parseResult.documents.length && options.allowEmptyDocuments) {
-            return this.#state.getSnapshot()
+        if (parseResult.documents.length || !options.allowEmptyDocuments) {
+            return this.#handleParsedDocuments(parseResult, options)
         }
-
-        return this.#handleParsedDocuments(parseResult.documents, options)
+        // A later batch without new documents still names its failed files.
+        const failed = AppControllerParseStatus.failed(parseResult, this.#i18n)
+        if (failed) this.#state.patch(failed)
+        return this.#state.getSnapshot()
     }
 
     /**
@@ -873,13 +874,13 @@ export class AppController {
     }
 
     /**
-     * Applies parsed documents to state.
-     * @param {object[]} documentModels Parsed documents.
+     * Applies parsed documents to state, with the files that did not open.
+     * @param {{ documents: object[], diagnostics?: object[] }} parseResult Parse result.
      * @param {{ adoptPreferredView?: boolean, preserveActiveDocument?: boolean, preferredDocument?: string, preferredView?: string, statusMessage?: string }} [options]
      * @returns {{ activeView: string, locale: string, parseStatus: string, statusMessage: string, documents: { id: string, documentModel: object }[], activeDocumentId: string, sessionAssets: { name: string, relativePath: string, file: any, format: string }[], activeFileName: string, documentModel: object | null }}
      */
-    #handleParsedDocuments(documentModels, options = {}) {
-        const parsedDocuments = (documentModels || []).filter(Boolean)
+    #handleParsedDocuments(parseResult, options = {}) {
+        const parsedDocuments = (parseResult.documents || []).filter(Boolean)
         if (!parsedDocuments.length) {
             throw new Error(this.#translate('status.noDocuments'))
         }
@@ -918,9 +919,7 @@ export class AppController {
                 nextActiveView,
                 preferredDocumentId
             ),
-            parseStatus: 'ready',
-            statusMessage:
-                options.statusMessage || this.#translate('status.loaded')
+            ...AppControllerParseStatus.loaded(options, parseResult, this.#i18n)
         }
 
         if (options.adoptPreferredView) {
