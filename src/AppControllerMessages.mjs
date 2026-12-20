@@ -17,6 +17,10 @@ export class AppControllerMessages {
                 'Design loaded locally. Use the tabs to inspect PCB, schematic, 3D view, BOM and diagnostics.',
             'status.invalidFile':
                 'This file type is not supported yet. ECAD Forge currently supports selected Altium, KiCad, Gerber, and CircuitJSON design files. Try a sample project or open a supported board, schematic, or fabrication file.',
+            'status.folderNoSupportedFiles':
+                'No supported design file was found in this folder or its subfolders. Choose a folder with Altium, KiCad, Gerber, or CircuitJSON files.',
+            'status.folderUnreadable':
+                'The folder could not be read, so nothing was opened. Check that it still exists and that your browser may access it, then try again.',
             'status.assetsAdded':
                 'Companion libraries and 3D assets added to the current session.',
             'status.localeChanged': 'Language updated.',

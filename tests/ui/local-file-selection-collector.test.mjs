@@ -60,6 +60,26 @@ class FakeFileHandle {
 }
 
 /**
+ * FileSystemFileHandle fake for a file that is listed but cannot be read,
+ * like a file that is locked or was removed after the folder was listed.
+ */
+class UnreadableFileHandle extends FakeFileHandle {
+    /** @type {number} */
+    readAttempts = 0
+
+    /**
+     * @returns {Promise<never>}
+     */
+    async getFile() {
+        this.readAttempts += 1
+        throw new DOMException(
+            'The requested file could not be read.',
+            'NotReadableError'
+        )
+    }
+}
+
+/**
  * Minimal FileSystemDirectoryHandle fake.
  */
 class FakeDirectoryHandle {
@@ -244,5 +264,115 @@ test('LocalFileSelectionCollector collects supported files from a directory pick
             'models/body.wrl',
             'models/body.3mf'
         ]
+    )
+})
+
+/**
+ * Verifies a closed folder picker is told apart from a chosen folder, because
+ * only a chosen folder is reported when nothing opens.
+ */
+test('LocalFileSelectionCollector returns no selection when no folder is chosen', async () => {
+    const closedPicker = {
+        async showDirectoryPicker() {
+            throw new DOMException('The user aborted a request.', 'AbortError')
+        }
+    }
+
+    assert.equal(
+        await LocalFileSelectionCollector.collectFolderInputSelection({
+            windowRef: closedPicker
+        }),
+        null
+    )
+    assert.equal(
+        await LocalFileSelectionCollector.collectFolderInputSelection({
+            windowRef: {}
+        }),
+        null
+    )
+})
+
+/**
+ * Verifies a chosen folder without supported files yields an empty list, also
+ * when its subfolders hold none.
+ */
+test('LocalFileSelectionCollector returns an empty list for a folder without supported files', async () => {
+    const folder = new FakeDirectoryHandle('Notes', [
+        new FakeFileHandle('notes.txt'),
+        new FakeDirectoryHandle('photos', [new FakeFileHandle('board.jpg')]),
+        new FakeDirectoryHandle('empty')
+    ])
+
+    assert.deepEqual(
+        await LocalFileSelectionCollector.collectFolderInputSelection({
+            windowRef: { showDirectoryPicker: async () => folder }
+        }),
+        []
+    )
+})
+
+/**
+ * Verifies only the files that can be opened are read, so that another file
+ * that cannot be read does not keep the folder from opening.
+ */
+test('LocalFileSelectionCollector reads only the supported files of a folder', async () => {
+    const lockFile = new UnreadableFileHandle('demo.kicad_pcb.lck')
+    const cacheFile = new UnreadableFileHandle('index.db')
+    const folder = new FakeDirectoryHandle('Project', [
+        lockFile,
+        new FakeFileHandle('demo.kicad_pcb'),
+        new FakeDirectoryHandle('cache', [cacheFile])
+    ])
+
+    const collectedFiles =
+        await LocalFileSelectionCollector.collectFolderInputSelection({
+            windowRef: { showDirectoryPicker: async () => folder }
+        })
+
+    assert.deepEqual(
+        collectedFiles.map((file) => file.webkitRelativePath),
+        ['demo.kicad_pcb']
+    )
+    assert.equal(lockFile.readAttempts, 0)
+    assert.equal(cacheFile.readAttempts, 0)
+})
+
+/**
+ * Verifies a supported file that cannot be read fails the folder with the
+ * browser error instead of opening an incomplete project.
+ */
+test('LocalFileSelectionCollector rejects when a supported file of the folder cannot be read', async () => {
+    const folder = new FakeDirectoryHandle('Project', [
+        new FakeFileHandle('demo.kicad_pro'),
+        new UnreadableFileHandle('demo.kicad_sch')
+    ])
+
+    await assert.rejects(
+        LocalFileSelectionCollector.collectFolderInputSelection({
+            windowRef: { showDirectoryPicker: async () => folder }
+        }),
+        { name: 'NotReadableError' }
+    )
+})
+
+/**
+ * Verifies the files a browser passes for a whole folder are narrowed to the
+ * ones ECAD Forge can open, the same as for a directory picker.
+ */
+test('LocalFileSelectionCollector keeps the supported files of a whole folder', () => {
+    const files = [
+        new FakeFile('notes.txt', 'Project/notes.txt'),
+        new FakeFile('demo.kicad_pcb', 'Project/demo.kicad_pcb'),
+        new FakeFile('body.step', 'Project/models/body.step'),
+        new FakeFile('demo.kicad_pcb.lck', 'Project/demo.kicad_pcb.lck')
+    ]
+
+    assert.deepEqual(
+        LocalFileSelectionCollector.selectSupportedFolderFiles(files),
+        [files[1], files[2]]
+    )
+    assert.deepEqual(
+        LocalFileSelectionCollector.selectSupportedFolderFiles(null),
+        []
     )
 })

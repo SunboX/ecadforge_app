@@ -136,7 +136,8 @@ export class AppController {
 
         this.#view.bindFileSelection(
             (files) => this.#handleFiles(files),
-            this.#activity
+            this.#activity,
+            (messageKey) => this.#handleParseError(this.#translate(messageKey))
         )
         this.#view.bindDrop((files) => this.#handleFiles(files))
         this.#view.bindViewChange((viewName) => {

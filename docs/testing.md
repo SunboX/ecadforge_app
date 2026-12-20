@@ -143,6 +143,15 @@ npm run build:static
   its rendered view untouched, closes notes but not errors by itself, and
   reports the same failure twice; without an open document, messages stay on
   the landing page
+- `tests/ui/app-view-status-message.test.mjs` also chooses folders: a folder
+  without supported files and one that cannot be read are reported on the
+  landing page and over the open document, which stays open, and closing the
+  folder picker changes nothing
+- `tests/ui/local-file-selection-collector.test.mjs` and
+  `tests/ui/app-view-local-file-binder.test.mjs`: folder picking tells a closed
+  picker, a folder without supported files, and a folder that cannot be read
+  apart, reads only supported files, and reports through the binder; the file
+  input of browsers without directory handles opens and reports the same way
 - `tests/ui/viewer-status-layout.test.mjs`: the message box over the document is
   a live region that exists before its first message, has a labelled close
   button, fits on narrow screens, stays above the viewer and clear of the
@@ -173,6 +182,15 @@ After changes to file intake or status messages, open a bundled demo and then a
 broken ZIP file, for example one that consists of the six bytes
 `50 4B 03 04 00 00`. The error has to appear over the viewer in both themes and
 at phone width, and the demo has to stay open.
+
+After changes to folder intake, choose a folder that holds no design file, for
+example one with a text file and a picture in a subfolder, once on the landing
+page and once over an open demo. Both times an error has to name the supported
+formats, the demo has to stay open, and closing the folder dialog has to show
+nothing. A headless browser shows no folder dialog: replace
+`window.showDirectoryPicker` with a function that returns a folder of
+`navigator.storage.getDirectory()`, and delete such a folder after taking its
+handle to get a folder that cannot be read.
 
 ## Rules
 

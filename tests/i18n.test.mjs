@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { PcbScene3dShellRenderer as Scene3dRenderer } from 'pcb-scene3d-viewer'
+import { AppControllerMessages } from '../src/AppControllerMessages.mjs'
 import { I18nService } from '../src/I18n.mjs'
 import { ViewerEmptyStateRenderer } from '../src/ui/ViewerEmptyStateRenderer.mjs'
 import { ViewerSidebarRenderer } from '../src/ui/ViewerSidebarRenderer.mjs'
@@ -626,5 +627,39 @@ test('added locales mirror English translation keys', async () => {
         )
         assert.equal(localizedMessages['locale.' + locale], localeLabel)
         assert.equal(localizedMessages['app.open'], localizedOpen)
+    }
+})
+
+/**
+ * Verifies the messages for a chosen folder that opens nothing exist in every
+ * locale, and that the app without translations shows the English text.
+ */
+test('folder messages are translated in every locale', async () => {
+    const keys = ['status.folderNoSupportedFiles', 'status.folderUnreadable']
+    const englishMessages = JSON.parse(
+        await readFile(new URL('src/i18n/en.json', root), 'utf8')
+    )
+
+    for (const key of keys) {
+        assert.equal(AppControllerMessages.fallback(key), englishMessages[key])
+    }
+    for (const locale of ['de', 'es', 'fr', 'pt-BR', 'vi', 'zh-CN']) {
+        const messages = JSON.parse(
+            await readFile(
+                new URL('src/i18n/' + locale + '.json', root),
+                'utf8'
+            )
+        )
+        for (const key of keys) {
+            assert.equal(typeof messages[key], 'string', locale + ' ' + key)
+            assert.notEqual(messages[key], englishMessages[key], locale)
+        }
+        // The formats keep their names, so every locale can list them.
+        for (const format of ['Altium', 'KiCad', 'Gerber', 'CircuitJSON']) {
+            assert.match(
+                messages['status.folderNoSupportedFiles'],
+                new RegExp(format, 'u')
+            )
+        }
     }
 })

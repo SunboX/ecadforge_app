@@ -188,6 +188,8 @@
     "viewport.interactWithView": "Mit Ansicht interagieren",
     "status.assetsAdded": "Begleitbibliotheken und 3D-Assets wurden zur aktuellen Sitzung hinzugefügt.",
     "status.browserFetchUnavailable": "Browser-Fetch ist nicht verfügbar.",
+    "status.folderNoSupportedFiles": "In diesem Ordner und seinen Unterordnern wurde keine unterstützte Designdatei gefunden. Wähle einen Ordner mit Altium-, KiCad-, Gerber- oder CircuitJSON-Dateien.",
+    "status.folderUnreadable": "Der Ordner ließ sich nicht lesen, daher wurde nichts geöffnet. Prüfe, ob er noch vorhanden ist und der Browser darauf zugreifen darf, und versuche es dann erneut.",
     "status.invalidFile": "Dieser Dateityp wird noch nicht unterstützt. ECAD Forge unterstützt derzeit ausgewählte Altium-, KiCad-, Gerber- und CircuitJSON-Designdateien. Probiere ein Beispielprojekt oder öffne eine unterstützte Board-, Schaltplan- oder Fertigungsdatei.",
     "status.loaded": "Design lokal geladen. Nutze die Tabs für PCB, Schaltplan, 3D-Ansicht, BOM und Diagnosen.",
     "status.loadedGithub": "Design lokal geladen. Die externe Datei wurde von GitHub oder GitLab geladen und dann im Browser geparst.",

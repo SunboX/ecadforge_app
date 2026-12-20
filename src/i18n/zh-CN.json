@@ -188,6 +188,8 @@
     "viewport.interactWithView": "与视图交互",
     "status.assetsAdded": "已将配套库和 3D 资源添加到当前会话。",
     "status.browserFetchUnavailable": "浏览器 fetch 不可用。",
+    "status.folderNoSupportedFiles": "在此文件夹及其子文件夹中未找到受支持的设计文件。请选择包含 Altium、KiCad、Gerber 或 CircuitJSON 文件的文件夹。",
+    "status.folderUnreadable": "无法读取该文件夹，因此未打开任何内容。请检查该文件夹是否仍然存在，以及浏览器是否有权访问，然后重试。",
     "status.invalidFile": "暂不支持此文件类型。ECAD Forge 目前支持部分 Altium、KiCad、Gerber 和 CircuitJSON 设计文件。请尝试示例项目，或打开受支持的电路板、原理图或制造文件。",
     "status.loaded": "设计已在本地加载。使用标签页检查 PCB、原理图、3D 视图、BOM 和诊断信息。",
     "status.loadedGithub": "设计已在本地加载。外部文件已从 GitHub 或 GitLab 获取，然后在浏览器中解析。",

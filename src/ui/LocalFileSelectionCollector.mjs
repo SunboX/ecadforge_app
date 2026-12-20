@@ -51,13 +51,16 @@ export class LocalFileSelectionCollector {
 
     /**
      * Collects supported ECAD files from a browser-selected directory handle.
+     * The result tells three outcomes apart: no folder was chosen, the chosen
+     * folder holds no supported file, or it holds some. A folder that cannot
+     * be read while it is searched rejects instead.
      * @param {{ windowRef?: Window | { showDirectoryPicker?: (options?: object) => Promise<any> } | null, activity?: object }} [options] Browser integration options.
-     * @returns {Promise<File[]>}
+     * @returns {Promise<File[] | null>} Supported files of the chosen folder, an empty list when it holds none, or null when no folder was chosen.
      */
     static async collectFolderInputSelection(options = {}) {
         const windowRef = options.windowRef || globalThis
         if (typeof windowRef?.showDirectoryPicker !== 'function') {
-            return []
+            return null
         }
 
         let directoryHandle
@@ -67,7 +70,9 @@ export class LocalFileSelectionCollector {
                 mode: 'read'
             })
         } catch {
-            return []
+            // The picker was closed, or the browser did not show it. Either
+            // way no folder was chosen, so there is nothing to report.
+            return null
         }
         const scan = options.activity?.start('progress.scanning')
         try {
@@ -79,6 +84,18 @@ export class LocalFileSelectionCollector {
         } finally {
             scan?.finish()
         }
+    }
+
+    /**
+     * Keeps the files of a chosen folder that ECAD Forge can open. Browsers
+     * without directory handles pass every file of the folder at once.
+     * @param {ArrayLike<File> | Iterable<File> | null | undefined} files Files of the chosen folder.
+     * @returns {File[]}
+     */
+    static selectSupportedFolderFiles(files) {
+        return Array.from(files || []).filter((file) =>
+            LocalFileSelectionCollector.#isSupportedFolderFile(file?.name)
+        )
     }
 
     /**
@@ -137,11 +154,13 @@ export class LocalFileSelectionCollector {
                 continue
             }
 
-            if (entryHandle?.kind !== 'file') continue
+            // The entry name is the file name, so only files that are kept get
+            // read. Another file that is locked or gone cannot fail the folder.
+            if (entryHandle?.kind !== 'file' || !shouldIncludeFile(entryName)) {
+                continue
+            }
 
             const file = await entryHandle.getFile()
-            if (!shouldIncludeFile(file?.name)) continue
-
             files.push(
                 LocalFileSelectionCollector.#withRelativePath(
                     file,

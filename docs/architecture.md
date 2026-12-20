@@ -37,6 +37,9 @@
   selective atomic inputs and from-scratch-compatible trace reuse
 - `src/ui/AppViewStatusMessageController.mjs`: status messages in the box over
   the open document, or in the status line of the landing page
+- `src/ui/AppViewLocalFileBinder.mjs` and
+  `src/ui/LocalFileSelectionCollector.mjs`: file and folder pickers; a chosen
+  folder opens its supported files or reports why nothing opens
 - `src/ui/Scene3dRenderer.mjs`: ECAD Forge interactive 3D tab shell markup
 - `src/ui/PcbScene3d*.mjs`: interactive Three.js controller, runtime, STEP importer, and local 3D interaction helpers
 - `src/workers/ecad-parser.worker.mjs`: parser offload worker
@@ -98,6 +101,20 @@ This is still not full binary reconstruction. It is a browser-first recovery str
 File intake and parsing share one overall progress bar, and scene preparation through final model placement share a second. Each bar sits beside its panel’s loading message. Percentages estimate completed work from input sizes and geometry counts, with measured object counts shown separately. The active document, native record counts, and geometry batches come from the corresponding parser or renderer. Once the board becomes interactive, outstanding model placement counts move into its toolbar. A 3D board can already accept input while its external model placements finish loading. Changing documents or leaving the 3D tab ends the old viewport’s activity.
 
 1. User selects or drops Altium files, KiCad files, Gerber/Excellon files, fabrication ZIPs, CircuitJSON JSON, a KiCad project folder/ZIP, or STEP/STP, WRL/VRML, GLB/GLTF, STL, OBJ, and 3MF companion model files
+
+    "Open folder" uses the directory picker where the browser has one and reads
+    only files whose names belong to a supported format.
+    `LocalFileSelectionCollector.collectFolderInputSelection()` resolves to
+    `null` when no folder was chosen, to an empty list for a folder without
+    supported files, and rejects when the folder fails while it is searched.
+    `AppViewLocalFileBinder` passes the files on, or hands the message key
+    `status.folderNoSupportedFiles` or `status.folderUnreadable` to
+    `AppController`, which sets `parseStatus` to `error` with the translated
+    message. The message therefore appears on the landing page and over an open
+    document like any failed load. A closed picker changes nothing. Browsers
+    without directory handles pass the whole folder to the file input, which is
+    narrowed to the same supported files.
+
 2. `AppController` classifies every supported companion format, including 3MF
    and the distinct `.vrml` format, stores the unchanged 3D asset in session
    state, and posts supported design or fabrication files to the parser worker
@@ -156,18 +173,19 @@ File intake and parsing share one overall progress bar, and scene preparation th
    unaffected DOM work remains mounted. Parsed documents and document scopes
    remain raw identity dependencies rather than traversed proxy graphs.
 
-   While a document is open, status messages do not depend on the graph.
-   `AppViewStatusMessageController` shows `statusMessage` in a box over the
-   viewer whenever a change set names it. A failure with the same text as the
-   one before is therefore reported again, and another tab or document does not
-   bring back a message that was closed. Exports report to the same box through
-   `AppView.setStatus()`. Errors and loading messages stay until they are closed
-   or replaced, all others close after eight seconds. The text of the box is a
-   polite live region and stays in the page while it is empty, because screen
-   readers only announce changes of a region they know. `#viewContent` is a live
-   region as well, so an open view does not depend on the parse status:
-   rendering it again while another file loads would announce the whole drawing
-   along with the message.
+    While a document is open, status messages do not depend on the graph.
+    `AppViewStatusMessageController` shows `statusMessage` in a box over the
+    viewer whenever a change set names it. A failure with the same text as the
+    one before is therefore reported again, and another tab or document does not
+    bring back a message that was closed. Exports report to the same box through
+    `AppView.setStatus()`. Errors and loading messages stay until they are closed
+    or replaced, all others close after eight seconds. The text of the box is a
+    polite live region and stays in the page while it is empty, because screen
+    readers only announce changes of a region they know. `#viewContent` is a live
+    region as well, so an open view does not depend on the parse status:
+    rendering it again while another file loads would announce the whole drawing
+    along with the message.
+
 7. `AppView` renders the active tab from the normalized model, applies selected
    symbol/footprint/net highlights, mounts the 2D PCB interaction controller for
    board selection, view settings, reset/fit, opt-in hover focus,

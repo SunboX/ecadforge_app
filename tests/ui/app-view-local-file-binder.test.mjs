@@ -89,6 +89,22 @@ class FakeDirectoryHandle {
 }
 
 /**
+ * FileSystemDirectoryHandle fake for a folder that vanished after it was
+ * chosen, so listing it fails.
+ */
+class VanishedDirectoryHandle extends FakeDirectoryHandle {
+    /**
+     * @returns {AsyncGenerator<never>}
+     */
+    async *entries() {
+        throw new DOMException(
+            'A requested file or directory could not be found at the time an operation was processed.',
+            'NotFoundError'
+        )
+    }
+}
+
+/**
  * Minimal event target for input binding tests.
  */
 class FakeInput {
@@ -195,5 +211,119 @@ test('AppViewLocalFileBinder keeps folder input fallback without directory handl
 
     assert.equal(clickEvent.defaultPrevented, false)
     assert.deepEqual(received, [pickedFiles])
+    assert.equal(folderInput.value, '')
+})
+
+/**
+ * Binds a folder input and records what it opens and what it reports.
+ * @param {object} windowRef Browser window fake.
+ * @returns {{ folderInput: FakeInput, opened: any[][], reported: string[] }}
+ */
+function bindFolderInput(windowRef) {
+    const folderInput = new FakeInput()
+    const opened = []
+    const reported = []
+
+    AppViewLocalFileBinder.bind({
+        folderInput,
+        windowRef,
+        callback(files) {
+            opened.push(files)
+        },
+        onFolderProblem(messageKey) {
+            reported.push(messageKey)
+        }
+    })
+
+    return { folderInput, opened, reported }
+}
+
+/**
+ * Verifies a chosen folder without supported files names the reason instead
+ * of doing nothing.
+ */
+test('AppViewLocalFileBinder reports a chosen folder without supported files', async () => {
+    const folder = new FakeDirectoryHandle('Notes', [
+        new FakeFileHandle('notes.txt'),
+        new FakeDirectoryHandle('photos', [new FakeFileHandle('board.jpg')])
+    ])
+    const { folderInput, opened, reported } = bindFolderInput({
+        showDirectoryPicker: async () => folder
+    })
+
+    await folderInput.dispatch('click')
+
+    assert.deepEqual(opened, [])
+    assert.deepEqual(reported, ['status.folderNoSupportedFiles'])
+})
+
+/**
+ * Verifies a folder that fails while it is searched is reported, and that the
+ * failure does not escape the click handler.
+ */
+test('AppViewLocalFileBinder reports a folder that cannot be read', async () => {
+    const vanishedFolder = new VanishedDirectoryHandle('Project')
+    const unreadableFile = new FakeFileHandle('demo.kicad_sch')
+    unreadableFile.getFile = async () => {
+        throw new DOMException(
+            'The requested file could not be read.',
+            'NotReadableError'
+        )
+    }
+    const brokenFolder = new FakeDirectoryHandle('Project', [
+        new FakeFileHandle('demo.kicad_pro'),
+        new FakeDirectoryHandle('sheets', [unreadableFile])
+    ])
+
+    for (const folder of [vanishedFolder, brokenFolder]) {
+        const { folderInput, opened, reported } = bindFolderInput({
+            showDirectoryPicker: async () => folder
+        })
+
+        await folderInput.dispatch('click')
+
+        assert.deepEqual(opened, [])
+        assert.deepEqual(reported, ['status.folderUnreadable'])
+    }
+})
+
+/**
+ * Verifies closing the folder picker stays silent.
+ */
+test('AppViewLocalFileBinder neither opens nor reports anything when the folder picker is closed', async () => {
+    const { folderInput, opened, reported } = bindFolderInput({
+        async showDirectoryPicker() {
+            throw new DOMException('The user aborted a request.', 'AbortError')
+        }
+    })
+
+    const clickEvent = await folderInput.dispatch('click')
+
+    assert.equal(clickEvent.defaultPrevented, true)
+    assert.deepEqual(opened, [])
+    assert.deepEqual(reported, [])
+})
+
+/**
+ * Verifies browsers that pass a whole folder through the input open and report
+ * the same way as browsers with directory handles.
+ */
+test('AppViewLocalFileBinder opens only supported files of a folder passed through the input', async () => {
+    const { folderInput, opened, reported } = bindFolderInput({})
+    const notes = new FakeFile('notes.txt', 'Project/notes.txt')
+    const board = new FakeFile('demo.kicad_pcb', 'Project/demo.kicad_pcb')
+
+    folderInput.files = [notes, board]
+    await folderInput.dispatch('change')
+    folderInput.files = [notes]
+    await folderInput.dispatch('change')
+    folderInput.files = []
+    await folderInput.dispatch('change')
+
+    assert.deepEqual(opened, [[board]])
+    assert.deepEqual(reported, [
+        'status.folderNoSupportedFiles',
+        'status.folderNoSupportedFiles'
+    ])
     assert.equal(folderInput.value, '')
 })

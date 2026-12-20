@@ -188,6 +188,8 @@
     "viewport.interactWithView": "Tương tác với chế độ xem",
     "status.assetsAdded": "Đã thêm thư viện đi kèm và tài nguyên 3D vào phiên hiện tại.",
     "status.browserFetchUnavailable": "Browser fetch không khả dụng.",
+    "status.folderNoSupportedFiles": "Không tìm thấy tệp thiết kế được hỗ trợ nào trong thư mục này hoặc các thư mục con. Hãy chọn một thư mục có tệp Altium, KiCad, Gerber hoặc CircuitJSON.",
+    "status.folderUnreadable": "Không thể đọc thư mục, vì vậy không có gì được mở. Hãy kiểm tra xem thư mục còn tồn tại không và trình duyệt có được phép truy cập không, rồi thử lại.",
     "status.invalidFile": "Loại tệp này chưa được hỗ trợ. ECAD Forge hiện hỗ trợ một số tệp thiết kế Altium, KiCad, Gerber và CircuitJSON. Hãy thử một dự án mẫu hoặc mở tệp bảng mạch, sơ đồ hoặc chế tạo được hỗ trợ.",
     "status.loaded": "Thiết kế đã được tải cục bộ. Dùng các thẻ để kiểm tra PCB, sơ đồ nguyên lý, chế độ xem 3D, BOM và chẩn đoán.",
     "status.loadedGithub": "Thiết kế đã được tải cục bộ. Tệp bên ngoài được tải từ GitHub hoặc GitLab rồi được phân tích trong trình duyệt.",

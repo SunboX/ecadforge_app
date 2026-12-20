@@ -205,3 +205,18 @@ remains accessible when JavaScript or WebMCP is unavailable.
   at least 4.5:1 in the light and the dark appearance and fits on screens from a
   width of 320 pixels without horizontal scrolling.
 - Without an open document, messages keep their places on the landing page.
+
+## Opening a folder
+
+- "Open folder" opens the supported design and companion files of the chosen
+  folder and its subfolders. Files of other kinds are not read.
+- A chosen folder without supported files is reported as an error that names
+  the supported formats.
+- A folder that cannot be read while it is searched, for example because it was
+  moved or deleted, is reported as an error, and nothing opens.
+- Both messages run through the app state. They appear on the landing page and
+  over an open document, which stays open, in every language of the app.
+- Closing the folder dialog without choosing a folder reports nothing and
+  changes nothing.
+- Browsers without directory handles pass the whole folder to the file input and
+  report a folder without supported files the same way.

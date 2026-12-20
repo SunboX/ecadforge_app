@@ -188,6 +188,8 @@
     "viewport.interactWithView": "Interagir com a visualização",
     "status.assetsAdded": "Bibliotecas complementares e recursos 3D adicionados à sessão atual.",
     "status.browserFetchUnavailable": "O fetch do navegador não está disponível.",
+    "status.folderNoSupportedFiles": "Nenhum arquivo de design compatível foi encontrado nesta pasta nem em suas subpastas. Escolha uma pasta com arquivos Altium, KiCad, Gerber ou CircuitJSON.",
+    "status.folderUnreadable": "Não foi possível ler a pasta, então nada foi aberto. Verifique se ela ainda existe e se o navegador pode acessá-la. Depois, tente novamente.",
     "status.invalidFile": "Este tipo de arquivo ainda não é compatível. O ECAD Forge atualmente oferece suporte a arquivos de design Altium, KiCad, Gerber e CircuitJSON selecionados. Experimente um projeto de exemplo ou abra um arquivo de placa, esquemático ou fabricação compatível.",
     "status.loaded": "Design carregado localmente. Use as abas para inspecionar PCB, esquemático, visualização 3D, BOM e diagnósticos.",
     "status.loadedGithub": "Design carregado localmente. O arquivo externo foi buscado no GitHub ou GitLab e depois analisado no seu navegador.",

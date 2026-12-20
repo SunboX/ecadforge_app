@@ -1,12 +1,18 @@
 import { LocalFileSelectionCollector } from './LocalFileSelectionCollector.mjs'
 
+/** Message key for a chosen folder that holds no file ECAD Forge can open. */
+const NO_SUPPORTED_FILES_MESSAGE = 'status.folderNoSupportedFiles'
+
+/** Message key for a chosen folder that could not be read while searched. */
+const UNREADABLE_FOLDER_MESSAGE = 'status.folderUnreadable'
+
 /**
  * Binds local file and folder intake controls for AppView.
  */
 export class AppViewLocalFileBinder {
     /**
      * Binds local intake inputs.
-     * @param {{ fileInput?: HTMLInputElement | null, folderInput?: HTMLInputElement | null, windowRef?: Window | object | null, activity?: object, callback: (files: File[]) => void }} options Binding options.
+     * @param {{ fileInput?: HTMLInputElement | null, folderInput?: HTMLInputElement | null, windowRef?: Window | object | null, activity?: object, callback: (files: File[]) => void, onFolderProblem?: (messageKey: string) => void }} options Binding options.
      * @returns {void}
      */
     static bind(options) {
@@ -38,8 +44,10 @@ export class AppViewLocalFileBinder {
     }
 
     /**
-     * Binds the directory picker.
-     * @param {{ folderInput?: HTMLInputElement | null, windowRef?: Window | object | null, activity?: object, callback: (files: File[]) => void }} options Binding options.
+     * Binds the directory picker. A chosen folder either opens its supported
+     * files or names the reason why nothing opens; a closed picker does
+     * neither.
+     * @param {{ folderInput?: HTMLInputElement | null, windowRef?: Window | object | null, activity?: object, callback: (files: File[]) => void, onFolderProblem?: (messageKey: string) => void }} options Binding options.
      * @returns {void}
      */
     static #bindFolderInput(options) {
@@ -48,21 +56,53 @@ export class AppViewLocalFileBinder {
             if (typeof windowRef?.showDirectoryPicker !== 'function') return
 
             event.preventDefault()
-            const selectedFiles =
-                await LocalFileSelectionCollector.collectFolderInputSelection({
-                    windowRef,
-                    activity: options.activity
-                })
-            if (selectedFiles.length) {
-                options.callback(selectedFiles)
+            let selectedFiles
+            try {
+                selectedFiles =
+                    await LocalFileSelectionCollector.collectFolderInputSelection(
+                        { windowRef, activity: options.activity }
+                    )
+            } catch {
+                options.onFolderProblem?.(UNREADABLE_FOLDER_MESSAGE)
+                return
             }
+            // No folder was chosen, so there is nothing to open or report.
+            if (!selectedFiles) return
+
+            AppViewLocalFileBinder.#openFolderFiles(options, selectedFiles)
         })
 
+        // Browsers without directory handles end here. A closed dialog fires
+        // `cancel` instead, and the value is emptied after each use, so
+        // `change` means that a folder was chosen.
         options.folderInput?.addEventListener('change', () => {
-            if (!options.folderInput?.files?.length) return
+            const folderInput = options.folderInput
+            if (!folderInput) return
 
-            options.callback([...options.folderInput.files])
-            options.folderInput.value = ''
+            const chosenFiles = [...(folderInput.files || [])]
+            folderInput.value = ''
+            AppViewLocalFileBinder.#openFolderFiles(
+                options,
+                LocalFileSelectionCollector.selectSupportedFolderFiles(
+                    chosenFiles
+                )
+            )
         })
+    }
+
+    /**
+     * Opens the supported files of a chosen folder, or reports that it holds
+     * none.
+     * @param {{ callback: (files: File[]) => void, onFolderProblem?: (messageKey: string) => void }} options Binding options.
+     * @param {File[]} files Supported files of the chosen folder.
+     * @returns {void}
+     */
+    static #openFolderFiles(options, files) {
+        if (files.length) {
+            options.callback(files)
+            return
+        }
+
+        options.onFolderProblem?.(NO_SUPPORTED_FILES_MESSAGE)
     }
 }

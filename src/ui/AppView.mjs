@@ -275,14 +275,16 @@ export class AppView {
      * Binds file input changes.
      * @param {(files: File[]) => void} callback
      * @param {object} [activity] Optional progress indicator for folder enumeration.
+     * @param {(messageKey: string) => void} [onFolderProblem] Receives the message key when a chosen folder opens nothing.
      */
-    bindFileSelection(callback, activity) {
+    bindFileSelection(callback, activity, onFolderProblem) {
         AppViewLocalFileBinder.bind({
             activity,
             fileInput: this.#fileInput,
             folderInput: this.#folderInput,
             windowRef: this.#document.defaultView || globalThis,
-            callback
+            callback,
+            onFolderProblem
         })
     }
 

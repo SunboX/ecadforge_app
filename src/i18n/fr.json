@@ -188,6 +188,8 @@
     "viewport.interactWithView": "Interagir avec la vue",
     "status.assetsAdded": "Bibliothèques compagnons et ressources 3D ajoutées à la session actuelle.",
     "status.browserFetchUnavailable": "La récupération du navigateur n'est pas disponible.",
+    "status.folderNoSupportedFiles": "Aucun fichier de conception pris en charge n'a été trouvé dans ce dossier ni dans ses sous-dossiers. Choisissez un dossier contenant des fichiers Altium, KiCad, Gerber ou CircuitJSON.",
+    "status.folderUnreadable": "Le dossier n'a pas pu être lu, rien n'a donc été ouvert. Vérifiez qu'il existe toujours et que votre navigateur peut y accéder, puis réessayez.",
     "status.invalidFile": "Ce type de fichier n'est pas encore pris en charge. ECAD Forge prend actuellement en charge certains fichiers de conception Altium, KiCad, Gerber et CircuitJSON. Essayez un projet d'exemple ou ouvrez un fichier de carte, schéma ou fabrication pris en charge.",
     "status.loaded": "Conception chargée localement. Utilisez les onglets pour inspecter le PCB, le schéma, la vue 3D, la BOM et les diagnostics.",
     "status.loadedGithub": "Conception chargée localement. Le fichier externe a été récupéré depuis GitHub ou GitLab puis analysé dans votre navigateur.",

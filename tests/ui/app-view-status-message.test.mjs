@@ -140,14 +140,23 @@ class FakeDocument extends FakeNode {
     /** @type {Map<string, FakeNode>} */
     #nodes
 
+    /** @type {() => Promise<any>} Answers the folder picker of the window. */
+    pickFolder = async () => {
+        throw new DOMException('The user aborted a request.', 'AbortError')
+    }
+
     constructor() {
         super()
         this.body = new FakeNode()
+        this.defaultView = {
+            showDirectoryPicker: async () => this.pickFolder()
+        }
         this.#nodes = new Map(
             [
                 '#brandHomeLink',
                 '#documentRail',
                 '#fileInput',
+                '#folderInput',
                 '#landingStatusMessage',
                 '#statusMessage',
                 '#viewContent',
@@ -259,6 +268,17 @@ class RunningApp {
             arrayBuffer: async () => new ArrayBuffer(8)
         }))
         input.dispatch('change')
+        await RunningApp.#settle()
+    }
+
+    /**
+     * Clicks "Open folder" and answers the folder picker.
+     * @param {() => Promise<any>} pickFolder Returns the chosen folder handle or rejects like a closed picker.
+     * @returns {Promise<void>}
+     */
+    async openFolder(pickFolder) {
+        this.#document.pickFolder = pickFolder
+        this.node('#folderInput').dispatch('click')
         await RunningApp.#settle()
     }
 
@@ -576,4 +596,140 @@ test('returning to the landing page closes the message', async () => {
     app.node('#brandHomeLink').dispatch('click')
     assert.deepEqual(app.box(), { text: '', status: null, canClose: false })
     assert.match(app.node('#statusMessage').textContent, /^Drop \.PcbDoc/u)
+})
+
+/**
+ * Creates a folder handle that lists files of the given names.
+ * @param {...string} names File names.
+ * @returns {{ kind: string, name: string, entries: () => AsyncGenerator<[string, object]> }}
+ */
+function createFolder(...names) {
+    return {
+        kind: 'directory',
+        name: 'Folder',
+        async *entries() {
+            for (const name of names) {
+                yield [
+                    name,
+                    {
+                        kind: 'file',
+                        name,
+                        getFile: async () => ({
+                            name,
+                            arrayBuffer: async () => new ArrayBuffer(8)
+                        })
+                    }
+                ]
+            }
+        }
+    }
+}
+
+/**
+ * Creates a folder handle of a folder that vanished after it was chosen.
+ * @returns {{ kind: string, name: string, entries: () => AsyncGenerator<never> }}
+ */
+function createVanishedFolder() {
+    return {
+        kind: 'directory',
+        name: 'Folder',
+        async *entries() {
+            throw new DOMException(
+                'A requested file or directory could not be found at the time an operation was processed.',
+                'NotFoundError'
+            )
+        }
+    }
+}
+
+/** Chosen folders that open nothing, and what the app says about them. */
+const FOLDERS_THAT_OPEN_NOTHING = [
+    {
+        folder: () => createFolder('notes.txt', 'board.jpg'),
+        message:
+            /^No supported design file was found in this folder or its subfolders\./u
+    },
+    {
+        folder: createVanishedFolder,
+        message: /^The folder could not be read, so nothing was opened\./u
+    }
+]
+
+/**
+ * Verifies the cases where "Open folder" used to do nothing on the landing page.
+ */
+test('a chosen folder that opens nothing is reported on the landing page', async () => {
+    for (const { folder, message } of FOLDERS_THAT_OPEN_NOTHING) {
+        const app = await RunningApp.start()
+        await app.openFolder(async () => folder())
+
+        const banner = app.node('#landingStatusMessage')
+        assert.match(banner.textContent, message)
+        assert.equal(banner.getAttribute('data-status'), 'error')
+        assert.equal(banner.getAttribute('hidden'), null)
+        assert.deepEqual(app.box(), { text: '', status: null, canClose: false })
+        assert.equal(app.state.getSnapshot().documents.length, 0)
+    }
+})
+
+/**
+ * Verifies the same cases over an open document, which stays as it was.
+ */
+test('a chosen folder that opens nothing is reported over the open document, which stays open', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    for (const { folder, message } of FOLDERS_THAT_OPEN_NOTHING) {
+        const app = await RunningApp.start('open.SchDoc')
+        const content = app.node('#viewContent')
+        const { innerHTML: markup, renderCount } = content
+
+        await app.openFolder(async () => folder())
+        t.mock.timers.tick(LONG_WAIT_MS)
+
+        assert.match(app.box().text, message)
+        assert.equal(app.box().status, 'error')
+        assert.equal(app.box().canClose, true)
+        const snapshot = app.state.getSnapshot()
+        assert.equal(snapshot.documents.length, 1)
+        assert.equal(snapshot.activeFileName, 'open.SchDoc')
+        assert.equal(content.renderCount, renderCount)
+        assert.equal(content.innerHTML, markup)
+    }
+})
+
+/**
+ * Verifies closing the folder picker changes nothing, with or without an open
+ * document.
+ */
+test('closing the folder picker reports nothing', async () => {
+    for (const fileNames of [[], ['open.SchDoc']]) {
+        const app = await RunningApp.start(...fileNames)
+        let stateChanges = -1
+        app.state.subscribe(() => {
+            stateChanges += 1
+        })
+
+        await app.openFolder(async () => {
+            throw new DOMException('The user aborted a request.', 'AbortError')
+        })
+
+        assert.equal(stateChanges, 0)
+        assert.deepEqual(app.box(), { text: '', status: null, canClose: false })
+        assert.equal(
+            app.node('#landingStatusMessage').getAttribute('hidden'),
+            'hidden'
+        )
+        assert.equal(app.state.getSnapshot().documents.length, fileNames.length)
+    }
+})
+
+/**
+ * Verifies a folder with a supported file still opens it.
+ */
+test('a chosen folder with a supported file opens it', async () => {
+    const app = await RunningApp.start()
+    await app.openFolder(async () => createFolder('notes.txt', 'open.SchDoc'))
+    assert.equal(app.state.getSnapshot().parseStatus, 'loading')
+
+    await app.finishParse(createDocument('open.SchDoc'))
+    assert.equal(app.state.getSnapshot().activeFileName, 'open.SchDoc')
 })

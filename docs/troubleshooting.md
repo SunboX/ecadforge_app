@@ -72,6 +72,16 @@ again; an existing scene retains its earlier prepared data.
 - Try the explicit file picker in the header.
 - Check the browser console for worker or module-loading errors.
 
+## "Open folder" reports that no supported design file was found
+
+- ECAD Forge searches the chosen folder and all of its subfolders for Altium, KiCad, Gerber/Excellon, and CircuitJSON files and their companion libraries and 3D models. Other files are ignored.
+- Choose the folder that holds the project, or open its files with "Open local files".
+
+## "Open folder" reports that the folder could not be read
+
+- The folder or one of its supported files was moved, deleted, or became unreadable while ECAD Forge searched it, for example on a removed drive or in a synchronized folder that was still downloading.
+- Make sure the folder is available, then choose it again. Nothing was opened, and an open document stays as it was.
+
 ## GitHub folder URL reports an API rate limit
 
 - GitHub tree folder URLs need a public GitHub API folder listing before the app can discover the supported ECAD file.
