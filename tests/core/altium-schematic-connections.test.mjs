@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { EcadDocumentBom } from '../../src/core/ecad/EcadDocumentBom.mjs'
+import { EcadDocumentComponents } from '../../src/core/ecad/EcadDocumentComponents.mjs'
 import { EcadDocumentConnectivity } from '../../src/core/ecad/EcadDocumentConnectivity.mjs'
 import { EcadParserService } from '../../src/core/ecad/EcadParserService.mjs'
 import { EcadRendererService } from '../../src/core/ecad/EcadRendererService.mjs'
+import { SchematicNetHighlightRenderer } from '../../src/ui/SchematicNetHighlightRenderer.mjs'
 import {
     createNativeSchematicBuffer,
     createNativeSheetRecords
@@ -168,6 +170,108 @@ test('Altium components drawn in several parts count once', async () => {
         [[['U1'], 1]]
     )
     assert.deepEqual(Object.values(listPinsByNet(sheet)), [['U1.1', 'U1.2']])
+})
+
+/**
+ * Verifies that a wire with two names connects the pins on the wires of both
+ * names, for net labels and for power ports, and that the net is listed and
+ * highlighted as one.
+ */
+test('Altium wires with two names join the nets of both', async () => {
+    const label = (name, x, y) =>
+        `|RECORD=25|Location.X=${x}|Location.Y=${y}|FontID=1|Text=${name}`
+    const powerPort = (name, x, y) =>
+        `|RECORD=17|Location.X=${x}|Location.Y=${y}|Style=4|Orientation=3` +
+        `|Text=${name}`
+    const wire = (y) =>
+        createWireRecord([
+            [40, y],
+            [100, y]
+        ])
+    const sheet = await loadSheet([
+        ...createNativeSheetRecords(600, 400),
+        ...createPartRecords(1, 'U1', '1', 100, 340),
+        ...createPartRecords(4, 'U2', '1', 100, 280),
+        ...createPartRecords(7, 'U3', '1', 100, 220),
+        ...createPartRecords(10, 'U4', '1', 100, 160),
+        wire(340),
+        label('LANE_A', 60, 340),
+        wire(280),
+        label('LANE_B', 60, 280),
+        wire(220),
+        powerPort('GROUND_A', 40, 220),
+        wire(160),
+        powerPort('GROUND_B', 40, 160),
+        wire(100),
+        label('LANE_B', 50, 100),
+        label('LANE_A', 70, 100),
+        wire(60),
+        powerPort('GROUND_A', 40, 60),
+        powerPort('GROUND_B', 100, 60)
+    ])
+    const markup = SchematicNetHighlightRenderer.inject(
+        EcadRendererService.renderSchematic(sheet),
+        sheet,
+        'LANE_B'
+    )
+
+    assert.deepEqual(listPinsByNet(sheet), {
+        LANE_B: ['U1.1', 'U2.1'],
+        GROUND_A: ['U3.1', 'U4.1']
+    })
+    assert.equal(
+        markup.match(/<path class="schematic-net-highlight__trace"/gu).length,
+        3
+    )
+})
+
+/**
+ * Verifies that a sheet symbol, which stands for another sheet, is neither an
+ * entry of the BOM nor a component, and that its entry is no pin of the net.
+ */
+test('Altium sheet symbols are no parts', async () => {
+    const sheetSymbolRecords = [
+        '|RECORD=15|OwnerPartId=-1|Location.X=300|Location.Y=320|XSize=80' +
+            '|YSize=60|IsSolid=T|UniqueID=BOX1|SymbolType=Normal',
+        '|RECORD=16|OwnerIndex=1|OwnerPartId=-1|DistanceFromTop=2' +
+            '|Name=LANE|IOType=1',
+        '|RECORD=32|OwnerIndex=1|IndexInSheet=-1|OwnerPartId=-1' +
+            '|Location.X=300|Location.Y=325|FontID=1|Text=CHILD'
+    ]
+    const [withPart, withoutPart] = await Promise.all(
+        [
+            [
+                ...createPartRecords(4, 'U1', '1', 260, 300),
+                createWireRecord([
+                    [260, 300],
+                    [300, 300]
+                ]),
+                '|RECORD=25|Location.X=280|Location.Y=300|FontID=1|Text=LANE_A'
+            ],
+            []
+        ].map((records) =>
+            loadSheet([
+                ...createNativeSheetRecords(600, 400),
+                ...sheetSymbolRecords,
+                ...records
+            ])
+        )
+    )
+
+    for (const sheet of [withPart, withoutPart]) {
+        assert.match(EcadRendererService.renderSchematic(sheet), />CHILD</u)
+    }
+    assert.deepEqual(
+        EcadDocumentBom.resolve(withPart).map((row) => row.designators),
+        [['U1']]
+    )
+    assert.deepEqual(
+        EcadDocumentComponents.resolve(withPart).map((row) => row.designator),
+        ['U1']
+    )
+    assert.deepEqual(listPinsByNet(withPart), { LANE_A: ['U1.1'] })
+    assert.deepEqual(EcadDocumentBom.resolve(withoutPart), [])
+    assert.deepEqual(EcadDocumentComponents.resolve(withoutPart), [])
 })
 
 /**

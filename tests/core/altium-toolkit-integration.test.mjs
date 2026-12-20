@@ -115,10 +115,11 @@ function estimatePlaceholderCharacterWidth(character, fontSize) {
 }
 
 /**
- * Verifies the published altium-toolkit package keeps compact double-marker
- * pin numbers clear of the marker triangles while anchoring toward them.
+ * Verifies the published altium-toolkit package keeps pin numbers at the one
+ * distance from the symbol body that Altium uses, also beside pins that carry
+ * a double outer marker.
  */
-test('altium-toolkit clears double outer pin markers from pin numbers', () => {
+test('altium-toolkit keeps pin numbers at one distance beside double outer markers', () => {
     const markup = SchematicSvgRenderer.render({
         summary: { title: 'Neutral marker schematic' },
         schematic: {
@@ -172,11 +173,11 @@ test('altium-toolkit clears double outer pin markers from pin numbers', () => {
 
     assert.match(
         markup,
-        /<text class="schematic-pin-number" x="89" y="59" fill="var\(--schematic-text-color\)" text-anchor="start" font-size="9" font-family="Times New Roman" font-weight="400">1<\/text>/
+        /<text class="schematic-pin-number" x="102" y="58\.06" fill="var\(--schematic-text-color\)" text-anchor="end" font-size="9" font-family="Times New Roman" font-weight="400">1<\/text>/
     )
     assert.match(
         markup,
-        /<text class="schematic-pin-number" x="171" y="59" fill="var\(--schematic-text-color\)" text-anchor="end" font-size="9" font-family="Times New Roman" font-weight="400">2<\/text>/
+        /<text class="schematic-pin-number" x="158" y="58\.06" fill="var\(--schematic-text-color\)" text-anchor="start" font-size="9" font-family="Times New Roman" font-weight="400">2<\/text>/
     )
 })
 

@@ -96,6 +96,8 @@ The rules below name what the app relies on. The toolkit describes them in full 
 - `DistanceFromTop` is interpreted using the same `x10` whole-unit convention documented in the reference material, plus the optional fractional part `DistanceFromTop_Frac1`, which is read without regard to letter case.
 - A sheet entry is drawn inside its sheet symbol, with its connection point on the outline of the symbol. The wire and the net label that end there stay readable.
 - Every net lists the sheet entries that end on its wires.
+- Wires that share a name are one net, and a wire with several names joins the nets of all of them. Names come from power ports, off-sheet connectors, and net labels. The net list, the net highlighting, and the pin counts use the joined net.
+- A sheet symbol stands for another sheet and is no component. The BOM and the component list leave it out, and its entries do not count as pins of a net.
 - The name and the child file name of a sheet symbol come from the `RECORD=32` and `RECORD=33` records that the symbol owns, unless the symbol record carries its own. Both records stay on the sheet as the texts that are drawn.
 - A sheet symbol carries `show_label: false` in the CircuitJSON form of the sheet when the sheet presents its label itself: the `RECORD=32` record the symbol owns, or its `RECORD=33` record where the symbol has no name, is drawn as a text at its authored position or is hidden. The shared CircuitJSON renderer then generates no second label, so a sheet opened from its CircuitJSON form shows each name once, as the native drawing does. A symbol that owns no such record keeps the generated label.
 

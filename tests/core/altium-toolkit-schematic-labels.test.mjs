@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { SchematicSvgRenderer } from 'altium-toolkit/extensions'
 
-test('altium-toolkit positions schematic electrical pin numbers near markers', () => {
+test('altium-toolkit keeps pin numbers at one distance beside electrical markers', () => {
     const markup = SchematicSvgRenderer.render({
         summary: { title: 'Electrical pin labels' },
         schematic: {
@@ -54,11 +54,11 @@ test('altium-toolkit positions schematic electrical pin numbers near markers', (
 
     assert.match(
         markup,
-        /<text class="schematic-pin-number" x="94" y="59"[^>]*text-anchor="start"[^>]*>1<\/text>/
+        /<text class="schematic-pin-number" x="102" y="58\.06"[^>]*text-anchor="end"[^>]*>1<\/text>/
     )
     assert.match(
         markup,
-        /<text class="schematic-pin-number" x="166" y="59"[^>]*text-anchor="end"[^>]*>2<\/text>/
+        /<text class="schematic-pin-number" x="158" y="58\.06"[^>]*text-anchor="start"[^>]*>2<\/text>/
     )
 })
 
@@ -117,11 +117,11 @@ test('altium-toolkit keeps nonnumeric matching pin names inside owner bodies', (
 
     assert.match(
         markup,
-        /<text class="schematic-pin-number" x="68" y="69"[^>]*text-anchor="end"[^>]*>PAD<\/text>/
+        /<text class="schematic-pin-number" x="62" y="68\.06"[^>]*text-anchor="end"[^>]*>PAD<\/text>/
     )
     assert.match(
         markup,
-        /<text class="schematic-pin-name" x="77" y="73"[^>]*text-anchor="start"[^>]*>PAD<\/text>/
+        /<text class="schematic-pin-name" x="77" y="73\.04"[^>]*text-anchor="start"[^>]*>PAD<\/text>/
     )
 })
 
@@ -160,7 +160,7 @@ test('altium-toolkit renders checkbox no-ERC markers as checkboxes', () => {
     )
 })
 
-test('altium-toolkit keeps connector route labels clear of generated annotations', () => {
+test('altium-toolkit keeps connector pin numbers on their pin beside route labels', () => {
     const markup = SchematicSvgRenderer.render({
         summary: { title: 'Connector label clearance' },
         schematic: {
@@ -282,10 +282,7 @@ test('altium-toolkit keeps connector route labels clear of generated annotations
     )
     assert.match(
         markup,
-        /<text class="schematic-pin-name" x="110" y="43"[^>]*>1<\/text>/
+        /<text class="schematic-pin-number" x="92" y="38\.06"[^>]*>1<\/text>/
     )
-    assert.doesNotMatch(
-        markup,
-        /<text class="schematic-pin-number"[^>]*>1<\/text>/
-    )
+    assert.doesNotMatch(markup, /<text class="schematic-pin-name"/)
 })

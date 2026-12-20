@@ -1,4 +1,5 @@
 import { NetSelectionModel } from '../core/NetSelectionModel.mjs'
+import { EcadDocumentConnectivity } from '../core/ecad/EcadDocumentConnectivity.mjs'
 import { EcadDocumentType } from '../core/ecad/EcadDocumentType.mjs'
 import { EcadFormatRegistry } from '../core/ecad/EcadFormatRegistry.mjs'
 
@@ -63,17 +64,29 @@ export class ViewerSidebarNetRenderer {
             documentId
         )
         const showDetail = !EcadDocumentType.isPcb(documentModel)
-        const rowsByKey = new Map()
+        const pinsByNetId = showDetail
+            ? ViewerSidebarNetRenderer.#connectedPins(documentModel)
+            : new Map()
+        const netsByKey = new Map()
         ViewerSidebarNetRenderer.#resolveNetEntries(documentModel).forEach(
             (net, index) => {
                 const key = NetSelectionModel.resolveNetKey(net, index)
-                if (!key || rowsByKey.has(key)) return
+                if (!key) return
+                if (!netsByKey.has(key)) netsByKey.set(key, [])
+                netsByKey.get(key).push(net)
+            }
+        )
 
+        return [...netsByKey]
+            .map(([key, nets]) => {
                 const detail = showDetail
-                    ? ViewerSidebarNetRenderer.#formatNetDetail(net)
+                    ? ViewerSidebarNetRenderer.#formatNetDetail(
+                          nets,
+                          pinsByNetId
+                      )
                     : ''
-                rowsByKey.set(key, {
-                    color: ViewerSidebarNetRenderer.#netColor(net),
+                return {
+                    color: ViewerSidebarNetRenderer.#netColor(nets[0]),
                     detail,
                     documentId,
                     key,
@@ -84,15 +97,31 @@ export class ViewerSidebarNetRenderer {
                         .join(' ')
                         .toLowerCase(),
                     selected: Boolean(selectedKey && key === selectedKey)
-                })
-            }
-        )
-
-        return [...rowsByKey.values()].sort((left, right) =>
-            left.label.localeCompare(right.label, undefined, {
-                numeric: true,
-                sensitivity: 'base'
+                }
             })
+            .sort((left, right) =>
+                left.label.localeCompare(right.label, undefined, {
+                    numeric: true,
+                    sensitivity: 'base'
+                })
+            )
+    }
+
+    /**
+     * Resolves the pins that each canonical source net connects. Other
+     * documents carry the pins on their own net rows.
+     * @param {any} documentModel Active document model.
+     * @returns {Map<string, string[]>} Pin ids by source net id.
+     */
+    static #connectedPins(documentModel) {
+        if (!EcadFormatRegistry.isCircuitJsonDocument(documentModel)) {
+            return new Map()
+        }
+        return new Map(
+            EcadDocumentConnectivity.resolve(documentModel).nets.map((net) => [
+                String(net.id || ''),
+                net.pins.map((pin) => String(pin.id || ''))
+            ])
         )
     }
 
@@ -212,18 +241,37 @@ export class ViewerSidebarNetRenderer {
     }
 
     /**
-     * Formats one net detail string.
-     * @param {any} net Net metadata.
+     * Formats the detail string of all nets that share one name. A document
+     * that does not tell which pins a net connects gets no number.
+     * @param {any[]} nets Net metadata rows.
+     * @param {Map<string, string[]>} pinsByNetId Pin ids by source net id.
      * @returns {string}
      */
-    static #formatNetDetail(net) {
-        const count =
+    static #formatNetDetail(nets, pinsByNetId) {
+        const connected = nets
+            .map((net) => pinsByNetId.get(String(net?.sourceNetId || '')))
+            .filter(Boolean)
+        const count = connected.length
+            ? new Set(connected.flat()).size
+            : nets
+                  .map((net) => ViewerSidebarNetRenderer.#ownPinCount(net))
+                  .find((value) => value !== undefined)
+        if (count === undefined) return ''
+        return count + (Number(count) === 1 ? ' pin' : ' pins')
+    }
+
+    /**
+     * Reads the pin count that a net row carries itself.
+     * @param {any} net Net metadata.
+     * @returns {number | undefined}
+     */
+    static #ownPinCount(net) {
+        return (
             net?.pinCount ??
             net?.pins?.length ??
             net?.nodes?.length ??
-            net?.members?.length ??
-            0
-        return String(count) + ' pins'
+            net?.members?.length
+        )
     }
 
     /**

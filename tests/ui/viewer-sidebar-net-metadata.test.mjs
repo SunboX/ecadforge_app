@@ -20,6 +20,43 @@ function translate(key) {
 }
 
 /**
+ * Verifies that only a net with known pins shows a number.
+ */
+test('ViewerSidebarNetRenderer shows no pin count without pin metadata', () => {
+    const html = ViewerSidebarNetRenderer.render(
+        {
+            activeDocumentId: 'doc-1',
+            documentModel: {
+                fileName: 'sheet.SchDoc',
+                kind: 'schematic',
+                schematic: {
+                    nets: [
+                        { name: 'UNKNOWN' },
+                        { name: 'OPEN', pins: [] },
+                        { name: 'SINGLE', pins: [{}] }
+                    ]
+                }
+            },
+            selectedNets: {}
+        },
+        translate
+    )
+    const details = html
+        .split('data-pcb-net-key="')
+        .slice(1)
+        .map((row) => [
+            row.slice(0, row.indexOf('"')),
+            row.match(/viewer-sidebar__net-detail">([^<]*)</)?.[1]
+        ])
+
+    assert.deepEqual(details, [
+        ['OPEN', '0 pins'],
+        ['SINGLE', '1 pin'],
+        ['UNKNOWN', undefined]
+    ])
+})
+
+/**
  * Verifies explicit PCB net colors are visible in the selectable net list.
  */
 test('ViewerSidebarNetRenderer renders CircuitJSON net color swatches', () => {

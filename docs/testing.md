@@ -119,9 +119,18 @@ npm run build:static
 - `tests/core/altium-schematic-connections.test.mjs`: generated native Altium
   sheets connect objects that touch without a wire, keep wires apart that
   differ in their decimals only, count a component drawn in several parts once
-  in the BOM and in the net list, and have the size of their standard format
-  or their custom size. A generated sheet that means its stored size has to
-  set `UseCustomSheet=T`
+  in the BOM and in the net list, join the nets of both names where a wire has
+  two, leave sheet symbols out of both lists, and have the size of their
+  standard format or their custom size. A generated sheet that means its stored
+  size has to set `UseCustomSheet=T`
+- `tests/core/kicad-schematic-connections.test.mjs`: generated KiCad sheets
+  count every pin of a part for its net, also where pins share a name, name
+  nets after their power symbols, and leave these out of the BOM and the
+  component list
+- `tests/ui/viewer-sidebar-net-canonical.test.mjs` and
+  `tests/ui/viewer-sidebar-net-metadata.test.mjs`: pin counts of schematic nets
+  in the sidebar, pins counted once for nets of one name, no number without
+  pin metadata or on a board, and net colors
 - `tests/ui/app-view-bom-panel.test.mjs` and
   `tests/ui/app-view-bom-panel-interaction.test.mjs`: BOM panel markup,
   translated search and sort controls, filtering while typing, header sorting,

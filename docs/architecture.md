@@ -76,6 +76,14 @@ The current parser is intentionally pragmatic:
    rows while the user types and keeps search and sort order per document.
    The row value is resolved in `circuitjson-toolkit`: a typed electrical field
    first, then the display value, which holds the comment of an Altium part.
+   The BOM and the component list hold parts only. Altium sheet symbols and
+   KiCad power symbols stand for another sheet or for a net, and the toolkits
+   do not list them as components.
+   `ViewerSidebarNetRenderer` shows how many pins a schematic net connects. It
+   reads them from the shared connectivity of the document
+   (`EcadDocumentConnectivity`) and counts every pin once, also where several
+   nets share a name. A net row without pin metadata shows no number, and so
+   do the nets of a board.
 7. Feed schematic, PCB, BOM, interactive 3D, and diagnostics views from the
    common document envelope. BOM and shared services consume CircuitJSON.
    Fidelity-sensitive Altium/KiCad 2D views use the retained native extension;
