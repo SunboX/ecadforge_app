@@ -1,5 +1,6 @@
 /**
- * Resolves AppController fallback messages and coarse parser error buckets.
+ * Resolves AppController fallback messages, the status they are shown with, and
+ * coarse parser error buckets.
  */
 export class AppControllerMessages {
     /**
@@ -38,6 +39,17 @@ export class AppControllerMessages {
                 'When enabled, ECAD Forge may fetch missing STEP or WRL models from known KiCad model paths or the configured component source.'
         }
         return fallbackMap[key] || key
+    }
+
+    /**
+     * Resolves the parse status after a step that succeeded without parsing. It
+     * settles an earlier failure and leaves a parse in progress alone.
+     * @param {{ parseStatus: string, documents: object[] }} snapshot App state snapshot.
+     * @returns {string}
+     */
+    static resolveSettledStatus(snapshot) {
+        if (snapshot.parseStatus !== 'error') return snapshot.parseStatus
+        return snapshot.documents.length ? 'ready' : 'idle'
     }
 
     /**

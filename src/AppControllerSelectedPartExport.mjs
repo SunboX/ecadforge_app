@@ -49,7 +49,8 @@ export class AppControllerSelectedPartExport {
         } catch (error) {
             options.view.setStatus?.(
                 'Selected part export failed: ' +
-                    String(error?.message || error)
+                    String(error?.message || error),
+                'error'
             )
         }
     }

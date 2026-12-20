@@ -185,3 +185,22 @@ remains accessible when JavaScript or WebMCP is unavailable.
   pending tracker transmissions, and later consent starts a fresh activity period.
 - Main remains the account-free viewer; these disclosures do not enable purchases
   or import parked account/billing features.
+
+## Status messages over an open document
+
+- While a document is open, every status message is visible over the viewer in
+  all tabs: loading, failed loads, unsupported files, added companion files, a
+  changed language, and finished or failed exports.
+- A failed load leaves the open documents, the active tab, and the rendered view
+  as they were.
+- Screen readers announce each message through a polite live region. Loading
+  another file does not announce the open drawing again.
+- Errors and loading messages stay until they are closed or replaced. Other
+  messages close after eight seconds, but not while the pointer or the keyboard
+  focus is on them.
+- A failure that happens again is shown and announced again. A message that was
+  closed does not come back with another tab or document.
+- Messages can be closed by pointer and by keyboard. Their text has a contrast of
+  at least 4.5:1 in the light and the dark appearance and fits on screens from a
+  width of 320 pixels without horizontal scrolling.
+- Without an open document, messages keep their places on the landing page.

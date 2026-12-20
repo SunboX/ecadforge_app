@@ -11,7 +11,7 @@ const MANUFACTURING_FORMATS = new Set(
 export class AppControllerPcbAssemblyExport {
     /**
      * Exports the active PCB assembly or manufacturing metadata.
-     * @param {{ change?: { documentId?: string, format?: string }, state: { getSnapshot: () => object, setValue?: (key: string, value: any) => object }, view: { showExportProgress?: (progress: { title?: string, value?: number, message?: string }) => void, updateExportProgress?: (progress: { value?: number, message?: string }) => void, hideExportProgress?: () => void, downloadBytes?: (fileName: string, bytes: Uint8Array, contentType: string) => void, setStatus?: (message: string) => void }, pcbAssemblyExportService: { export: (options: { format?: string, documentId?: string, documentModel?: object | null, documents?: object[], sessionAssets?: object[], boardTextureFormat?: string, onProgress?: (progress: { value: number, message: string }) => void }) => Promise<{ fileName: string, bytes: Uint8Array, contentType: string, diagnostics?: object[] }> }, modelSearchService?: { resolveSessionAssets?: (documentModel: object, options: { enabled?: boolean, sessionAssets?: object[] }) => Promise<object[]> } | null }} options Export handling options.
+     * @param {{ change?: { documentId?: string, format?: string }, state: { getSnapshot: () => object, setValue?: (key: string, value: any) => object }, view: { showExportProgress?: (progress: { title?: string, value?: number, message?: string }) => void, updateExportProgress?: (progress: { value?: number, message?: string }) => void, hideExportProgress?: () => void, downloadBytes?: (fileName: string, bytes: Uint8Array, contentType: string) => void, setStatus?: (message: string, status?: string) => void }, pcbAssemblyExportService: { export: (options: { format?: string, documentId?: string, documentModel?: object | null, documents?: object[], sessionAssets?: object[], boardTextureFormat?: string, onProgress?: (progress: { value: number, message: string }) => void }) => Promise<{ fileName: string, bytes: Uint8Array, contentType: string, diagnostics?: object[] }> }, modelSearchService?: { resolveSessionAssets?: (documentModel: object, options: { enabled?: boolean, sessionAssets?: object[] }) => Promise<object[]> } | null }} options Export handling options.
      * @returns {Promise<void>}
      */
     static async handle(options) {
@@ -69,7 +69,9 @@ export class AppControllerPcbAssemblyExport {
             )
         } catch (error) {
             options.view.setStatus?.(
-                'PCB assembly export failed: ' + String(error?.message || error)
+                'PCB assembly export failed: ' +
+                    String(error?.message || error),
+                'error'
             )
         } finally {
             options.view.hideExportProgress?.()
@@ -89,7 +91,7 @@ export class AppControllerPcbAssemblyExport {
 
     /**
      * Downloads manufacturing metadata from the active document.
-     * @param {{ view: { downloadBytes?: (fileName: string, bytes: Uint8Array, contentType: string) => void, setStatus?: (message: string) => void } }} options Export handling options.
+     * @param {{ view: { downloadBytes?: (fileName: string, bytes: Uint8Array, contentType: string) => void, setStatus?: (message: string, status?: string) => void } }} options Export handling options.
      * @param {object | null} documentModel Active document model.
      * @param {string} format Export format.
      * @returns {void}
@@ -108,7 +110,8 @@ export class AppControllerPcbAssemblyExport {
         } catch (error) {
             options.view.setStatus?.(
                 'Manufacturing export failed: ' +
-                    String(error?.message || error)
+                    String(error?.message || error),
+                'error'
             )
         }
     }

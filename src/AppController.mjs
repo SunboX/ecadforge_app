@@ -315,6 +315,8 @@ export class AppController {
             }
 
             this.#state.patch({
+                parseStatus:
+                    AppControllerMessages.resolveSettledStatus(snapshot),
                 statusMessage: this.#translate('status.assetsAdded')
             })
             return

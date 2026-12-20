@@ -62,7 +62,6 @@ export class AppViewSchematicContentReuseModel {
             activeDocumentId: documentId,
             activeView: String(snapshot?.activeView || ''),
             documentModel: snapshot?.documentModel || null,
-            parseStatus: String(snapshot?.parseStatus || ''),
             selectedComponentKey: String(
                 snapshot?.selectedPcbComponents?.[documentId] || ''
             ),
@@ -81,7 +80,6 @@ export class AppViewSchematicContentReuseModel {
             previous?.activeDocumentId === next.activeDocumentId &&
             previous?.activeView === next.activeView &&
             previous?.documentModel === next.documentModel &&
-            previous?.parseStatus === next.parseStatus &&
             previous?.selectedComponentKey === next.selectedComponentKey &&
             previous?.selectedNetName === next.selectedNetName
         )

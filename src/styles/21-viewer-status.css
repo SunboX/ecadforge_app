@@ -1,0 +1,93 @@
+/*
+ * Message box over the open document. It has no size while it is empty, so its
+ * text node can stay in the page: screen readers only announce changes of a
+ * node they already know.
+ */
+.viewer-status {
+    position: fixed;
+    z-index: 90;
+    right: 1rem;
+    bottom: 1rem;
+    left: 1rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    width: fit-content;
+    max-width: 40rem;
+    margin-inline: auto;
+}
+
+.viewer-status[data-status] {
+    padding: 0.5rem 0.5rem 0.5rem 0.9rem;
+    border: 1px solid rgba(15, 116, 108, 0.42);
+    border-radius: 0.5rem;
+    color: #254e4b;
+    background: #eff9f7;
+    box-shadow: 0 0.5rem 2rem rgba(20, 45, 68, 0.24);
+}
+
+.viewer-status[data-status='error'] {
+    border-color: rgba(184, 90, 37, 0.55);
+    color: #8a3f19;
+    background: #fff4ed;
+}
+
+.viewer-status__message {
+    max-height: 40vh;
+    margin: 0;
+    overflow-y: auto;
+    font-size: 0.91rem;
+    font-weight: 700;
+    line-height: 1.42;
+    overflow-wrap: anywhere;
+}
+
+.viewer-status[data-status] .viewer-status__message {
+    padding-block: 0.36rem;
+}
+
+.viewer-status__dismiss {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+}
+
+.viewer-status__dismiss:hover {
+    background: rgba(95, 112, 124, 0.18);
+}
+
+.viewer-status__dismiss:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 2px;
+}
+
+.viewer-status__dismiss .icon {
+    width: 1.2rem;
+    height: 1.2rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* The consent request covers the lower edge, on phones all of it. */
+body:has(.analytics-consent:not([hidden])) .viewer-status {
+    top: 1rem;
+    bottom: auto;
+}
+
+@media print {
+    .viewer-status {
+        display: none;
+    }
+}

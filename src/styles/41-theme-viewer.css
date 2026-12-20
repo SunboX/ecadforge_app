@@ -387,3 +387,16 @@
     color: var(--text);
     border-color: var(--border-accent);
 }
+
+[data-theme='dark'] .viewer-status[data-status] {
+    background: #123139;
+    color: var(--accent);
+    border-color: var(--border-accent);
+    box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 55%);
+}
+
+[data-theme='dark'] .viewer-status[data-status='error'] {
+    background: #3b211a;
+    color: #ffb886;
+    border-color: var(--border-brand);
+}

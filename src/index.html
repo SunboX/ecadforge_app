@@ -139,7 +139,7 @@
                             "price": 0,
                             "priceCurrency": "EUR"
                         },
-                        "softwareVersion": "1.13.73",
+                        "softwareVersion": "1.13.74",
                         "mainEntityOfPage": {
                             "@id": "https://ecadforge.app/#webpage"
                         }
@@ -890,6 +890,29 @@
                     Ready for a local file, folder, sample, or Git URL
                 </span>
             </nav>
+
+            <div class="viewer-status" id="viewerStatus">
+                <p
+                    class="viewer-status__message"
+                    id="viewerStatusMessage"
+                    role="status"
+                    aria-live="polite"
+                ></p>
+                <button
+                    class="viewer-status__dismiss"
+                    id="viewerStatusDismiss"
+                    type="button"
+                    aria-label="Close message"
+                    title="Close message"
+                    data-i18n-attr="aria-label:viewStatus.dismiss,title:viewStatus.dismiss"
+                    hidden
+                >
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M18 6 6 18" />
+                        <path d="m6 6 12 12" />
+                    </svg>
+                </button>
+            </div>
 
             <section class="panel viewer-stage" id="viewerStage">
                 <aside

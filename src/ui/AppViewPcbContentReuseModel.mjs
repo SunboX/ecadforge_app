@@ -79,7 +79,6 @@ export class AppViewPcbContentReuseModel {
             objectOpacityKey: AppViewPcbContentReuseModel.#objectKey(
                 snapshot?.pcbObjectOpacities?.[documentId]
             ),
-            parseStatus: String(snapshot?.parseStatus || ''),
             selectedComponentKey: String(
                 snapshot?.selectedPcbComponents?.[documentId] || ''
             ),
@@ -104,7 +103,6 @@ export class AppViewPcbContentReuseModel {
             previous?.gerberSelectionKey === next.gerberSelectionKey &&
             previous?.locale === next.locale &&
             previous?.objectOpacityKey === next.objectOpacityKey &&
-            previous?.parseStatus === next.parseStatus &&
             previous?.selectedComponentKey === next.selectedComponentKey &&
             previous?.selectedNetName === next.selectedNetName &&
             previous?.side === next.side

@@ -126,6 +126,18 @@ npm run build:static
   `tests/ui/app-view-bom-panel-interaction.test.mjs`: BOM panel markup,
   translated search and sort controls, filtering while typing, header sorting,
   and search and sort state kept across re-renders per document
+- `tests/ui/app-view-status-message.test.mjs`: the running app with a fake
+  document, parser, and export services reports failed loads, unsupported files,
+  companion files, and exports over the open document, leaves the document and
+  its rendered view untouched, closes notes but not errors by itself, and
+  reports the same failure twice; without an open document, messages stay on
+  the landing page
+- `tests/ui/viewer-status-layout.test.mjs`: the message box over the document is
+  a live region that exists before its first message, has a labelled close
+  button, fits on narrow screens, stays above the viewer and clear of the
+  consent request, and keeps a text contrast of at least 4.5:1 in both themes
+- `tests/ui/app-view-content-reuse.test.mjs`: an open board or schematic stays
+  mounted while another file loads or fails to load
 - `tests/core/ecad-native-fidelity-routing.test.mjs`: native-first Altium/KiCad
   schematic routing, native KiCad PCB/hit/layer routing, canonical fallback,
   and canonical BOM behavior
@@ -145,6 +157,11 @@ top and isometric view: solder-mask-covered traces, pours, and tented vias must
 use the board mask palette, while pads and explicitly opened copper remain
 exposed. Record console errors and failed network requests in addition to the
 screenshots.
+
+After changes to file intake or status messages, open a bundled demo and then a
+broken ZIP file, for example one that consists of the six bytes
+`50 4B 03 04 00 00`. The error has to appear over the viewer in both themes and
+at phone width, and the demo has to stay open.
 
 ## Rules
 

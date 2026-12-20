@@ -25,6 +25,7 @@ import { ViewerEmptyStateRenderer } from './ViewerEmptyStateRenderer.mjs'
 import { ViewerSidebarEventBinder } from './ViewerSidebarEventBinder.mjs'
 import { ViewerSidebarRenderer } from './ViewerSidebarRenderer.mjs'
 import { AppViewExportProgressDialog } from './AppViewExportProgressDialog.mjs'
+import { AppViewStatusMessageController } from './AppViewStatusMessageController.mjs'
 import { AppViewSupport } from './AppViewSupport.mjs'
 /**
  * DOM rendering and event binding helper.
@@ -40,8 +41,8 @@ export class AppView {
     #dropZone
     /** @type {HTMLAnchorElement | null} */
     #brandHomeLink
-    /** @type {HTMLElement | null} */
-    #statusNode
+    /** @type {AppViewStatusMessageController} */
+    #statusMessages
     /** @type {HTMLElement | null} */
     #versionNode
     /** @type {HTMLSelectElement | null} */
@@ -134,7 +135,7 @@ export class AppView {
         this.#folderInput = this.#document.querySelector('#folderInput')
         this.#dropZone = this.#document.querySelector('#dropZone')
         this.#brandHomeLink = this.#document.querySelector('#brandHomeLink')
-        this.#statusNode = this.#document.querySelector('#statusMessage')
+        this.#statusMessages = new AppViewStatusMessageController(documentRef)
         this.#versionNode = this.#document.querySelector('#appVersion')
         this.#localeSelect = this.#document.querySelector('#localeSelect')
         this.#viewerStageNode = this.#document.querySelector('#viewerStage')
@@ -192,7 +193,7 @@ export class AppView {
         )
         this.#renderGraph = new AppViewRenderGraph({
             document: this.#document,
-            statusNode: this.#statusNode,
+            statusNode: this.#document.querySelector('#statusMessage'),
             localeSelect: this.#localeSelect,
             tabsNode: this.#tabsNode,
             renderSidebar: (snapshot) => this.#renderDocumentRail(snapshot),
@@ -230,6 +231,7 @@ export class AppView {
             this.#withGerberRenderSelections(snapshot)
         )
         this.#lastSnapshot = renderSnapshot
+        this.#statusMessages.render(snapshot, changedPaths)
         this.#renderGraph.render(renderSnapshot, changedPaths)
     }
 
@@ -242,15 +244,12 @@ export class AppView {
     }
 
     /**
-     * Renders status text.
-     * @param {string} value
+     * Shows a status message that is not part of the app state.
+     * @param {string} value Localized message.
+     * @param {string} [status] Kind of the message: `ready`, `loading`, or `error`.
      */
-    setStatus(value) {
-        if (!this.#statusNode) {
-            return
-        }
-        this.#statusNode.textContent = value
-        this.#statusNode.removeAttribute('hidden')
+    setStatus(value, status = 'ready') {
+        this.#statusMessages.show(value, status)
     }
 
     /**
@@ -877,7 +876,8 @@ export class AppView {
             snapshot
         )
 
-        if (snapshot.parseStatus === 'loading' && !snapshot.documentModel) {
+        // Read last, so an open document is not rendered again by the status.
+        if (!snapshot.documentModel && snapshot.parseStatus === 'loading') {
             AppViewSchematicPanelRenderer.clear(this.#contentNode)
             this.#contentNode.innerHTML =
                 '<section class="viewer-loading"><div class="viewer-loading__pulse"></div><p>' +

@@ -35,6 +35,8 @@
 - `src/ui/AppView.mjs`: tab rendering, summary cards, diagnostics, and content mounting
 - `src/ui/AppViewRenderGraph.mjs`: six named state-to-DOM computations with
   selective atomic inputs and from-scratch-compatible trace reuse
+- `src/ui/AppViewStatusMessageController.mjs`: status messages in the box over
+  the open document, or in the status line of the landing page
 - `src/ui/Scene3dRenderer.mjs`: ECAD Forge interactive 3D tab shell markup
 - `src/ui/PcbScene3d*.mjs`: interactive Three.js controller, runtime, STEP importer, and local 3D interaction helpers
 - `src/workers/ecad-parser.worker.mjs`: parser offload worker
@@ -145,6 +147,19 @@ File intake and parsing share one overall progress bar, and scene preparation th
    re-execution replaces the old trace and abandoned control-flow edges;
    unaffected DOM work remains mounted. Parsed documents and document scopes
    remain raw identity dependencies rather than traversed proxy graphs.
+
+   While a document is open, status messages do not depend on the graph.
+   `AppViewStatusMessageController` shows `statusMessage` in a box over the
+   viewer whenever a change set names it. A failure with the same text as the
+   one before is therefore reported again, and another tab or document does not
+   bring back a message that was closed. Exports report to the same box through
+   `AppView.setStatus()`. Errors and loading messages stay until they are closed
+   or replaced, all others close after eight seconds. The text of the box is a
+   polite live region and stays in the page while it is empty, because screen
+   readers only announce changes of a region they know. `#viewContent` is a live
+   region as well, so an open view does not depend on the parse status:
+   rendering it again while another file loads would announce the whole drawing
+   along with the message.
 7. `AppView` renders the active tab from the normalized model, applies selected
    symbol/footprint/net highlights, mounts the 2D PCB interaction controller for
    board selection, view settings, reset/fit, opt-in hover focus,

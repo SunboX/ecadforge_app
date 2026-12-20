@@ -230,6 +230,7 @@
     "view.tabsAria": "Pestañas del visor",
     "view.threeD": "3D",
     "view.threeDBoard": "Placa 3D",
+    "viewStatus.dismiss": "Cerrar mensaje",
     "viewStatus.ready": "Listo para un archivo local, carpeta, muestra o URL de Git",
     "legal.imprint": "Aviso legal",
     "legal.terms": "Condiciones generales",
