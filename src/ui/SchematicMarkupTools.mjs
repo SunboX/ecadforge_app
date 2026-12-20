@@ -1,9 +1,16 @@
+// A rendered rectangle with its closing tag, if it has one.
+const RECT_PATTERN = /<rect\b[^>]*>(?:<\/rect>)?/gi
+// Pictures state two decimals or more. The rest covers binary fractions.
+const ROUNDING_TOLERANCE = 0.005 + 1e-6
+
 /**
  * Shared helpers for post-processing rendered schematic SVG markup.
  */
 export class SchematicMarkupTools {
     /**
-     * Finds the end of a rendered rectangle matching bounds.
+     * Finds the end of a rendered rectangle matching bounds. Pictures round
+     * their numbers to different decimals, so the values are compared and not
+     * their text.
      * @param {string} markup SVG markup.
      * @param {{ minX: number, minY: number, maxX: number, maxY: number }} bounds Rectangle bounds.
      * @returns {number | null}
@@ -11,34 +18,19 @@ export class SchematicMarkupTools {
     static findRectEndIndex(markup, bounds) {
         if (!SchematicMarkupTools.isValidBounds(bounds)) return null
 
-        const x = SchematicMarkupTools.#escapeRegex(
-            SchematicMarkupTools.formatNumber(bounds.minX)
-        )
-        const y = SchematicMarkupTools.#escapeRegex(
-            SchematicMarkupTools.formatNumber(bounds.minY)
-        )
-        const width = SchematicMarkupTools.#escapeRegex(
-            SchematicMarkupTools.formatNumber(bounds.maxX - bounds.minX)
-        )
-        const height = SchematicMarkupTools.#escapeRegex(
-            SchematicMarkupTools.formatNumber(bounds.maxY - bounds.minY)
-        )
-        const pattern = new RegExp(
-            '<rect\\b(?=[^>]*\\bx="' +
-                x +
-                '")(?=[^>]*\\by="' +
-                y +
-                '")(?=[^>]*\\bwidth="' +
-                width +
-                '")(?=[^>]*\\bheight="' +
-                height +
-                '")[^>]*>',
-            'i'
-        )
-        const match = String(markup).match(pattern)
-        return match && match.index !== undefined
-            ? match.index + match[0].length
-            : null
+        const numbers = [
+            ['x', bounds.minX],
+            ['y', bounds.minY],
+            ['width', bounds.maxX - bounds.minX],
+            ['height', bounds.maxY - bounds.minY]
+        ]
+        for (const match of String(markup).matchAll(RECT_PATTERN)) {
+            const isMatch = numbers.every(([name, value]) =>
+                SchematicMarkupTools.#statesNumber(match[0], name, value)
+            )
+            if (isMatch) return match.index + match[0].length
+        }
+        return null
     }
 
     /**
@@ -115,11 +107,17 @@ export class SchematicMarkupTools {
     }
 
     /**
-     * Escapes text for a regular expression.
-     * @param {string} value Raw text.
-     * @returns {string}
+     * Returns whether a tag states a number, apart from rounding.
+     * @param {string} tag Opening tag.
+     * @param {string} name Attribute name.
+     * @param {number} value Number before it was rounded.
+     * @returns {boolean}
      */
-    static #escapeRegex(value) {
-        return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    static #statesNumber(tag, name, value) {
+        const stated = tag.match(new RegExp('\\s' + name + '="([^"]+)"', 'i'))
+        return (
+            stated !== null &&
+            Math.abs(Number(stated[1]) - value) <= ROUNDING_TOLERANCE
+        )
     }
 }

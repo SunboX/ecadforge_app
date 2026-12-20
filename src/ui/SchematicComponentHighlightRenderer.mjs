@@ -1,5 +1,6 @@
 import { PcbComponentSelectionModel } from '../core/PcbComponentSelectionModel.mjs'
 import { EcadFormatRegistry } from '../core/ecad/EcadFormatRegistry.mjs'
+import { SchematicComponentAreaModel } from './SchematicComponentAreaModel.mjs'
 import { SchematicCoordinateProjector } from './SchematicCoordinateProjector.mjs'
 import { SchematicHighlightBoundsPolicy } from './SchematicHighlightBoundsPolicy.mjs'
 import { SchematicMarkupTools } from './SchematicMarkupTools.mjs'
@@ -80,7 +81,12 @@ export class SchematicComponentHighlightRenderer {
      * @returns {string} Highlighted markup.
      */
     static #injectCanonical(markup, documentModel, selectedComponentKey) {
-        const targets = this.#canonicalTargets(documentModel)
+        const targets = SchematicComponentAreaModel.resolve(
+            EcadFormatRegistry.circuitJsonElementsForDocument(documentModel)
+        ).map((area) => ({
+            ...area,
+            box: this.#padBounds(area.bounds, true, 0)
+        }))
         if (!targets.length) return markup
 
         const selectedKey = String(selectedComponentKey || '').trim()
@@ -89,74 +95,47 @@ export class SchematicComponentHighlightRenderer {
             if (!selectedKey || target.key !== selectedKey) continue
             renderedMarkup = this.#injectHighlightMarkup(
                 renderedMarkup,
-                this.#renderHighlight(target.key, target.box)
+                this.#renderHighlight(target.key, target.box),
+                target.bodies
             )
         }
         return this.#injectHighlightMarkup(
             renderedMarkup,
-            this.#renderHitTargets(targets)
+            this.#renderHitTargets(this.#stackTargets(targets))
         )
     }
 
     /**
-     * Builds canonical component targets from standard element geometry.
-     * @param {object} documentModel Canonical document.
-     * @returns {{ key: string, box: { x: number, y: number, width: number, height: number, radius: number } }[]} Component targets.
+     * Orders hit targets from the bottom to the top. The margins of all symbols
+     * lie below everything that is drawn, so a margin only takes clicks beside
+     * the symbols. In both layers the smaller symbol lies on top, so a large
+     * one does not cover what stands within it.
+     * @param {{ key: string, bounds: { minX: number, minY: number, maxX: number, maxY: number }, box: { x: number, y: number, width: number, height: number, radius: number } }[]} targets Component targets.
+     * @returns {{ key: string, box: { x: number, y: number, width: number, height: number, radius: number } }[]} Stacked targets.
      */
-    static #canonicalTargets(documentModel) {
-        const elements =
-            EcadFormatRegistry.circuitJsonElementsForDocument(documentModel)
-        const sourceNames = new Map(
-            elements
-                .filter((element) => element?.type === 'source_component')
-                .map((element) => [
-                    String(element.source_component_id || ''),
-                    String(element.name || element.source_component_id || '')
-                ])
-        )
-        return elements
-            .filter((element) =>
-                ['schematic_component', 'schematic_symbol'].includes(
-                    element?.type
-                )
+    static #stackTargets(targets) {
+        const drawings = targets
+            .map(({ key, bounds, box }) => ({
+                key,
+                margin: box,
+                box: {
+                    x: bounds.minX,
+                    y: bounds.minY,
+                    width: bounds.maxX - bounds.minX,
+                    height: bounds.maxY - bounds.minY,
+                    radius: 0
+                }
+            }))
+            .sort(
+                (left, right) =>
+                    right.box.width * right.box.height -
+                    left.box.width * left.box.height
             )
-            .map((component, index) => {
-                const center = component?.center || component?.position
-                const size = component?.size || {
-                    width: component?.width,
-                    height: component?.height
-                }
-                const x = Number(center?.x)
-                const y = Number(center?.y)
-                const width = Number(size?.width)
-                const height = Number(size?.height)
-                const key =
-                    sourceNames.get(
-                        String(component?.source_component_id || '')
-                    ) || String(component?.name || 'Component ' + (index + 1))
-                if (
-                    !key ||
-                    !Number.isFinite(x) ||
-                    !Number.isFinite(y) ||
-                    !Number.isFinite(width) ||
-                    !Number.isFinite(height)
-                ) {
-                    return null
-                }
-                return {
-                    key,
-                    box: this.#padBounds(
-                        {
-                            minX: x - width / 2,
-                            minY: y - height / 2,
-                            maxX: x + width / 2,
-                            maxY: y + height / 2
-                        },
-                        true
-                    )
-                }
-            })
-            .filter(Boolean)
+
+        return [
+            ...drawings.map(({ key, margin }) => ({ key, box: margin })),
+            ...drawings.filter(({ box }) => box.width > 0 && box.height > 0)
+        ]
     }
 
     /**
@@ -746,17 +725,18 @@ export class SchematicComponentHighlightRenderer {
      * Adds readable padding and a minimum size to highlight bounds.
      * @param {{ minX: number, minY: number, maxX: number, maxY: number }} bounds Raw bounds.
      * @param {boolean} isKicad Whether coordinates are direct.
+     * @param {number} [share] Padding per side as a share of the size.
      * @returns {{ x: number, y: number, width: number, height: number, radius: number }}
      */
-    static #padBounds(bounds, isKicad) {
+    static #padBounds(bounds, isKicad, share = 0.12) {
         const minSize = isKicad ? 4 : 14
         const minPadding = isKicad ? 1.6 : 6
         const width = Math.max(bounds.maxX - bounds.minX, minSize)
         const height = Math.max(bounds.maxY - bounds.minY, minSize)
         const centerX = (bounds.minX + bounds.maxX) / 2
         const centerY = (bounds.minY + bounds.maxY) / 2
-        const paddedWidth = width + Math.max(width * 0.12, minPadding) * 2
-        const paddedHeight = height + Math.max(height * 0.12, minPadding) * 2
+        const paddedWidth = width + Math.max(width * share, minPadding) * 2
+        const paddedHeight = height + Math.max(height * share, minPadding) * 2
 
         return {
             x: centerX - paddedWidth / 2,

@@ -109,6 +109,13 @@ npm run build:static
   value within one footprint, sort by electrical type, and stay without a value
   where a board part has no comment; schematic parts whose pins are on no net
   add no rows named after those pins
+- `tests/ui/schematic-component-areas.test.mjs`: click areas and selection
+  frames of symbols with a rectangle, of lines only, turned, in several parts,
+  without graphics, and of sheet symbols, the visible extent of every shape,
+  and which area lies on top where several overlap
+- `tests/ui/altium-schematic-component-areas.test.mjs` and
+  `tests/ui/kicad-schematic-component-areas.test.mjs`: the same cases on
+  generated native Altium and KiCad sheets, read and drawn like an opened file
 - `tests/core/altium-schematic-connections.test.mjs`: generated native Altium
   sheets connect objects that touch without a wire, keep wires apart that
   differ in their decimals only, count a component drawn in several parts once

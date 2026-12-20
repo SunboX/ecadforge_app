@@ -159,6 +159,19 @@ File intake and parsing share one overall progress bar, and scene preparation th
    already resolved document component rows in the common single-pass path;
    only unresolved native renderer keys can request interaction data and a
    second compatibility pass.
+   On a schematic, `SchematicComponentAreaModel` finds the area of every placed
+   symbol. Native files store no size for a symbol, and its stated center is its
+   origin, which can lie beside the drawing. The area therefore joins the
+   extents of the canonical rows that name the symbol: shapes, images, and pins
+   with the length the document states for them. Texts count only for a symbol
+   that draws nothing else, and a symbol without any row keeps a small area at
+   its origin. A pin that names no symbol counts for the only one of its
+   component; a row that could belong to several symbols counts for none, so no
+   area spans the sheet. `SchematicComponentHighlightRenderer` stacks the click
+   areas from bottom to top: the margins of all symbols, then their drawings,
+   each with the smaller symbol on top, and finally the nets. The selection
+   frame lies behind the lines of its symbol where the picture draws a
+   rectangle for it.
 8. The app reuses one `CircuitJsonDocumentContext` for canonical or
    source-neutral documents across 2D rendering, interaction, and 3D scene
    preparation. `EcadScene3dService` routes canonical envelopes directly
