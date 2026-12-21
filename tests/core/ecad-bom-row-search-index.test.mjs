@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Parser } from 'circuitjson-toolkit/parser'
 import { EcadBomRowSearchIndex } from '../../src/core/ecad/EcadBomRowSearchIndex.mjs'
+import { EcadPartSearchMatcher } from '../../src/core/ecad/EcadPartSearchMatcher.mjs'
 import { EcadDocumentBom } from '../../src/core/ecad/EcadDocumentBom.mjs'
 
 test('EcadBomRowSearchIndex indexes every parameter of a native BOM row', () => {
@@ -157,24 +158,32 @@ test('EcadBomRowSearchIndex keeps shared folders and addresses out of the text',
     for (const term of ['pes', 'step', 'lib', 'http', 'shop', 'item', 'html']) {
         assert.ok(!text.includes(term), 'unexpected ' + term + ' in ' + text)
     }
-    assert.equal(
-        EcadBomRowSearchIndex.matches(
-            text,
+    assert.deepEqual(
+        EcadPartSearchMatcher.select(
+            [text],
             'https://shop.example/item/SKU77.html'
         ),
-        true
+        [true]
     )
 })
 
-test('EcadBomRowSearchIndex matches rows that contain every query term', () => {
-    const text = 'c1 c2 100n pkg_0402 ceramic'
+test('EcadBomRowSearchIndex tells designators and value from the other parameters', () => {
+    const rows = [
+        { designators: ['C1', 'C2'], value: '10uF', source: 'FAKE77X' },
+        { designators: ['C3'], value: '1nF', source: 'FAKE10X' },
+        { designators: ['R4'], value: '', comment: '10K', source: 'FAKE' }
+    ]
+    const index = EcadBomRowSearchIndex.build({ bom: rows }, rows)
+    const texts = rows.map((row) => index.get(row))
 
-    assert.equal(EcadBomRowSearchIndex.matches(text, ''), true)
-    assert.equal(EcadBomRowSearchIndex.matches(text, '  0402  '), true)
-    assert.equal(EcadBomRowSearchIndex.matches(text, '0402 100N'), true)
-    assert.equal(EcadBomRowSearchIndex.matches(text, '0402 10u'), false)
-    assert.deepEqual(EcadBomRowSearchIndex.terms(' Pkg  100N '), [
-        'pkg',
-        '100n'
+    assert.deepEqual(EcadPartSearchMatcher.select(texts, '10'), [
+        true,
+        false,
+        true
+    ])
+    assert.deepEqual(EcadPartSearchMatcher.select(texts, 'fake10x'), [
+        false,
+        true,
+        false
     ])
 })

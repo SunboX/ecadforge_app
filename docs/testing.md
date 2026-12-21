@@ -125,6 +125,9 @@ npm run build:static
   several terms, and text that every part shares does not defeat the search
 - `tests/core/ecad-part-search-text.test.mjs`: links and file paths count with
   the name at their end only, while part names with slashes stay complete
+- `tests/core/ecad-part-search-matcher.test.mjs`: short numbers are looked up in
+  designators and values first and anywhere only when no part has them there,
+  while longer terms and names match anywhere
 - `tests/core/ecad-scene3d-component-values.test.mjs`: the 3D components of a
   generated KiCad and a generated Altium board carry the value that the 3D
   inspector shows

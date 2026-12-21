@@ -96,6 +96,11 @@ The current parser is intentionally pragmatic:
    component from another: a folder such as `Diode_SMD.3dshapes` or the
    address of a shop stands on every part and would match all of them. Query
    terms are reduced the same way, so a pasted link still finds its part.
+   `EcadPartSearchMatcher` decides for both lists which rows a query keeps.
+   Part numbers and package names are full of digits, so a term of up to three
+   characters that starts with a number, such as `10` or `4.7`, is looked up in
+   the designators and the value only, where a number begins with it. If that
+   leaves no row, the terms count anywhere, so `104` still finds a part number.
    The row value is resolved in `circuitjson-toolkit`: a typed electrical field
    first, then the display value, which holds the comment of an Altium part.
    The BOM and the component list hold parts only. Altium sheet symbols and

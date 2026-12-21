@@ -3,7 +3,7 @@ import { EcadDocumentBom } from '../core/ecad/EcadDocumentBom.mjs'
 import { EcadDocumentComponents } from '../core/ecad/EcadDocumentComponents.mjs'
 import { EcadDocumentType } from '../core/ecad/EcadDocumentType.mjs'
 import { EcadPartSearchIndex } from '../core/ecad/EcadPartSearchIndex.mjs'
-import { EcadPartSearchText } from '../core/ecad/EcadPartSearchText.mjs'
+import { EcadPartSearchMatcher } from '../core/ecad/EcadPartSearchMatcher.mjs'
 
 /**
  * Renders the sidebar component and footprint browser.
@@ -137,10 +137,10 @@ export class ViewerSidebarComponentRenderer {
                   key,
                   detail
               )
-        const searchableText = [
-            key,
+        // The row leaves the value empty when it repeats the detail text.
+        const labels = [key, value || component?.value || component?.comment]
+        const parameters = [
             detail,
-            value,
             component?.source,
             component?.pattern,
             component?.footprint,
@@ -151,13 +151,7 @@ export class ViewerSidebarComponentRenderer {
             // Every further parameter, such as a supplier part number.
             ...(EcadPartSearchIndex.resolve(documentModel).get(key) || [])
         ]
-        const search = [
-            ...new Set(
-                searchableText
-                    .map((text) => EcadPartSearchText.normalize(text))
-                    .filter(Boolean)
-            )
-        ].join(' ')
+        const search = EcadPartSearchMatcher.compose(labels, parameters)
 
         return {
             component,

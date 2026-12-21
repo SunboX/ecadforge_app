@@ -1,4 +1,4 @@
-import { EcadBomRowSearchIndex } from '../core/ecad/EcadBomRowSearchIndex.mjs'
+import { EcadPartSearchMatcher } from '../core/ecad/EcadPartSearchMatcher.mjs'
 import { EcadRendererService } from '../core/ecad/EcadRendererService.mjs'
 import { AppViewBomTableState } from './AppViewBomTableState.mjs'
 import { AppViewPcbComponentScroller } from './AppViewPcbComponentScroller.mjs'
@@ -43,17 +43,18 @@ export class AppViewBomPanelRenderer {
      * @returns {void}
      */
     static applyFilter(contentNode, rawQuery) {
-        const terms = EcadBomRowSearchIndex.terms(rawQuery)
-        const rows = contentNode?.querySelectorAll?.('[data-bom-search]') || []
-        let visibleRows = 0
-        rows.forEach((row) => {
-            const hidden = !EcadBomRowSearchIndex.matches(
-                row.getAttribute?.('data-bom-search') || '',
-                terms
-            )
-            row.toggleAttribute?.('hidden', hidden)
-            if (!hidden) visibleRows += 1
-        })
+        const terms = EcadPartSearchMatcher.terms(rawQuery)
+        const rows = [
+            ...(contentNode?.querySelectorAll?.('[data-bom-search]') || [])
+        ]
+        const visible = EcadPartSearchMatcher.select(
+            rows.map((row) => row.getAttribute?.('data-bom-search')),
+            rawQuery
+        )
+        rows.forEach((row, index) =>
+            row.toggleAttribute?.('hidden', !visible[index])
+        )
+        const visibleRows = visible.filter(Boolean).length
 
         const countNode = contentNode?.querySelector?.('[data-bom-count]')
         if (countNode) {

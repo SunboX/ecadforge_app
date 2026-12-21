@@ -1,4 +1,4 @@
-import { EcadBomRowSearchIndex } from '../core/ecad/EcadBomRowSearchIndex.mjs'
+import { EcadPartSearchMatcher } from '../core/ecad/EcadPartSearchMatcher.mjs'
 import { PcbObjectOpacityPreviewScheduler } from './PcbObjectOpacityPreviewScheduler.mjs'
 
 /**
@@ -560,22 +560,32 @@ export class ViewerSidebarEventBinder {
      * @returns {void}
      */
     static #applyComponentFilter(mount, rawQuery) {
-        const terms = EcadBomRowSearchIndex.terms(rawQuery)
-        const groups = mount?.querySelectorAll?.('[data-component-group]') || []
-        groups.forEach((group) => {
-            let visibleRows = 0
-            const rows =
-                group.querySelectorAll?.('[data-component-search]') || []
-            rows.forEach((row) => {
-                const hidden = !EcadBomRowSearchIndex.matches(
-                    row.getAttribute?.('data-component-search'),
-                    terms
-                )
-                row.toggleAttribute?.('hidden', hidden)
-                if (!hidden) visibleRows += 1
-            })
-            group.toggleAttribute?.('hidden', visibleRows === 0)
-        })
+        const groups = [
+            ...(mount?.querySelectorAll?.('[data-component-group]') || [])
+        ].map((group) => ({
+            group,
+            rows: [
+                ...(group.querySelectorAll?.('[data-component-search]') || [])
+            ]
+        }))
+        // Both board sides are one list, so they are searched together.
+        const rows = groups.flatMap((entry) => entry.rows)
+        const visible = EcadPartSearchMatcher.select(
+            rows.map((row) => row.getAttribute?.('data-component-search')),
+            rawQuery
+        )
+        const visibleRows = new Set(
+            rows.filter((_row, index) => visible[index])
+        )
+        for (const row of rows) {
+            row.toggleAttribute?.('hidden', !visibleRows.has(row))
+        }
+        for (const { group, rows } of groups) {
+            group.toggleAttribute?.(
+                'hidden',
+                !rows.some((row) => visibleRows.has(row))
+            )
+        }
     }
 
     /**

@@ -1,5 +1,5 @@
 import { EcadPartSearchIndex } from './EcadPartSearchIndex.mjs'
-import { EcadPartSearchText } from './EcadPartSearchText.mjs'
+import { EcadPartSearchMatcher } from './EcadPartSearchMatcher.mjs'
 
 /**
  * Builds the lowercase search text of BOM rows from every parameter the
@@ -45,41 +45,21 @@ export class EcadBomRowSearchIndex {
 
             const values = new Set()
             EcadPartSearchIndex.collect(row, values, true)
-            for (const designator of EcadBomRowSearchIndex.#designators(row)) {
+            const designators = EcadBomRowSearchIndex.#designators(row)
+            for (const designator of designators) {
                 for (const value of valuesByDesignator.get(designator) || []) {
                     values.add(value)
                 }
             }
-            index.set(row, [...values].join(' '))
+            index.set(
+                row,
+                EcadPartSearchMatcher.compose(
+                    [...designators, row.value || row.comment],
+                    values
+                )
+            )
         }
         return index
-    }
-
-    /**
-     * Returns whether a search text contains every term of a query.
-     * @param {string} searchText Lowercase row search text.
-     * @param {unknown} query Search query, or its terms when one query is applied to many rows.
-     * @returns {boolean}
-     */
-    static matches(searchText, query) {
-        const text = String(searchText || '')
-        const terms = Array.isArray(query)
-            ? query
-            : EcadBomRowSearchIndex.terms(query)
-        return terms.every((term) => text.includes(term))
-    }
-
-    /**
-     * Splits a query into lowercase terms that all have to match. A pasted
-     * link or path is reduced the same way as the parameters of the parts.
-     * @param {unknown} rawQuery Search query.
-     * @returns {string[]}
-     */
-    static terms(rawQuery) {
-        return String(rawQuery || '')
-            .split(/\s+/u)
-            .map((term) => EcadPartSearchText.normalize(term))
-            .filter(Boolean)
     }
 
     /**

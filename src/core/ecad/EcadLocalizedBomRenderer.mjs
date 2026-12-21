@@ -1,5 +1,6 @@
 import { EcadBomRowAttributes } from './EcadBomRowAttributes.mjs'
 import { EcadBomRowSorter } from './EcadBomRowSorter.mjs'
+import { EcadPartSearchMatcher } from './EcadPartSearchMatcher.mjs'
 
 const TRANSLATION_FALLBACKS = {
     'bom.designators': 'Designators',
@@ -285,13 +286,12 @@ export class EcadLocalizedBomRenderer {
             row && typeof row === 'object' ? searchIndex?.get(row) : ''
         if (indexed) return indexed
 
-        return columnKeys
-            .map((columnKey) =>
-                EcadLocalizedBomRenderer.#cellValue(row, columnKey)
-            )
-            .filter(Boolean)
-            .join(' ')
-            .toLowerCase()
+        const cellValues = (keys) =>
+            keys.map((key) => EcadLocalizedBomRenderer.#cellValue(row, key))
+        return EcadPartSearchMatcher.compose(
+            cellValues(['designators', 'value']),
+            cellValues(columnKeys)
+        )
     }
 
     /**

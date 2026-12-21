@@ -132,6 +132,48 @@ test('footprint search is not defeated by text that every part shares', async ()
     assert.deepEqual(visibleParts(board, page('SKU1')), ['C1'])
 })
 
+test('footprint search looks short numbers up in the values', async () => {
+    const board = await load(
+        'fake-board.kicad_pcb',
+        `(kicad_pcb (version 20240108) (generator "test") ${[
+            footprint('C1', { Value: '10uF', Maker: 'FK77X' }),
+            footprint('C2', { Value: '1nF', Maker: 'FK10B102KB' }),
+            footprint('C3', { Value: '100nF', Maker: 'FK10B104KB' }),
+            footprint('R1', { Value: '1k', Maker: 'FK1001', Shop: 'SKU108301' })
+        ].join(' ')})`
+    )
+
+    // Part numbers contain the same digits and must not bring back their parts.
+    assert.deepEqual(visibleParts(board, '1'), ['C1', 'C2', 'C3', 'R1'])
+    assert.deepEqual(visibleParts(board, '10'), ['C1', 'C3'])
+    assert.deepEqual(visibleParts(board, '10u'), ['C1'])
+    // They still lead to the part when the digits are no value.
+    assert.deepEqual(visibleParts(board, '104'), ['C3'])
+    assert.deepEqual(visibleParts(board, '108301'), ['R1'])
+    assert.deepEqual(visibleParts(board, 'FK10B'), ['C2', 'C3'])
+})
+
+test('footprint search treats both board sides as one list', () => {
+    const row = (search) => ({
+        hidden: false,
+        getAttribute: () => search,
+        toggleAttribute(_name, hidden) {
+            this.hidden = hidden
+        }
+    })
+    const side = (rows) => ({ ...row(''), querySelectorAll: () => rows })
+    const front = side([row('c1 10uf \n fk77x')])
+    const back = side([row('c2 1nf \n fk10b102kb')])
+    const mount = { querySelectorAll: () => [front, back] }
+
+    ViewerSidebarEventBinder.applyComponentFilter(mount, '10')
+    assert.deepEqual([front.hidden, back.hidden], [false, true])
+    ViewerSidebarEventBinder.applyComponentFilter(mount, 'fk10b')
+    assert.deepEqual([front.hidden, back.hidden], [true, false])
+    ViewerSidebarEventBinder.applyComponentFilter(mount, '')
+    assert.deepEqual([front.hidden, back.hidden], [false, false])
+})
+
 test('symbol search finds schematic parts by the properties they carry', () => {
     const sheet = {
         kind: 'schematic',
