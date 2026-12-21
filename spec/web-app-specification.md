@@ -142,7 +142,8 @@ remains accessible when JavaScript or WebMCP is unavailable.
    fallback bodies and optional board-face textures. Missing-model network
    search runs only after explicit user opt-in and stores results for reuse.
    The component inspector names the selected component by its designator and,
-   directly below, by its value where the design has one.
+   directly below, by its value where the design has one. Its pattern is the
+   footprint, never the internal part type.
 10. Docs and spec files are present and linked from `README.md`.
 11. The app version shown in UI matches the single-source version in `package.json`.
 12. Supported schematic hierarchy records, explicit junctions, bus entries, and embedded images render without breaking existing schematic content.

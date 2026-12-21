@@ -212,8 +212,12 @@ body.is-viewer-mode.is-viewer-3d .viewer-stage.is-sidebar-visible .viewer-main {
 }
 
 .scene-3d__selection-title {
+    min-width: 0;
     margin: 0;
     font-size: 0.9rem;
+    /* One long word must not run below the button beside it. */
+    overflow-wrap: break-word;
+    hyphens: auto;
 }
 
 .scene-3d__selection-visibility {

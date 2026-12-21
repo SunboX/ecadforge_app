@@ -22,13 +22,14 @@ function kicadFootprint(designator, value, x) {
 }
 
 /**
- * Parses one board as the app does and reads the values of its 3D components.
+ * Parses one board as the app does and reads one field of its 3D components.
  * @param {string} fileName Board file name.
  * @param {ArrayBuffer} buffer Board bytes.
- * @returns {Promise<Record<string, string>[]>} Values by designator of the
+ * @param {(component: object) => string} read Field reader.
+ * @returns {Promise<Record<string, string>[]>} Fields by designator of the
  * directly built and of the prepared scene.
  */
-async function sceneValues(fileName, buffer) {
+async function sceneFields(fileName, buffer, read) {
     const documentModel = EcadParserService.parseArrayBuffer(fileName, buffer)
     const scenes = [
         EcadScene3dService.build(documentModel),
@@ -37,12 +38,19 @@ async function sceneValues(fileName, buffer) {
 
     return scenes.map((scene) =>
         Object.fromEntries(
-            scene.components.map(({ designator, value }) => [designator, value])
+            scene.components.map((component) => [
+                component.designator,
+                read(component)
+            ])
         )
     )
 }
 
-test('3D components of KiCad boards carry their value', async () => {
+/**
+ * Encodes a KiCad board with two valued parts and one without a value.
+ * @returns {ArrayBuffer} Board bytes.
+ */
+function createKicadBoard() {
     const source =
         '(kicad_pcb (version 20240108) (generator pcbnew)' +
         ' (general (thickness 1.6)) (paper "A4")' +
@@ -55,12 +63,32 @@ test('3D components of KiCad boards carry their value', async () => {
         kicadFootprint('R1', '4k7', 15) +
         kicadFootprint('J1', '', 25) +
         ')'
+
+    return new TextEncoder().encode(source).buffer
+}
+
+test('3D components of KiCad boards carry their value', async () => {
     const expected = { C1: '100n', R1: '4k7', J1: '' }
 
     assert.deepEqual(
-        await sceneValues(
+        await sceneFields(
             'neutral.kicad_pcb',
-            new TextEncoder().encode(source).buffer
+            createKicadBoard(),
+            ({ value }) => value
+        ),
+        [expected, expected]
+    )
+})
+
+test('3D components of KiCad boards carry their footprint', async () => {
+    const footprint = 'Fixture:Passive'
+    const expected = { C1: footprint, R1: footprint, J1: footprint }
+
+    assert.deepEqual(
+        await sceneFields(
+            'neutral.kicad_pcb',
+            createKicadBoard(),
+            (component) => component.footprint
         ),
         [expected, expected]
     )
@@ -70,13 +98,14 @@ test('3D components of Altium boards carry their comment as value', async () => 
     const expected = { C1: '100nF', R1: '4k7', J1: '' }
 
     assert.deepEqual(
-        await sceneValues(
+        await sceneFields(
             'neutral.PcbDoc',
             createNativePcbBuffer([
                 { designator: 'C1', footprint: 'CHIP_SMALL', comment: '100nF' },
                 { designator: 'R1', footprint: 'CHIP_SMALL', comment: '4k7' },
                 { designator: 'J1', footprint: 'CHIP_LARGE' }
-            ])
+            ]),
+            ({ value }) => value
         ),
         [expected, expected]
     )

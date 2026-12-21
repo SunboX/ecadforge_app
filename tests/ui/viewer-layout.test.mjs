@@ -453,6 +453,10 @@ test('3D component inspector styles the selected component eye toggle', async ()
     )
     assert.match(
         sceneCss,
+        /\.scene-3d__selection-title\s*\{[^}]*overflow-wrap:\s*break-word;[^}]*hyphens:\s*auto;/
+    )
+    assert.match(
+        sceneCss,
         /\.scene-3d__selection-visibility\s*\{[\s\S]*display:\s*inline-flex;[\s\S]*width:\s*2\.1rem;[\s\S]*height:\s*2\.1rem;/
     )
     assert.match(
