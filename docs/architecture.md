@@ -338,6 +338,58 @@ File intake and parsing share one overall progress bar, and scene preparation th
     on either board face. Single-line stroke strings can also supply their native
     glyph span for placement along that baseline.
 
+## Export of a Single Part
+
+The inspector of the 3D view exports the selected part for KiCad, for Altium, or
+as CircuitJSON. `SelectedPartExportService` builds the archive from the
+CircuitJSON rows of all open documents, because the board holds the footprint
+and the sheets hold the symbol.
+
+- `SelectedPartRows` finds the part by its reference, since a board and its
+  sheets are documents of their own whose ids never match. When several open
+  sheets draw the reference, the one nearest to the board in the folder tree
+  decides. Units on other sheets of the project belong to the part when they
+  have the same library name and bring pins of their own.
+- `SelectedPartCircuitJson` joins the rows of footprint and symbol into one valid
+  CircuitJSON document and connects pins and pads by their number.
+  `SelectedPartBoardRows` prepares the footprint for that: unplated holes are no
+  pins, and pins that share an id although their numbers differ get ids of their
+  own.
+- `SelectedPartLibraryRows` lays the footprint out as in a library: at 0/0, not
+  turned, on the top side, with `y` counting up.
+- `SelectedPartKicadRowsExporter` hands the rows to the project exporter of
+  `kicad-toolkit`. `SelectedPartAltiumRowsExporter` and `SelectedPartAltiumSymbol`
+  bring them into the form that the library writer of `altium-toolkit` takes. A
+  symbol that is turned or mirrored on its sheet is exported as it is drawn
+  there, in pieces side by side when it has several units.
+- `SelectedPartRowConventions` knows how rows count. CircuitJSON counts `y` up.
+  `kicad-toolkit` and `altium-toolkit` keep the direction, the unit, and the
+  angles of their files instead, where `y` counts down, and name the source in
+  `software_used_string`. Rows of any other software are read the way CircuitJSON
+  defines them.
+- `SelectedPartResolver` and `SelectedPartKicadExportAdapter` serve parsed
+  documents without CircuitJSON rows, which the app itself no longer opens.
+
+`SelectedPartDiagnostics` lists what the open documents do not state. The
+warnings are part of `manifest.json` in the archive. The status message names the
+first four of them, because the files look complete without that, and counts all
+others.
+
+| Code                                       | Meaning                                                                                  |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `selected_part_pads_unavailable`           | No pads were read from the open board, as from Altium boards in the ASCII format.        |
+| `selected_part_symbol_generated`           | No open sheet shows the part. Its symbol is a box with the pins of the footprint.        |
+| `selected_part_symbol_unavailable`         | The same for CircuitJSON, which gets no symbol then.                                     |
+| `selected_part_pads_without_number`        | The pads are only counted through the whole board. The export calls them `?1`, `?2`, ... |
+| `selected_part_pins_without_number`        | The sheet states no number for the named pins. They stay without one.                    |
+| `selected_part_pins_without_pad`           | The footprint has no pads for the named pins of the symbol.                              |
+| `selected_part_symbol_picture_unavailable` | The symbol shows pictures, which stay behind.                                            |
+
+`altium-toolkit` does not read the names of pads yet, so every footprint from an
+Altium board has open pad numbers. `SelectedPartRows.hasCountedPads()` recognizes
+them by their numbers, which rise over all parts of the board, and connects pins
+and pads as soon as the rows state real numbers.
+
 ## Self-Adjusting Render Propagation
 
 The render path applies the dynamic-dependence and change-propagation model

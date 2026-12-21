@@ -295,3 +295,22 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - The sidebar is shown by default.
 - The button works with mouse, finger, pen, and keyboard, in fullscreen, and at
   every window width. It has a name in every language of the app.
+
+## Export of a single part
+
+- The inspector of the 3D view exports the selected part as a KiCad symbol and
+  footprint with a small project, as Altium libraries, or as CircuitJSON. The part
+  can come from KiCad, Altium, and CircuitJSON files.
+- The symbol comes from the open sheet that belongs to the board. Its pins keep
+  their place, direction, length, name, and number, and its drawing keeps its
+  lines, fills, and texts. Its origin is the one it has on the sheet. Units on
+  other open sheets of the project belong to it.
+- The footprint lies as in a library, whatever its place, angle, and side on the
+  board. Unplated holes stay holes and are no pins.
+- Pins and pads with the same number are connected. Numbers are never made up: a
+  pin without a number stays without one, and pads whose number is not known are
+  called `?1`, `?2`, and so on.
+- What the open documents do not state is listed in the manifest of the archive.
+  The status message says it in the language of the app when the symbol is only a
+  box or missing, and when the footprint has no pads or no pad numbers.
+- KiCad opens the exported files without changes.

@@ -1,13 +1,21 @@
 import { AppControllerParserData } from './AppControllerParserData.mjs'
 import { UiText } from './ui/UiText.mjs'
 
+/** Warnings that the message about an export names, the gravest first. */
+const NAMED_WARNINGS = [
+    ['selected_part_pads_unavailable', 'export.selectedPartPadsMissing'],
+    ['selected_part_symbol_generated', 'export.selectedPartSymbolGenerated'],
+    ['selected_part_symbol_unavailable', 'export.selectedPartSymbolMissing'],
+    ['selected_part_pads_without_number', 'export.selectedPartPadsUnnumbered']
+]
+
 /**
  * Handles selected-part ECAD library exports from sidebar actions.
  */
 export class AppControllerSelectedPartExport {
     /**
      * Exports the selected part as a target ECAD library ZIP.
-     * @param {{ change?: { documentId?: string, componentKey?: string, format?: string }, state: { getSnapshot: () => object, setValue?: (key: string, value: any) => object }, view: object, selectedPartExportService: { export: (options: object) => Promise<{ archiveName: string, archiveBytes: Uint8Array }> }, modelSearchService?: { resolveSessionAssets?: (documentModel: object, options: { enabled?: boolean, sessionAssets?: object[] }) => Promise<object[]> } | null, translate?: ((key: string) => string) | null }} options Export handling options.
+     * @param {{ change?: { documentId?: string, componentKey?: string, format?: string }, state: { getSnapshot: () => object, setValue?: (key: string, value: any) => object }, view: object, selectedPartExportService: { export: (options: object) => Promise<{ archiveName: string, archiveBytes: Uint8Array, manifest?: object }> }, modelSearchService?: { resolveSessionAssets?: (documentModel: object, options: { enabled?: boolean, sessionAssets?: object[] }) => Promise<object[]> } | null, translate?: ((key: string) => string) | null }} options Export handling options.
      * @returns {Promise<void>}
      */
     static async handle(options) {
@@ -48,9 +56,11 @@ export class AppControllerSelectedPartExport {
                 'application/zip'
             )
             options.view.setStatus?.(
-                UiText.format(translate, 'export.done', {
-                    fileName: archive.archiveName
-                })
+                AppControllerSelectedPartExport.#statusMessage(
+                    archive,
+                    selectedComponentKey,
+                    translate
+                )
             )
         } catch (error) {
             // The exporter's own wording of the failure stays as it is.
@@ -61,6 +71,36 @@ export class AppControllerSelectedPartExport {
                 'error'
             )
         }
+    }
+
+    /**
+     * Builds the message about a finished export. What the files lack although
+     * they look complete is named, everything else only counted.
+     * @param {{ archiveName: string, manifest?: { diagnostics?: { code?: string }[] } }} archive Export result.
+     * @param {string} part Reference of the exported part.
+     * @param {(key: string) => string} translate Translation lookup.
+     * @returns {string}
+     */
+    static #statusMessage(archive, part, translate) {
+        const fileName = archive.archiveName
+        const diagnostics = archive.manifest?.diagnostics || []
+        const named = NAMED_WARNINGS.find(([code]) =>
+            diagnostics.some((diagnostic) => diagnostic.code === code)
+        )
+        if (named) {
+            return UiText.format(translate, named[1], { fileName, part })
+        }
+
+        const warnings = diagnostics.length
+        return warnings
+            ? UiText.formatCount(
+                  translate,
+                  warnings,
+                  'export.doneWithWarningsOne',
+                  'export.doneWithWarningsOther',
+                  { fileName }
+              )
+            : UiText.format(translate, 'export.done', { fileName })
     }
 
     /**

@@ -5,7 +5,11 @@ import {
     CircuitJsonKicadProjectExporter,
     KicadSelectedPartExporter
 } from 'kicad-toolkit/extensions'
+import { SelectedPartAltiumRowsExporter } from './SelectedPartAltiumRowsExporter.mjs'
+import { SelectedPartCircuitJson } from './SelectedPartCircuitJson.mjs'
+import { SelectedPartDiagnostics } from './SelectedPartDiagnostics.mjs'
 import { SelectedPartKicadExportAdapter } from './SelectedPartKicadExportAdapter.mjs'
+import { SelectedPartKicadRowsExporter } from './SelectedPartKicadRowsExporter.mjs'
 import { SelectedPartResolver } from './SelectedPartResolver.mjs'
 import { SelectedPartStitchedModelExporter } from './SelectedPartStitchedModelExporter.mjs'
 import { EcadDocumentType } from './ecad/EcadDocumentType.mjs'
@@ -43,19 +47,18 @@ export class SelectedPartExportService {
             options,
             partName
         )
-        const targetEntries =
-            await SelectedPartExportService.#buildTargetEntries(
-                format,
-                selectedPart,
-                options.documentModel || {},
-                modelBundle.models,
-                partName
-            )
+        const target = SelectedPartExportService.#buildTarget(
+            format,
+            selectedPart,
+            options.documentModel || {},
+            modelBundle.models,
+            partName
+        )
         const modelEntries = modelBundle.entries.filter(
             (modelEntry) =>
-                !targetEntries.some((entry) => entry.path === modelEntry.path)
+                !target.entries.some((entry) => entry.path === modelEntry.path)
         )
-        const exportEntries = [...targetEntries, ...modelEntries]
+        const exportEntries = [...target.entries, ...modelEntries]
         const manifest = SelectedPartExportService.#buildManifest({
             format,
             documentId: options.documentId || '',
@@ -64,7 +67,11 @@ export class SelectedPartExportService {
             partName,
             entries: exportEntries,
             models: modelBundle.models,
-            modelDiagnostics: modelBundle.diagnostics
+            symbolStatus: target.symbolStatus,
+            exportDiagnostics: [
+                ...target.diagnostics,
+                ...modelBundle.diagnostics
+            ]
         })
         const entries = [
             ...exportEntries,
@@ -92,43 +99,89 @@ export class SelectedPartExportService {
     }
 
     /**
-     * Builds target-specific entries.
+     * Builds the files of the target format.
      * @param {string} format Target format.
-     * @param {{ designator: string, symbol: object, footprint: object, diagnostics: object[] }} selectedPart Selected part data.
+     * @param {{ designator: string, symbol: object, footprint: object, rows?: object }} selectedPart Selected part data.
      * @param {object} documentModel Active document model.
      * @param {object[]} models Matched 3D model assets.
      * @param {string} partName Export artifact name.
-     * @returns {Promise<{ path: string, bytes: Uint8Array, contentType: string }[]>}
+     * @returns {{ entries: { path: string, bytes: Uint8Array, contentType: string }[], diagnostics: object[], symbolStatus: string }}
      */
-    static async #buildTargetEntries(
-        format,
-        selectedPart,
-        documentModel,
-        models,
-        partName
-    ) {
-        if (format === 'kicad') {
-            return SelectedPartExportService.#buildKicadEntries(
-                selectedPart,
-                documentModel,
-                models,
-                partName
-            )
-        }
-
-        if (format === 'altium') {
-            return SelectedPartExportService.#buildAltiumEntries(
+    static #buildTarget(format, selectedPart, documentModel, models, partName) {
+        if (selectedPart.rows) {
+            return SelectedPartExportService.#buildRowsTarget(
+                format,
                 selectedPart,
                 models,
                 partName
             )
         }
 
-        return SelectedPartExportService.#buildCircuitJsonEntries(
-            selectedPart,
-            documentModel,
-            partName
-        )
+        const builders = {
+            kicad: () =>
+                SelectedPartExportService.#buildKicadEntries(
+                    selectedPart,
+                    documentModel,
+                    models,
+                    partName
+                ),
+            altium: () =>
+                SelectedPartExportService.#buildAltiumEntries(
+                    selectedPart,
+                    models,
+                    partName
+                ),
+            circuitjson: () =>
+                SelectedPartExportService.#buildCircuitJsonEntries(
+                    selectedPart,
+                    documentModel,
+                    partName
+                )
+        }
+        return {
+            entries: builders[format](),
+            diagnostics: [],
+            symbolStatus: selectedPart.symbol?.name ? 'exported' : 'missing'
+        }
+    }
+
+    /**
+     * Builds the files of a part from the rows of the open CircuitJSON
+     * documents, and tells what the rows do not hold.
+     * @param {string} format Target format.
+     * @param {{ designator: string, rows: object }} selectedPart Selected part data.
+     * @param {object[]} models Matched 3D model assets.
+     * @param {string} partName Export artifact name.
+     * @returns {{ entries: { path: string, bytes: Uint8Array, contentType: string }[], diagnostics: object[], symbolStatus: string }}
+     */
+    static #buildRowsTarget(format, selectedPart, models, partName) {
+        const { rows } = selectedPart
+        const model = SelectedPartCircuitJson.build(rows, partName)
+        const exporter = {
+            kicad: SelectedPartKicadRowsExporter,
+            altium: SelectedPartAltiumRowsExporter
+        }[format]
+        const target = exporter?.export(rows, model, models, partName) || {
+            entries: [
+                SelectedPartExportService.#jsonEntry(
+                    'circuitjson/' + partName + '.circuit.json',
+                    model
+                )
+            ],
+            diagnostics: []
+        }
+        return {
+            entries: target.entries,
+            diagnostics: [
+                ...target.diagnostics,
+                ...SelectedPartDiagnostics.list(rows, model, Boolean(exporter))
+            ],
+            symbolStatus: SelectedPartCircuitJson.hasSymbol(model)
+                ? 'exported'
+                : exporter
+                  ? 'generated'
+                  : 'missing'
+        }
     }
 
     /**
@@ -639,13 +692,14 @@ export class SelectedPartExportService {
 
     /**
      * Builds the archive manifest.
-     * @param {{ format: string, documentId: string, documentModel: object, selectedPart: object, partName: string, entries: object[], models: object[], modelDiagnostics: object[] }} options Manifest options.
+     * @param {{ format: string, documentId: string, documentModel: object, selectedPart: object, partName: string, entries: object[], models: object[], symbolStatus: string, exportDiagnostics: object[] }} options Manifest options.
      * @returns {object}
      */
     static #buildManifest(options) {
         const modelReferences = SelectedPartExportService.#modelReferences(
             options.selectedPart
         )
+        const { rows, footprint } = options.selectedPart
 
         return {
             schema: 'ecad-forge-selected-part-export-v1',
@@ -662,10 +716,8 @@ export class SelectedPartExportService {
             },
             targetFormat: options.format,
             status: {
-                symbol: options.selectedPart.symbol?.name
-                    ? 'exported'
-                    : 'missing',
-                footprint: options.selectedPart.footprint?.name
+                symbol: options.symbolStatus,
+                footprint: (rows ? rows.board : footprint?.name)
                     ? 'exported'
                     : 'missing',
                 model3d: options.models.length
@@ -677,7 +729,7 @@ export class SelectedPartExportService {
             files: options.entries.map((entry) => entry.path),
             diagnostics: [
                 ...(options.selectedPart.diagnostics || []),
-                ...(options.modelDiagnostics || [])
+                ...options.exportDiagnostics
             ]
         }
     }
@@ -761,31 +813,11 @@ export class SelectedPartExportService {
     }
 
     /**
-     * Creates a safe CircuitJSON id token.
-     * @param {unknown} value Raw value.
-     * @returns {string}
-     */
-    static #safeIdentifier(value) {
-        return String(value || 'selected_part').replace(/[^a-z0-9_]/giu, '_')
-    }
-
-    /**
      * Normalizes a possible array.
      * @param {unknown} value Candidate array.
      * @returns {object[]}
      */
     static #array(value) {
         return Array.isArray(value) ? value : []
-    }
-
-    /**
-     * Reads a finite number with fallback.
-     * @param {unknown} value Candidate number.
-     * @param {number} fallback Fallback number.
-     * @returns {number}
-     */
-    static #number(value, fallback) {
-        const parsed = Number(value)
-        return Number.isFinite(parsed) ? parsed : fallback
     }
 }

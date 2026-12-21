@@ -235,3 +235,51 @@ test('finished downloads are reported in German', async () => {
         ]
     )
 })
+
+test('what an exported part lacks is reported in German', async () => {
+    const translate = await loadGermanTranslator()
+    const codes = [
+        ['selected_part_symbol_generated'],
+        ['selected_part_symbol_unavailable'],
+        ['other', 'selected_part_pads_without_number'],
+        ['selected_part_symbol_generated', 'selected_part_pads_unavailable'],
+        ['other', 'other'],
+        ['other'],
+        []
+    ]
+    const view = createRecordingView()
+
+    for (const list of codes) {
+        const diagnostics = list.map((code) => ({
+            severity: 'warning',
+            code,
+            message: 'Fake'
+        }))
+        await AppControllerSelectedPartExport.handle({
+            change: { documentId: 'doc-1', format: 'kicad' },
+            state: createState(),
+            view,
+            translate,
+            selectedPartExportService: {
+                export: async () => ({
+                    archiveName: 'LAND-kicad-part.zip',
+                    archiveBytes: new Uint8Array([1]),
+                    manifest: { diagnostics }
+                })
+            }
+        })
+    }
+
+    assert.deepEqual(
+        view.statuses.map((entry) => entry.message),
+        [
+            'LAND-kicad-part.zip exportiert. Kein offener Schaltplan zeigt Q7, das Symbol ist deshalb nur ein Kasten mit Pins.',
+            'LAND-kicad-part.zip ohne Symbol exportiert, weil kein offener Schaltplan Q7 zeigt.',
+            'LAND-kicad-part.zip exportiert. Die Padnummern von Q7 sind nicht bekannt, Symbol und Footprint sind deshalb noch nicht verbunden.',
+            'LAND-kicad-part.zip exportiert. Aus der offenen Platine ließen sich keine Pads von Q7 lesen, das Footprint hat deshalb keine.',
+            'LAND-kicad-part.zip mit 2 Warnungen exportiert',
+            'LAND-kicad-part.zip mit 1 Warnung exportiert',
+            'LAND-kicad-part.zip exportiert'
+        ]
+    )
+})
