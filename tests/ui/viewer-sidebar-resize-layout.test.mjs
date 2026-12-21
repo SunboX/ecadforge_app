@@ -73,6 +73,26 @@ test('the handle takes no grid cell and is only there beside an open sidebar', a
     )
 })
 
+test('line and grip stand in the middle of the gap', async () => {
+    const css = await readSource('styles/24-viewer-sidebar-resize.css')
+    const handle = /\.viewer-sidebar-resize \{[^}]*\}/u.exec(css)[0]
+
+    // A track that grows with the grip would shift both to the right.
+    assert.match(
+        handle,
+        /grid-template: minmax\(0, 1fr\) \/ minmax\(0, 1fr\); place-items: center;/u
+    )
+    for (const selector of [
+        String.raw`\.viewer-sidebar-resize::before`,
+        String.raw`\.viewer-sidebar-resize__grip`
+    ]) {
+        assert.match(
+            css,
+            new RegExp(`${selector} \\{[^}]*grid-area: 1 / 1;`, 'u')
+        )
+    }
+})
+
 test('sidebar content wraps where the sidebar is narrow', async () => {
     const css = await readSource('styles/24-viewer-sidebar.css')
     const lists = await readSource('styles/24-viewer-sidebar-lists.css')

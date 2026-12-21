@@ -201,8 +201,8 @@ npm run build:static
   `tests/ui/viewer-sidebar-resize-layout.test.mjs`: the sidebar width follows
   the dragged handle and the keyboard within its limits, comes back on the next
   visit, survives a smaller window, returns to the default with a double-click,
-  and works without browser storage; the handle stands between sidebar and
-  drawing and only beside an open sidebar
+  and works without browser storage; the handle stands in the middle between
+  sidebar and drawing and only beside an open sidebar
 - `tests/ui/scene3d-controls-toggle-controller.test.mjs` and
   `tests/ui/scene3d-controls-toggle-layout.test.mjs`: the sidebar of the 3D view
   is hidden and shown with its buttons, the choice comes back on the next visit

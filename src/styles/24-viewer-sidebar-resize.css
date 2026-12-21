@@ -17,6 +17,8 @@
     /* With an open end the area would reach to the edge of the stage. */
     grid-row: 1 / 2;
     grid-column: 1 / 2;
+    /* The grip is wider than the gap and would widen a track to the right. */
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     place-items: center;
     width: calc(
         var(--viewer-workbench-gap) + 2 * var(--viewer-sidebar-resize-reach)
