@@ -144,7 +144,7 @@ npm run build:static
   `tests/ui/kicad-schematic-component-areas.test.mjs`: the same cases on
   generated native Altium and KiCad sheets, read and drawn like an opened file,
   with the pins of every symbol, also of every unit of a KiCad component that
-  is placed in several units
+  is placed in several units or shown in the preview of a symbol library
 - `tests/core/altium-schematic-connections.test.mjs`: generated native Altium
   sheets connect objects that touch without a wire, keep wires apart that
   differ in their decimals only, count a component drawn in several parts once
@@ -160,6 +160,10 @@ npm run build:static
   find their parts by hidden symbol properties, keep leading zeros, list parts
   with other manufacturer part numbers in rows of their own, and count a part of
   several units once
+- `tests/core/kicad-symbol-drawings.test.mjs`: generated KiCad sheets show the
+  texts inside of symbols, also of turned ones, and generated symbol libraries
+  show the units of a symbol side by side in their first body style, list the
+  symbol once, and mark an inverted pin with a circle
 - `tests/core/kicad-sheet-shapes.test.mjs`: generated KiCad sheets show rule
   areas as a closed dashed frame, keep open polylines open, and hatch a shape
   instead of filling it

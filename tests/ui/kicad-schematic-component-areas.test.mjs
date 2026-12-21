@@ -133,3 +133,34 @@ test('KiCad units of one component keep their own areas', async () => {
     }
     assert.equal(Probe.pick(markup, 125, 120), '')
 })
+
+/**
+ * Verifies every unit of a library symbol, which the preview shows side by
+ * side, is framed on its own when the symbol is selected.
+ */
+test('KiCad units of a library symbol keep their own areas', async () => {
+    const pin =
+        '(pin passive line (at -10.16 0 0) (length 2.54)' +
+        ` (name "A" ${FONT}) (number "1" ${FONT}))`
+    const source = `(kicad_symbol_lib (version 20231120) (generator "made")
+        ${createSymbol('TWIN', BOX + pin, BOX + pin).replace('Made:', '')})`
+    const { documents } = await EcadParserService.parseEntries([
+        {
+            name: 'areas.kicad_sym',
+            buffer: new TextEncoder().encode(source).buffer
+        }
+    ])
+    const markup = SchematicViewRenderer.render(documents[0], 'TWIN')
+    const [left, right, ...others] = Probe.frames(markup).sort(
+        (one, other) => one.x - other.x
+    )
+    const middle = (left.x + left.width + right.x) / 2
+
+    assert.equal(others.length, 0)
+    assert.equal(left.x + left.width < right.x, true)
+    for (const frame of [left, right]) {
+        const [x, y] = [frame.x + frame.width / 2, frame.y + frame.height / 2]
+        assert.equal(Probe.pick(markup, x, y), 'TWIN')
+    }
+    assert.equal(Probe.pick(markup, middle, left.y + left.height / 2), '')
+})
