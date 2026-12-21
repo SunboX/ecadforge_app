@@ -237,3 +237,17 @@ remains accessible when JavaScript or WebMCP is unavailable.
   changes nothing.
 - Browsers without directory handles pass the whole folder to the file input and
   report a folder without supported files the same way.
+
+## Fullscreen
+
+- While a document is open, a button at the end of the viewer tabs lets it fill
+  the screen in all tabs. The landing page has no such button.
+- Fullscreen hides the header, the footer, and the PCB Styler tip. Viewer tabs,
+  messages, and dialogs stay usable, and so does the sidebar in windows wider
+  than 860 pixels.
+- The button names what it does next in every language of the app. It is reached
+  by keyboard and stays in view when the tabs scroll.
+- The button and the Escape key return to the page, which looks as before.
+  Closing the last document leaves fullscreen as well.
+- Where the browser has no fullscreen mode for pages or refuses it, the document
+  fills the window.

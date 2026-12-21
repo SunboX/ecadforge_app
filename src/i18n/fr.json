@@ -379,6 +379,8 @@
     "trust.localParsing": "Analyse locale dans le navigateur",
     "view.bom": "BOM",
     "view.diagnostics": "Diagnostics",
+    "view.fullscreenEnter": "Plein écran",
+    "view.fullscreenExit": "Quitter le plein écran",
     "view.openDocumentsAria": "Documents ouverts",
     "view.pcb": "PCB",
     "view.pcbLayout": "Routage PCB",

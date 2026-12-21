@@ -379,6 +379,8 @@
     "trust.localParsing": "Análise local no navegador",
     "view.bom": "BOM",
     "view.diagnostics": "Diagnósticos",
+    "view.fullscreenEnter": "Tela cheia",
+    "view.fullscreenExit": "Sair da tela cheia",
     "view.openDocumentsAria": "Documentos abertos",
     "view.pcb": "PCB",
     "view.pcbLayout": "Layout da PCB",

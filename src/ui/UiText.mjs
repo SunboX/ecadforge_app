@@ -294,6 +294,8 @@ const FALLBACK_MESSAGES = {
     'sidebar.show': 'Show sidebar',
     'sidebar.symbols': 'Symbols',
     'view.diagnostics': 'Diagnostics',
+    'view.fullscreenEnter': 'Fullscreen',
+    'view.fullscreenExit': 'Exit fullscreen',
     'view.threeD': '3D',
     'view.threeDBoard': '3D board',
     'viewStatus.ready': 'Ready for a local file, folder, sample, or Git URL'

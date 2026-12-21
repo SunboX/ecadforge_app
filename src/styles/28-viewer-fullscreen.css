@@ -1,0 +1,110 @@
+/* The button stays at the right edge when the tabs scroll on a phone. */
+.view-tabs__fullscreen {
+    position: sticky;
+    right: 0;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    min-width: 3rem;
+    min-height: 3rem;
+    padding: 0.58rem 0.95rem;
+    border: 0;
+    border-left: 1px solid rgba(95, 112, 124, 0.12);
+    border-radius: 0;
+    color: #425d70;
+    background: #fbfaf8;
+    font-weight: 800;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.view-tabs__fullscreen:hover {
+    color: var(--brand-strong);
+}
+
+.view-tabs__fullscreen:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: -3px;
+}
+
+.view-tabs__fullscreen .icon {
+    flex: none;
+    width: 1.35rem;
+    height: 1.35rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* Only an open document can fill the screen, the landing page cannot. */
+body:not(.is-viewer-mode) .view-tabs__fullscreen,
+body:not(.is-viewer-fullscreen) .view-tabs__fullscreen-exit,
+body.is-viewer-fullscreen .view-tabs__fullscreen-enter {
+    display: none;
+}
+
+[data-theme='dark'] .view-tabs__fullscreen {
+    color: #c5d6df;
+    background: #1c2b35;
+}
+
+[data-theme='dark'] .view-tabs__fullscreen:hover {
+    color: #fff;
+}
+
+body.is-viewer-mode.is-viewer-fullscreen {
+    overflow: hidden;
+}
+
+/*
+ * The class is repeated to outrank the layout rules of the single views, also
+ * those for small windows.
+ */
+body.is-viewer-mode.is-viewer-fullscreen.is-viewer-fullscreen .app-shell {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    margin: 0;
+    padding: var(--viewer-workbench-gap);
+    gap: var(--viewer-workbench-gap);
+    grid-template-rows: auto minmax(0, 1fr);
+}
+
+body.is-viewer-mode.is-viewer-fullscreen
+    :is(.topbar, .page-footer, .pcb-styler-cta) {
+    display: none;
+}
+
+body.is-viewer-mode.is-viewer-fullscreen.is-viewer-fullscreen .viewer-stage {
+    height: auto;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+}
+
+@media (max-width: 860px) {
+    /* Below this width the sidebar stands under the drawing and would leave
+       it no room. */
+    body.is-viewer-mode.is-viewer-fullscreen .document-rail {
+        display: none;
+    }
+
+    body.is-viewer-mode.is-viewer-fullscreen :is(.schematic-svg, .pcb-svg) {
+        min-height: 0;
+    }
+}
+
+@media (max-width: 720px) {
+    /* Only the icon fits, the text stays for screen readers. */
+    .view-tabs__fullscreen-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+}

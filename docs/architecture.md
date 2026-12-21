@@ -37,6 +37,11 @@
   selective atomic inputs and from-scratch-compatible trace reuse
 - `src/ui/AppViewStatusMessageController.mjs`: status messages in the box over
   the open document, or in the status line of the landing page
+- `src/ui/ViewerFullscreenController.mjs`: fullscreen button of the viewer tabs;
+  the whole page enters the browser's fullscreen mode, so that messages and
+  dialogs outside the viewer stay visible, and the body class
+  `is-viewer-fullscreen` hides the header and footer. Without the Fullscreen API,
+  or when the browser refuses it, the class alone fills the window
 - `src/ui/AppViewLocalFileBinder.mjs` and
   `src/ui/LocalFileSelectionCollector.mjs`: file and folder pickers; a chosen
   folder opens its supported files or reports why nothing opens
@@ -410,6 +415,7 @@ schematic connectivity is unavailable.
 - `src/styles/00-core.css` defines theme tokens
 - `src/styles/10-layout.css` defines shell/layout primitives
 - `src/styles/20-viewer.css` defines viewer-specific presentation
+- `src/styles/28-viewer-fullscreen.css` defines the fullscreen button and layout
 - `src/styles/30-scene3d.css` defines interactive 3D viewer presentation
 
 ## Server Endpoints

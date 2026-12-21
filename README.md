@@ -37,6 +37,7 @@ LIVE: [https://ecadforge.app/](https://ecadforge.app/)
   queued worker requests snapshot accepted input without app-side transport
   fields or compatibility adapters
 - Runtime language switching with browser detection in English, German, Spanish, French, Brazilian Portuguese, Vietnamese, and Simplified Chinese for every text the app writes itself
+- Fullscreen view of the open schematic, board, 3D scene, BOM, or diagnostics
 - Converged parser, renderer, query, interaction, and scene APIs from
   `altium-toolkit`, `kicad-toolkit`, `gerber-toolkit`, and
   `circuitjson-toolkit`, with reusable CircuitJSON document contexts

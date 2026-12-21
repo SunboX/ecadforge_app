@@ -224,6 +224,12 @@ nothing. A headless browser shows no folder dialog: replace
 `navigator.storage.getDirectory()`, and delete such a folder after taking its
 handle to get a folder that cannot be read.
 
+After changes to the viewer layout, open the KiCad demo and switch fullscreen on
+and off in every tab, at desktop width and at 390 pixels width. The drawing has
+to fill the screen without a scroll bar, the 3D board has to keep its shape, and
+Escape has to bring the page back as it was. Delete
+`Element.prototype.requestFullscreen` once to check browsers without the API.
+
 After changes to interface text, open the KiCad demo in German at desktop
 width and at 390 and 768 pixels width. Go through every sidebar tab, the PCB
 measurement tools, and a GLB assembly export. No English text of the app may

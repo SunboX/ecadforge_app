@@ -379,6 +379,8 @@
     "trust.localParsing": "本地浏览器解析",
     "view.bom": "BOM",
     "view.diagnostics": "诊断",
+    "view.fullscreenEnter": "全屏",
+    "view.fullscreenExit": "退出全屏",
     "view.openDocumentsAria": "已打开的文档",
     "view.pcb": "PCB",
     "view.pcbLayout": "PCB 布局",

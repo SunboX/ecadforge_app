@@ -379,6 +379,8 @@
     "trust.localParsing": "Phân tích cục bộ trong trình duyệt",
     "view.bom": "BOM",
     "view.diagnostics": "Chẩn đoán",
+    "view.fullscreenEnter": "Toàn màn hình",
+    "view.fullscreenExit": "Thoát toàn màn hình",
     "view.openDocumentsAria": "Tài liệu đang mở",
     "view.pcb": "PCB",
     "view.pcbLayout": "Bố cục PCB",

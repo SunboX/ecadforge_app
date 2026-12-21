@@ -139,7 +139,7 @@
                             "price": 0,
                             "priceCurrency": "EUR"
                         },
-                        "softwareVersion": "1.13.80",
+                        "softwareVersion": "1.13.81",
                         "mainEntityOfPage": {
                             "@id": "https://ecadforge.app/#webpage"
                         }
@@ -889,6 +889,30 @@
                 <span class="view-tabs__status" data-i18n="viewStatus.ready">
                     Ready for a local file, folder, sample, or Git URL
                 </span>
+                <button
+                    class="view-tabs__fullscreen"
+                    id="fullscreenToggle"
+                    type="button"
+                    title="Fullscreen"
+                    data-i18n-attr="title:view.fullscreenEnter"
+                >
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                            class="view-tabs__fullscreen-enter"
+                            d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"
+                        />
+                        <path
+                            class="view-tabs__fullscreen-exit"
+                            d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"
+                        />
+                    </svg>
+                    <span
+                        class="view-tabs__fullscreen-label"
+                        id="fullscreenToggleLabel"
+                        data-i18n="view.fullscreenEnter"
+                        >Fullscreen</span
+                    >
+                </button>
             </nav>
 
             <div class="viewer-status" id="viewerStatus">
