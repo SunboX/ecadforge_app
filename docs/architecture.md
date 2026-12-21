@@ -42,6 +42,12 @@
   dialogs outside the viewer stay visible, and the body class
   `is-viewer-fullscreen` hides the header and footer. Without the Fullscreen API,
   or when the browser refuses it, the class alone fills the window
+- `src/ui/ViewerSidebarResizeController.mjs`: handle between sidebar and drawing.
+  It writes the chosen width with its limits into the custom property
+  `--viewer-sidebar-width` of the stage, so the browser keeps the limits when the
+  window changes, and stores the width in pixels in local storage under
+  `ecadforge.sidebarWidth`. The handle stands outside the sidebar markup, which
+  is replaced with every change of the app state
 - `src/ui/AppViewLocalFileBinder.mjs` and
   `src/ui/LocalFileSelectionCollector.mjs`: file and folder pickers; a chosen
   folder opens its supported files or reports why nothing opens
@@ -419,6 +425,8 @@ schematic connectivity is unavailable.
 - `src/styles/00-core.css` defines theme tokens
 - `src/styles/10-layout.css` defines shell/layout primitives
 - `src/styles/20-viewer.css` defines viewer-specific presentation
+- `src/styles/24-viewer-sidebar-resize.css` defines the handle that sets the
+  sidebar width
 - `src/styles/28-viewer-fullscreen.css` defines the fullscreen button and layout
 - `src/styles/30-scene3d.css` defines interactive 3D viewer presentation
 

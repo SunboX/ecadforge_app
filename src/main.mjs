@@ -14,6 +14,7 @@ import { WebMcpRuntimeLoader } from './core/webmcp/WebMcpRuntimeLoader.mjs'
 import { Scene3dControllerFactory } from './Scene3dControllerFactory.mjs'
 import { AppView } from './ui/AppView.mjs'
 import { ViewerFullscreenController } from './ui/ViewerFullscreenController.mjs'
+import { ViewerSidebarResizeController } from './ui/ViewerSidebarResizeController.mjs'
 import { I18nService } from './I18n.mjs'
 import { PrivacySafeAnalytics } from './PrivacySafeAnalytics.mjs'
 import { StartupSourceResolver } from './StartupSourceResolver.mjs'
@@ -66,6 +67,9 @@ async function bootstrap() {
         translate: (key) => i18n.translate(key)
     })
     state.subscribe((snapshot) => fullscreen.render(snapshot))
+    new ViewerSidebarResizeController(document, {
+        storage: resolveBrowserStorage()
+    })
     view.setVersion(loadedVersion)
     const startupSource = StartupSourceResolver.resolve(window.location.href)
     const consent = new AnalyticsConsent({

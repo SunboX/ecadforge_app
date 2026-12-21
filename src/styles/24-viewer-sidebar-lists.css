@@ -460,6 +460,8 @@
     border-radius: 0.7rem 0 0 0.7rem;
     color: var(--muted);
     font-weight: 600;
+    overflow-wrap: anywhere;
+    hyphens: auto;
 }
 
 .viewer-sidebar__table td {

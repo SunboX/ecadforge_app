@@ -38,6 +38,7 @@ LIVE: [https://ecadforge.app/](https://ecadforge.app/)
   fields or compatibility adapters
 - Runtime language switching with browser detection in English, German, Spanish, French, Brazilian Portuguese, Vietnamese, and Simplified Chinese for every text the app writes itself
 - Fullscreen view of the open schematic, board, 3D scene, BOM, or diagnostics
+- Sidebar with a width of your choice, set by dragging its edge and kept for later visits
 - Converged parser, renderer, query, interaction, and scene APIs from
   `altium-toolkit`, `kicad-toolkit`, `gerber-toolkit`, and
   `circuitjson-toolkit`, with reusable CircuitJSON document contexts

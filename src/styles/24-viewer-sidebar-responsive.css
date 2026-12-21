@@ -1,6 +1,8 @@
 @media (max-width: 1080px) {
     .viewer-stage.is-sidebar-visible {
-        grid-template-columns: minmax(22rem, 26rem) minmax(0, 1fr);
+        grid-template-columns:
+            var(--viewer-sidebar-width, 26rem)
+            minmax(0, 1fr);
     }
 
     .viewer-stage.is-sidebar-visible.is-sidebar-collapsed {

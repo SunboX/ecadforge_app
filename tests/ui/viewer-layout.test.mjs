@@ -257,7 +257,7 @@ test('viewer stylesheet sizes the main viewer stage as a bounded work surface', 
     assert.match(sidebarCss, /\.document-rail\s*\{[\s\S]*max-height:\s*100%;/)
     assert.match(
         sidebarCss,
-        /\.viewer-stage\.is-sidebar-visible\s*\{[\s\S]*grid-template-columns:\s*minmax\(25rem,\s*32rem\) minmax\(0,\s*1fr\);/
+        /\.viewer-stage\.is-sidebar-visible\s*\{[\s\S]*grid-template-columns:\s*var\(--viewer-sidebar-width,\s*32rem\) minmax\(0,\s*1fr\);/
     )
     assert.match(
         sidebarCss,
@@ -888,7 +888,7 @@ test('viewer sidebar overview uses explicit icons and clipped text', async () =>
     )
     assert.match(
         sidebarCss,
-        /\.viewer-sidebar__overview-row strong\s*\{[^}]*justify-self:\s*end;[^}]*text-align:\s*right;[^}]*overflow-wrap:\s*anywhere;/
+        /\.viewer-sidebar__overview-row strong\s*\{[^}]*margin-left:\s*auto;[^}]*text-align:\s*right;[^}]*overflow-wrap:\s*anywhere;/
     )
 })
 

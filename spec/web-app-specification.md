@@ -251,3 +251,22 @@ remains accessible when JavaScript or WebMCP is unavailable.
   Closing the last document leaves fullscreen as well.
 - Where the browser has no fullscreen mode for pages or refuses it, the document
   fills the window.
+
+## Sidebar width
+
+- A handle between the sidebar and the drawing changes the width of the sidebar
+  by dragging with mouse, finger, or pen, in all tabs and in fullscreen. Its grip
+  is always visible, and the pointer shows that it can be moved sideways.
+- The drawing follows while the handle moves. The sidebar keeps at least 320
+  pixels, and 340 pixels stay for the drawing and the gap.
+- The browser stores the chosen width and applies it on later visits. A smaller
+  window limits the width without changing the stored one. Nothing is sent to a
+  server.
+- A double-click on the handle returns to the default width and removes the
+  stored one. A click without movement changes nothing.
+- The handle is reached by keyboard: the left and right arrow keys move it, and
+  Home and End go to the limits. Its name, its position, and its limits are
+  available to assistive technology, its texts in every language of the app.
+- Without browser storage the width applies until the page is closed.
+- There is no handle while the sidebar is collapsed, or in windows up to 860
+  pixels width, where the sidebar stands under the drawing.

@@ -139,7 +139,7 @@
                             "price": 0,
                             "priceCurrency": "EUR"
                         },
-                        "softwareVersion": "1.13.83",
+                        "softwareVersion": "1.13.84",
                         "mainEntityOfPage": {
                             "@id": "https://ecadforge.app/#webpage"
                         }
@@ -946,6 +946,30 @@
                     data-i18n-attr="aria-label:view.openDocumentsAria"
                     hidden
                 ></aside>
+                <div
+                    class="viewer-sidebar-resize"
+                    id="sidebarResizeHandle"
+                    role="separator"
+                    tabindex="0"
+                    aria-controls="documentRail"
+                    aria-orientation="vertical"
+                    aria-label="Sidebar width"
+                    title="Drag to change the width. Double-click to reset it."
+                    data-i18n-attr="aria-label:sidebar.width,title:sidebar.resize"
+                >
+                    <span class="viewer-sidebar-resize__grip">
+                        <svg viewBox="0 0 8 24" aria-hidden="true">
+                            <circle cx="1.5" cy="3" r="1.25" />
+                            <circle cx="6.5" cy="3" r="1.25" />
+                            <circle cx="1.5" cy="9" r="1.25" />
+                            <circle cx="6.5" cy="9" r="1.25" />
+                            <circle cx="1.5" cy="15" r="1.25" />
+                            <circle cx="6.5" cy="15" r="1.25" />
+                            <circle cx="1.5" cy="21" r="1.25" />
+                            <circle cx="6.5" cy="21" r="1.25" />
+                        </svg>
+                    </span>
+                </div>
                 <div
                     id="viewContent"
                     class="viewer-main"

@@ -1,5 +1,7 @@
 .viewer-stage.is-sidebar-visible {
-    grid-template-columns: minmax(25rem, 32rem) minmax(0, 1fr);
+    position: relative;
+    /* The width is set once the user has dragged the edge of the sidebar. */
+    grid-template-columns: var(--viewer-sidebar-width, 32rem) minmax(0, 1fr);
     gap: var(--viewer-workbench-gap);
     align-items: stretch;
     padding: 0;
@@ -230,8 +232,8 @@ body.is-viewer-mode.is-viewer-report
 }
 
 .viewer-sidebar__preview-card {
-    display: grid;
-    grid-template-columns: 6.6rem minmax(0, 1fr);
+    display: flex;
+    flex-wrap: wrap;
     gap: 0.9rem;
     align-items: center;
     margin: 0 1.1rem 0.78rem;
@@ -242,6 +244,8 @@ body.is-viewer-mode.is-viewer-report
 }
 
 .viewer-sidebar__preview-viewport {
+    flex: none;
+    width: 6.6rem;
     aspect-ratio: 1.18;
     display: grid;
     place-items: center;
@@ -300,12 +304,15 @@ body.is-viewer-mode.is-viewer-report
     stroke-linecap: round;
 }
 
+/* In a narrow sidebar the name stands under the picture. */
 .viewer-sidebar__preview-copy {
+    flex: 1 1 8rem;
     min-width: 0;
 }
 
 .viewer-sidebar__preview-copy strong {
     display: block;
+    overflow-wrap: anywhere;
     font-size: 1rem;
     line-height: 1.28;
 }
@@ -563,9 +570,9 @@ body.is-viewer-mode.is-viewer-report
 }
 
 .viewer-sidebar__overview-row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) minmax(4.5rem, auto);
-    gap: 0.65rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.65rem;
     align-items: center;
     min-height: 3.05rem;
     padding: 0.55rem 0.7rem;
@@ -588,7 +595,9 @@ body.is-viewer-mode.is-viewer-report
     height: 1.12rem;
 }
 
+/* A value that leaves no room for its label goes to the next line. */
 .viewer-sidebar__overview-label {
+    flex: 1 1 5.5rem;
     min-width: 0;
     color: #425d70;
     font-size: 0.82rem;
@@ -600,7 +609,7 @@ body.is-viewer-mode.is-viewer-report
 
 .viewer-sidebar__overview-row strong {
     min-width: 0;
-    justify-self: end;
+    margin-left: auto;
     font-size: 0.9rem;
     line-height: 1.2;
     text-align: right;

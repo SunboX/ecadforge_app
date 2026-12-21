@@ -180,6 +180,12 @@ npm run build:static
   a live region that exists before its first message, has a labelled close
   button, fits on narrow screens, stays above the viewer and clear of the
   consent request, and keeps a text contrast of at least 4.5:1 in both themes
+- `tests/ui/viewer-sidebar-resize-controller.test.mjs` and
+  `tests/ui/viewer-sidebar-resize-layout.test.mjs`: the sidebar width follows
+  the dragged handle and the keyboard within its limits, comes back on the next
+  visit, survives a smaller window, returns to the default with a double-click,
+  and works without browser storage; the handle stands between sidebar and
+  drawing and only beside an open sidebar
 - `tests/ui/app-view-content-reuse.test.mjs`: an open board or schematic stays
   mounted while another file loads or fails to load
 - `tests/i18n-catalog.test.mjs`: every language file has every English
@@ -238,6 +244,13 @@ and off in every tab, at desktop width and at 390 pixels width. The drawing has
 to fill the screen without a scroll bar, the 3D board has to keep its shape, and
 Escape has to bring the page back as it was. Delete
 `Element.prototype.requestFullscreen` once to check browsers without the API.
+
+After changes to the sidebar, open the KiCad demo and drag the handle between
+sidebar and drawing to both ends in every tab. Every sidebar panel has to fit
+without a horizontal scroll bar at the smallest width, in German as well, and the
+3D board has to keep its shape. Reload the page: the width has to be the same.
+Double-click the handle to get the default width back. At 800 pixels width the
+sidebar stands under the drawing and has no handle.
 
 After changes to interface text, open the KiCad demo in German at desktop
 width and at 390 and 768 pixels width. Go through every sidebar tab, the PCB

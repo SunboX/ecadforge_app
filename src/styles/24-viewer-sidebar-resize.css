@@ -1,0 +1,112 @@
+/*
+ * The handle fills the gap between the sidebar and the drawing. It is placed
+ * absolutely in the grid area of the sidebar, so that it takes no cell away.
+ */
+.viewer-sidebar-resize {
+    /* Extra room for the finger on both sides of the gap. */
+    --viewer-sidebar-resize-reach: 0px;
+
+    position: absolute;
+    z-index: 2;
+    top: 0;
+    bottom: 0;
+    right: calc(
+        -1 * (var(--viewer-workbench-gap) + var(--viewer-sidebar-resize-reach))
+    );
+    display: none;
+    /* With an open end the area would reach to the edge of the stage. */
+    grid-row: 1 / 2;
+    grid-column: 1 / 2;
+    place-items: center;
+    width: calc(
+        var(--viewer-workbench-gap) + 2 * var(--viewer-sidebar-resize-reach)
+    );
+    color: #425d70;
+    cursor: col-resize;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.viewer-stage.is-sidebar-visible:not(.is-sidebar-collapsed)
+    > .viewer-sidebar-resize {
+    display: grid;
+}
+
+/* The line shows which edge moves. */
+.viewer-sidebar-resize::before {
+    content: '';
+    grid-area: 1 / 1;
+    width: 3px;
+    height: calc(100% - 2 * var(--radius));
+    border-radius: 999px;
+    background: var(--brand);
+    opacity: 0;
+    transition: opacity 140ms ease;
+}
+
+/* The grip with its two columns of dots is always there to be found. */
+.viewer-sidebar-resize__grip {
+    position: relative;
+    grid-area: 1 / 1;
+    display: grid;
+    place-items: center;
+    width: 0.95rem;
+    height: 3rem;
+    border: 1px solid rgba(66, 93, 112, 0.34);
+    border-radius: 999px;
+    background: #ffffff;
+    box-shadow: 0 2px 8px rgba(35, 44, 50, 0.16);
+    transition:
+        background 140ms ease,
+        border-color 140ms ease,
+        color 140ms ease;
+}
+
+.viewer-sidebar-resize__grip svg {
+    width: 0.5rem;
+    height: 1.5rem;
+    fill: currentColor;
+}
+
+.viewer-sidebar-resize:is(:hover, :focus-visible, .is-dragging)::before {
+    opacity: 1;
+}
+
+.viewer-sidebar-resize:is(:hover, :focus-visible, .is-dragging)
+    .viewer-sidebar-resize__grip {
+    border-color: var(--brand);
+    color: var(--brand-strong);
+}
+
+.viewer-sidebar-resize:focus-visible {
+    outline: none;
+}
+
+.viewer-sidebar-resize:focus-visible .viewer-sidebar-resize__grip {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+}
+
+[data-theme='dark'] .viewer-sidebar-resize {
+    color: var(--muted);
+}
+
+[data-theme='dark'] .viewer-sidebar-resize__grip {
+    border-color: #5b7586;
+    background: #263b48;
+}
+
+@media (pointer: coarse) {
+    .viewer-sidebar-resize {
+        --viewer-sidebar-resize-reach: 0.6rem;
+    }
+}
+
+/* The sidebar stands under the drawing here and always fills the width. */
+@media (max-width: 860px) {
+    .viewer-stage.is-sidebar-visible:not(.is-sidebar-collapsed)
+        > .viewer-sidebar-resize {
+        display: none;
+    }
+}
