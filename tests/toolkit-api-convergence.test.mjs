@@ -6,8 +6,8 @@ const root = new URL('../', import.meta.url)
 const TARGET_DEPENDENCIES = {
     'altium-toolkit': '^1.4.50',
     'circuitjson-toolkit': '1.4.10',
-    'gerber-toolkit': '^0.4.5',
-    'kicad-toolkit': '^1.3.13',
+    'gerber-toolkit': '^0.4.6',
+    'kicad-toolkit': '^1.3.15',
     'pcb-scene3d-viewer': '^1.3.9'
 }
 

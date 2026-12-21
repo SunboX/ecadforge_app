@@ -72,7 +72,8 @@
   stroke without a chosen color, through the project loader and verify it draws
   the same lines as a sheet that leaves the color out
 - Load a generated KiCad symbol library with two symbols through the project
-  loader and verify they lie side by side with readable names
+  loader and verify they lie side by side with readable names, stand upright,
+  and leave a shape without a fill empty
 - Verify real project loading resolves native project strings and the
   toolkit-owned renderer suppresses hidden fallback labels without an app
   rewrite helper
@@ -144,6 +145,11 @@ npm run build:static
   count every pin of a part for its net, also where pins share a name, name
   nets after their power symbols, and leave these out of the BOM and the
   component list
+- `tests/core/kicad-sheet-shapes.test.mjs`: generated KiCad sheets show rule
+  areas as a closed dashed frame, keep open polylines open, and hatch a shape
+  instead of filling it
+- `tests/core/ecad-gerber-layer-areas.test.mjs`: a generated fabrication package
+  opens with all layers although the edges of one area almost meet
 - `tests/ui/viewer-sidebar-net-canonical.test.mjs` and
   `tests/ui/viewer-sidebar-net-metadata.test.mjs`: pin counts of schematic nets
   in the sidebar, pins counted once for nets of one name, no number without

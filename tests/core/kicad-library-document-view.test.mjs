@@ -139,6 +139,25 @@ test('KiCad symbol libraries show their symbols side by side with readable names
     }
 })
 
+test('KiCad symbol libraries stand upright and fill only what KiCad fills', async () => {
+    const [library] = await loadSession([
+        entry('fake.kicad_sym', FAKE_SYMBOL_LIBRARY)
+    ])
+    const svg = EcadRendererService.renderSchematic(library.documentModel)
+    const height = (text) =>
+        Number(
+            new RegExp(
+                `<text class="schematic-text" x="[^"]*" y="([^"]*)"[^>]*>${text}<`,
+                'u'
+            ).exec(svg)[1]
+        )
+
+    // KiCad counts y upwards in a library, so the reference stands on top.
+    assert.equal(height('U') < 0, true)
+    assert.equal(height('Fake_Part') > 0, true)
+    assert.match(svg, /<rect class="schematic-shape[^>]* fill="none"/u)
+})
+
 test('Folder loads activate root design documents ahead of nested copies and libraries', async () => {
     const documents = await loadSession([
         entry('Lab/archive/copy-01/lab.kicad_pcb', FAKE_BOARD),

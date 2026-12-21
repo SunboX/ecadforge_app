@@ -86,6 +86,14 @@ archive or the file inside it:
 - `Encrypted ZIP entries are not supported.` means that the archive has a
   password. Unpack it and open the folder or the files.
 
+## A Gerber package reports areas that could not be computed
+
+The `Diagnostics` tab names a file whose areas `could not be computed and are
+missing in the CircuitJSON model`, as `GERBER_AREA_NOT_COMPUTED` for single
+areas and as `GERBER_LAYER_NOT_COMPUTED` for a whole layer. This is a warning:
+the file was read, and the PCB and 3D views, which use the native layers, show
+it completely. Only the CircuitJSON model lacks these areas.
+
 ## Copper appears inside a mounting-hole clearance
 
 Altium numeric region kinds distinguish solid copper from polygon cutouts,
