@@ -26,6 +26,19 @@ function layer(name, width, points) {
     return { name, buffer: new TextEncoder().encode(text).buffer }
 }
 
+/**
+ * Measures the area inside a closed outline.
+ * @param {{ x: number, y: number }[]} corners Corners in order.
+ * @returns {number} Area in square millimeters.
+ */
+function area(corners) {
+    const doubled = corners.reduce((sum, corner, index) => {
+        const next = corners[(index + 1) % corners.length]
+        return sum + corner.x * next.y - next.x * corner.y
+    }, 0)
+    return Math.abs(doubled) / 2
+}
+
 test('A fabrication package opens although the edges of a layer almost meet', async () => {
     const { documents, diagnostics } = await EcadParserService.parseEntries(
         [
@@ -53,4 +66,27 @@ test('A fabrication package opens although the edges of a layer almost meet', as
         EcadRendererService.renderPcb(documents[0]),
         /<svg[^>]*pcb-svg/u
     )
+})
+
+test('A stroke of a composed layer covers the round ends of its pen', async () => {
+    const { documents, diagnostics } = await EcadParserService.parseEntries(
+        [
+            layer('Fake-F_Cu.gtl', 2, [
+                [5000000, 5000000],
+                [15000000, 5000000]
+            ])
+        ],
+        { worker: false }
+    )
+    const rows = documents[0].model.filter(
+        (row) => row.type === 'pcb_copper_pour'
+    )
+
+    assert.deepEqual(diagnostics, [])
+    assert.equal(rows.length, 1)
+    // 10 mm of a line 2 mm wide, and half a pen at each of its ends.
+    const corners = rows[0].brep_shape.outer_ring.vertices
+    const columns = corners.map(({ x }) => x)
+    assert.deepEqual([Math.min(...columns), Math.max(...columns)], [4, 16])
+    assert.ok(Math.abs(area(corners) - (20 + Math.PI)) < 0.05)
 })
