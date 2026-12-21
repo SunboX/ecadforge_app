@@ -91,7 +91,8 @@ The current parser is intentionally pragmatic:
    rows while the user types and keeps search and sort order per document.
    The footprint and symbol list of the sidebar searches the same part
    parameters, so a supplier number such as the `LCSC` property of a KiCad
-   footprint leads to the parts on the board. `EcadPartSearchText` reduces
+   footprint leads to the parts on the board, and the same field of a schematic
+   symbol to the parts on the sheet. `EcadPartSearchText` reduces
    links, file paths, and CircuitJSON type names to the part that tells one
    component from another: a folder such as `Diode_SMD.3dshapes` or the
    address of a shop stands on every part and would match all of them. Query

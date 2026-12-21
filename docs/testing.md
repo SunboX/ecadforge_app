@@ -156,6 +156,10 @@ npm run build:static
   count every pin of a part for its net, also where pins share a name, name
   nets after their power symbols, and leave these out of the BOM and the
   component list
+- `tests/core/kicad-schematic-part-properties.test.mjs`: generated KiCad sheets
+  find their parts by hidden symbol properties, keep leading zeros, list parts
+  with other manufacturer part numbers in rows of their own, and count a part of
+  several units once
 - `tests/core/kicad-sheet-shapes.test.mjs`: generated KiCad sheets show rule
   areas as a closed dashed frame, keep open polylines open, and hatch a shape
   instead of filling it
