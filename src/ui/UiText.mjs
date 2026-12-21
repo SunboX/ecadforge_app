@@ -151,6 +151,7 @@ const FALLBACK_MESSAGES = {
     'scene3d.touchHint':
         'One-finger drag pans in Top/Bottom and orbits in Isometric. Pinch to zoom.',
     'scene3d.unresolved': 'unresolved',
+    'scene3d.value': 'Value',
     'viewport.interactWithView': 'Interact with view',
     'summary.activeFileAria': 'Current file summary',
     'summary.boardEnvelope': 'Board envelope',

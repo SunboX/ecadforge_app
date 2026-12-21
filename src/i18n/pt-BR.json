@@ -218,6 +218,7 @@
     "scene3d.top": "Superior",
     "scene3d.touchHint": "Arrastar com um dedo desloca em Superior/Inferior e orbita em Isométrica. Faça pinça para zoom.",
     "scene3d.unresolved": "não resolvido",
+    "scene3d.value": "Valor",
     "sidebar.layerOnly": "Só",
     "sidebar.layerOnlyGroupTitle": "Mostrar só as camadas {group}",
     "sidebar.layerOnlyTitle": "Mostrar só a camada: {layer}",

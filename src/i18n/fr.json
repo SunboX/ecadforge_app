@@ -218,6 +218,7 @@
     "scene3d.top": "Dessus",
     "scene3d.touchHint": "Le glissement à un doigt panoramique en Dessus/Dessous et orbite en Isométrique. Pincez pour zoomer.",
     "scene3d.unresolved": "non résolu",
+    "scene3d.value": "Valeur",
     "sidebar.layerOnly": "Seul",
     "sidebar.layerOnlyGroupTitle": "Afficher uniquement les couches {group}",
     "sidebar.layerOnlyTitle": "Afficher uniquement la couche : {layer}",

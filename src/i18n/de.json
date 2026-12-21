@@ -218,6 +218,7 @@
     "scene3d.top": "Oberseite",
     "scene3d.touchHint": "Ein-Finger-Ziehen schwenkt in Ober-/Unterseite und orbitiert in Isometrisch. Pinch zum Zoomen.",
     "scene3d.unresolved": "nicht aufgelöst",
+    "scene3d.value": "Wert",
     "sidebar.layerOnly": "Nur",
     "sidebar.layerOnlyGroupTitle": "Nur Layergruppe anzeigen: {group}",
     "sidebar.layerOnlyTitle": "Nur Layer anzeigen: {layer}",

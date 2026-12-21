@@ -123,6 +123,9 @@ npm run build:static
 - `tests/ui/viewer-sidebar-component-search.test.mjs`: the footprint and symbol
   list finds parts by any property they carry, in any letter case and with
   several terms
+- `tests/core/ecad-scene3d-component-values.test.mjs`: the 3D components of a
+  generated KiCad and a generated Altium board carry the value that the 3D
+  inspector shows
 - `tests/core/altium-bom-values.test.mjs`: BOM rows of a generated native
   Altium sheet and board carry the comment of each part as value, split by
   value within one footprint, sort by electrical type, and stay without a value

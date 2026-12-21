@@ -218,6 +218,7 @@
     "scene3d.top": "Mặt trên",
     "scene3d.touchHint": "Kéo một ngón để di chuyển trong Mặt trên/Mặt dưới và xoay quanh trong Isometric. Chụm để thu phóng.",
     "scene3d.unresolved": "chưa được giải quyết",
+    "scene3d.value": "Giá trị",
     "sidebar.layerOnly": "Chỉ",
     "sidebar.layerOnlyGroupTitle": "Chỉ hiển thị nhóm lớp: {group}",
     "sidebar.layerOnlyTitle": "Chỉ hiển thị lớp: {layer}",
