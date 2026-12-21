@@ -280,3 +280,16 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - Without browser storage the width applies until the page is closed.
 - There is no handle while the sidebar is collapsed, or in windows up to 860
   pixels width, where the sidebar stands under the drawing.
+
+## Sidebar of the 3D view
+
+- A button at the right end of the 3D toolbar hides the sidebar with the detail
+  toggles and the component inspector. A button in the same place shows it again.
+- Without the sidebar the board uses the whole width of the 3D view. The camera,
+  the detail toggles, and the selected component stay as they are.
+- The browser stores the choice and applies it to every board and on later
+  visits. Nothing is sent to a server. Without browser storage the choice applies
+  until the page is closed.
+- The sidebar is shown by default.
+- The button works with mouse, finger, pen, and keyboard, in fullscreen, and at
+  every window width. It has a name in every language of the app.

@@ -1,5 +1,6 @@
 import { PcbScene3dShellRenderer as Scene3dRenderer } from 'pcb-scene3d-viewer'
 import { SvgPanelChromeStripper } from './SvgPanelChromeStripper.mjs'
+import { UiText } from './UiText.mjs'
 import { ViewportInteractionGateRenderer } from './ViewportInteractionGateRenderer.mjs'
 
 /**
@@ -14,19 +15,84 @@ export class AppViewScene3dShellRenderer {
      * @returns {string}
      */
     static render(documentModel, translate = null, options = {}) {
+        const shell = AppViewScene3dShellRenderer.#removeStatsStrip(
+            SvgPanelChromeStripper.stripMetadataHeader(
+                Scene3dRenderer.render(documentModel, translate, {
+                    initialToggles: options.initialToggles
+                })
+            )
+        )
+
         return AppViewScene3dShellRenderer.#insertModelSearchToggle(
             AppViewScene3dShellRenderer.#insertInteractionGate(
-                AppViewScene3dShellRenderer.#removeStatsStrip(
-                    SvgPanelChromeStripper.stripMetadataHeader(
-                        Scene3dRenderer.render(documentModel, translate, {
-                            initialToggles: options.initialToggles
-                        })
-                    )
+                AppViewScene3dShellRenderer.#insertControlsToggle(
+                    shell,
+                    translate
                 ),
                 translate
             ),
             translate,
             options
+        )
+    }
+
+    /**
+     * Adds the two buttons that hide and show the 3D sidebar to the end of the
+     * toolbar. The stylesheet shows the one that fits.
+     * @param {string} markup Rendered 3D shell markup.
+     * @param {((key: string) => string) | null} translate Translation lookup.
+     * @returns {string}
+     */
+    static #insertControlsToggle(markup, translate) {
+        const t = UiText.createTranslator(translate)
+        const buttons =
+            AppViewScene3dShellRenderer.#renderControlsButton(
+                'hide',
+                'scene3d.hideControls',
+                '<path d="M7 12h5" /><path d="m10 9 3 3-3 3" />',
+                t
+            ) +
+            AppViewScene3dShellRenderer.#renderControlsButton(
+                'show',
+                'scene3d.showControls',
+                '<path d="M12 12H7" /><path d="m9 9-3 3 3 3" />',
+                t
+            )
+
+        return String(markup).replace(
+            /(<\/div><div\b[^>]*class="[^"]*\bscene-3d__stage\b)/u,
+            (stageStart) => buttons + stageStart
+        )
+    }
+
+    /**
+     * Renders one button for the 3D sidebar. The translation key stays in the
+     * markup, so a change of the language renames the button too.
+     * @param {'hide' | 'show'} action Action of the button.
+     * @param {string} key Translation key of its name.
+     * @param {string} arrow Arrow beside the sidebar edge of the icon.
+     * @param {(key: string) => string} translate Translation lookup.
+     * @returns {string}
+     */
+    static #renderControlsButton(action, key, arrow, translate) {
+        const label = AppViewScene3dShellRenderer.#escapeHtml(translate(key))
+
+        return (
+            '<button class="scene-3d__controls-toggle" type="button" data-scene-3d-controls-action="' +
+            action +
+            '" title="' +
+            label +
+            '" aria-label="' +
+            label +
+            '" data-i18n-attr="title:' +
+            key +
+            ',aria-label:' +
+            key +
+            '"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' +
+            '<rect x="4" y="5" width="16" height="14" rx="2" />' +
+            '<path d="M15 5v14" />' +
+            arrow +
+            '</svg></button>'
         )
     }
 

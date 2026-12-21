@@ -48,6 +48,12 @@
   window changes, and stores the width in pixels in local storage under
   `ecadforge.sidebarWidth`. The handle stands outside the sidebar markup, which
   is replaced with every change of the app state
+- `src/ui/Scene3dControlsToggleController.mjs`: hides and shows the sidebar
+  inside the 3D view. `AppViewScene3dShellRenderer` adds one button for each
+  direction to the 3D toolbar, and the class `is-scene-3d-controls-collapsed` of
+  the stage decides which one is visible. The class stands on the stage, because
+  the 3D view is replaced with every other board. Local storage keeps the choice
+  under `ecadforge.scene3dControlsCollapsed`
 - `src/ui/AppViewLocalFileBinder.mjs` and
   `src/ui/LocalFileSelectionCollector.mjs`: file and folder pickers; a chosen
   folder opens its supported files or reports why nothing opens
@@ -448,6 +454,8 @@ schematic connectivity is unavailable.
   sidebar width
 - `src/styles/28-viewer-fullscreen.css` defines the fullscreen button and layout
 - `src/styles/30-scene3d.css` defines interactive 3D viewer presentation
+- `src/styles/31-scene3d-controls-toggle.css` defines the buttons for the 3D
+  sidebar and the layout without it
 
 ## Server Endpoints
 

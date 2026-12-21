@@ -199,6 +199,11 @@ npm run build:static
   visit, survives a smaller window, returns to the default with a double-click,
   and works without browser storage; the handle stands between sidebar and
   drawing and only beside an open sidebar
+- `tests/ui/scene3d-controls-toggle-controller.test.mjs` and
+  `tests/ui/scene3d-controls-toggle-layout.test.mjs`: the sidebar of the 3D view
+  is hidden and shown with its buttons, the choice comes back on the next visit
+  and works without browser storage, the focus moves to the button that takes the
+  place of the pressed one, and the board gets the room
 - `tests/ui/app-view-content-reuse.test.mjs`: an open board or schematic stays
   mounted while another file loads or fails to load
 - `tests/i18n-catalog.test.mjs`: every language file has every English
@@ -264,6 +269,11 @@ without a horizontal scroll bar at the smallest width, in German as well, and th
 3D board has to keep its shape. Reload the page: the width has to be the same.
 Double-click the handle to get the default width back. At 800 pixels width the
 sidebar stands under the drawing and has no handle.
+
+After changes to the 3D view, hide its sidebar with the button at the right end
+of the toolbar. The board has to keep its shape and use the whole width. Reload
+the page and open a board again: the sidebar has to be hidden still. Check the
+button at 390 pixels width as well, where the sidebar stands under the board.
 
 After changes to interface text, open the KiCad demo in German at desktop
 width and at 390 and 768 pixels width. Go through every sidebar tab, the PCB

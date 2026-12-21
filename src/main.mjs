@@ -13,6 +13,7 @@ import { WebMcpAdapter } from './core/webmcp/WebMcpAdapter.mjs'
 import { WebMcpRuntimeLoader } from './core/webmcp/WebMcpRuntimeLoader.mjs'
 import { Scene3dControllerFactory } from './Scene3dControllerFactory.mjs'
 import { AppView } from './ui/AppView.mjs'
+import { Scene3dControlsToggleController } from './ui/Scene3dControlsToggleController.mjs'
 import { ViewerFullscreenController } from './ui/ViewerFullscreenController.mjs'
 import { ViewerSidebarResizeController } from './ui/ViewerSidebarResizeController.mjs'
 import { I18nService } from './I18n.mjs'
@@ -68,6 +69,9 @@ async function bootstrap() {
     })
     state.subscribe((snapshot) => fullscreen.render(snapshot))
     new ViewerSidebarResizeController(document, {
+        storage: resolveBrowserStorage()
+    })
+    new Scene3dControlsToggleController(document, {
         storage: resolveBrowserStorage()
     })
     view.setVersion(loadedVersion)
