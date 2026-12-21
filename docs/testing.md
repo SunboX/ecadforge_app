@@ -8,8 +8,11 @@
 - Parse horizontal, diagonal, and vertical plated Gerber routed slots through
   the real project loader and assert canonical dimensions and board-space angle
   at viewer intake
-- Preserve disjoint Gerber profiles as separate runtime/export substrates and
-  route real KiCad ZIPs away from Gerber detection
+- Preserve disjoint Gerber profiles as separate runtime/export substrates
+- Open generated ZIP archives of every format and of all formats together, with
+  a Git LFS pointer, a damaged file, or a foreign `.json` file inside, with only
+  3D models beside a loose design, and beside their unpacked files: every
+  readable document opens once, and every file that did not open is named once
 - Pin the registry Gerber Toolkit release that rejects pen-separated mechanical
   frame strokes as canonical cutouts; detailed draw-run, transparent
   containment, step-repeat, region, profile, concave-intersection, scale, and
@@ -105,6 +108,12 @@ npm run build:static
 - `tests/core/ecad-format-registry-canonical.test.mjs`: canonical source
   identity, viewer compatibility, shared context reuse, render reuse, and BOM
   derivation
+- `tests/core/ecad-project-archives.test.mjs`: ZIP archives go to the toolkits
+  of the files inside, CircuitJSON files and 3D models of an archive are
+  unpacked, and archives without a design, with an archive inside, or with a
+  damaged directory say why they do not open
+- `tests/core/ecad-malformed-archive.test.mjs`: loading archives whose ZIP64
+  fields are missing comes to an end for every format
 - `tests/core/ecad-bom-value-classifier.test.mjs`,
   `tests/core/ecad-bom-row-sorter.test.mjs`, and
   `tests/core/ecad-bom-row-search-index.test.mjs`: electrical value parsing
@@ -202,7 +211,9 @@ broken ZIP file, for example one that consists of the six bytes
 `50 4B 03 04 00 00`. The error has to appear over the viewer in both themes and
 at phone width, and the demo has to stay open. Then choose a readable `.SchDoc`
 together with a Git LFS pointer saved as `.SchDoc`: the sheet opens and the
-error names the pointer.
+error names the pointer. A ZIP archive with the same two files and a project
+file has to open the sheet in the `Schematic` tab and to name the pointer with
+the folder of the archive.
 
 After changes to folder intake, choose a folder that holds no design file, for
 example one with a text file and a picture in a subfolder, once on the landing

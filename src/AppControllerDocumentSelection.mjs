@@ -32,7 +32,14 @@ export class AppControllerDocumentSelection {
             )
         }
 
-        return appendedDocuments.at(-1)?.id || ''
+        // A project can end with a document that this view does not show.
+        const lastShown = appendedDocuments.findLast((entry) =>
+            DocumentViewCompatibility.supportsView(
+                entry?.documentModel,
+                activeView
+            )
+        )
+        return (lastShown || appendedDocuments.at(-1))?.id || ''
     }
 
     /**

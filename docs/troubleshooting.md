@@ -57,13 +57,34 @@ A repository that keeps its Altium files in Git LFS holds a small pointer file
 in their place when it is cloned without Git LFS or downloaded as a ZIP
 archive. ECAD Forge reports such a file as `This file is a Git LFS pointer, not
 an Altium document.` with the size of the stored file, and opens the other
-chosen files. Install Git LFS, run `git lfs pull` in the clone, and open the
-file again. The raw address of GitHub also answers with the pointer for such a
-file, so it cannot be opened through a GitHub address yet.
+chosen files, also inside a ZIP archive. Install Git LFS, run `git lfs pull` in
+the clone, and open the file again. The raw address of GitHub also answers with
+the pointer for such a file, so it cannot be opened through a GitHub address
+yet.
 
 A file that is empty or holds no Altium record at all, such as a web page saved
 under the name of the file, is reported in the same way. It no longer opens as
 an empty sheet.
+
+## A ZIP archive opens in part or not at all
+
+An archive opens by its content, whatever its name says. The message names the
+archive or the file inside it:
+
+- `This archive holds no Altium, KiCad, Gerber, or CircuitJSON document.`
+  means that no file inside has one of these formats. An archive inside the
+  archive is not opened. When the message names one, unpack it and open it
+  alone.
+- `This file is damaged in its ZIP archive.` means that only this file did not
+  open. Pack or download the archive again.
+- `Failed to parse <archive> (Gerber fabrication package)` means that only the
+  fabrication files of the archive did not open. The other formats are named in
+  the same way, for example as `KiCad project`.
+- `ZIP end-of-central-directory record was not found.` and
+  `ZIP archive is truncated.` mean that the end of the archive is missing, which
+  happens when a download breaks off, or that the file is no ZIP archive.
+- `Encrypted ZIP entries are not supported.` means that the archive has a
+  password. Unpack it and open the folder or the files.
 
 ## Copper appears inside a mounting-hole clearance
 

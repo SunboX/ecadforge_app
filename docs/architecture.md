@@ -56,8 +56,8 @@ The current parser is intentionally pragmatic:
 
 1. Load native Altium files, KiCad files, Gerber/Excellon fabrication data, CircuitJSON documents, or project bundles in the browser
 2. Pass intact source/project entries to the owning toolkit; source libraries
-   decode Altium containers, KiCad projects/ZIPs, Gerber packages, and
-   standalone CircuitJSON
+   decode Altium containers, KiCad projects, Gerber packages, ZIP archives with
+   files of these formats, and standalone CircuitJSON
 3. Parse pipe-delimited Altium-style key/value records, KiCad 9 S-expressions, Gerber/Excellon commands, or CircuitJSON objects from those sources
 4. Normalize shared data as CircuitJSON, accepting canonical document
    envelopes with `source.format` and retained native compatibility arrays with
@@ -100,7 +100,7 @@ This is still not full binary reconstruction. It is a browser-first recovery str
 
 File intake and parsing share one overall progress bar, and scene preparation through final model placement share a second. Each bar sits beside its panel’s loading message. Percentages estimate completed work from input sizes and geometry counts, with measured object counts shown separately. The active document, native record counts, and geometry batches come from the corresponding parser or renderer. Once the board becomes interactive, outstanding model placement counts move into its toolbar. A 3D board can already accept input while its external model placements finish loading. Changing documents or leaving the 3D tab ends the old viewport’s activity.
 
-1. User selects or drops Altium files, KiCad files, Gerber/Excellon files, fabrication ZIPs, CircuitJSON JSON, a KiCad project folder/ZIP, or STEP/STP, WRL/VRML, GLB/GLTF, STL, OBJ, and 3MF companion model files
+1. User selects or drops Altium files, KiCad files, Gerber/Excellon files, CircuitJSON JSON, a project folder, ZIP archives with files of any of these formats, or STEP/STP, WRL/VRML, GLB/GLTF, STL, OBJ, and 3MF companion model files
 
     "Open folder" uses the directory picker where the browser has one and reads
     only files whose names belong to a supported format.
@@ -119,9 +119,10 @@ File intake and parsing share one overall progress bar, and scene preparation th
    and the distinct `.vrml` format, stores the unchanged 3D asset in session
    state, and posts supported design or fabrication files to the parser worker
 3. `ecad-parser.worker.mjs` runs `EcadParserService`, which dispatches through
-   each toolkit's identical common `Parser` or `ProjectLoader` contract. ZIP
-   ownership is content-checked, and generic model companions are routed with
-   each active project owner. Independent format groups run concurrently and
+   each toolkit's identical common `Parser` or `ProjectLoader` contract.
+   `EcadProjectRouter` assigns loose files by their format and ZIP archives by
+   their content, and generic model companions are routed with each active
+   project owner. Independent format groups run concurrently and
    are folded back into stable toolkit order. Local Altium, KiCad, and
    CircuitJSON groups use bounded full asset decoding so viewer/export
    consumers receive real bytes. The app owns this single outer parser worker
@@ -130,6 +131,20 @@ File intake and parsing share one overall progress bar, and scene preparation th
    common toolkit `worker: 'auto'` behavior. KiCad requests include the public
    `kicad.native-model` extension so the same returned document supports both
    common services and exact native rendering.
+
+    An archive has no format of its own. `EcadProjectRouter` hands it unopened to
+    every toolkit whose `ProjectLoader.supports()` finds a file of its format
+    inside, so the Altium, KiCad, and Gerber toolkits each read their part of a
+    mixed archive. `circuitjson-toolkit` has no ZIP reader and leaves the
+    unpacking to its host. `EcadArchiveFiles` therefore unpacks the CircuitJSON
+    files of an archive, which are the `.json` files that begin as an element
+    array, together with the 3D models of the archive. It relies on the archive
+    directory, limits, and checksums of the inspector that all toolkits share.
+    An archive that holds 3D models but no design belongs to the design files
+    chosen beside it. Members are named `<archive>/<file>` without the `.zip`
+    suffix, hidden files are left out, and a file that also lies unpacked beside
+    the archive opens once. An archive inside an archive stays closed.
+
 4. The document model, including diagnostics and additive connectivity
    metadata, is posted back to the main thread; canonical envelopes keep
    CircuitJSON in `model`. After the browser completes this structured-clone
@@ -161,7 +176,10 @@ File intake and parsing share one overall progress bar, and scene preparation th
    document asset bytes through `asset_id`. Each visible native model stays separate, parsed board thickness
    sets its top/bottom surface height, and model-local transforms remain
    independent from footprint board placement.
-5. `AppState` stores parse status, recovered document models, selected
+5. The last schematic or board of a batch decides which tab opens first.
+   `DocumentPreferredViewResolver` turns to part libraries, project files, and
+   other documents without a drawing only when the batch holds no design.
+   `AppState` stores parse status, recovered document models, selected
    components, selected nets, and session companion assets. Its mutators
    publish a conservative set of changed snapshot roots, including derived
    active-document roots when document membership or selection changes.
@@ -194,7 +212,10 @@ File intake and parsing share one overall progress bar, and scene preparation th
     `details.diagnostics` list the entries, and from the error diagnostics of a
     loaded project that name an entry without a document of its own. When
     nothing opened, the thrown error names the first three failures and counts
-    the others. Otherwise `AppControllerParseStatus` shows the documents with an
+    the others. An archive can open in part: its unreadable files are named one
+    by one, and a toolkit that fails for the whole archive adds its part to the
+    name, as in `Failed to parse <archive> (KiCad project): <reason>`. Otherwise
+    `AppControllerParseStatus` shows the documents with an
     error message that names the failures, so it stays until it is closed. The
     project files that a Git address loads after its first document report the
     same way over that document, also when they add no document, and a batch of

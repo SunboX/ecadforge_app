@@ -19,7 +19,7 @@ const FALLBACK_MESSAGES = {
     'diagnostics.none': 'No diagnostics were emitted for this file.',
     'diagnostics.title': 'Parser diagnostics',
     'empty.copy':
-        'Supports .SchDoc, .PcbDoc, .PrjPcb, .json, Gerber/Excellon files, fabrication ZIPs, .kicad_pro and .kicad_pcb. Your files stay on your device.',
+        'Supports .SchDoc, .PcbDoc, .PrjPcb, .json, Gerber/Excellon files, ZIP archives, .kicad_pro and .kicad_pcb. Your files stay on your device.',
     'empty.title': 'Drop a design file here or start with a sample project',
     'export.assemblyFailed': 'PCB assembly export failed: {error}',
     'export.assemblyName': 'PCB assembly',

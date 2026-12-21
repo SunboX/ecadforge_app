@@ -65,6 +65,32 @@ test('pure CircuitJSON arrays use shared services without legacy metadata', () =
     )
 })
 
+test('element arrays are recognized by the start of their text', () => {
+    const element = { type: 'pcb_board', pcb_board_id: 'board' }
+    const texts = [
+        JSON.stringify([element]),
+        JSON.stringify([element], null, 4),
+        JSON.stringify([{ type: 'made_up' }, element]),
+        JSON.stringify([element, element]).slice(0, -30)
+    ]
+    const foreign = [
+        '',
+        '[]',
+        '[1, 2]',
+        JSON.stringify(element),
+        JSON.stringify({ parts: [element] }),
+        JSON.stringify([{ type: 'made_up', name: 'pcb_board' }]),
+        '(pcb_board (type "pcb_board"))'
+    ]
+
+    for (const text of texts) {
+        assert.equal(EcadFormatRegistry.startsElementArray(text), true, text)
+    }
+    for (const text of foreign) {
+        assert.equal(EcadFormatRegistry.startsElementArray(text), false, text)
+    }
+})
+
 test('canonical documents expose viewer compatibility from their model', () => {
     const pcbDocument = canonicalDocument('kicad')
     const schematicDocument = {

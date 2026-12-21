@@ -4,7 +4,7 @@
  */
 const FALLBACK_MESSAGES = {
     'status.ready':
-        'Drop .PcbDoc, .SchDoc, .kicad_pcb, Gerber/Excellon files, fabrication ZIPs, or KiCad project files here. Files are processed locally in your browser.',
+        'Drop .PcbDoc, .SchDoc, .kicad_pcb, Gerber/Excellon files, ZIP archives, or KiCad project files here. Files are processed locally in your browser.',
     'status.loading': 'Parsing ECAD files in the browser...',
     'status.loaded':
         'Design loaded locally. Use the tabs to inspect PCB, schematic, 3D view, BOM and diagnostics.',

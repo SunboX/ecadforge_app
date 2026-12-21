@@ -1,3 +1,14 @@
+const MODEL_FORMATS = new Set([
+    'wrl',
+    'vrml',
+    'step',
+    'glb',
+    'gltf',
+    'stl',
+    'obj',
+    '3mf'
+])
+
 /**
  * Central registry for supported ECAD file roles.
  */
@@ -51,6 +62,19 @@ export class EcadFormatRegistry {
     }
 
     /**
+     * Returns true when the start of a text is a serialized element array, so
+     * a CircuitJSON file is told apart from every other JSON file.
+     * @param {string} text Start of a file.
+     * @returns {boolean}
+     */
+    static startsElementArray(text) {
+        if (!/^\s*\[\s*\{/u.test(text)) return false
+        return [...text.matchAll(/"type"\s*:\s*"(\w+)"/gu)].some(([, type]) =>
+            EcadFormatRegistry.#isElementType(type)
+        )
+    }
+
+    /**
      * Returns true when a file can produce one or more viewer documents.
      * @param {string} fileName Source file name.
      * @returns {boolean}
@@ -66,6 +90,17 @@ export class EcadFormatRegistry {
      */
     static isCompanionAsset(fileName) {
         return Boolean(EcadFormatRegistry.resolveCompanionFormat(fileName))
+    }
+
+    /**
+     * Returns true when a file is a 3D model that accompanies a design.
+     * @param {string} fileName Source file name.
+     * @returns {boolean}
+     */
+    static isModelAsset(fileName) {
+        return MODEL_FORMATS.has(
+            EcadFormatRegistry.resolveCompanionFormat(fileName)
+        )
     }
 
     /**
@@ -113,7 +148,8 @@ export class EcadFormatRegistry {
         }
 
         if (normalized.endsWith('.zip')) {
-            return { sourceFormat: 'kicad', fileType: 'zip' }
+            // The files inside decide which toolkits read an archive.
+            return { sourceFormat: 'archive', fileType: 'zip' }
         }
 
         if (normalized.endsWith('.json')) {
@@ -222,10 +258,21 @@ export class EcadFormatRegistry {
                 element &&
                 typeof element === 'object' &&
                 typeof element.type === 'string' &&
-                (element.type.startsWith('pcb_') ||
-                    element.type.startsWith('schematic_') ||
-                    element.type.startsWith('source_') ||
-                    element.type === 'cad_component')
+                EcadFormatRegistry.#isElementType(element.type)
+        )
+    }
+
+    /**
+     * Returns true for the types of design elements in CircuitJSON.
+     * @param {string} type Element type.
+     * @returns {boolean}
+     */
+    static #isElementType(type) {
+        return (
+            type.startsWith('pcb_') ||
+            type.startsWith('schematic_') ||
+            type.startsWith('source_') ||
+            type === 'cad_component'
         )
     }
 

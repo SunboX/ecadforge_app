@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AppController } from '../src/AppController.mjs'
 import { AppState } from '../src/core/AppState.mjs'
+import { FakeProjectArchives } from './helpers/FakeProjectArchives.mjs'
 
 // A pointer of the kind a clone without Git LFS holds in place of the file.
 const POINTER =
@@ -88,23 +89,25 @@ class FakeFile {
     /** @type {string} */
     webkitRelativePath = ''
 
-    /** @type {string} */
-    #text
+    /** @type {string | ArrayBuffer} */
+    #content
 
     /**
      * @param {string} name File name.
-     * @param {string} text File text.
+     * @param {string | ArrayBuffer} content File text or bytes.
      * @param {string} [relativePath] Path inside a chosen folder.
      */
-    constructor(name, text, relativePath = '') {
+    constructor(name, content, relativePath = '') {
         this.name = name
-        this.#text = text
+        this.#content = content
         this.webkitRelativePath = relativePath
     }
 
     /** @returns {Promise<ArrayBuffer>} */
     async arrayBuffer() {
-        return new TextEncoder().encode(this.#text).buffer
+        return typeof this.#content === 'string'
+            ? new TextEncoder().encode(this.#content).buffer
+            : this.#content.slice(0)
     }
 }
 
@@ -169,6 +172,63 @@ test('AppController opens a folder and names every file in it that did not open'
         'Failed to parse board/cards/broken.kicad_sch',
         'Failed to parse board/sheets/pointer.PcbDoc'
     ])
+})
+
+test('AppController opens an archive and names every file in it that did not open', async () => {
+    const { state, view } = await startController()
+
+    await view.chooseFiles([
+        new FakeFile(
+            'project.zip',
+            FakeProjectArchives.zip({
+                'altium/pointer.PcbDoc': POINTER,
+                'altium/sheet.SchDoc': SHEET,
+                'altium/z.PrjPcb': FakeProjectArchives.PROJECT,
+                'cards/broken.kicad_sch': BROKEN_CARD
+            })
+        )
+    ])
+    const snapshot = state.getSnapshot()
+
+    assert.equal(snapshot.activeView, 'schematic')
+    assert.equal(snapshot.activeFileName, 'project/altium/sheet.SchDoc')
+    assert.equal(snapshot.parseStatus, 'error')
+    assert.ok(snapshot.statusMessage.startsWith(LOADED_WITH_FAILURES))
+    assert.deepEqual(
+        snapshot.statusMessage.match(/Failed to parse [^:]+/gu).sort(),
+        [
+            'Failed to parse project/altium/pointer.PcbDoc',
+            'Failed to parse project/cards/broken.kicad_sch'
+        ]
+    )
+})
+
+test('AppController reports an archive without a design over an open document', async () => {
+    const { state, view } = await startController()
+
+    await view.chooseFiles([
+        new FakeFile(
+            'project.zip',
+            FakeProjectArchives.zip({ 'sheet.SchDoc': SHEET })
+        )
+    ])
+    assert.equal(state.getSnapshot().parseStatus, 'ready')
+    assert.equal(state.getSnapshot().activeFileName, 'project/sheet.SchDoc')
+
+    await view.chooseFiles([
+        new FakeFile(
+            'notes.zip',
+            FakeProjectArchives.zip({ 'readme.txt': 'Placeholder.' })
+        )
+    ])
+    const snapshot = state.getSnapshot()
+
+    assert.equal(snapshot.documents.length, 1)
+    assert.equal(snapshot.parseStatus, 'error')
+    assert.equal(
+        snapshot.statusMessage,
+        'Failed to parse notes.zip: This archive holds no Altium, KiCad, Gerber, or CircuitJSON document.'
+    )
 })
 
 test('AppController reports an unreadable file instead of an empty sheet', async () => {

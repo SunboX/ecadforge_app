@@ -2,7 +2,7 @@
 
 Browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design files.
 
-Open schematics, inspect PCB layouts and Gerber fabrication layers, and explore interactive 3D boards directly in your browser. Altium `.SchDoc`/`.PcbDoc` files, KiCad `.kicad_pro`, `.kicad_sch`, `.kicad_pcb`, folder selections, KiCad ZIP projects, Gerber/Excellon files, Gerber ZIP archives, and CircuitJSON `.json` files are supported and parsed locally.
+Open schematics, inspect PCB layouts and Gerber fabrication layers, and explore interactive 3D boards directly in your browser. Altium `.SchDoc`/`.PcbDoc` files, KiCad `.kicad_pro`, `.kicad_sch`, `.kicad_pcb`, Gerber/Excellon files, CircuitJSON `.json` files, folder selections, and ZIP archives with files of any of these formats are supported and parsed locally.
 
 Version 1.13.4 masks ordinary Gerber via annuli like covered tracks while
 keeping plated drill walls copper. Via-in-pad openings remain side-specific:
@@ -42,7 +42,9 @@ LIVE: [https://ecadforge.app/](https://ecadforge.app/)
   `circuitjson-toolkit`, with reusable CircuitJSON document contexts
 - Normal intake calls the same common `Parser` and `ProjectLoader` contracts
   for every format; ZIP expansion, project context, and validation remain in
-  the source libraries rather than app compatibility shims
+  the source libraries rather than app compatibility shims. Only the
+  CircuitJSON files of an archive are unpacked by the app, because
+  `circuitjson-toolkit` leaves the unpacking to its host
 - Independent toolkit project groups parse concurrently while their documents,
   diagnostics, and assets keep deterministic toolkit order
 - CircuitJSON remains the shared document model for app state, BOM, query,
@@ -81,8 +83,10 @@ LIVE: [https://ecadforge.app/](https://ecadforge.app/)
   rows linked to exact project asset paths. Multiple visible models retain
   separate rows; parsed board thickness determines top/bottom surface height,
   while board placement stays separate from model-local transforms
-- Gerber ZIP detection claims only real fabrication packages, leaving KiCad ZIP
-  projects on the KiCad loader path
+- A ZIP archive opens by its content: every toolkit that finds files of its
+  format inside reads its part, so an archive with an Altium or KiCad design and
+  a fabrication folder opens both. Files of an archive that cannot be read are
+  named, and the others open
 - Local, folder, project, and session intake recognizes 3MF and `.vrml` as
   first-class companion-model formats before handing exact source bytes to the
   viewer
@@ -145,8 +149,8 @@ npm start
 
 Open `http://localhost:3000/` and load one or more native Altium
 `.SchDoc`/`.PcbDoc` files, KiCad `.kicad_pro`/`.kicad_sch`/`.kicad_pcb` files,
-KiCad project ZIPs, Gerber/Excellon files, Gerber ZIP archives, CircuitJSON
-`.json` files, or companion STEP/STP, WRL/VRML, GLB/GLTF, STL, OBJ, and 3MF
+Gerber/Excellon files, CircuitJSON `.json` files, ZIP archives with files of
+these formats, or companion STEP/STP, WRL/VRML, GLB/GLTF, STL, OBJ, and 3MF
 files. KiCad projects can also be selected as folders from the header.
 
 Demo projects are available at `/demo/kicad`, `/demo/altium`, `/?demo=kicad`, and `/?demo=altium`. GitHub-hosted files can be opened with `/?url=<raw-or-github-blob-url>` or `/?github=owner/repo/path/to/file&ref=<optional-ref>` when the remote host allows browser fetching. Share links can also include `view=<tab>`, `document=<loaded-file-path>`, `component=<designator>`, and `net=<net-name>` to restore the active tab, document, selected component, and selected net.

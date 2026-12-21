@@ -875,9 +875,8 @@ export class AppController {
         }
 
         const snapshot = this.#state.getSnapshot()
-        const preferredDocument = parsedDocuments.at(-1)
         const preferredView =
-            DocumentPreferredViewResolver.resolve(preferredDocument)
+            DocumentPreferredViewResolver.resolveLoaded(parsedDocuments)
         const appendedDocuments = parsedDocuments.map((documentModel) => ({
             id: this.#buildDocumentId(),
             documentModel

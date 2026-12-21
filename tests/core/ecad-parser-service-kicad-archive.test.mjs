@@ -127,6 +127,9 @@ test('EcadParserService delegates intact KiCad archives to the common project lo
             }
         },
         kicadProjectLoader: {
+            supports() {
+                return true
+            },
             loadAsync(entries) {
                 loadedEntryNames.push(...entries.map((entry) => entry.name))
                 return {

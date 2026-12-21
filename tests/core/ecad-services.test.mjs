@@ -42,10 +42,11 @@ test('EcadFormatRegistry detects Altium, KiCad, ZIP, and companion assets', () =
         EcadFormatRegistry.resolveNativeRole('c.kicad_pcb').fileType,
         'kicad_pcb'
     )
-    assert.equal(
-        EcadFormatRegistry.resolveNativeRole('project.zip').fileType,
-        'zip'
-    )
+    // An archive has the format of the files inside, not one of its own.
+    assert.deepEqual(EcadFormatRegistry.resolveNativeRole('project.zip'), {
+        sourceFormat: 'archive',
+        fileType: 'zip'
+    })
     assert.equal(
         EcadFormatRegistry.resolveNativeRole('board.json').sourceFormat,
         'circuitjson'

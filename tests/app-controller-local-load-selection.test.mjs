@@ -226,6 +226,16 @@ function createLibraryDocument(fileName) {
 }
 
 /**
+ * Builds a document model stub of a file without a drawing.
+ * @param {string} fileName Source filename.
+ * @param {string} kind Native document kind.
+ * @returns {object}
+ */
+function createPlainDocument(fileName, kind) {
+    return { fileName, sourceFormat: 'altium', kind, diagnostics: [] }
+}
+
+/**
  * Restores a global property descriptor after a test override.
  * @param {string} key Global property name.
  * @param {PropertyDescriptor | undefined} descriptor Original descriptor.
@@ -285,6 +295,90 @@ test('AppController prefers KiCad source boards over Gerber archives in folder b
 
     assert.equal(snapshot.activeView, 'pcb')
     assert.equal(snapshot.activeFileName, 'Project/main.kicad_pcb')
+})
+
+/**
+ * Verifies a project opens with one of its drawings. A project archive also
+ * holds libraries and project files, and their place in it is by chance.
+ */
+test('AppController opens a design of a project that ends with other documents', async () => {
+    const sheet = createSchematicDocument('project/main.kicad_sch')
+    const board = createPcbDocument('project/main.kicad_pcb')
+    const library = {
+        ...createPcbDocument('project/parts.PcbLib', 'altium'),
+        kind: 'pcb-library'
+    }
+    const project = createPlainDocument('project/main.PrjPcb', 'project')
+    const cases = [
+        [[sheet, project], 'schematic', sheet],
+        [[board, project], 'pcb', board],
+        [[sheet, library, project], 'schematic', sheet],
+        [[board, sheet, project, library], 'schematic', sheet],
+        [[library, project], 'pcb', library],
+        [[project], 'diagnostics', project]
+    ]
+
+    for (const [documents, activeView, active] of cases) {
+        const state = new AppState()
+        const view = new FakeView()
+        const controller = new AppController({
+            state,
+            view,
+            parser: new BatchParser({ documents, assets: [] }),
+            analytics: new NoopAnalytics()
+        })
+
+        await controller.init()
+        await view.chooseFiles([new FakeFile('project.zip')])
+
+        const snapshot = state.getSnapshot()
+        assert.equal(snapshot.activeView, activeView)
+        assert.equal(snapshot.activeFileName, active.fileName)
+    }
+})
+
+/**
+ * Verifies a project that is opened later comes to the front of the current
+ * view, even when its last document has no drawing.
+ */
+test('AppController shows a project that is opened beside another document', async () => {
+    const state = new AppState()
+    const view = new FakeView()
+    const batches = [
+        [createSchematicDocument('first.kicad_sch')],
+        [
+            createSchematicDocument('project/one.kicad_sch'),
+            createSchematicDocument('project/two.kicad_sch'),
+            createPcbDocument('project/main.kicad_pcb'),
+            createPlainDocument('project/main.PrjPcb', 'project')
+        ],
+        [createPcbDocument('last.kicad_pcb')]
+    ]
+    const controller = new AppController({
+        state,
+        view,
+        parser: {
+            /** @returns {object} Next batch. */
+            parseEntries: () => ({ documents: batches.shift(), assets: [] })
+        },
+        analytics: new NoopAnalytics()
+    })
+    const active = []
+
+    await controller.init()
+    for (const name of ['first.kicad_sch', 'project.zip', 'last.kicad_pcb']) {
+        await view.chooseFiles([new FakeFile(name)])
+        const snapshot = state.getSnapshot()
+        assert.equal(snapshot.activeView, 'schematic')
+        active.push(snapshot.activeFileName)
+    }
+
+    // The current view cannot show the last file, so a sheet stays open.
+    assert.deepEqual(active, [
+        'first.kicad_sch',
+        'project/two.kicad_sch',
+        'first.kicad_sch'
+    ])
 })
 
 /**

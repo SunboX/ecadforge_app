@@ -120,6 +120,70 @@ test('EcadParseFailures names the first entry of a group that failed whole', () 
     )
 })
 
+test('EcadParseFailures names the file that an error of a whole group gives', () => {
+    /**
+     * Names the file of one failed group.
+     * @param {string} source Source of the error.
+     * @returns {string} Failure message.
+     */
+    const describe = (source) =>
+        EcadParseFailures.fromError(
+            ['board.kicad_pcb', 'cards\\backup.zip'],
+            'KiCad project',
+            Object.assign(new Error('Broken.'), { source })
+        )[0].message
+
+    assert.equal(
+        describe('cards/backup/one.kicad_pcb'),
+        'Failed to parse cards/backup/one.kicad_pcb: Broken.'
+    )
+    // Another format of the archive can have opened, so the part is named too.
+    assert.equal(
+        describe('cards/backup.zip'),
+        'Failed to parse cards/backup.zip (KiCad project): Broken.'
+    )
+    for (const source of ['cards/other.kicad_pcb', 'element-7', '']) {
+        assert.equal(
+            describe(source),
+            'Failed to parse board.kicad_pcb: Broken.'
+        )
+    }
+})
+
+test('EcadParseFailures marks files inside the archives of a group', () => {
+    const row = {
+        code: 'ERR_PARSE',
+        severity: 'error',
+        message: 'Broken.'
+    }
+    const marked = EcadParseFailures.fromResult(
+        ['cards/backup.zip'],
+        {
+            diagnostics: [
+                { ...row, source: 'cards/backup/one.kicad_sch' },
+                { ...row, source: 'cards/backup/two.kicad_sch' },
+                { ...row, source: 'cards/backup-2/one.kicad_sch' }
+            ]
+        },
+        [createDocument('cards/backup/two.kicad_sch')]
+    )
+
+    assert.deepEqual(
+        EcadParseFailures.of(marked).map((failure) => failure.fileName),
+        ['cards/backup/one.kicad_sch']
+    )
+})
+
+test('EcadParseFailures gives a reason that several toolkits report once', () => {
+    const failure = EcadParseFailures.create('project.zip', 'Too many files.')
+    const other = EcadParseFailures.create('project.zip', 'Broken.')
+
+    assert.deepEqual(EcadParseFailures.of([failure, { ...failure }, other]), [
+        failure,
+        other
+    ])
+})
+
 test('EcadParseFailures marks only entries that gave no document', () => {
     const rows = [
         {

@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto'
 import { access, readFile } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import test from 'node:test'
+import { AppControllerMessages } from '../src/AppControllerMessages.mjs'
+import { UiText } from '../src/ui/UiText.mjs'
 
 const root = new URL('../', import.meta.url)
 
@@ -466,12 +468,18 @@ test('app shell exposes multi-file and project-folder intake', async () => {
     assert.equal(germanMessages['app.dropHint'], 'Privat · Lokal · Kein Upload')
     assert.equal(
         englishMessages['status.ready'],
-        'Drop .PcbDoc, .SchDoc, .kicad_pcb, Gerber/Excellon files, fabrication ZIPs, or KiCad project files here. Files are processed locally in your browser.'
+        'Drop .PcbDoc, .SchDoc, .kicad_pcb, Gerber/Excellon files, ZIP archives, or KiCad project files here. Files are processed locally in your browser.'
     )
     assert.equal(
         germanMessages['status.ready'],
-        '.PcbDoc-, .SchDoc-, .kicad_pcb-, Gerber-/Excellon-Dateien, Fertigungs-ZIPs oder KiCad-Projektdateien hier ablegen. Dateien werden lokal im Browser verarbeitet.'
+        '.PcbDoc-, .SchDoc-, .kicad_pcb-, Gerber-/Excellon-Dateien, ZIP-Archive oder KiCad-Projektdateien hier ablegen. Dateien werden lokal im Browser verarbeitet.'
     )
+    // Without a language file the app names the same formats.
+    assert.equal(
+        AppControllerMessages.fallback('status.ready'),
+        englishMessages['status.ready']
+    )
+    assert.equal(UiText.fallback('empty.copy'), englishMessages['empty.copy'])
 })
 
 /**

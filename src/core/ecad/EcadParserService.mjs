@@ -9,17 +9,8 @@ import { Parser as KicadParser } from 'kicad-toolkit/parser'
 import { ProjectLoader as KicadProjectLoader } from 'kicad-toolkit/project'
 import { EcadFormatRegistry } from './EcadFormatRegistry.mjs'
 import { EcadParseFailures } from './EcadParseFailures.mjs'
-
-const MODEL_COMPANION_FORMATS = new Set([
-    'wrl',
-    'vrml',
-    'step',
-    'glb',
-    'gltf',
-    'stl',
-    'obj',
-    '3mf'
-])
+import { EcadProjectPath } from './EcadProjectPath.mjs'
+import { EcadProjectRouter } from './EcadProjectRouter.mjs'
 
 /**
  * Dispatches ECAD source entries to the owned format toolkits.
@@ -28,13 +19,13 @@ export class EcadParserService {
     /** @type {{ parse: (input: { fileName: string, data: ArrayBuffer }) => object }} */
     #altiumParser
 
-    /** @type {{ loadAsync: (entries: { name: string, data: ArrayBuffer }[], options?: object) => Promise<object> }} */
+    /** @type {{ supports?: (entries: { name: string, data: ArrayBuffer }[]) => boolean, loadAsync: (entries: { name: string, data: ArrayBuffer }[], options?: object) => Promise<object> }} */
     #altiumProjectLoader
 
     /** @type {{ parse: (input: { fileName: string, data: ArrayBuffer }) => object }} */
     #kicadParser
 
-    /** @type {{ loadAsync: (entries: { name: string, data: ArrayBuffer }[], options?: object) => Promise<object> }} */
+    /** @type {{ supports?: (entries: { name: string, data: ArrayBuffer }[]) => boolean, loadAsync: (entries: { name: string, data: ArrayBuffer }[], options?: object) => Promise<object> }} */
     #kicadProjectLoader
 
     /** @type {{ parse: (input: { fileName: string, data: ArrayBuffer }) => object }} */
@@ -43,7 +34,7 @@ export class EcadParserService {
     /** @type {{ loadAsync: (entries: { name: string, data: ArrayBuffer }[], options?: object) => Promise<object> }} */
     #circuitJsonProjectLoader
 
-    /** @type {{ parse: (input: { fileName: string, data: ArrayBuffer }) => object }} */
+    /** @type {{ supports: (input: { fileName: string, data: ArrayBuffer }) => boolean, parse: (input: { fileName: string, data: ArrayBuffer }) => object }} */
     #gerberParser
 
     /** @type {{ supports?: (entries: { name: string, data: ArrayBuffer }[]) => boolean, loadAsync: (entries: { name: string, data: ArrayBuffer }[], options?: object) => Promise<object> }} */
@@ -69,14 +60,15 @@ export class EcadParserService {
     }
 
     /**
-     * Parses one file buffer.
+     * Parses one file buffer. An archive can hold several documents, so only
+     * a batch opens it.
      * @param {string} fileName Source file name.
      * @param {ArrayBuffer} buffer Source bytes.
      * @returns {object}
      */
     parseArrayBuffer(fileName, buffer) {
         const role = EcadFormatRegistry.resolveNativeRole(fileName)
-        if (!role) {
+        if (!role || role.sourceFormat === 'archive') {
             throw new Error('Unsupported ECAD file type: ' + fileName)
         }
 
@@ -108,31 +100,13 @@ export class EcadParserService {
      * @returns {Promise<{ documents: object[], diagnostics: object[], assets: object[], project: object | null }>}
      */
     async parseEntries(entries, options = {}) {
-        const normalizedEntries = EcadParserService.#normalizeEntries(entries)
         const workerMode = EcadParserService.#resolveWorkerMode(options.worker)
-        const altiumEntries = normalizedEntries.filter((entry) => {
-            return entry.role?.sourceFormat === 'altium'
-        })
-        const kicadEntries = normalizedEntries.filter((entry) => {
-            return entry.role?.sourceFormat === 'kicad'
-        })
-        const circuitJsonEntries = normalizedEntries.filter((entry) => {
-            return entry.role?.sourceFormat === 'circuitjson'
-        })
-        const gerberEntries = EcadParserService.#resolveGerberEntries(
-            normalizedEntries,
-            this.#gerberProjectLoader
-        )
-        const modelCompanions = normalizedEntries.filter(
-            (entry) => entry.role?.sourceFormat === 'companion'
-        )
-        const gerberEntryNames = new Set(
-            gerberEntries.map((entry) => entry.name)
-        )
-        const kicadParseEntries = EcadParserService.#withModelCompanions(
-            kicadEntries.filter((entry) => !gerberEntryNames.has(entry.name)),
-            modelCompanions
-        )
+        const { projects, diagnostics: unroutedFiles } =
+            EcadProjectRouter.route(this.#normalizeEntries(entries), {
+                altium: this.#altiumProjectLoader,
+                gerber: this.#gerberProjectLoader,
+                kicad: this.#kicadProjectLoader
+            })
         const documents = []
         const diagnostics = []
         const assets = []
@@ -141,10 +115,7 @@ export class EcadParserService {
         const groups = [
             [
                 this.#altiumProjectLoader,
-                EcadParserService.#withModelCompanions(
-                    altiumEntries,
-                    modelCompanions
-                ),
+                projects.altium,
                 'Altium project',
                 {
                     extensions: ['altium.native-model'],
@@ -154,19 +125,13 @@ export class EcadParserService {
             ],
             [
                 this.#circuitJsonProjectLoader,
-                EcadParserService.#withModelCompanions(
-                    circuitJsonEntries,
-                    modelCompanions
-                ),
+                projects.circuitjson,
                 'CircuitJSON project',
                 { decodeAssets: 'full', worker: workerMode }
             ],
             [
                 this.#gerberProjectLoader,
-                EcadParserService.#withModelCompanions(
-                    gerberEntries,
-                    modelCompanions
-                ),
+                projects.gerber,
                 'Gerber fabrication package',
                 {
                     extensions: ['gerber.native-model'],
@@ -175,7 +140,7 @@ export class EcadParserService {
             ],
             [
                 this.#kicadProjectLoader,
-                kicadParseEntries,
+                projects.kicad,
                 'KiCad project',
                 {
                     extensions: ['kicad.native-model'],
@@ -272,6 +237,7 @@ export class EcadParserService {
             assets.push(...(result.assets || []))
             project = result.project || project
         }
+        diagnostics.push(...unroutedFiles)
 
         if (!documents.length && diagnostics.length) {
             // Every file that did not open is named, not only the first.
@@ -286,7 +252,7 @@ export class EcadParserService {
         return {
             documents,
             diagnostics,
-            assets: EcadParserService.#uniqueAssets(assets),
+            assets: EcadParserService.#uniqueAssets(assets, documents),
             project
         }
     }
@@ -368,17 +334,6 @@ export class EcadParserService {
     }
 
     /**
-     * Normalizes one source path for cross-platform comparisons.
-     * @param {string | undefined} fileName Source path.
-     * @returns {string}
-     */
-    static #normalizePath(fileName) {
-        return String(fileName || '')
-            .replace(/\\+/gu, '/')
-            .replace(/\/+/gu, '/')
-    }
-
-    /**
      * Normalizes the common toolkit worker option. Direct callers retain auto
      * mode while an existing outer worker can explicitly disable nesting.
      * @param {unknown} worker Worker option candidate.
@@ -410,17 +365,14 @@ export class EcadParserService {
      * @param {{ name: string, buffer: ArrayBuffer }[]} entries Source entries.
      * @returns {{ name: string, buffer: ArrayBuffer, role: { sourceFormat: string, fileType: string } }[]}
      */
-    static #normalizeEntries(entries) {
+    #normalizeEntries(entries) {
         return (entries || [])
             .map((entry) => {
                 const buffer = entry?.buffer
                 return {
                     name: String(entry?.name || ''),
                     buffer,
-                    role: EcadParserService.#resolveParserRole(
-                        entry?.name,
-                        buffer
-                    )
+                    role: this.#resolveParserRole(entry?.name, buffer)
                 }
             })
             .filter(
@@ -428,7 +380,7 @@ export class EcadParserService {
                     entry.name &&
                     entry.buffer &&
                     entry.role &&
-                    EcadParserService.#isVisibleProjectPath(entry.name)
+                    EcadProjectPath.isVisible(entry.name)
             )
     }
 
@@ -448,10 +400,10 @@ export class EcadParserService {
      * Resolves parser roles, including companion assets that provide project
      * context during batch parsing.
      * @param {string} fileName Source file name.
-     * @param {ArrayBuffer} [buffer] Source bytes for content sniffing.
+     * @param {ArrayBuffer} buffer Source bytes; fabrication files often have names of their own.
      * @returns {{ sourceFormat: string, fileType: string } | null}
      */
-    static #resolveParserRole(fileName, buffer = null) {
+    #resolveParserRole(fileName, buffer) {
         const nativeRole = EcadFormatRegistry.resolveNativeRole(fileName)
         if (nativeRole) {
             return nativeRole
@@ -467,54 +419,15 @@ export class EcadParserService {
             return { sourceFormat: 'kicad', fileType: 'kicad-library' }
         }
 
-        if (MODEL_COMPANION_FORMATS.has(companionFormat)) {
+        if (EcadFormatRegistry.isModelAsset(fileName)) {
             return { sourceFormat: 'companion', fileType: companionFormat }
         }
 
-        if (EcadParserService.#looksLikeGerberFabricationText(buffer)) {
+        if (this.#gerberParser.supports({ fileName, data: buffer })) {
             return { sourceFormat: 'gerber', fileType: 'fabrication-text' }
         }
 
         return null
-    }
-
-    /**
-     * Returns true when unknown-name bytes look like Gerber or Excellon input.
-     * @param {ArrayBuffer | null | undefined} buffer Source bytes.
-     * @returns {boolean}
-     */
-    static #looksLikeGerberFabricationText(buffer) {
-        if (!(buffer instanceof ArrayBuffer)) {
-            return false
-        }
-
-        const sample = new TextDecoder('utf-8').decode(
-            new Uint8Array(buffer).slice(0, 4096)
-        )
-        return /%FS|%MO|%AD|G04|M48|T\d+C[0-9.]+/iu.test(sample)
-    }
-
-    /**
-     * Returns true when a project path is visible user source, not metadata.
-     * @param {string} fileName Source path.
-     * @returns {boolean}
-     */
-    static #isVisibleProjectPath(fileName) {
-        const parts = EcadParserService.#normalizePath(fileName)
-            .split('/')
-            .filter(Boolean)
-
-        if (!parts.length) {
-            return false
-        }
-
-        return !parts.some((part) => {
-            return (
-                part === '__MACOSX' ||
-                part.startsWith('.') ||
-                part.startsWith('._')
-            )
-        })
     }
 
     /**
@@ -527,69 +440,27 @@ export class EcadParserService {
     }
 
     /**
-     * Resolves entries that should be handled by the Gerber package loader.
-     * @param {{ name: string, buffer: ArrayBuffer, role: { sourceFormat: string, fileType: string } }[]} entries Normalized entries.
-     * @param {{ supports?: (entries: { name: string, data: ArrayBuffer }[]) => boolean }} gerberProjectLoader Gerber project loader.
-     * @returns {{ name: string, buffer: ArrayBuffer, role: { sourceFormat: string, fileType: string } }[]}
-     */
-    static #resolveGerberEntries(entries, gerberProjectLoader) {
-        const directEntries = entries.filter(
-            (entry) => entry.role?.sourceFormat === 'gerber'
-        )
-        const zipEntries = entries.filter(
-            (entry) => entry.role?.fileType === 'zip'
-        )
-        const gerberZipEntries = zipEntries.filter((entry) =>
-            EcadParserService.#canLoadGerberEntries(gerberProjectLoader, [
-                entry
-            ])
-        )
-
-        return [...directEntries, ...gerberZipEntries]
-    }
-
-    /**
-     * Checks whether the Gerber loader accepts a set of entries.
-     * @param {{ supports?: (entries: { name: string, data: ArrayBuffer }[]) => boolean }} gerberProjectLoader Gerber project loader.
-     * @param {{ name: string, buffer: ArrayBuffer }[]} entries Candidate entries.
-     * @returns {boolean}
-     */
-    static #canLoadGerberEntries(gerberProjectLoader, entries) {
-        if (typeof gerberProjectLoader?.supports !== 'function') {
-            return false
-        }
-
-        return Boolean(
-            gerberProjectLoader.supports(
-                EcadParserService.#projectEntries(entries)
-            )
-        )
-    }
-
-    /**
-     * Routes model companions through every active project owner.
-     * @param {object[]} projectEntries Native project entries.
-     * @param {object[]} companions Generic model companion entries.
-     * @returns {object[]} Project entries with model companions.
-     */
-    static #withModelCompanions(projectEntries, companions) {
-        return projectEntries.length
-            ? [...projectEntries, ...companions]
-            : projectEntries
-    }
-
-    /**
-     * Deduplicates canonical assets retained by overlapping project groups.
+     * Deduplicates canonical assets retained by overlapping project groups. A
+     * companion without a source entry is an entry of its own. A file that
+     * opened as a document of one group is no companion of the others.
      * @param {object[]} assets Canonical project assets.
+     * @param {object[]} documents Documents of all groups.
      * @returns {object[]} Stable unique assets.
      */
-    static #uniqueAssets(assets) {
+    static #uniqueAssets(assets, documents) {
+        const opened = new Set(
+            documents
+                .map((document) => document?.source?.fileName)
+                .filter(Boolean)
+                .map(EcadProjectPath.normalize)
+        )
         const unique = new Map()
         for (const asset of assets) {
+            if (opened.has(EcadProjectPath.normalize(asset?.name))) continue
             const key = [
                 String(asset?.kind || ''),
                 String(asset?.name || ''),
-                String(asset?.source?.entryName || '')
+                String(asset?.source?.entryName || asset?.name || '')
             ].join('\u0000')
             const previous = unique.get(key)
             const previousHasPayload =

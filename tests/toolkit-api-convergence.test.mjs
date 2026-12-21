@@ -4,11 +4,11 @@ import test from 'node:test'
 
 const root = new URL('../', import.meta.url)
 const TARGET_DEPENDENCIES = {
-    'altium-toolkit': '^1.4.48',
+    'altium-toolkit': '^1.4.50',
     'circuitjson-toolkit': '1.4.10',
-    'gerber-toolkit': '^0.4.4',
-    'kicad-toolkit': '^1.3.11',
-    'pcb-scene3d-viewer': '^1.3.10'
+    'gerber-toolkit': '^0.4.5',
+    'kicad-toolkit': '^1.3.12',
+    'pcb-scene3d-viewer': '^1.3.9'
 }
 
 /**
@@ -284,6 +284,11 @@ test('parser facade consumes only the converged common parser and project APIs',
     assert.match(source, /\.parse\(\{ fileName, data: buffer \}, options\)/u)
     assert.match(source, /\.loadAsync\(/u)
     assert.match(source, /\.supports\(/u)
+    const router = await readFile(
+        new URL('src/core/ecad/EcadProjectRouter.mjs', root),
+        'utf8'
+    )
+    assert.match(router, /loader\.supports\(candidates\)/u)
     assert.doesNotMatch(
         source,
         /#(?:altium|circuitJson|gerber|kicad)(?:Parser|ProjectLoader)\.(?:parseArrayBuffer|parseBytes|loadEntries|canLoadEntries)\(/u

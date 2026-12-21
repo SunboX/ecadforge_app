@@ -177,27 +177,30 @@ test('LocalFileSelectionCollector appends companion directory files for KiCad se
 })
 
 /**
- * Verifies non-KiCad selections keep their normal file-picker behavior.
+ * Verifies non-KiCad selections keep their normal file-picker behavior. An
+ * archive brings the files of its project along, whatever its format.
  */
 test('LocalFileSelectionCollector does not request companion folders for non-KiCad selections', async () => {
-    const selectedFiles = [new FakeFile('board.PcbDoc')]
-    let pickerCalled = false
+    for (const name of ['board.PcbDoc', 'project.zip']) {
+        const selectedFiles = [new FakeFile(name)]
+        let pickerCalled = false
 
-    const collectedFiles =
-        await LocalFileSelectionCollector.collectFileInputSelection(
-            selectedFiles,
-            {
-                windowRef: {
-                    async showDirectoryPicker() {
-                        pickerCalled = true
-                        return new FakeDirectoryHandle('unused')
+        const collectedFiles =
+            await LocalFileSelectionCollector.collectFileInputSelection(
+                selectedFiles,
+                {
+                    windowRef: {
+                        async showDirectoryPicker() {
+                            pickerCalled = true
+                            return new FakeDirectoryHandle('unused')
+                        }
                     }
                 }
-            }
-        )
+            )
 
-    assert.equal(pickerCalled, false)
-    assert.deepEqual(collectedFiles, selectedFiles)
+        assert.equal(pickerCalled, false, name)
+        assert.deepEqual(collectedFiles, selectedFiles, name)
+    }
 })
 
 /**
