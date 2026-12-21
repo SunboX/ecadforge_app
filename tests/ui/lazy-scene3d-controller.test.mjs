@@ -90,3 +90,34 @@ test('LazyScene3dController skips runtime construction after disposal', async ()
 
     assert.equal(createCount, 0)
 })
+
+/**
+ * Verifies a selection moves the view only once the scene is on screen.
+ */
+test('LazyScene3dController centers selections of a mounted scene only', async () => {
+    const deferred = createDeferred()
+    const selections = []
+    const controller = new LazyScene3dController(
+        {},
+        { pcb: {} },
+        {},
+        () => deferred.promise
+    )
+
+    controller.setSelectedComponent('C1', { center: true })
+    deferred.resolve(() => ({
+        setSelectedComponent(componentKey, options) {
+            selections.push([componentKey, options?.center === true])
+        },
+        dispose() {}
+    }))
+    await flushPromises()
+    controller.setSelectedComponent('U2', { center: true })
+    controller.setSelectedComponent('U3')
+
+    assert.deepEqual(selections, [
+        ['C1', false],
+        ['U2', true],
+        ['U3', false]
+    ])
+})

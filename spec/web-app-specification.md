@@ -34,7 +34,10 @@ Build a browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design f
    A click selects the component drawn under the pointer; hidden components and
    components behind the board are not hit. The mouse pointer is the pointing
    hand wherever such a click would select a component, the open hand elsewhere,
-   and the closed hand while the view is dragged.
+   and the closed hand while the view is dragged. A component selected outside
+   of the scene, such as in the `Footprints` list, moves to the middle of the
+   mounted scene while the view direction and the zoom stay. A click in the scene
+   does not move the view, and a newly opened scene shows the whole board.
 9. The `BOM` tab renders grouped component rows from recovered metadata. A search field filters the rows by every parameter known for their parts (BOM cells, source component fields, placement fields, and retained native part properties); several terms must all match. Links and file paths count with the name at their end only, because their folders and addresses are the same for most parts. A term of up to three characters that starts with a number, such as `10` or `4.7`, matches where a number in a designator or value begins with it, so digits inside part numbers and package names do not bring back unrelated parts; only when no row is left that way do the terms match anywhere. The footprint and symbol list searches the same parameters. Each column header sorts the table ascending and, on the next click, descending; designators sort ascending by default. The value column always sorts by electrical type first (resistance, capacitance, inductance, frequency, voltage, current, power, then unitless numbers, text, and empty values) and by magnitude within a type, so the direction only reverses the order inside each type. Search and sort order are kept per document while the session lasts.
 10. The `Diagnostics` tab exposes parser recovery, connectivity, and warning messages. PCB views with in-board diagnostics also provide grouped issue navigation, marker focus, and message copy actions.
 11. The UI reads app metadata (version) from `/api/app-meta` and falls back to `/api/app-meta.php` on PHP-only hosts, with both endpoints sourcing the version from `package.json`.

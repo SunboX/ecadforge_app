@@ -368,6 +368,11 @@ The same runtime finds the component under the mouse, at most once per frame,
 and marks the canvas with `is-over-component` while a click would select one.
 The app only owns the matching cursor rule in `src/styles/30-scene3d.css`.
 
+`AppViewScene3dPanelController` passes the selected component with
+`{ center: true }` to a scene that is already mounted. The package moves the
+view only when that component was not selected yet, so repeated renders and
+clicks in the scene leave the camera alone.
+
 ## WebMCP
 
 The WebMCP layer is loaded by `src/main.mjs` after the controller is created.

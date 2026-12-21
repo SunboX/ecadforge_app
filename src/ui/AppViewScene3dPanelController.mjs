@@ -90,8 +90,10 @@ export class AppViewScene3dPanelController {
                 contentNode,
                 options.autoSearchMissingModels === true
             )
+            // Clicks in the scene are selected there already and do not move it.
             this.#controller?.setSelectedComponent?.(
-                options.selectedComponentKey || ''
+                options.selectedComponentKey || '',
+                { center: true }
             )
             this.#controller?.setAdjustmentHost?.(this.#adjustmentHostNode)
             return

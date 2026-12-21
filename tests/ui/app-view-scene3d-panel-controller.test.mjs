@@ -211,3 +211,36 @@ test('AppViewScene3dPanelController remounts the scene when session assets chang
         /data-viewport-interaction-unlock="true"/
     )
 })
+
+test('AppViewScene3dPanelController centers selections of a mounted scene only', () => {
+    const panelController = new AppViewScene3dPanelController()
+    const selections = []
+    const options = {
+        contentNode: new FakeContentNode(),
+        documentId: 'board',
+        documentModel: {
+            kind: 'pcb',
+            pcb: { boardOutline: {}, components: [] }
+        },
+        translate: (key) => key,
+        createScene3dController: () => ({
+            setSelectedComponent(componentKey, selectionOptions) {
+                selections.push([
+                    componentKey,
+                    selectionOptions?.center === true
+                ])
+            },
+            dispose() {}
+        })
+    }
+
+    panelController.render({ ...options, selectedComponentKey: 'C8' })
+    panelController.render({ ...options, selectedComponentKey: 'R2' })
+    panelController.render(options)
+
+    assert.deepEqual(selections, [
+        ['C8', false],
+        ['R2', true],
+        ['', true]
+    ])
+})

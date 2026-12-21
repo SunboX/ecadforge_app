@@ -124,14 +124,19 @@ export class LazyScene3dController {
     }
 
     /**
-     * Queues or forwards one selected component update.
+     * Queues or forwards one selected component update. A queued selection
+     * starts with the whole board in view.
      * @param {string} componentKey Selected component designator.
+     * @param {{ center?: boolean }} [options] Whether a new selection moves to the middle of the view.
      * @returns {void}
      */
-    setSelectedComponent(componentKey) {
+    setSelectedComponent(componentKey, options = {}) {
         this.#hasSelectedComponent = true
         this.#selectedComponentKey = String(componentKey || '')
-        this.#controller?.setSelectedComponent?.(this.#selectedComponentKey)
+        this.#controller?.setSelectedComponent?.(
+            this.#selectedComponentKey,
+            options
+        )
     }
 
     /**
