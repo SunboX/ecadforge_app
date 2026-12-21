@@ -167,6 +167,9 @@ npm run build:static
   texts inside of symbols, also of turned ones, and generated symbol libraries
   show the units of a symbol side by side in their first body style, list the
   symbol once, and mark an inverted pin with a circle
+- `tests/core/kicad-derived-symbols.test.mjs`: symbols of a generated library
+  that extend another one, also over two steps, are drawn and exported with the
+  pins and the body of their base, and a missing base brings a warning
 - `tests/core/selected-part-symbol-export.test.mjs`,
   `tests/core/selected-part-footprint-export.test.mjs`, and
   `tests/core/selected-part-source-conventions.test.mjs`: a part of generated
