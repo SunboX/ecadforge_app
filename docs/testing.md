@@ -208,6 +208,11 @@ npm run build:static
   is hidden and shown with its buttons, the choice comes back on the next visit
   and works without browser storage, the focus moves to the button that takes the
   place of the pressed one, and the board gets the room
+- `tests/ui/app-view-scene3d-text-binding.test.mjs`,
+  `tests/ui/app-view-scene3d-panel-controller.test.mjs`, and
+  `tests/ui/lazy-scene3d-controller.test.mjs`: every text of the 3D shell names
+  its key, and a mounted scene gets its texts again once per change of the
+  language, also while its runtime is still loading
 - `tests/ui/app-view-content-reuse.test.mjs`: an open board or schematic stays
   mounted while another file loads or fails to load
 - `tests/i18n-catalog.test.mjs`: every language file has every English

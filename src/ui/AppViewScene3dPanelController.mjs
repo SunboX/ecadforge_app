@@ -30,6 +30,9 @@ export class AppViewScene3dPanelController {
     /** @type {ViewportInteractionGateController | null} */
     #interactionGate
 
+    /** @type {string} */
+    #language
+
     constructor() {
         this.#controller = null
         this.#documentModel = null
@@ -39,6 +42,7 @@ export class AppViewScene3dPanelController {
         this.#adjustmentHostNode = null
         this.#exportActionProxyNode = null
         this.#interactionGate = null
+        this.#language = ''
     }
 
     /**
@@ -86,6 +90,7 @@ export class AppViewScene3dPanelController {
 
         if (this.canReuse(options.documentModel, options.sessionAssets || [])) {
             this.#restoreContent(contentNode)
+            this.#refreshTexts(contentNode)
             this.#setAutoSearchMissingModels(
                 contentNode,
                 options.autoSearchMissingModels === true
@@ -100,6 +105,8 @@ export class AppViewScene3dPanelController {
         }
 
         this.dispose()
+        this.#language =
+            AppViewScene3dPanelController.#readLanguage(contentNode)
         this.#mountNewScene(options)
     }
 
@@ -201,6 +208,21 @@ export class AppViewScene3dPanelController {
     }
 
     /**
+     * Writes the texts of a mounted scene again when the page has another
+     * language now. It may have changed while another tab was open.
+     * @param {HTMLElement} contentNode Active panel mount.
+     * @returns {void}
+     */
+    #refreshTexts(contentNode) {
+        const language =
+            AppViewScene3dPanelController.#readLanguage(contentNode)
+        if (language === this.#language) return
+
+        this.#language = language
+        this.#controller?.refreshTexts?.()
+    }
+
+    /**
      * Mirrors the app-owned checkbox and forwards runtime visibility changes.
      * @param {HTMLElement} contentNode Active panel mount.
      * @param {boolean} enabled Whether app-discovered models should be shown.
@@ -287,6 +309,15 @@ export class AppViewScene3dPanelController {
      */
     static #containsSceneViewport(contentNode) {
         return Boolean(contentNode?.querySelector?.('[data-scene-3d-viewport]'))
+    }
+
+    /**
+     * Reads the current language of the page.
+     * @param {HTMLElement} contentNode Active panel mount.
+     * @returns {string}
+     */
+    static #readLanguage(contentNode) {
+        return String(contentNode.ownerDocument?.documentElement?.lang || '')
     }
 
     /**

@@ -121,3 +121,31 @@ test('LazyScene3dController centers selections of a mounted scene only', async (
         ['U3', false]
     ])
 })
+
+/**
+ * Verifies a change of the language reaches the runtime in every loading state.
+ */
+test('LazyScene3dController refreshes texts now or once the runtime has loaded', async () => {
+    const deferred = createDeferred()
+    let refreshCount = 0
+    const controller = new LazyScene3dController(
+        {},
+        { pcb: {} },
+        {},
+        () => deferred.promise
+    )
+
+    controller.refreshTexts()
+    controller.refreshTexts()
+    deferred.resolve(() => ({
+        refreshTexts: () => (refreshCount += 1),
+        dispose() {}
+    }))
+    await flushPromises()
+    assert.equal(refreshCount, 1)
+
+    controller.refreshTexts()
+    assert.equal(refreshCount, 2)
+    controller.dispose()
+    assert.doesNotThrow(() => controller.refreshTexts())
+})

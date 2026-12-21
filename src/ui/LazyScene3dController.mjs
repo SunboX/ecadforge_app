@@ -41,6 +41,9 @@ export class LazyScene3dController {
     /** @type {boolean} */
     #autoSearchMissingModels
 
+    /** @type {boolean} */
+    #hasStaleTexts
+
     /**
      * @param {HTMLElement} viewportNode 3D viewport mount.
      * @param {any} documentModel Active document model.
@@ -111,6 +114,7 @@ export class LazyScene3dController {
         this.#adjustmentHostNode = null
         this.#hasAutoSearchMissingModels = false
         this.#autoSearchMissingModels = false
+        this.#hasStaleTexts = false
 
         this.#mountController()
     }
@@ -165,6 +169,15 @@ export class LazyScene3dController {
     }
 
     /**
+     * Queues or forwards a change of the interface language.
+     * @returns {void}
+     */
+    refreshTexts() {
+        this.#hasStaleTexts = !this.#controller
+        this.#controller?.refreshTexts?.()
+    }
+
+    /**
      * Disposes the loaded runtime, or prevents mounting if loading is pending.
      * @returns {void}
      */
@@ -208,6 +221,7 @@ export class LazyScene3dController {
                     this.#autoSearchMissingModels
                 )
             }
+            if (this.#hasStaleTexts) this.refreshTexts()
         } catch (error) {
             if (!this.#isDisposed) {
                 this.#reportLoadFailure(error)

@@ -436,6 +436,13 @@ schematic connectivity is unavailable.
   app writes itself. `UiText.format` fills placeholders, and
   `UiText.formatCount` chooses the `One` key for a count of one and the `Other`
   key for any other count.
+- An open 3D scene stays mounted when the language changes. Its shell names the
+  key of every text in the attribute `data-scene-3d-i18n`, and
+  `src/ui/AppViewScene3dPanelController.mjs` calls `refreshTexts()` of
+  `pcb-scene3d-viewer` when the page has another language than at the last
+  rendering. Texts that the app adds to the shell use
+  `PcbScene3dTextBinding.attribute()` instead of `data-i18n`, because a scene
+  behind another tab is not part of the page.
 - Export services describe their progress with a `phase` and, for the 3D
   geometry, a `stage` with `completed` and `total` counts.
   `src/ui/PcbAssemblyExportProgressText.mjs` turns this into text of the chosen

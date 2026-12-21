@@ -1,4 +1,7 @@
-import { PcbScene3dShellRenderer as Scene3dRenderer } from 'pcb-scene3d-viewer'
+import {
+    PcbScene3dShellRenderer as Scene3dRenderer,
+    PcbScene3dTextBinding
+} from 'pcb-scene3d-viewer'
 import { SvgPanelChromeStripper } from './SvgPanelChromeStripper.mjs'
 import { UiText } from './UiText.mjs'
 import { ViewportInteractionGateRenderer } from './ViewportInteractionGateRenderer.mjs'
@@ -66,8 +69,7 @@ export class AppViewScene3dShellRenderer {
     }
 
     /**
-     * Renders one button for the 3D sidebar. The translation key stays in the
-     * markup, so a change of the language renames the button too.
+     * Renders one button for the 3D sidebar.
      * @param {'hide' | 'show'} action Action of the button.
      * @param {string} key Translation key of its name.
      * @param {string} arrow Arrow beside the sidebar edge of the icon.
@@ -84,11 +86,9 @@ export class AppViewScene3dShellRenderer {
             label +
             '" aria-label="' +
             label +
-            '" data-i18n-attr="title:' +
-            key +
-            ',aria-label:' +
-            key +
-            '"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' +
+            '"' +
+            PcbScene3dTextBinding.attribute({ title: key, 'aria-label': key }) +
+            '><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' +
             '<rect x="4" y="5" width="16" height="14" rx="2" />' +
             '<path d="M15 5v14" />' +
             arrow +
@@ -105,7 +105,11 @@ export class AppViewScene3dShellRenderer {
     static #insertInteractionGate(markup, translate) {
         const t = typeof translate === 'function' ? translate : (key) => key
         const gate = ViewportInteractionGateRenderer.render(
-            t('viewport.interactWithView')
+            t('viewport.interactWithView'),
+            PcbScene3dTextBinding.attribute({
+                title: 'viewport.interactWithView',
+                'aria-label': 'viewport.interactWithView'
+            })
         )
 
         return String(markup).replace(
@@ -161,7 +165,12 @@ export class AppViewScene3dShellRenderer {
             AppViewScene3dShellRenderer.#escapeHtml(
                 t('scene3d.modelSearchHint')
             ) +
-            '"><input type="checkbox"' +
+            '"' +
+            PcbScene3dTextBinding.attribute({
+                text: 'scene3d.autoSearchModels',
+                title: 'scene3d.modelSearchHint'
+            }) +
+            '><input type="checkbox"' +
             checked +
             ' data-scene-3d-model-search />' +
             AppViewScene3dShellRenderer.#escapeHtml(

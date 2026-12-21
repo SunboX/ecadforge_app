@@ -58,7 +58,7 @@ test('the toolbar of the 3D view ends with the buttons for its sidebar', () => {
             `data-scene-3d-controls-action="${action}"`,
             `title="${label}"`,
             `aria-label="${label}"`,
-            `data-i18n-attr="title:${key},aria-label:${key}"`
+            `data-scene-3d-i18n="title:${key},aria-label:${key}"`
         ]) {
             assert.ok(buttons[index].includes(attribute), attribute)
         }

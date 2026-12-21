@@ -244,3 +244,45 @@ test('AppViewScene3dPanelController centers selections of a mounted scene only',
         ['', true]
     ])
 })
+
+test('AppViewScene3dPanelController refreshes the texts of a mounted scene once per language', () => {
+    const panelController = new AppViewScene3dPanelController()
+    const page = { documentElement: { lang: 'de' } }
+    const calls = []
+    const options = {
+        contentNode: Object.assign(new FakeContentNode(), {
+            ownerDocument: page
+        }),
+        documentId: 'board',
+        documentModel: {
+            kind: 'pcb',
+            pcb: { boardOutline: {}, components: [] }
+        },
+        translate: (key) => key,
+        createScene3dController: () => {
+            calls.push('mount')
+            return {
+                refreshTexts: () => calls.push('refresh'),
+                setSelectedComponent() {},
+                dispose() {}
+            }
+        }
+    }
+
+    panelController.render(options)
+    panelController.render(options)
+    assert.deepEqual(calls, ['mount'])
+
+    page.documentElement.lang = 'fr'
+    panelController.render(options)
+    panelController.render(options)
+    assert.deepEqual(calls, ['mount', 'refresh'])
+
+    // A new scene is rendered in the current language already.
+    page.documentElement.lang = 'en'
+    panelController.render({
+        ...options,
+        documentModel: { ...options.documentModel }
+    })
+    assert.deepEqual(calls, ['mount', 'refresh', 'mount'])
+})
