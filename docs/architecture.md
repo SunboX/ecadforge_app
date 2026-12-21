@@ -79,9 +79,13 @@ The current parser is intentionally pragmatic:
    `EcadBomValueClassifier` reads value text such as `4k7`, `100n` or `10uF`
    into an electrical type and a magnitude so values sort by type first, and
    `EcadBomRowSearchIndex` collects the searchable text of a row from its own
-   cells, the canonical source components, the placement rows, and the parts
+   cells and from `EcadPartSearchIndex`, which gathers every parameter of a
+   part from the canonical source components, the placement rows, and the parts
    of retained native models. `AppViewBomPanelRenderer` filters the rendered
    rows while the user types and keeps search and sort order per document.
+   The footprint and symbol list of the sidebar searches the same part
+   parameters, so a supplier number such as the `LCSC` property of a KiCad
+   footprint leads to the parts on the board.
    The row value is resolved in `circuitjson-toolkit`: a typed electrical field
    first, then the display value, which holds the comment of an Altium part.
    The BOM and the component list hold parts only. Altium sheet symbols and

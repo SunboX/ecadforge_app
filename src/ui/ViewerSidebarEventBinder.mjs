@@ -1,3 +1,4 @@
+import { EcadBomRowSearchIndex } from '../core/ecad/EcadBomRowSearchIndex.mjs'
 import { PcbObjectOpacityPreviewScheduler } from './PcbObjectOpacityPreviewScheduler.mjs'
 
 /**
@@ -559,19 +560,17 @@ export class ViewerSidebarEventBinder {
      * @returns {void}
      */
     static #applyComponentFilter(mount, rawQuery) {
-        const query = String(rawQuery || '')
-            .trim()
-            .toLowerCase()
+        const terms = EcadBomRowSearchIndex.terms(rawQuery)
         const groups = mount?.querySelectorAll?.('[data-component-group]') || []
         groups.forEach((group) => {
             let visibleRows = 0
             const rows =
                 group.querySelectorAll?.('[data-component-search]') || []
             rows.forEach((row) => {
-                const searchText = String(
-                    row.getAttribute?.('data-component-search') || ''
+                const hidden = !EcadBomRowSearchIndex.matches(
+                    row.getAttribute?.('data-component-search'),
+                    terms
                 )
-                const hidden = Boolean(query && !searchText.includes(query))
                 row.toggleAttribute?.('hidden', hidden)
                 if (!hidden) visibleRows += 1
             })

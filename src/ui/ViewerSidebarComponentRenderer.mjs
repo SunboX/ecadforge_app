@@ -2,6 +2,7 @@ import { PcbComponentSelectionModel } from '../core/PcbComponentSelectionModel.m
 import { EcadDocumentBom } from '../core/ecad/EcadDocumentBom.mjs'
 import { EcadDocumentComponents } from '../core/ecad/EcadDocumentComponents.mjs'
 import { EcadDocumentType } from '../core/ecad/EcadDocumentType.mjs'
+import { EcadPartSearchIndex } from '../core/ecad/EcadPartSearchIndex.mjs'
 
 /**
  * Renders the sidebar component and footprint browser.
@@ -145,9 +146,17 @@ export class ViewerSidebarComponentRenderer {
             component?.footprintName,
             component?.layer,
             component?.side,
-            component?.mountSide
+            component?.mountSide,
+            // Every further parameter, such as a supplier part number.
+            ...(EcadPartSearchIndex.resolve(documentModel).get(key) || [])
         ]
-        const search = searchableText.filter(Boolean).join(' ').toLowerCase()
+        const search = [
+            ...new Set(
+                searchableText
+                    .filter(Boolean)
+                    .map((text) => String(text).toLowerCase())
+            )
+        ].join(' ')
 
         return {
             component,
@@ -541,9 +550,11 @@ export class ViewerSidebarComponentRenderer {
             const dedupeKey = row.key || row.label
             const existing = rowsByKey.get(dedupeKey)
             if (existing) {
-                existing.search = [existing.search, row.search]
-                    .filter(Boolean)
-                    .join(' ')
+                if (existing.search !== row.search) {
+                    existing.search = [existing.search, row.search]
+                        .filter(Boolean)
+                        .join(' ')
+                }
                 existing.selected = existing.selected || row.selected
                 existing.value = existing.value || row.value
                 continue
