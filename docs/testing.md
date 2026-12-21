@@ -122,7 +122,9 @@ npm run build:static
   from every part parameter
 - `tests/ui/viewer-sidebar-component-search.test.mjs`: the footprint and symbol
   list finds parts by any property they carry, in any letter case and with
-  several terms
+  several terms, and text that every part shares does not defeat the search
+- `tests/core/ecad-part-search-text.test.mjs`: links and file paths count with
+  the name at their end only, while part names with slashes stay complete
 - `tests/core/ecad-scene3d-component-values.test.mjs`: the 3D components of a
   generated KiCad and a generated Altium board carry the value that the 3D
   inspector shows

@@ -8,9 +8,10 @@ import { ViewerSidebarEventBinder } from '../../src/ui/ViewerSidebarEventBinder.
  * Builds one made-up footprint with custom properties.
  * @param {string} reference Part reference.
  * @param {Record<string, string>} properties Custom properties.
+ * @param {string} [modelPath] Path of the 3D model.
  * @returns {string}
  */
-function footprint(reference, properties) {
+function footprint(reference, properties, modelPath = '') {
     const fields = Object.entries({
         Reference: reference,
         Value: '1k',
@@ -21,7 +22,10 @@ function footprint(reference, properties) {
                 `(property "${name}" "${value}" (at 0 0 0) (layer "F.Fab") (hide yes))`
         )
         .join(' ')
-    return `(footprint "Fake:PKG_0603" (layer "F.Cu") (at 10 10) ${fields} (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu")))`
+    const model = modelPath
+        ? `(model "${modelPath}" (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))`
+        : ''
+    return `(footprint "Fake:PKG_0603" (layer "F.Cu") (at 10 10) ${fields} (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu")) ${model})`
 }
 
 /**
@@ -89,6 +93,43 @@ test('footprint search finds board parts by any property', async () => {
     assert.deepEqual(visibleParts(board, 'pkg_0603 sku900002'), ['R2'])
     assert.deepEqual(visibleParts(board, 'SKU900003'), [])
     assert.deepEqual(visibleParts(board, 'R10'), ['R10'])
+})
+
+test('footprint search is not defeated by text that every part shares', async () => {
+    const page = (number) => `https://shop.example/product/${number}.html`
+    const folder = '${KIPRJMOD}/models/Parts_SMD.3dshapes/'
+    const board = await load(
+        'fake-board.kicad_pcb',
+        `(kicad_pcb (version 20240108) (generator "test") ${[
+            footprint(
+                'C1',
+                { Value: '1n', Page: page('SKU1') },
+                folder + 'CAP_0603.step'
+            ),
+            footprint(
+                'D1',
+                { Value: 'PES5V', Page: page('SKU2') },
+                folder + 'DIODE_323.step'
+            ),
+            footprint(
+                'J1',
+                { Value: 'SIM-HOLDER', Page: page('SKU3') },
+                folder + 'CON_SIM.step'
+            )
+        ].join(' ')})`
+    )
+
+    // Every step while typing narrows the list, not only the last one.
+    assert.deepEqual(visibleParts(board, 'pe'), ['D1'])
+    assert.deepEqual(visibleParts(board, 'pes'), ['D1'])
+    assert.deepEqual(visibleParts(board, 'sim'), ['J1'])
+    for (const shared of ['shapes', 'step', 'models', 'http', 'product']) {
+        assert.deepEqual(visibleParts(board, shared), [], shared)
+    }
+    // The names at the end of model paths and links still lead to the part.
+    assert.deepEqual(visibleParts(board, 'diode_323'), ['D1'])
+    assert.deepEqual(visibleParts(board, 'DIODE_323.step'), ['D1'])
+    assert.deepEqual(visibleParts(board, page('SKU1')), ['C1'])
 })
 
 test('symbol search finds schematic parts by the properties they carry', () => {

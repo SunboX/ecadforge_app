@@ -91,7 +91,11 @@ The current parser is intentionally pragmatic:
    rows while the user types and keeps search and sort order per document.
    The footprint and symbol list of the sidebar searches the same part
    parameters, so a supplier number such as the `LCSC` property of a KiCad
-   footprint leads to the parts on the board.
+   footprint leads to the parts on the board. `EcadPartSearchText` reduces
+   links, file paths, and CircuitJSON type names to the part that tells one
+   component from another: a folder such as `Diode_SMD.3dshapes` or the
+   address of a shop stands on every part and would match all of them. Query
+   terms are reduced the same way, so a pasted link still finds its part.
    The row value is resolved in `circuitjson-toolkit`: a typed electrical field
    first, then the display value, which holds the comment of an Altium part.
    The BOM and the component list hold parts only. Altium sheet symbols and

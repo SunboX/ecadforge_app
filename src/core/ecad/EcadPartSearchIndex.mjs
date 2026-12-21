@@ -1,5 +1,6 @@
 import { EcadDocumentComponents } from './EcadDocumentComponents.mjs'
 import { EcadFormatRegistry } from './EcadFormatRegistry.mjs'
+import { EcadPartSearchText } from './EcadPartSearchText.mjs'
 
 /** Nested levels followed while collecting the parameters of one part. */
 const MAX_DEPTH = 4
@@ -9,10 +10,11 @@ const MAX_TEXT_LENGTH = 200
 
 /**
  * Keys that identify records instead of describing parts. Their values are
- * generated ids and would match unrelated rows.
+ * generated ids, or name the tool that drew a library footprint, and would
+ * match unrelated rows.
  */
 const IDENTIFIER_KEY_PATTERN =
-    /(?:^|_)id$|Ids?$|UniqueId|Index$|uuid|^type$|^componentIcon$/u
+    /(?:^|_)id$|Ids?$|UniqueId|Index$|uuid|^type$|^componentIcon$|^KiLib_Generator$/u
 
 /**
  * Collects the lowercase values of every parameter a loaded document knows
@@ -160,8 +162,9 @@ export class EcadPartSearchIndex {
      */
     static #collect(value, values, includeNumbers, depth) {
         if (typeof value === 'string') {
-            const text = value.trim().toLowerCase()
-            if (text && text.length <= MAX_TEXT_LENGTH) values.add(text)
+            if (value.trim().length > MAX_TEXT_LENGTH) return
+            const text = EcadPartSearchText.normalize(value)
+            if (text) values.add(text)
             return
         }
         if (typeof value === 'number') {

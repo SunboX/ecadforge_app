@@ -3,6 +3,7 @@ import { EcadDocumentBom } from '../core/ecad/EcadDocumentBom.mjs'
 import { EcadDocumentComponents } from '../core/ecad/EcadDocumentComponents.mjs'
 import { EcadDocumentType } from '../core/ecad/EcadDocumentType.mjs'
 import { EcadPartSearchIndex } from '../core/ecad/EcadPartSearchIndex.mjs'
+import { EcadPartSearchText } from '../core/ecad/EcadPartSearchText.mjs'
 
 /**
  * Renders the sidebar component and footprint browser.
@@ -153,8 +154,8 @@ export class ViewerSidebarComponentRenderer {
         const search = [
             ...new Set(
                 searchableText
+                    .map((text) => EcadPartSearchText.normalize(text))
                     .filter(Boolean)
-                    .map((text) => String(text).toLowerCase())
             )
         ].join(' ')
 

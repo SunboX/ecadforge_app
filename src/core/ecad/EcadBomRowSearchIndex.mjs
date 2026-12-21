@@ -1,4 +1,5 @@
 import { EcadPartSearchIndex } from './EcadPartSearchIndex.mjs'
+import { EcadPartSearchText } from './EcadPartSearchText.mjs'
 
 /**
  * Builds the lowercase search text of BOM rows from every parameter the
@@ -69,14 +70,15 @@ export class EcadBomRowSearchIndex {
     }
 
     /**
-     * Splits a query into lowercase terms that all have to match.
+     * Splits a query into lowercase terms that all have to match. A pasted
+     * link or path is reduced the same way as the parameters of the parts.
      * @param {unknown} rawQuery Search query.
      * @returns {string[]}
      */
     static terms(rawQuery) {
         return String(rawQuery || '')
-            .toLowerCase()
             .split(/\s+/u)
+            .map((term) => EcadPartSearchText.normalize(term))
             .filter(Boolean)
     }
 

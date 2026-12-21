@@ -85,11 +85,13 @@ test('EcadBomRowSearchIndex adds the parameters of canonical source components',
         '4k7',
         'fake-res-4k7',
         'sku-4700',
-        'simple_resistor'
+        'resistor'
     ]) {
         assert.ok(text.includes(term), 'expected ' + term + ' in ' + text)
     }
     assert.ok(!text.includes('source_r1'))
+    // Nearly every part type starts with it, so it would find all parts.
+    assert.ok(!text.includes('simple'))
     assert.equal(
         EcadBomRowSearchIndex.resolve(document, rows).get(rows[0]),
         text
@@ -126,6 +128,42 @@ test('EcadBomRowSearchIndex adds the parameters of retained native parts', () =>
     assert.ok(text.includes('lib_res_small'))
     assert.ok(text.includes('thick film part'))
     assert.ok(!text.includes('unrelated part'))
+})
+
+test('EcadBomRowSearchIndex keeps shared folders and addresses out of the text', () => {
+    const row = { designators: ['D1'], quantity: 1, value: 'FAKE5V0' }
+    const documentModel = {
+        bom: [row],
+        pcb: {
+            components: [
+                {
+                    designator: 'D1',
+                    modelName: 'PKG_D1.step',
+                    modelPath: '${LIB}/Diodes.3dshapes/PKG_D1.step',
+                    models: [{ path: '${LIB}/Diodes.3dshapes/PKG_D1.step' }],
+                    properties: {
+                        Page: 'https://shop.example/item/SKU77.html',
+                        Kind: 'DIO/ESD/0603/5%'
+                    }
+                }
+            ]
+        }
+    }
+    const text = EcadBomRowSearchIndex.build(documentModel, [row]).get(row)
+
+    for (const term of ['pkg_d1', 'sku77', 'dio/esd/0603/5%', 'fake5v0']) {
+        assert.ok(text.includes(term), 'expected ' + term + ' in ' + text)
+    }
+    for (const term of ['pes', 'step', 'lib', 'http', 'shop', 'item', 'html']) {
+        assert.ok(!text.includes(term), 'unexpected ' + term + ' in ' + text)
+    }
+    assert.equal(
+        EcadBomRowSearchIndex.matches(
+            text,
+            'https://shop.example/item/SKU77.html'
+        ),
+        true
+    )
 })
 
 test('EcadBomRowSearchIndex matches rows that contain every query term', () => {
