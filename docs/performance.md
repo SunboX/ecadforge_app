@@ -13,12 +13,19 @@ address these paths for all inputs:
   for received results, avoiding exception-driven buffer probes over ordinary
   records. Custom worker factories retain the generic ownership checks; callers
   cannot opt out of validation with a flag.
+  Adopting a result reads every property of its native extensions once, and only
+  the records of one slice are kept for comparison. The parser worker adopts a
+  document when it is built, and the page adopts the received copy again, so
+  both sides gain. A record may have any number of properties.
 - `altium-toolkit` builds pad ownership indexes once per scene operation and
   limits body identity scoring to spatially eligible candidates. Source order,
   surface preferences, fallback ownership, and mutable-input behavior remain
   part of the lookup contract.
   PCB layer summaries read source layer metadata without constructing selectable
   geometry. Hit-test visibility filters are normalized once per query.
+  Every native document goes straight to the reader of its kind and is read once.
+  Records that store the same field names share one index of their spellings, and
+  wire ends that touch another wire are looked up by their place on the sheet.
 - `pcb-scene3d-viewer` clips covered copper at occlusion boundaries instead of
   repeatedly subdividing triangles. It also indexes repeated-package ownership
   and avoids temporary arrays while filtering visible relief surfaces.

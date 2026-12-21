@@ -105,6 +105,38 @@ test('worker-result normalization cooperatively adopts document batches', async 
     assert.strictEqual(EcadCircuitJsonContext.prepare(second).document, second)
 })
 
+test('worker results open with extension records of any width', async () => {
+    const rows = Array.from({ length: 20_000 }, (_, index) => ({ index }))
+    const document = structuredClone(
+        createDocument({
+            rows,
+            rowsById: Object.fromEntries(
+                rows.map((row) => [`fake-row-${row.index}`, row])
+            )
+        })
+    )
+    let yields = 0
+
+    const result =
+        await AppControllerParserData.normalizeStructuredCloneParseResultAsync(
+            { documents: [document] },
+            {
+                yield: async () => {
+                    yields += 1
+                }
+            }
+        )
+
+    const { payload } =
+        EcadCircuitJsonContext.prepare(document).extensions.altium
+    assert.strictEqual(result.documents[0], document)
+    assert.equal(Object.keys(payload.rowsById).length, 20_000)
+    assert.strictEqual(payload.rowsById['fake-row-19999'], payload.rows[19_999])
+    assert.equal(Object.isFrozen(payload.rowsById), true)
+    assert.equal(Object.isFrozen(payload.rows[19_999]), true)
+    assert.ok(yields > 20, `the page got ${yields} pauses`)
+})
+
 test('worker-result normalization falls back when an injected scheduler rejects after adoption', async () => {
     const document = structuredClone(createDocument({ marker: 'injected' }))
     let yields = 0

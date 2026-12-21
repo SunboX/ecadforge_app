@@ -29,6 +29,9 @@
   canonical results remain in deterministic toolkit order
 - When overlapping project groups report the same canonical asset, retain the
   payload-bearing record instead of an earlier metadata-only duplicate
+- Take over a worker result whose native extension holds a record with 20,000
+  properties and verify the page gets its pauses, shared objects stay one
+  object, and the whole document is locked afterwards
 - Verify canonical envelope routing, context/index reuse, and retained native
   `/extensions` imports. Fidelity-sensitive Altium/KiCad schematic and KiCad
   PCB interaction paths must resolve the native extension before the canonical

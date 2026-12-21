@@ -31,7 +31,9 @@
   and trace reclamation. Version 1.4.0 divides
   trusted structured-clone adoption into bounded traversal, binary-protection,
   and property-locking slices while the default preparation path retains exact
-  defensive binary-value handling.
+  defensive binary-value handling. Since 1.4.11 every property is read once,
+  records are locked one pause after they are complete, and a record of any
+  width is divided into slices
 - `src/ui/AppView.mjs`: tab rendering, summary cards, diagnostics, and content mounting
 - `src/ui/AppViewRenderGraph.mjs`: six named state-to-DOM computations with
   selective atomic inputs and from-scratch-compatible trace reuse
