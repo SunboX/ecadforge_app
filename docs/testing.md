@@ -139,6 +139,10 @@ npm run build:static
   value within one footprint, sort by electrical type, and stay without a value
   where a board part has no comment; schematic parts whose pins are on no net
   add no rows named after those pins
+- `tests/core/selected-part-export-direction.test.mjs`: the board of an exported
+  KiCad project holds the footprint of the library with its fields, a pad without
+  a number stays without one, and a footprint stands upright when the board and
+  the sheet come from different software
 - `tests/ui/schematic-component-areas.test.mjs`: click areas and selection
   frames of symbols with a rectangle, of lines only, turned, in several parts,
   without graphics, and of sheet symbols, the visible extent of every shape,

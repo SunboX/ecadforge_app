@@ -1,10 +1,10 @@
 import { SelectedPartRows } from './SelectedPartRows.mjs'
 
 /**
- * Collects the rows of one footprint. Pads and holes without a number have the
- * running number of the board in the rows of the toolkits, which can take the
- * id of another pin or pass for its number. Holes without copper have a pin
- * there as well.
+ * Collects the rows of one footprint. Documents of older toolkits give pads and
+ * holes without a number the running number of the board, which can take the id
+ * of another pin or pass for its number. Holes without copper have a pin there as
+ * well.
  */
 export class SelectedPartBoardRows {
     /**

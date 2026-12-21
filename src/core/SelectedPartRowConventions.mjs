@@ -53,9 +53,11 @@ export class SelectedPartRowConventions {
             elements.find(
                 (element) => element?.type === 'source_project_metadata'
             )?.software_used_string || ''
-        )
-        if (/^kicad\b/iu.test(software)) return KICAD
-        if (/^altium\b/iu.test(software)) return ALTIUM
+        ).trim()
+        // The names that the toolkits state. The exporter to KiCad reads rows
+        // the same way, and other tools may have `kicad` in their name too.
+        if (/^kicad$/iu.test(software)) return KICAD
+        if (/^altium designer$/iu.test(software)) return ALTIUM
         return UPSTREAM
     }
 }

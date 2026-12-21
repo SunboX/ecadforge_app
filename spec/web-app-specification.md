@@ -306,7 +306,9 @@ remains accessible when JavaScript or WebMCP is unavailable.
   lines, fills, and texts. Its origin is the one it has on the sheet. Units on
   other open sheets of the project belong to it.
 - The footprint lies as in a library, whatever its place, angle, and side on the
-  board. Unplated holes stay holes and are no pins.
+  board, and so do its designator and value. Unplated holes stay holes and are no
+  pins. Pads without a number stay without one, and openings of the paste mask are
+  no copper.
 - Pins and pads with the same number are connected, also numbers such as `A1`. The
   numbers are those of the open documents.
 - What the open documents do not state is listed in the manifest of the archive.

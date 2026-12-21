@@ -121,19 +121,31 @@ test('ECAD renderer includes opposite-side Altium copper pads on both views', ()
 })
 
 test('ECAD renderer retains rotated KiCad pad apertures on both board views', () => {
-    const source = new TextEncoder().encode(rotatedFrontPadFixture())
-    const documentModel = EcadParserService.parseArrayBuffer(
-        'rotated-front-pad-fake.kicad_pcb',
-        source.buffer
-    )
-
-    for (const side of ['top', 'bottom']) {
-        const markup = EcadRendererService.renderPcb(documentModel, { side })
-
-        assert.match(
-            markup,
-            /<rect class="pcb-pad"(?=[^>]*data-pad-number="1")[^>]*transform="rotate\(270 /u
+    // KiCad counts angles against the clock, SVG counts them with it.
+    for (const [angle, drawn] of [
+        [270, 90],
+        [30, 330],
+        [100, 260]
+    ]) {
+        const source = new TextEncoder().encode(
+            rotatedFrontPadFixture().replaceAll('0 270)', `0 ${angle})`)
         )
+        const documentModel = EcadParserService.parseArrayBuffer(
+            'rotated-front-pad-fake.kicad_pcb',
+            source.buffer
+        )
+
+        for (const side of ['top', 'bottom']) {
+            const markup = EcadRendererService.renderPcb(documentModel, {
+                side
+            })
+            const [, turn] =
+                /<rect class="pcb-pad"(?=[^>]*data-pad-number="1")[^>]*transform="rotate\((\d+) /u.exec(
+                    markup
+                ) || []
+
+            assert.equal(Number(turn), drawn, `${angle} ${side}`)
+        }
     }
 })
 

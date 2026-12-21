@@ -21,8 +21,10 @@ export class SelectedPartKicadRowsExporter {
      */
     static export(part, model, models, partName) {
         const board = part.board?.elements || []
+        // The exporter reads boards as the software of the document writes them.
+        const frame = SelectedPartRowConventions.of(model)
         const placed = SelectedPartKicadRowsExporter.#withModels(
-            SelectedPartLibraryRows.build(model, board),
+            SelectedPartLibraryRows.build(model, board, frame),
             models,
             SelectedPartLibraryRows.placement(model, board)
         )
@@ -151,8 +153,9 @@ export class SelectedPartKicadRowsExporter {
                 cad_component_id: 'generated_model_' + (index + 1),
                 pcb_component_id: component.pcb_component_id,
                 source_component_id: component.source_component_id,
-                position: { x: 0, y: 0, z: 0 },
-                rotation:
+                // These fields count as KiCad does.
+                model_offset: { x: 0, y: 0, z: 0 },
+                model_rotation:
                     SelectedPartKicadRowsExporter.#generatedRotation(placement),
                 model_path: SelectedPartKicadRowsExporter.#modelPath(entry)
             }))

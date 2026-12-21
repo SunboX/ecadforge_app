@@ -8,6 +8,17 @@ const PLACE_FIELDS = [
     ['x2', 'y2']
 ]
 
+/** Fields that name the layers of a row, also those of its source file. */
+const LAYER_FIELDS = ['layer', 'layers', 'source_layer', 'source_layers']
+
+/** Sides of a board as rows and as KiCad files name them. */
+const OTHER_SIDES = Object.freeze({
+    top: 'bottom',
+    bottom: 'top',
+    F: 'B',
+    B: 'F'
+})
+
 /** Sizes that one angle turns. */
 const SIZE_FIELDS = [
     ['width', 'height', 'ccw_rotation'],
@@ -25,26 +36,31 @@ const RECT_PAD_SIZE_FIELDS = [
 /**
  * @typedef {object} Placement
  * @property {{ x: number, y: number }} center Place of the footprint on the board.
- * @property {number} rotation Rotation as the rows state it.
  * @property {number} turn Rotation as seen from the top, counter-clockwise.
  * @property {boolean} isBottom Whether the footprint is on the bottom side.
  * @property {number} surface Height of the side it is on.
  * @property {import('./SelectedPartRowConventions.mjs').RowConventions} conventions How the rows count.
+ * @property {import('./SelectedPartRowConventions.mjs').RowConventions} frame How the laid out rows count.
  */
 
 /**
  * Lays the footprint of a part out as a library stores it: at the origin, not
- * turned, on the top side, and with `y` counting up.
+ * turned, and on the top side.
  */
 export class SelectedPartLibraryRows {
     /**
      * Brings the rows of the footprint into the frame of a library.
      * @param {object[]} model Rows of the part.
      * @param {object[]} elements All rows of the board the footprint is on.
+     * @param {import('./SelectedPartRowConventions.mjs').RowConventions} [frame] How the returned rows count, as CircuitJSON does without one.
      * @returns {object[]}
      */
-    static build(model, elements) {
-        const placement = SelectedPartLibraryRows.placement(model, elements)
+    static build(model, elements, frame) {
+        const placement = SelectedPartLibraryRows.placement(
+            model,
+            elements,
+            frame
+        )
         if (!placement) return model
         const numbers = SelectedPartLibraryRows.#padNumbers(model)
         return model.map((row) => {
@@ -74,9 +90,14 @@ export class SelectedPartLibraryRows {
      * Tells where and how the footprint is placed.
      * @param {object[]} model Rows of the part.
      * @param {object[]} elements All rows of the board the footprint is on.
+     * @param {import('./SelectedPartRowConventions.mjs').RowConventions} [frame] How the laid out rows count, as CircuitJSON does without one.
      * @returns {Placement | null}
      */
-    static placement(model, elements) {
+    static placement(
+        model,
+        elements,
+        frame = SelectedPartRowConventions.of([])
+    ) {
         const component = model.find((row) => row.type === 'pcb_component')
         if (!component) return null
         const conventions = SelectedPartRowConventions.of(elements)
@@ -86,11 +107,11 @@ export class SelectedPartLibraryRows {
         const halfBoard = (Number(board?.thickness) || 0) / 2
         return {
             center: component.center || { x: 0, y: 0 },
-            rotation,
             turn: conventions.partTurn * rotation,
             isBottom,
             surface: isBottom ? -halfBoard : halfBoard,
-            conventions
+            conventions,
+            frame
         }
     }
 
@@ -124,9 +145,11 @@ export class SelectedPartLibraryRows {
     static #footprintRow(row, placement) {
         const laid = SelectedPartLibraryRows.#moved(row, placement)
         if (placement.isBottom) {
-            const layer = row.layer?.name || row.layer
-            if (layer === 'bottom') laid.layer = 'top'
-            if (layer === 'top') laid.layer = 'bottom'
+            for (const field of LAYER_FIELDS) {
+                if (field in row) {
+                    laid[field] = SelectedPartLibraryRows.#otherSide(row[field])
+                }
+            }
         }
         if ('hole_offset_x' in row || 'hole_offset_y' in row) {
             const offset = SelectedPartLibraryRows.#turned(
@@ -146,6 +169,25 @@ export class SelectedPartLibraryRows {
             return laid
         }
         return SelectedPartLibraryRows.#withTurnedSizes(row, laid, placement)
+    }
+
+    /**
+     * Names the same layers as seen from the other side of the board.
+     * @param {any} value Layer, or a list of layers.
+     * @returns {any} Layers. Those that are on no side stay as they are.
+     */
+    static #otherSide(value) {
+        if (Array.isArray(value)) {
+            return value.map((layer) =>
+                SelectedPartLibraryRows.#otherSide(layer)
+            )
+        }
+        const name = value?.name || value
+        if (typeof name !== 'string') return value
+        return name.replace(
+            /^(?:(top|bottom)$|([FB])(?=\.))/u,
+            (side) => OTHER_SIDES[side]
+        )
     }
 
     /**
@@ -191,7 +233,7 @@ export class SelectedPartLibraryRows {
      * @param {Placement} placement Placement on the board.
      * @returns {{ x: number, y: number }}
      */
-    static #turned(x, y, { turn, isBottom, conventions }) {
+    static #turned(x, y, { turn, isBottom, conventions, frame }) {
         const up = conventions.isYDown ? -y : y
         const radians = (turn * Math.PI) / 180
         const cos = Math.cos(radians)
@@ -199,6 +241,7 @@ export class SelectedPartLibraryRows {
         const local = { x: x * cos + up * sin, y: up * cos - x * sin }
         // A footprint on the bottom side is seen through the board.
         if (isBottom) local[conventions.flippedAxis] *= -1
+        if (frame.isYDown) local.y *= -1
         return {
             x: SelectedPartLibraryRows.#round(local.x),
             y: SelectedPartLibraryRows.#round(local.y)
@@ -209,12 +252,14 @@ export class SelectedPartLibraryRows {
      * Turns an angle on the board into the library frame.
      * @param {unknown} value Angle as the rows state it.
      * @param {Placement} placement Placement on the board.
-     * @returns {number} Angle from 0 to 360, counter-clockwise.
+     * @returns {number} Angle from 0 to 360, in the sense of the frame.
      */
-    static #angle(value, { turn, isBottom, conventions }) {
+    static #angle(value, { turn, isBottom, conventions, frame }) {
         const sense = conventions.itemTurn[isBottom ? 'bottom' : 'top']
         const angle = sense * (Number.parseFloat(value) || 0) - turn
-        return SelectedPartLibraryRows.#fullAngle(isBottom ? -angle : angle)
+        return SelectedPartLibraryRows.#fullAngle(
+            frame.itemTurn.top * (isBottom ? -angle : angle)
+        )
     }
 
     /**
@@ -264,12 +309,15 @@ export class SelectedPartLibraryRows {
             return {
                 ...row,
                 layer: 'top',
-                position: { x: 0, y: 0, z: 0, ...row.model_offset },
-                rotation: { x: 0, y: 0, z: 0, ...row.model_rotation },
+                position: { x: 0, y: 0, z: 0 },
+                rotation: { x: 0, y: 0, z: 0 },
+                model_offset: { x: 0, y: 0, z: 0, ...row.model_offset },
+                model_rotation: { x: 0, y: 0, z: 0, ...row.model_rotation },
                 scale: { x: 1, y: 1, z: 1, ...row.model_scale }
             }
         }
-        const { center, isBottom, surface, rotation } = placement
+        const { center, isBottom, surface, turn: partTurn } = placement
+        const { conventions, frame } = placement
         const position = { x: center.x, y: center.y, z: surface }
         Object.assign(position, row.position)
         const height = (Number(position.z) || 0) - surface
@@ -284,7 +332,10 @@ export class SelectedPartLibraryRows {
             rotation: {
                 ...turn,
                 z: SelectedPartLibraryRows.#fullAngle(
-                    (Number.parseFloat(turn.z) || 0) - rotation
+                    frame.partTurn *
+                        (conventions.partTurn *
+                            (Number.parseFloat(turn.z) || 0) -
+                            partTurn)
                 )
             }
         }

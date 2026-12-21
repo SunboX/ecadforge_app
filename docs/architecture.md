@@ -356,9 +356,12 @@ and the sheets hold the symbol.
   pins, and pins that share an id although their numbers differ get ids of their
   own.
 - `SelectedPartLibraryRows` lays the footprint out as in a library: at 0/0, not
-  turned, on the top side, with `y` counting up.
+  turned, on the top side. The rows count as CircuitJSON does, or as the caller
+  asks.
 - `SelectedPartKicadRowsExporter` hands the rows to the project exporter of
-  `kicad-toolkit`. `SelectedPartAltiumRowsExporter` and `SelectedPartAltiumSymbol`
+  `kicad-toolkit`, which reads them the way the software of the document counts.
+  They are laid out in the same way, also when the board and the sheet of a part
+  come from different software. `SelectedPartAltiumRowsExporter` and `SelectedPartAltiumSymbol`
   bring them into the form that the library writer of `altium-toolkit` takes. A
   symbol that is turned or mirrored on its sheet is exported as it is drawn
   there, in pieces side by side when it has several units.
