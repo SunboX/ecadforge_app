@@ -161,6 +161,7 @@ test('footprints of Altium boards count y down and turn clockwise', async () => 
                 boardRows({
                     software,
                     placement: { rotation, layer },
+                    padLayer: layer,
                     place: ({ x, y, width, height }) => {
                         // Altium mirrors a part on the bottom side left to right.
                         const seen = { x: layer === 'bottom' ? -x : x, y }
@@ -182,99 +183,19 @@ test('footprints of Altium boards count y down and turn clockwise', async () => 
             )
             const name = rotation + ' ' + layer
             assert.deepEqual(pads, KICAD_PADS, name)
-            // The rows of Altium boards name the top side for every pad.
             assert.deepEqual(layers, ['F.Cu', 'F.Mask', 'F.Paste'], name)
         }
     }
 })
 
-/**
- * Builds a fake Altium board whose pads are counted from its first part on.
- * @param {number} partCount Number of parts with two pads each.
- * @returns {object[]}
- */
-function countedBoard(partCount) {
-    const own = (row, part) =>
-        Object.fromEntries(
-            Object.entries(row).map(([field, value]) => [
-                field,
-                field.endsWith('_id') ? value + '_' + part : value
-            ])
-        )
-    return Array.from({ length: partCount }, (_, index) =>
-        boardRows({
-            software: 'Altium Designer',
-            placement: { rotation: 0, layer: 'top' },
-            place: ({ x, y, width, height }) => ({
-                x: 40 + x,
-                y: 30 - y,
-                width,
-                height
-            })
-        })
-            .filter((row) => !index || row.type !== 'source_project_metadata')
-            .map((row) => {
-                const number = Number(/\d+$/u.exec(row.pcb_port_id)?.[0])
-                const count = String(index * LIBRARY_PADS.length + number)
-                const counted = own(row, index + 1)
-                if (row.type === 'source_component') {
-                    counted.name = 'U' + (index + 1)
-                }
-                if (row.type === 'source_port') {
-                    const pin = index * LIBRARY_PADS.length + row.pin_number
-                    counted.name = String(pin)
-                    counted.port_hints = [String(pin)]
-                    counted.pin_number = pin
-                }
-                if (row.type === 'pcb_smtpad') counted.port_hints = [count]
-                return counted
-            })
-    ).flat()
-}
-
-test('pads that a board only counts do not pass for pins of the symbol', async () => {
-    const sheet = await openAltiumSheet()
-    const open = async (rows) => [
-        ...(await FakePartDocuments.open({
-            'made/part.json': JSON.stringify(rows)
-        })),
-        ...sheet
-    ]
-    const counted = await open(countedBoard(2))
-    for (const format of ['kicad', 'altium', 'circuitjson']) {
-        const { manifest } = await FakePartDocuments.export(format, counted)
-        assert.deepEqual(
-            manifest.diagnostics.map(({ code }) => code),
-            ['selected_part_pads_without_number'],
-            format
-        )
-    }
-
-    const numbers = async (documents) => {
-        const result = await FakePartDocuments.export('kicad', documents)
-        const path = (ending) =>
-            result.paths.find((entry) =>
-                new RegExp('^kicad/[^/]+\\' + ending + '$', 'u').test(entry)
-            )
-        const [pins] = FakePartDocuments.pinsOf(result.tree(path('.kicad_sym')))
-        const pads = FakePartDocuments.padsOf(result.tree(path('.kicad_mod')))
-        return [pins, pads].map((list) => list.map(([number]) => number))
-    }
-    assert.deepEqual(await numbers(counted), [
-        ['1', '2'],
-        ['?1', '?2']
-    ])
-    // With one part alone the count can be the numbers of its pins.
-    assert.deepEqual(await numbers(await open(countedBoard(1))), [
-        ['1', '2'],
-        ['1', '2']
-    ])
-})
-
 test('a board that states no pads is reported', async () => {
     const board = await FakePartDocuments.open({
         'made/part.json': JSON.stringify(
-            countedBoard(2).filter((row) => !/_port$|_smtpad$/u.test(row.type))
+            boardRows({
+                software: 'Altium Designer',
+                placement: { rotation: 0, layer: 'top' },
+                place: ({ x, y, width, height }) => ({ x, y, width, height })
+            }).filter((row) => !/_port$|_smtpad$/u.test(row.type))
         )
     })
     const sheet = await openAltiumSheet()

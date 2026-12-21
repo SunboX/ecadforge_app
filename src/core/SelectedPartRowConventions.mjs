@@ -5,7 +5,6 @@
  * @property {1 | -1} partTurn Sense of the rotation of a footprint, `1` for counter-clockwise as seen from the top.
  * @property {{ top: 1 | -1, bottom: 1 | -1 }} itemTurn Sense of the rotation of pads, holes, and texts by the side of their footprint.
  * @property {'x' | 'y'} flippedAxis Axis that turns over when a footprint moves to the bottom side.
- * @property {boolean} hasPadSides Whether the pads of a footprint on the bottom side state their own side.
  */
 
 /** @type {RowConventions} */
@@ -16,8 +15,7 @@ const UPSTREAM = Object.freeze({
     sheetUnit: 15,
     partTurn: 1,
     itemTurn: Object.freeze({ top: 1, bottom: 1 }),
-    flippedAxis: 'x',
-    hasPadSides: true
+    flippedAxis: 'x'
 })
 
 /** @type {RowConventions} */
@@ -26,8 +24,7 @@ const KICAD = Object.freeze({
     sheetUnit: 1,
     partTurn: 1,
     itemTurn: Object.freeze({ top: 1, bottom: -1 }),
-    flippedAxis: 'y',
-    hasPadSides: true
+    flippedAxis: 'y'
 })
 
 /** @type {RowConventions} */
@@ -37,9 +34,7 @@ const ALTIUM = Object.freeze({
     sheetUnit: 0.254,
     partTurn: -1,
     itemTurn: Object.freeze({ top: -1, bottom: -1 }),
-    flippedAxis: 'x',
-    // The rows of Altium boards name the top side for every pad.
-    hasPadSides: false
+    flippedAxis: 'x'
 })
 
 /**

@@ -47,10 +47,6 @@ export class SelectedPartLibraryRows {
         const placement = SelectedPartLibraryRows.placement(model, elements)
         if (!placement) return model
         const numbers = SelectedPartLibraryRows.#padNumbers(model)
-        const isSideStated = SelectedPartLibraryRows.#isPadSideStated(
-            model,
-            placement
-        )
         return model.map((row) => {
             if (row.type === 'cad_component') {
                 return SelectedPartLibraryRows.#modelRow(row, placement)
@@ -65,7 +61,6 @@ export class SelectedPartLibraryRows {
                 }
             }
             const laid = SelectedPartLibraryRows.#footprintRow(row, placement)
-            if (row.type === 'pcb_smtpad' && !isSideStated) laid.layer = 'top'
             const number =
                 numbers.get(row.pcb_port_id) || SelectedPartRows.pinNumber(row)
             return ['pcb_smtpad', 'pcb_plated_hole'].includes(row.type) &&
@@ -97,25 +92,6 @@ export class SelectedPartLibraryRows {
             surface: isBottom ? -halfBoard : halfBoard,
             conventions
         }
-    }
-
-    /**
-     * Tells whether the pads state the side they are on. Rows that name the
-     * same side for every pad say nothing about a footprint on the other one.
-     * @param {object[]} model Rows of the part.
-     * @param {Placement} placement Placement on the board.
-     * @returns {boolean}
-     */
-    static #isPadSideStated(model, { isBottom, conventions }) {
-        return (
-            conventions.hasPadSides ||
-            !isBottom ||
-            model.some(
-                (row) =>
-                    row.type === 'pcb_smtpad' &&
-                    (row.layer?.name || row.layer) === 'bottom'
-            )
-        )
     }
 
     /**

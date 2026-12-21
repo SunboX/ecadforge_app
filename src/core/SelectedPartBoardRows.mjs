@@ -22,11 +22,7 @@ export class SelectedPartBoardRows {
                     element.source_component_id ===
                         component.source_component_id)
         )
-        const rows = SelectedPartBoardRows.#withDistinctPins(
-            SelectedPartRows.hasCountedPads(elements)
-                ? SelectedPartBoardRows.#withOpenNumbers(owned)
-                : owned
-        )
+        const rows = SelectedPartBoardRows.#withDistinctPins(owned)
         const holes = rows.filter((row) => row.type === 'pcb_hole')
         const ports = rows.filter((row) => row.type === 'pcb_port')
         const holePorts = new Set(
@@ -45,31 +41,6 @@ export class SelectedPartBoardRows {
             const isRepeated = known.has(id)
             known.add(id)
             return !isRepeated && (padPins.has(id) || !holePins.has(id))
-        })
-    }
-
-    /**
-     * Calls the pads and their pins `?1`, `?2`, and so on, because their
-     * numbers are not known.
-     * @param {object[]} rows Rows of the footprint.
-     * @returns {object[]}
-     */
-    static #withOpenNumbers(rows) {
-        const names = new Map()
-        for (const row of rows) {
-            const number = SelectedPartRows.pinNumber(row)
-            if (SelectedPartRows.isPad(row) && !names.has(number)) {
-                names.set(number, '?' + (names.size + 1))
-            }
-        }
-        return rows.map((row) => {
-            const isPin = row.type === 'source_port'
-            const name = names.get(SelectedPartRows.pinNumber(row))
-            if (!name || !(isPin || SelectedPartRows.isPad(row))) return row
-            const open = { ...row, port_hints: [name] }
-            if (isPin) open.name = name
-            delete open.pin_number
-            return open
         })
     }
 

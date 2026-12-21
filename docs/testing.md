@@ -173,6 +173,9 @@ npm run build:static
   boards and sheets is exported with its symbol, all units, and its footprint
   from every angle and side, keeps the connections of pins and pads, comes from
   KiCad, Altium, and other CircuitJSON alike, and reports what is missing
+- `tests/core/selected-part-altium-pads.test.mjs`: a part of a generated native
+  Altium board and sheet has the same numbers on pins and pads, such as `1` and
+  `A1`, on both sides of the board, and pads without a name are reported
 - `tests/core/kicad-sheet-shapes.test.mjs`: generated KiCad sheets show rule
   areas as a closed dashed frame, keep open polylines open, and hatch a shape
   instead of filling it
@@ -299,8 +302,8 @@ the files with `kicad-cli sym export svg` and `kicad-cli fp export svg` and
 compare them with the sheet and the library footprint: every pin has to stand at
 its place, and a part that is turned or on the bottom side has to come back
 upright. Export the same part with the board alone. The message has to say that
-the symbol is only a box. Repeat this with an Altium board and sheet, where the
-pads are called `?1`, `?2`, and so on.
+the symbol is only a box. Repeat this with an Altium board and sheet: the pads
+must have the numbers of the pins, also those such as `A1`.
 
 After changes to interface text, open the KiCad demo in German at desktop
 width and at 390 and 768 pixels width. Go through every sidebar tab, the PCB

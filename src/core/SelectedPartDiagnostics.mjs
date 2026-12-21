@@ -17,11 +17,13 @@ export class SelectedPartDiagnostics {
      * @returns {{ severity: string, code: string, message: string }[]}
      */
     static list({ reference, board }, model, hasStandIn) {
-        const pads = SelectedPartDiagnostics.#pads(reference, board, model)
+        const pads = board
+            ? SelectedPartDiagnostics.#pads(reference, model)
+            : []
         return [
             ...pads,
             ...SelectedPartDiagnostics.#pinNumbers(reference, model),
-            // Without numbers of pads no pin can have one.
+            // Without numbers of the pads no pin can have one.
             ...(pads.length
                 ? []
                 : SelectedPartDiagnostics.#pinPads(reference, model)),
@@ -31,14 +33,13 @@ export class SelectedPartDiagnostics {
     }
 
     /**
-     * Tells when the open board states no pads, or no numbers for them.
+     * Tells when the open board states no pads, or no numbers for them that
+     * the pins of a symbol could have.
      * @param {string} reference Reference of the part.
-     * @param {{ elements: object[] } | null} board Footprint of the part.
      * @param {object[]} model Joined rows of the part.
      * @returns {object[]}
      */
-    static #pads(reference, board, model) {
-        if (!board) return []
+    static #pads(reference, model) {
         if (!model.some((row) => SelectedPartRows.isPad(row))) {
             return model.some((row) => row.type === 'pcb_hole')
                 ? []
@@ -49,12 +50,14 @@ export class SelectedPartDiagnostics {
                           ' were read from the open board, so the footprint has none.'
                   )
         }
-        return SelectedPartRows.hasCountedPads(board.elements)
+        const { isApart, hasPadNumbers } =
+            SelectedPartCircuitJson.pinsWithoutPad(model)
+        return isApart && !hasPadNumbers
             ? SelectedPartDiagnostics.#warning(
                   'selected_part_pads_without_number',
-                  'The numbers of the pads of ' +
+                  'The open board states no numbers for the pads of ' +
                       reference +
-                      ' were not read from the open board. The export calls them ?1, ?2, and so on, so the symbol and the footprint are not connected.'
+                      ', so the symbol and the footprint are not connected.'
               )
             : []
     }

@@ -79,9 +79,10 @@ export class SelectedPartCircuitJson {
     }
 
     /**
-     * Compares the pins of the symbol with the pads of the footprint.
+     * Compares the pins of the symbol with the pads of the footprint. A symbol
+     * may draw several pins with the number of one pad.
      * @param {object[]} model Rows of the part.
-     * @returns {{ missing: string[], isApart: boolean }} Numbers or names of the pins that no pad belongs to, and whether that is so for every pin.
+     * @returns {{ missing: string[], isApart: boolean, hasPadNumbers: boolean }} Numbers or names of the pins that no pad belongs to, whether that is so for every pin, and whether any pad has a number.
      */
     static pinsWithoutPad(model) {
         const placed = new Set(
@@ -89,14 +90,31 @@ export class SelectedPartCircuitJson {
                 .filter((row) => row.type === 'pcb_port')
                 .map((row) => row.source_port_id)
         )
-        if (!placed.size) return { missing: [], isApart: false }
+        if (!placed.size) {
+            return { missing: [], isApart: false, hasPadNumbers: false }
+        }
+        const numbers = new Set(
+            model
+                .filter(
+                    (row) =>
+                        row.type === 'source_port' &&
+                        placed.has(row.source_port_id)
+                )
+                .map((row) => SelectedPartRows.pinNumber(row))
+                .filter(Boolean)
+        )
         const pins = SelectedPartCircuitJson.#drawnPins(model)
         const missing = pins
-            .filter((row) => !placed.has(row.source_port_id))
+            .filter(
+                (row) =>
+                    !placed.has(row.source_port_id) &&
+                    !numbers.has(SelectedPartRows.pinNumber(row))
+            )
             .map((row) => SelectedPartRows.pinNumber(row) || row.name || '?')
         return {
             missing,
-            isApart: missing.length > 0 && missing.length === pins.length
+            isApart: missing.length > 0 && missing.length === pins.length,
+            hasPadNumbers: numbers.size > 0
         }
     }
 

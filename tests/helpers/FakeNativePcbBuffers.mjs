@@ -7,6 +7,12 @@ const TEXT_PAYLOAD_SIZE = 136
 // Wide-string index of a text whose string is stored in the record itself.
 const NO_WIDE_STRING = 0xffffffff
 
+// Layer numbers of pads.
+const PAD_LAYERS = { top: 1, bottom: 32 }
+
+// Net or polygon index of a pad that belongs to none.
+const NO_INDEX = 0xffff
+
 /**
  * Joins byte chunks.
  * @param {Uint8Array[]} chunks Byte chunks.
@@ -28,12 +34,14 @@ function concatBytes(chunks) {
 
 /**
  * Encodes one placed component as a length-prefixed native record.
- * @param {{ designator: string, footprint: string }} part Placed part.
+ * @param {{ designator: string, footprint: string, side?: 'top' | 'bottom' }} part Placed part.
  * @returns {Uint8Array}
  */
 function createComponentRecord(part) {
     const payload = new TextEncoder().encode(
-        '|SELECTION=FALSE|LAYER=TOP|X=100mil|Y=100mil|ROTATION=0|PATTERN=' +
+        '|SELECTION=FALSE|LAYER=' +
+            (part.side || 'top').toUpperCase() +
+            '|X=100mil|Y=100mil|ROTATION=0|PATTERN=' +
             part.footprint +
             '|SOURCELIBREFERENCE=GENERIC_PART' +
             '|SOURCEDESCRIPTION=Generic part|SOURCEDESIGNATOR=' +
@@ -75,9 +83,52 @@ function createTextRecord(componentIndex, text, role) {
 }
 
 /**
+ * Encodes one square pad as the six blocks of a native record.
+ * @param {number} componentIndex Index of the owning component.
+ * @param {{ name: string, x: number, y: number }} pad Name and place in mil.
+ * @param {'top' | 'bottom'} side Side of the board.
+ * @returns {Uint8Array}
+ */
+function createPadRecord(componentIndex, { name, x, y }, side) {
+    const label = new TextEncoder().encode(name)
+    const main = new Uint8Array(61)
+    const view = new DataView(main.buffer)
+
+    main[0] = PAD_LAYERS[side]
+    view.setUint16(3, NO_INDEX, true)
+    view.setUint16(5, NO_INDEX, true)
+    view.setUint16(7, componentIndex, true)
+    view.setInt32(13, x * 10000, true)
+    view.setInt32(17, y * 10000, true)
+    // Width and height on the top, inner, and bottom layers.
+    for (let offset = 21; offset < 45; offset += 4) {
+        view.setInt32(offset, 40 * 10000, true)
+    }
+    main.fill(2, 49, 52)
+    main[60] = 1
+
+    return concatBytes([
+        new Uint8Array([2]),
+        ...[
+            concatBytes([new Uint8Array([label.length]), label]),
+            new Uint8Array(1),
+            new Uint8Array(1),
+            new Uint8Array(1),
+            main,
+            new Uint8Array(0)
+        ].flatMap((block) => {
+            const length = new Uint8Array(4)
+            new DataView(length.buffer).setUint32(0, block.length, true)
+            return [length, block]
+        })
+    ])
+}
+
+/**
  * Creates a generated native board file with placed parts. Every part owns
- * its designator, a free footprint text, and its comment if it has one.
- * @param {{ designator: string, footprint: string, comment?: string }[]} parts Placed parts.
+ * its designator, a free footprint text, its comment if it has one, and its
+ * pads.
+ * @param {{ designator: string, footprint: string, comment?: string, side?: 'top' | 'bottom', pads?: { name: string, x: number, y: number }[] }[]} parts Placed parts.
  * @returns {ArrayBuffer}
  */
 export function createNativePcbBuffer(parts) {
@@ -88,15 +139,28 @@ export function createNativePcbBuffer(parts) {
             : [createTextRecord(index, part.comment, 'comment')]),
         createTextRecord(index, 'KEEP CLEAR', 'free')
     ])
-    const textHeader = new Uint8Array(4)
-
-    new DataView(textHeader.buffer).setUint32(0, texts.length, true)
+    const pads = parts.flatMap((part, index) =>
+        (part.pads || []).map((pad) =>
+            createPadRecord(index, pad, part.side || 'top')
+        )
+    )
+    const header = (count) => {
+        const bytes = new Uint8Array(4)
+        new DataView(bytes.buffer).setUint32(0, count, true)
+        return bytes
+    }
 
     const bytes = OleCompoundDocumentWriter.write({
         streams: new Map([
             ['Components6/Data', concatBytes(parts.map(createComponentRecord))],
-            ['Texts6/Header', textHeader],
-            ['Texts6/Data', concatBytes(texts)]
+            ['Texts6/Header', header(texts.length)],
+            ['Texts6/Data', concatBytes(texts)],
+            ...(pads.length
+                ? [
+                      ['Pads6/Header', header(pads.length)],
+                      ['Pads6/Data', concatBytes(pads)]
+                  ]
+                : [])
         ])
     })
 

@@ -69,29 +69,6 @@ export class SelectedPartRows {
     }
 
     /**
-     * Tells whether the pads of a board are only counted through. Numbers of
-     * pins start again with every part, so numbers that rise over all of them
-     * stand for names that nobody read.
-     * @param {object[]} elements All rows of the board.
-     * @returns {boolean}
-     */
-    static hasCountedPads(elements) {
-        const pads = elements.filter((element) =>
-            SelectedPartRows.isPad(element)
-        )
-        const parts = new Set(pads.map((pad) => pad.pcb_component_id))
-        const numbers = pads.map((pad) =>
-            Number(SelectedPartRows.pinNumber(pad))
-        )
-        return (
-            parts.size > 1 &&
-            numbers.every(
-                (number, index) => number > (index ? numbers[index - 1] : 0)
-            )
-        )
-    }
-
-    /**
      * Finds the footprint of the part, in the active document first.
      * @param {{ documentModel: object, elements: object[] }[]} documents Open documents.
      * @param {string} key Selected component key.
@@ -258,15 +235,12 @@ export class SelectedPartRows {
     }
 
     /**
-     * Returns the numbers of the pads that the footprint has, as far as the
-     * board states them.
+     * Returns the numbers of the pads that the footprint has.
      * @param {{ elements: object[], component: object } | null} board Footprint of the part.
      * @returns {Set<string>}
      */
     static #pads(board) {
-        if (!board || SelectedPartRows.hasCountedPads(board.elements)) {
-            return new Set()
-        }
+        if (!board) return new Set()
         const { elements, component } = board
         const ports = new Set(
             elements

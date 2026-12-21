@@ -307,9 +307,8 @@ remains accessible when JavaScript or WebMCP is unavailable.
   other open sheets of the project belong to it.
 - The footprint lies as in a library, whatever its place, angle, and side on the
   board. Unplated holes stay holes and are no pins.
-- Pins and pads with the same number are connected. Numbers are never made up: a
-  pin without a number stays without one, and pads whose number is not known are
-  called `?1`, `?2`, and so on.
+- Pins and pads with the same number are connected, also numbers such as `A1`. The
+  numbers are those of the open documents.
 - What the open documents do not state is listed in the manifest of the archive.
   The status message says it in the language of the app when the symbol is only a
   box or missing, and when the footprint has no pads or no pad numbers.

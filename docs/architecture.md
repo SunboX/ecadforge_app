@@ -375,20 +375,18 @@ warnings are part of `manifest.json` in the archive. The status message names th
 first four of them, because the files look complete without that, and counts all
 others.
 
-| Code                                       | Meaning                                                                                  |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| `selected_part_pads_unavailable`           | No pads were read from the open board, as from Altium boards in the ASCII format.        |
-| `selected_part_symbol_generated`           | No open sheet shows the part. Its symbol is a box with the pins of the footprint.        |
-| `selected_part_symbol_unavailable`         | The same for CircuitJSON, which gets no symbol then.                                     |
-| `selected_part_pads_without_number`        | The pads are only counted through the whole board. The export calls them `?1`, `?2`, ... |
-| `selected_part_pins_without_number`        | The sheet states no number for the named pins. They stay without one.                    |
-| `selected_part_pins_without_pad`           | The footprint has no pads for the named pins of the symbol.                              |
-| `selected_part_symbol_picture_unavailable` | The symbol shows pictures, which stay behind.                                            |
+| Code                                       | Meaning                                                                           |
+| ------------------------------------------ | --------------------------------------------------------------------------------- |
+| `selected_part_pads_unavailable`           | No pads were read from the open board, as from Altium boards in the ASCII format. |
+| `selected_part_symbol_generated`           | No open sheet shows the part. Its symbol is a box with the pins of the footprint. |
+| `selected_part_symbol_unavailable`         | The same for CircuitJSON, which gets no symbol then.                              |
+| `selected_part_pads_without_number`        | The sheet draws pins, but the board names none of the pads.                       |
+| `selected_part_pins_without_number`        | The sheet states no number for the named pins. They stay without one.             |
+| `selected_part_pins_without_pad`           | The footprint has no pads with the numbers of the listed pins.                    |
+| `selected_part_symbol_picture_unavailable` | The symbol shows pictures, which stay behind.                                     |
 
-`altium-toolkit` does not read the names of pads yet, so every footprint from an
-Altium board has open pad numbers. `SelectedPartRows.hasCountedPads()` recognizes
-them by their numbers, which rise over all parts of the board, and connects pins
-and pads as soon as the rows state real numbers.
+Since 1.4.53 `altium-toolkit` states the names of pads and the side they lie on,
+so parts from Altium boards need no rules of their own.
 
 ## Self-Adjusting Render Propagation
 
