@@ -103,6 +103,19 @@ test('viewer preset toolbars reserve top space for hover lift', async () => {
 })
 
 /**
+ * Verifies the 3D canvas points over components and grabs while dragging. Both
+ * rules weigh the same, so the dragging rule has to come last.
+ */
+test('3D canvas shows the pointing hand over components', async () => {
+    const sceneCss = await readStylesheet('30-scene3d.css')
+
+    assert.match(
+        sceneCss,
+        /\.scene-3d__canvas\.is-over-component\s*\{\s*cursor:\s*pointer;\s*\}[\s\S]*\.scene-3d__canvas:active\s*\{\s*cursor:\s*grabbing;/
+    )
+})
+
+/**
  * Verifies PCB measurement toolbar buttons center their icon inside the full
  * circular hit target instead of inheriting preset pill padding.
  */

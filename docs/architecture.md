@@ -354,6 +354,10 @@ component visibility, while selection or hidden-component changes can reuse
 render-group visibility. Parser toolkits retain format-owned one-shot parsing
 and expose the canonical runtime by identity for future editable input models.
 
+The same runtime finds the component under the mouse, at most once per frame,
+and marks the canvas with `is-over-component` while a click would select one.
+The app only owns the matching cursor rule in `src/styles/30-scene3d.css`.
+
 ## WebMCP
 
 The WebMCP layer is loaded by `src/main.mjs` after the controller is created.
