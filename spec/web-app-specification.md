@@ -345,6 +345,8 @@ remains accessible when JavaScript or WebMCP is unavailable.
   left out there. Inner layers count as in the library for parts on both sides.
 - Lines and areas on the layers for notes, masks, paste, and glue of KiCad parts stay on
   their layer in both exports. Curves run as in KiCad, and filled circles keep their size.
+- Lines, arcs, circles, and areas that a KiCad or Altium part draws on copper stay on their
+  copper layer in both exports. Arcs and circles stay arcs and circles.
 - KiCad opens every exported footprint, also one that has holes without copper.
 - The files carry the name of the footprint. Without one, a symbol of a library keeps
   its own name and a part of a sheet its reference. The kind of a part, such as

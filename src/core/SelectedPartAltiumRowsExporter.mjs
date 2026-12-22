@@ -30,6 +30,7 @@ const DRAWING_LAYERS = Object.freeze({
     pcb_fabrication_note_: { top: 69, bottom: 70 },
     pcb_courtyard_: { top: 71, bottom: 72 },
     pcb_solder_paste: { top: 35, bottom: 36 },
+    pcb_copper_pour: COPPER_LAYERS,
     pcb_copper_text: COPPER_LAYERS,
     pcb_note_: { top: NOTE_LAYER, bottom: NOTE_LAYER }
 })
@@ -135,7 +136,18 @@ export class SelectedPartAltiumRowsExporter {
                 continue
             }
             if (row.type === 'pcb_trace') {
-                SelectedPartAltiumRowsExporter.#trace(footprint, row)
+                // A trace that stands for an arc or a circle states it.
+                if (['arc', 'circle'].includes(row.shape)) {
+                    SelectedPartAltiumRowsExporter.#draw(
+                        footprint,
+                        row,
+                        SelectedPartAltiumRowsExporter.#copperLayer(
+                            row.route?.[0] ?? row
+                        )
+                    )
+                } else {
+                    SelectedPartAltiumRowsExporter.#trace(footprint, row)
+                }
                 continue
             }
             if (row.type === 'pcb_keepout') {
@@ -502,7 +514,12 @@ export class SelectedPartAltiumRowsExporter {
                 ),
                 layerId
             })
-        } else if (row.type.endsWith('_circle') || row.shape === 'circle') {
+        } else if (
+            row.type.endsWith('_circle') ||
+            row.shape === 'circle' ||
+            // Copper pours know no circles, but a round one states its radius.
+            (row.type === 'pcb_copper_pour' && row.radius > 0)
+        ) {
             circle(
                 row.center,
                 row.radius,

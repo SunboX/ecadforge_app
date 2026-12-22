@@ -236,6 +236,10 @@ npm run build:static
 - `tests/core/selected-part-note-drawings.test.mjs`: lines, circles, and areas on layers
   for notes, masks, and paste of a generated KiCad part keep their layer, place, and
   filling in the exported KiCad and Altium footprint, for both sides of the board
+- `tests/core/selected-part-copper.test.mjs`: lines, arcs, circles, and areas that a
+  generated KiCad part draws on four copper layers, and arcs, fills, and regions of a
+  generated native Altium part, in the exported KiCad and Altium footprint, for both sides
+  of the board
 - `tests/core/embedded-model-assets.test.mjs`: a part of an Altium board is
   exported with the 3D model that the board file carries, which lies on its pads on
   both sides, a missing model is still reported, and the online search leaves out
