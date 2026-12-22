@@ -445,6 +445,11 @@ and the sheets hold the symbol.
   nets the rows at their drawn places, which `circuitjson-toolkit` computes with the
   code that also draws the sheet. Links name components and nets, and zoom follows the
   drawn frame, so both need no conversion.
+- `SchematicSelectionScale` derives the margins of selection frames and click areas
+  from the sheet: its text height, the distance between pins, and the size of its
+  symbols. CircuitJSON fixes no scale for schematics, so a margin in fixed units would
+  cover the neighbors of a part on sheets with small units. Sheets with texts of
+  1.25 units or more, as KiCad and Altium write them, keep the full margins.
 - `EcadEmbeddedModelAssets` lists the STEP files that an Altium board carries,
   under the names that the 3D model rows of `altium-toolkit` state. They come
   before the companion files of the session, and `EcadMissingModelSearchService`

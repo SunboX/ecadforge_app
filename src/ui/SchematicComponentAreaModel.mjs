@@ -66,7 +66,7 @@ export class SchematicComponentAreaModel {
     /**
      * Resolves the areas of all placed symbols in the order of the document.
      * @param {object[]} elements Canonical rows.
-     * @returns {{ key: string, bounds: { minX: number, minY: number, maxX: number, maxY: number }, bodies: { minX: number, minY: number, maxX: number, maxY: number }[] }[]} Component key, area and drawn boxes of every symbol.
+     * @returns {{ key: string, bounds: { minX: number, minY: number, maxX: number, maxY: number }, bodies: { minX: number, minY: number, maxX: number, maxY: number }[], pins: object[] }[]} Component key, area, drawn boxes and ports of every symbol.
      */
     static resolve(elements) {
         return new SchematicComponentAreaModel(elements).#areas()
@@ -74,14 +74,15 @@ export class SchematicComponentAreaModel {
 
     /**
      * Lists the areas of all symbols that show something or have an origin.
-     * @returns {{ key: string, bounds: object, bodies: object[] }[]} Areas.
+     * @returns {{ key: string, bounds: object, bodies: object[], pins: object[] }[]} Areas.
      */
     #areas() {
         return this.#symbols
-            .map(({ key, graphics, texts, origin, bodies }) => ({
+            .map(({ key, graphics, texts, origin, bodies, pins }) => ({
                 key,
                 bounds: graphics || texts || origin,
-                bodies
+                bodies,
+                pins
             }))
             .filter((area) => area.bounds)
     }
@@ -111,7 +112,8 @@ export class SchematicComponentAreaModel {
                           maxY: center.y
                       }
                     : null,
-            bodies: box ? [box] : []
+            bodies: box ? [box] : [],
+            pins: []
         }
         this.#symbols.push(symbol)
         for (const field of OWNER_FIELDS) {
@@ -195,6 +197,8 @@ export class SchematicComponentAreaModel {
             symbol[layer],
             SchematicElementBounds.resolve(element)
         )
+
+        if (element.type === 'schematic_port') symbol.pins.push(element)
 
         const body = SchematicElementBounds.resolveBox(element)
         if (body) symbol.bodies.push(body)

@@ -322,6 +322,8 @@ npm run build:static
   exported clippings on the drawing of CircuitJSON boards that count `y` up or down
 - `tests/ui/schematic-sheet-orientation.test.mjs`: the same made-up sheet in rows that
   count `y` up and down gives one drawing with the same click areas, frames, and nets
+- `tests/ui/schematic-selection-scale.test.mjs`: selection frames leave the neighbors
+  free on made-up sheets of six different units, and clicks in free space select nothing
 - Viewer-owned package tests cover all live model formats, safe companion
   resources, opt-in URL policy, exact cache identities, retry eviction, and raw
   ZIP format/payload parity; app integration tests verify the direct canonical

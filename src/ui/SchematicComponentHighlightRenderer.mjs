@@ -5,6 +5,7 @@ import { SchematicComponentAreaModel } from './SchematicComponentAreaModel.mjs'
 import { SchematicCoordinateProjector } from './SchematicCoordinateProjector.mjs'
 import { SchematicHighlightBoundsPolicy } from './SchematicHighlightBoundsPolicy.mjs'
 import { SchematicMarkupTools } from './SchematicMarkupTools.mjs'
+import { SchematicSelectionScale } from './SchematicSelectionScale.mjs'
 
 const OWNER_ID_FIELDS = [
     'ownerIndex',
@@ -82,14 +83,15 @@ export class SchematicComponentHighlightRenderer {
      * @returns {string} Highlighted markup.
      */
     static #injectCanonical(markup, documentModel, selectedComponentKey) {
-        const targets = SchematicComponentAreaModel.resolve(
-            SchematicDrawingFrame.rows(
-                markup,
-                EcadFormatRegistry.circuitJsonElementsForDocument(documentModel)
-            )
-        ).map((area) => ({
+        const elements = SchematicDrawingFrame.rows(
+            markup,
+            EcadFormatRegistry.circuitJsonElementsForDocument(documentModel)
+        )
+        const areas = SchematicComponentAreaModel.resolve(elements)
+        const margins = SchematicSelectionScale.resolve(elements, areas)
+        const targets = areas.map((area) => ({
             ...area,
-            box: this.#padBounds(area.bounds, true, 0)
+            box: this.#growBounds(area.bounds, margins)
         }))
         if (!targets.length) return markup
 
@@ -729,25 +731,39 @@ export class SchematicComponentHighlightRenderer {
      * Adds readable padding and a minimum size to highlight bounds.
      * @param {{ minX: number, minY: number, maxX: number, maxY: number }} bounds Raw bounds.
      * @param {boolean} isKicad Whether coordinates are direct.
+     * @returns {{ x: number, y: number, width: number, height: number, radius: number }}
+     */
+    static #padBounds(bounds, isKicad) {
+        return this.#growBounds(
+            bounds,
+            isKicad
+                ? { size: 4, padding: 1.6, radius: 1.2 }
+                : { size: 14, padding: 6, radius: 5 },
+            0.12
+        )
+    }
+
+    /**
+     * Grows bounds evenly around their center.
+     * @param {{ minX: number, minY: number, maxX: number, maxY: number }} bounds Raw bounds.
+     * @param {{ size: number, padding: number, radius: number }} margins Smallest size before the padding, smallest padding per side and corner radius.
      * @param {number} [share] Padding per side as a share of the size.
      * @returns {{ x: number, y: number, width: number, height: number, radius: number }}
      */
-    static #padBounds(bounds, isKicad, share = 0.12) {
-        const minSize = isKicad ? 4 : 14
-        const minPadding = isKicad ? 1.6 : 6
-        const width = Math.max(bounds.maxX - bounds.minX, minSize)
-        const height = Math.max(bounds.maxY - bounds.minY, minSize)
+    static #growBounds(bounds, { size, padding, radius }, share = 0) {
+        const width = Math.max(bounds.maxX - bounds.minX, size)
+        const height = Math.max(bounds.maxY - bounds.minY, size)
         const centerX = (bounds.minX + bounds.maxX) / 2
         const centerY = (bounds.minY + bounds.maxY) / 2
-        const paddedWidth = width + Math.max(width * share, minPadding) * 2
-        const paddedHeight = height + Math.max(height * share, minPadding) * 2
+        const paddedWidth = width + Math.max(width * share, padding) * 2
+        const paddedHeight = height + Math.max(height * share, padding) * 2
 
         return {
             x: centerX - paddedWidth / 2,
             y: centerY - paddedHeight / 2,
             width: paddedWidth,
             height: paddedHeight,
-            radius: isKicad ? 1.2 : 5
+            radius
         }
     }
 
