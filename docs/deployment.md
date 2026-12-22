@@ -49,6 +49,9 @@ Files below `/releases/<id>/` are sent with `Cache-Control: public, max-age=3153
 immutable`: the id contains a hash of the content, so a changed file has a new address.
 Pages, `/api/`, the files with a root URL, and every error answer stay without this
 lifetime, so a switch and a rollback take effect at once.
+Only the address the browser asked for decides about it. With content negotiation Apache
+finds `/privacy` through a `privacy.html` in the root directory and runs the rules again
+with the address in the release; such a page must not get the lifetime of a release file.
 
 ## Upload and switch
 

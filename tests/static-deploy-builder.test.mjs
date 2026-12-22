@@ -199,7 +199,7 @@ test('static deploy builder writes versioned Apache assets', async (t) => {
 /**
  * Verifies only files with the release in their address stay in the browser
  * cache. The environment variable is set for direct requests of such files, so
- * neither pages nor errors get the long lifetime.
+ * neither pages nor errors get the long lifetime, however Apache finds them.
  */
 test('Apache lets browsers keep release files but no page', async () => {
     const { StaticDeployBuilder } = await importStaticDeployBuilder()
@@ -218,10 +218,15 @@ test('Apache lets browsers keep release files but no page', async () => {
             'Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0" env=!RELEASE_FILE'
         ]
     )
-    assert.equal(
-        lines[lines.findIndex((line) => line.includes('[E=')) - 1],
-        'RewriteRule ^releases/. - [R=404,END]'
-    )
+    // Content negotiation runs the rules again with the rewritten address of a
+    // page, so the address the browser asked for has to decide.
+    const lifetime = lines.findIndex((line) => line.includes('[E='))
+    assert.deepEqual(lines.slice(lifetime - 2, lifetime + 2), [
+        'RewriteRule ^releases/. - [R=404,END]',
+        'RewriteCond %{THE_REQUEST} \\s/+releases/',
+        'RewriteRule ^releases/. - [E=RELEASE_FILE:1,END]',
+        'RewriteRule ^releases/. - [END]'
+    ])
 })
 
 /**

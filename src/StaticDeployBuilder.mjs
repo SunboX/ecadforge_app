@@ -389,7 +389,12 @@ export class StaticDeployBuilder {
             `    RewriteRule ^${releases}/[^/]+/[^/]+\\.(?:html|php)$ - [R=404,END]`,
             '    RewriteCond %{REQUEST_FILENAME} !-f',
             `    RewriteRule ^${releases}/. - [R=404,END]`,
+            // The same holds for the lifetime: a page that Apache finds by
+            // content negotiation passes these rules a second time with the
+            // address of its file in the release.
+            `    RewriteCond %{THE_REQUEST} \\s/+${releases}/`,
             `    RewriteRule ^${releases}/. - [E=RELEASE_FILE:1,END]`,
+            `    RewriteRule ^${releases}/. - [END]`,
             `    RewriteRule ^(?:index(?:\\.html|\\.php)?)?$ ${target}/index.php [END]`,
             ...(pages.length
                 ? [
