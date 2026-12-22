@@ -259,6 +259,73 @@ test('AppController opens the schematic document containing a PCB-selected compo
     assert.equal(snapshot.selectedPcbComponents['sheet-b'], 'U2')
 })
 
+test('AppController keeps the open board when another board has a part with the same designator', async () => {
+    const state = new AppState({
+        activeView: 'pcb',
+        documents: [
+            { id: 'board-a', documentModel: createPcbDocument(['U1', 'U2']) },
+            { id: 'board-b', documentModel: createPcbDocument(['U1', 'U3']) }
+        ],
+        activeDocumentId: 'board-b'
+    })
+    const view = new FakeView()
+    const controller = new AppController({
+        state,
+        view,
+        parser: {}
+    })
+
+    await controller.init()
+    view.selectComponent({
+        documentId: 'board-b',
+        componentKey: 'U1',
+        source: 'pcb-board'
+    })
+
+    for (const viewName of ['3d', 'bom', 'diagnostics', 'pcb']) {
+        view.changeView(viewName)
+
+        const snapshot = state.getSnapshot()
+        assert.equal(snapshot.activeView, viewName)
+        assert.equal(snapshot.activeDocumentId, 'board-b')
+        assert.equal(snapshot.selectedPcbComponents['board-b'], 'U1')
+    }
+})
+
+test('AppController keeps the open sheet when another sheet has a part with the same designator', async () => {
+    const state = new AppState({
+        activeView: 'schematic',
+        documents: ['sheet-a', 'sheet-b'].map((id) => ({
+            id,
+            documentModel: createSchematicDocument(
+                ['SENSE_A'],
+                'U1',
+                `${id}.SchDoc`
+            )
+        })),
+        activeDocumentId: 'sheet-b'
+    })
+    const view = new FakeView()
+    const controller = new AppController({
+        state,
+        view,
+        parser: {}
+    })
+
+    await controller.init()
+    view.selectComponent({
+        documentId: 'sheet-b',
+        componentKey: 'U1',
+        source: 'schematic'
+    })
+    view.changeView('bom')
+    view.changeView('schematic')
+
+    const snapshot = state.getSnapshot()
+    assert.equal(snapshot.activeDocumentId, 'sheet-b')
+    assert.equal(snapshot.selectedPcbComponents['sheet-b'], 'U1')
+})
+
 test('AppController restores startup selected component state', async () => {
     const state = new AppState({
         activeView: 'schematic',

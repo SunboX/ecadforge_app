@@ -388,6 +388,9 @@ npm run build:static
 - `tests/ui/pcb-board-side-clicks.test.mjs`: clicks on both sides of opened KiCad, Altium,
   and Gerber boards meet what is drawn there, also in a zoomed section and with two
   Altium parts on top of each other
+- `tests/app-controller-component-selection.test.mjs`: the selected part goes along when the
+  view changes, and the open board or sheet stays, also if another one has a part with the
+  same designator
 - `tests/ui/pcb-selection-frame.test.mjs`: the frame of a selected part surrounds all its
   pads with an even margin on opened KiCad, Altium, and CircuitJSON boards, on both sides,
   for turned parts, drilled pads, and pads of own shape; `tests/ui/svg-shape-bounds.test.mjs`

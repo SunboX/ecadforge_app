@@ -178,7 +178,8 @@ export class AppControllerDocumentSelection {
     }
 
     /**
-     * Resolves a view-compatible document that contains the active selected component.
+     * Resolves a view-compatible document that contains the active selected
+     * component, which is the active document whenever it can show the view.
      * @param {{ id: string, documentModel: object }[]} documents Loaded docs.
      * @param {string} viewName Requested view.
      * @param {{ activeDocumentId?: string, selectedPcbComponents?: { [documentId: string]: string } }} snapshot Current state snapshot.
@@ -196,6 +197,11 @@ export class AppControllerDocumentSelection {
         const activeModel = (documents || []).find(
             (entry) => String(entry?.id || '') === activeDocumentId
         )?.documentModel
+        // Several boards or sheets can hold a part with the same designator.
+        // The open one stays as long as it can show the view.
+        if (DocumentViewCompatibility.supportsView(activeModel, viewName)) {
+            return activeDocumentId
+        }
 
         const matchedDocument = (documents || []).find(
             (entry) =>
