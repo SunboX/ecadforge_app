@@ -170,14 +170,54 @@ export class SelectedPartLibraryRows {
             laid.hole_offset_y = offset.y
         }
         if (row.type.endsWith('_text')) {
-            laid.ccw_rotation = SelectedPartLibraryRows.#angle(
-                row.ccw_rotation,
-                placement
-            )
-            if (row.is_mirrored) laid.is_mirrored = !placement.isBottom
-            return laid
+            return SelectedPartLibraryRows.#withReading(row, laid, placement)
         }
         return SelectedPartLibraryRows.#withTurnedSizes(row, laid, placement)
+    }
+
+    /**
+     * Lays out which way a text reads. A text has a side of its own, which can
+     * be the one opposite to its footprint. Seen through the board, a readable
+     * text is mirrored and a mirrored one readable.
+     * @param {object} row Text on the board.
+     * @param {object} laid Text in the library frame, which gets its angle.
+     * @param {Placement} placement Placement on the board.
+     * @returns {object}
+     */
+    static #withReading(row, laid, { turn, isBottom, conventions, frame }) {
+        const isBelow = ({ layer }) => (layer?.name || layer) === 'bottom'
+        const sense = ({ itemTurn }, text) =>
+            itemTurn[isBelow(text) ? 'bottom' : 'top']
+        const angle =
+            sense(conventions, row) *
+                (Number.parseFloat(row.ccw_rotation) || 0) -
+            turn
+        // Turning over around the `x` axis also turns the text upside down.
+        const flipped = (conventions.flippedAxis === 'y' ? 180 : 0) - angle
+        laid.ccw_rotation = SelectedPartLibraryRows.#fullAngle(
+            sense(frame, laid) * (isBottom ? flipped : angle)
+        )
+        // Rows that do not state it mean a text that reads from its own side.
+        const isMirrored =
+            row.is_mirrored ?? row.is_mirrored_from_top_view ?? isBelow(row)
+        const isTurnedOver =
+            isBottom &&
+            (conventions.mirrorsSidelessTexts ||
+                !SelectedPartLibraryRows.#isSideless(row))
+        delete laid.is_mirrored_from_top_view
+        laid.is_mirrored = isMirrored !== isTurnedOver
+        return laid
+    }
+
+    /**
+     * Tells whether a row is on a layer that belongs to no side of the board,
+     * such as `Dwgs.User`.
+     * @param {object} row Row on the board.
+     * @returns {boolean}
+     */
+    static #isSideless(row) {
+        const name = String(row.source_layer ?? '')
+        return Boolean(name) && !/^(?:[FB]|In\d+)\./u.test(name)
     }
 
     /**

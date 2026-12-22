@@ -450,7 +450,11 @@ export class SelectedPartAltiumRowsExporter {
                     ? { strokeWidth: mil(row.stroke_width) }
                     : {}),
                 rotation: row.ccw_rotation || 0,
-                anchor: SelectedPartAltiumTextAnchor.of(row.anchor_alignment),
+                isMirrored: row.is_mirrored === true,
+                // Notes know fewer alignments than their source files.
+                anchor: SelectedPartAltiumTextAnchor.of(
+                    row.source_anchor_alignment || row.anchor_alignment
+                ),
                 layerId
             })
         } else if (row.type.endsWith('_circle') || row.shape === 'circle') {

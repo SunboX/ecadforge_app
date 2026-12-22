@@ -226,6 +226,9 @@ npm run build:static
 - `tests/core/selected-part-shapes.test.mjs`: round pads on layers without copper, printed
   paste, round corners, and copper lines of a part in the exported KiCad and Altium
   footprint, and holes without copper
+- `tests/core/selected-part-texts.test.mjs`: texts of a part on both sides of the board,
+  readable and mirrored, keep their side, angle, and direction in the exported KiCad and
+  Altium footprint, for parts of generated KiCad, native Altium, and CircuitJSON boards
 - `tests/core/embedded-model-assets.test.mjs`: a part of an Altium board is
   exported with the 3D model that the board file carries, which lies on its pads on
   both sides, a missing model is still reported, and the online search leaves out

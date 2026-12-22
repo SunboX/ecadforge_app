@@ -12,8 +12,11 @@ const KEPT_AWAY = new Map([
 // Net or polygon index of a drawing that belongs to none.
 const NO_INDEX = 0xffff
 
+// Index of a text whose characters are in its record only.
+const NO_WIDE_STRING = 0xffffffff
+
 /**
- * Encodes the lines, arcs, fills, and areas of parts as native records of a
+ * Encodes the lines, arcs, fills, areas, and texts of parts as native records of a
  * board. All places are in mil, with `y` counting up.
  */
 export class FakeNativePcbDrawings {
@@ -104,6 +107,40 @@ export class FakeNativePcbDrawings {
         new DataView(bytes.buffer).setUint32(1, size - 5, true)
         bytes[5 + 2] |= 2
         if (place) bytes[5 + place] = keptAway
+        return bytes
+    }
+
+    /**
+     * Encodes a text in the stroke font, which starts at its place. A mirrored
+     * text runs the other way before it turns around its place.
+     * @param {{ layer: number, owner?: number, height?: number, rotation?: number, isMirrored?: boolean }} drawing Layer number, index of the part, height, angle in degrees, and whether it is mirrored.
+     * @param {[number, number]} place Place.
+     * @param {string} text Shown characters.
+     * @returns {Uint8Array}
+     */
+    static text(
+        { layer, owner = 0, height = 40, rotation = 0, isMirrored = false },
+        place,
+        text
+    ) {
+        const label = new TextEncoder().encode(text)
+        const head = FakeNativePcbDrawings.#head(5, 136, layer, owner)
+        const view = new DataView(head.buffer, 5)
+        FakeNativePcbDrawings.#lengths(head, 13, [...place, height])
+        view.setUint16(25, 1, true)
+        view.setFloat64(27, rotation, true)
+        view.setUint8(35, isMirrored ? 1 : 0)
+        FakeNativePcbDrawings.#lengths(head, 36, [6])
+        view.setUint32(115, NO_WIDE_STRING, true)
+        const bytes = new Uint8Array(head.length + 5 + label.length)
+        bytes.set(head)
+        new DataView(bytes.buffer).setUint32(
+            head.length,
+            label.length + 1,
+            true
+        )
+        bytes[head.length + 4] = label.length
+        bytes.set(label, head.length + 5)
         return bytes
     }
 
