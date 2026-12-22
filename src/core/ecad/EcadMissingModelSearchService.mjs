@@ -1,4 +1,5 @@
 import { EcadDocumentComponents } from './EcadDocumentComponents.mjs'
+import { EcadEmbeddedModelAssets } from './EcadEmbeddedModelAssets.mjs'
 import { EcadFormatRegistry } from './EcadFormatRegistry.mjs'
 
 /**
@@ -135,7 +136,8 @@ export class EcadMissingModelSearchService {
     }
 
     /**
-     * Finds components whose model is not already present in session assets.
+     * Finds components whose model is neither present in session assets nor in
+     * the document itself.
      * @param {object} documentModel PCB document model.
      * @param {object[]} sessionAssets Existing session assets.
      * @returns {object[]}
@@ -148,6 +150,13 @@ export class EcadMissingModelSearchService {
             : Array.isArray(documentModel?.pcb?.components)
               ? documentModel.pcb.components
               : []
+        const embeddedPaths = new Set(
+            EcadEmbeddedModelAssets.forDocument(documentModel).map((asset) =>
+                EcadMissingModelSearchService.#normalizeAssetPath(
+                    asset.relativePath
+                )
+            )
+        )
 
         return components.filter(
             (component) =>
@@ -160,6 +169,11 @@ export class EcadMissingModelSearchService {
                 !EcadMissingModelSearchService.#hasMatchingAsset(
                     component,
                     sessionAssets
+                ) &&
+                !embeddedPaths.has(
+                    EcadMissingModelSearchService.#normalizeAssetPath(
+                        component?.modelPath
+                    )
                 )
         )
     }

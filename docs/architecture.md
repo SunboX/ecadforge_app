@@ -374,6 +374,12 @@ and the sheets hold the symbol.
   angles of their files instead, where `y` counts down, and name the source in
   `software_used_string`. Rows of any other software are read the way CircuitJSON
   defines them.
+- `EcadEmbeddedModelAssets` lists the STEP files that an Altium board carries,
+  under the names that the 3D model rows of `altium-toolkit` state. They come
+  before the companion files of the session, and `EcadMissingModelSearchService`
+  asks no online source for them. Altium turns a footprint over around the other
+  axis than KiCad, so models on the bottom side are turned by half a turn to stay
+  on their pads.
 - `SelectedPartResolver` and `SelectedPartKicadExportAdapter` serve parsed
   documents without CircuitJSON rows, which the app itself no longer opens.
 
@@ -393,7 +399,8 @@ others.
 | `selected_part_symbol_picture_unavailable` | The symbol shows pictures, which stay behind.                                     |
 
 Since 1.4.53 `altium-toolkit` states the names of pads and the side they lie on,
-so parts from Altium boards need no rules of their own.
+so parts from Altium boards need no rules of their own. Since 1.4.54 its rows also
+state the net of every pad and via, all texts, and the embedded 3D models.
 
 ## Self-Adjusting Render Propagation
 

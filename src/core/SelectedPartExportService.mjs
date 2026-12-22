@@ -13,6 +13,7 @@ import { SelectedPartKicadRowsExporter } from './SelectedPartKicadRowsExporter.m
 import { SelectedPartResolver } from './SelectedPartResolver.mjs'
 import { SelectedPartStitchedModelExporter } from './SelectedPartStitchedModelExporter.mjs'
 import { EcadDocumentType } from './ecad/EcadDocumentType.mjs'
+import { EcadEmbeddedModelAssets } from './ecad/EcadEmbeddedModelAssets.mjs'
 import { EcadFormatRegistry } from './ecad/EcadFormatRegistry.mjs'
 
 /**
@@ -269,7 +270,12 @@ export class SelectedPartExportService {
         const modelBundle =
             await SelectedPartExportService.#buildReferencedModelBundle(
                 selectedPart,
-                options.sessionAssets,
+                [
+                    ...EcadEmbeddedModelAssets.forDocument(
+                        options.documentModel
+                    ),
+                    ...SelectedPartExportService.#array(options.sessionAssets)
+                ],
                 partName
             )
 
@@ -286,7 +292,7 @@ export class SelectedPartExportService {
     /**
      * Builds matched 3D model assets and archive entries.
      * @param {object} selectedPart Selected part data.
-     * @param {object[] | undefined} sessionAssets Session companion assets.
+     * @param {object[]} sessionAssets Files of the document and companion assets of the session.
      * @param {string} partName Export artifact name.
      * @returns {Promise<{ models: object[], entries: { path: string, bytes: Uint8Array, contentType: string }[], diagnostics: object[] }>}
      */

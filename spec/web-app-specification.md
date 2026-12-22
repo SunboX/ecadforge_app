@@ -311,6 +311,8 @@ remains accessible when JavaScript or WebMCP is unavailable.
   no copper. Keepouts of the footprint come with it to KiCad.
 - A part that shares its reference with others is exported with its own pads and 3D
   models only.
+- A part of an Altium board is exported with the 3D model that the board file
+  carries. No online source is asked for a model that is in the file.
 - Pins and pads with the same number are connected, also numbers such as `A1`. The
   numbers are those of the open documents.
 - What the open documents do not state is listed in the manifest of the archive.

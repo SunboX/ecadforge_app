@@ -298,21 +298,33 @@ export class SelectedPartLibraryRows {
     }
 
     /**
-     * Lays out a 3D model. KiCad boards state the place of a model inside its
-     * footprint, other documents only its place on the board.
+     * Lays out a 3D model. Boards of KiCad and Altium state the place of a model
+     * inside its footprint as KiCad counts it, other documents only its place
+     * on the board. KiCad turns a footprint over around its `x` axis. One that
+     * turned over around the other axis lies half a turn further.
      * @param {object} row CAD component row.
      * @param {Placement} placement Placement on the board.
      * @returns {object}
      */
     static #modelRow(row, placement) {
         if (row.model_offset || row.model_rotation || row.model_scale) {
+            const offset = { x: 0, y: 0, z: 0, ...row.model_offset }
+            const turned = { x: 0, y: 0, z: 0, ...row.model_rotation }
+            if (
+                placement.isBottom &&
+                placement.conventions.flippedAxis === 'x'
+            ) {
+                offset.x = 0 - offset.x
+                offset.y = 0 - offset.y
+                turned.z = SelectedPartLibraryRows.#fullAngle(turned.z + 180)
+            }
             return {
                 ...row,
                 layer: 'top',
                 position: { x: 0, y: 0, z: 0 },
                 rotation: { x: 0, y: 0, z: 0 },
-                model_offset: { x: 0, y: 0, z: 0, ...row.model_offset },
-                model_rotation: { x: 0, y: 0, z: 0, ...row.model_rotation },
+                model_offset: offset,
+                model_rotation: turned,
                 scale: { x: 1, y: 1, z: 1, ...row.model_scale }
             }
         }
