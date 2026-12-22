@@ -308,7 +308,9 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - The footprint lies as in a library, whatever its place, angle, and side on the
   board, and so do its designator and value. Unplated holes stay holes and are no
   pins. Pads without a number stay without one, and openings of the paste mask are
-  no copper.
+  no copper. Keepouts of the footprint come with it to KiCad.
+- A part that shares its reference with others is exported with its own pads and 3D
+  models only.
 - Pins and pads with the same number are connected, also numbers such as `A1`. The
   numbers are those of the open documents.
 - What the open documents do not state is listed in the manifest of the archive.

@@ -21,4 +21,39 @@ export class EcadDocumentBom {
             CircuitJsonBomBuilder.build(context.model)
         )
     }
+
+    /**
+     * Returns the value that the BOM states for one source component. Unlike a
+     * reference, the id of a source component names a single part.
+     * @param {unknown} documentModel Loaded document.
+     * @param {string} sourceComponentId Id of the source component.
+     * @returns {string | null} Value, or null when the document has no such row.
+     */
+    static componentValue(documentModel, sourceComponentId) {
+        if (
+            !sourceComponentId ||
+            !EcadFormatRegistry.isCircuitJsonDocument(documentModel)
+        ) {
+            return null
+        }
+
+        const context = EcadCircuitJsonContext.prepare(documentModel, {
+            indexes: ['elements']
+        })
+        const values = context.getOrCreateDerived('bom', 'values-v1', () => {
+            const sources =
+                context
+                    .getIndex('elements')
+                    .elementsByType.get('source_component') || []
+            return new Map(
+                sources.map((source) => [
+                    source.source_component_id,
+                    String(
+                        CircuitJsonBomBuilder.build([source])[0]?.value ?? ''
+                    )
+                ])
+            )
+        })
+        return values.get(sourceComponentId) ?? null
+    }
 }

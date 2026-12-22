@@ -115,6 +115,8 @@ The current parser is intentionally pragmatic:
    The BOM and the component list hold parts only. Altium sheet symbols and
    KiCad power symbols stand for another sheet or for a net, and the toolkits
    do not list them as components.
+   Parts of a board that share a reference are found in the BOM by the id of
+   their source component (`EcadDocumentBom.componentValue`).
    `ViewerSidebarNetRenderer` shows how many pins a schematic net connects. It
    reads them from the shared connectivity of the document
    (`EcadDocumentConnectivity`) and counts every pin once, also where several
@@ -350,6 +352,8 @@ and the sheets hold the symbol.
   sheets draw the reference, the one nearest to the board in the folder tree
   decides. Units on other sheets of the project belong to the part when they
   have the same library name and bring pins of their own.
+  A key can also be the id of a row. Of several footprints with one reference, the
+  reference names the first and the id any of them.
 - `SelectedPartCircuitJson` joins the rows of footprint and symbol into one valid
   CircuitJSON document and connects pins and pads by their number.
   `SelectedPartBoardRows` prepares the footprint for that: unplated holes are no

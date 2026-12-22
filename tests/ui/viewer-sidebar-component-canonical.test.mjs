@@ -52,3 +52,50 @@ test('canonical PCB components render and participate in shared selection', () =
         true
     )
 })
+
+test('board parts that share a reference show their own values', () => {
+    const parts = [
+        ['a', 'MARK', '1k'],
+        ['b', 'MARK', '22k'],
+        ['c', 'R1', '47k']
+    ]
+    const documentModel = Parser.parse({
+        fileName: 'board.json',
+        data: JSON.stringify(
+            parts.flatMap(([id, name, value], index) => [
+                {
+                    type: 'source_component',
+                    source_component_id: 'source_' + id,
+                    name,
+                    ftype: 'simple_chip',
+                    display_value: value
+                },
+                {
+                    type: 'pcb_component',
+                    pcb_component_id: 'pcb_' + id,
+                    source_component_id: 'source_' + id,
+                    center: { x: 5 * index, y: 2 },
+                    width: 2,
+                    height: 1,
+                    rotation: 0,
+                    layer: 'top'
+                }
+            ])
+        )
+    })
+    const html = ViewerSidebarComponentRenderer.render(
+        {
+            activeDocumentId: 'doc-1',
+            documentModel,
+            documents: [{ id: 'doc-1', documentModel }]
+        },
+        (key) => key
+    )
+
+    assert.deepEqual(
+        [...html.matchAll(/viewer-sidebar__component-value">([^<]*)</g)]
+            .map(([, value]) => value)
+            .sort(),
+        ['1k', '22k', '47k']
+    )
+})

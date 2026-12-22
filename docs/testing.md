@@ -143,6 +143,12 @@ npm run build:static
   KiCad project holds the footprint of the library with its fields, a pad without
   a number stays without one, and a footprint stands upright when the board and
   the sheet come from different software
+- `tests/core/selected-part-repeated-reference.test.mjs`: a part that shares its
+  reference with others is exported with its own pads, and the keepout of a
+  footprint is exported with it
+- `tests/ui/viewer-sidebar-component-canonical.test.mjs`: footprints of canonical
+  documents in the sidebar and their selection, and own values for parts that
+  share a reference
 - `tests/ui/schematic-component-areas.test.mjs`: click areas and selection
   frames of symbols with a rectangle, of lines only, turned, in several parts,
   without graphics, and of sheet symbols, the visible extent of every shape,

@@ -68,6 +68,8 @@ export class ViewerSidebarComponentRenderer {
         )
         const previewKey =
             ViewerSidebarComponentRenderer.#previewComponentKey(snapshot)
+        const repeatedKeys =
+            ViewerSidebarComponentRenderer.#repeatedKeys(components)
         const rows = components.map((component, index) =>
             ViewerSidebarComponentRenderer.#buildComponentRow(
                 component,
@@ -76,7 +78,8 @@ export class ViewerSidebarComponentRenderer {
                 documentId,
                 selectedKey,
                 previewKey,
-                snapshot?.documents || []
+                snapshot?.documents || [],
+                repeatedKeys
             )
         )
         const renderedRows = EcadDocumentType.isSchematic(documentModel)
@@ -95,6 +98,26 @@ export class ViewerSidebarComponentRenderer {
     }
 
     /**
+     * Lists the keys that several components share, such as the reference of
+     * logos and placeholders on a board.
+     * @param {any[]} components Component metadata.
+     * @returns {Set<string>}
+     */
+    static #repeatedKeys(components) {
+        const known = new Set()
+        const repeated = new Set()
+        components.forEach((component, index) => {
+            const key = PcbComponentSelectionModel.resolveComponentKey(
+                component,
+                index
+            )
+            if (known.has(key)) repeated.add(key)
+            known.add(key)
+        })
+        return repeated
+    }
+
+    /**
      * Builds one normalized component row.
      * @param {any} component Component metadata.
      * @param {number} index Component index.
@@ -103,6 +126,7 @@ export class ViewerSidebarComponentRenderer {
      * @param {string} selectedKey Selected component key.
      * @param {string} previewKey Previewed component key.
      * @param {{ id: string, documentModel: any }[]} sessionDocuments Loaded session documents.
+     * @param {Set<string>} repeatedKeys Keys that several components share.
      * @returns {{ component: any, detail: string, documentId: string, group: string, key: string, label: string, preview: boolean, search: string, selected: boolean, value: string }}
      */
     static #buildComponentRow(
@@ -112,7 +136,8 @@ export class ViewerSidebarComponentRenderer {
         documentId,
         selectedKey,
         previewKey,
-        sessionDocuments
+        sessionDocuments,
+        repeatedKeys
     ) {
         const isPcb = EcadDocumentType.isPcb(documentModel)
         const key = PcbComponentSelectionModel.resolveComponentKey(
@@ -129,7 +154,8 @@ export class ViewerSidebarComponentRenderer {
                   documentModel,
                   sessionDocuments,
                   key,
-                  detail
+                  detail,
+                  repeatedKeys.has(key)
               )
             : ViewerSidebarComponentRenderer.#resolveSchematicValue(
                   component,
@@ -202,6 +228,7 @@ export class ViewerSidebarComponentRenderer {
      * @param {{ id: string, documentModel: any }[]} sessionDocuments Loaded session documents.
      * @param {string} componentKey Row component key.
      * @param {string} detail Row package/source detail.
+     * @param {boolean} isRepeated Whether several rows share the key.
      * @returns {string}
      */
     static #resolvePcbValue(
@@ -209,13 +236,30 @@ export class ViewerSidebarComponentRenderer {
         documentModel,
         sessionDocuments,
         componentKey,
-        detail
+        detail,
+        isRepeated
     ) {
         const rejectedTexts =
             ViewerSidebarComponentRenderer.#pcbValueRejectedTexts(
                 component,
                 detail
             )
+        // A shared reference cannot tell which row of a BOM is meant.
+        const ownValue = isRepeated
+            ? EcadDocumentBom.componentValue(
+                  documentModel,
+                  component?.sourceComponentId
+              )
+            : null
+        if (ownValue !== null) {
+            return ViewerSidebarComponentRenderer.#isDisplayableComponentValue(
+                ownValue,
+                rejectedTexts,
+                true
+            )
+                ? ownValue
+                : ''
+        }
         const sessionBomValue =
             ViewerSidebarComponentRenderer.#resolveSessionBomValue(
                 documentModel,
