@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { strToU8, zipSync } from 'fflate'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { EcadParserService } from '../../src/core/ecad/EcadParserService.mjs'
@@ -22,6 +23,35 @@ Transform { scale 0.3937008 0.3937008 0.3937008 children [
   } }
 ] }
 `
+}
+
+/**
+ * Writes the same wedge as a 3MF file in inches.
+ * @returns {object} Companion model file.
+ */
+function threeMfWedge() {
+    const vertices = [
+        [0, 0, 0],
+        [6, 0, 0],
+        [0, 2, 0],
+        [0, 0, 4]
+    ].map((point) => {
+        const [x, y, z] = point.map((value) => value / 25.4)
+        return `<vertex x="${x}" y="${y}" z="${z}"/>`
+    })
+    const model =
+        '<model unit="inch" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">' +
+        `<resources><object id="1"><mesh><vertices>${vertices.join('')}</vertices><triangles>` +
+        '<triangle v1="0" v2="2" v3="1"/><triangle v1="0" v2="1" v3="3"/>' +
+        '<triangle v1="0" v2="3" v3="2"/><triangle v1="1" v2="2" v3="3"/>' +
+        '</triangles></mesh></object></resources><build><item objectid="1"/></build></model>'
+
+    return {
+        name: 'wedge.3mf',
+        relativePath: 'wedge.3mf',
+        format: '3mf',
+        payloadBytes: zipSync({ '3D/3dmodel.model': strToU8(model) })
+    }
 }
 
 /**
@@ -96,6 +126,37 @@ test('exported KiCad boards show their parts where the board has them', async ()
     assert.deepEqual([part.min[0], part.max[0]], [-12, -10])
     assert.deepEqual([part.min[1], part.max[1]], [5, 11])
     assert.equal(Math.round((part.max[2] - part.min[2]) * 10) / 10, 4)
+})
+
+test('exported boards hold 3MF models where they hold WRL models', async () => {
+    const boxes = []
+
+    for (const asset of [WEDGE, threeMfWedge()]) {
+        const documentModel = EcadParserService.parseArrayBuffer(
+            'made.kicad_pcb',
+            ENCODER.encode(
+                '(kicad_pcb (version 20240108) (general (thickness 1.6))' +
+                    ' (layers (0 "F.Cu" signal) (31 "B.Cu" signal) (44 "Edge.Cuts" user))' +
+                    ' (gr_rect (start 100 50) (end 140 75) (layer "Edge.Cuts"))' +
+                    ' (footprint "Made:U1" (layer "F.Cu") (at 110 60 90)' +
+                    ' (property "Reference" "U1" (at 0 0) (layer "F.SilkS"))' +
+                    ` (model "\${KIPRJMOD}/${asset.name}" (offset (xyz 0 0 0))` +
+                    ' (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))))'
+            ).buffer
+        )
+        boxes.push(
+            boxOf(await exportedBoxes(documentModel, [asset]), 'component-U1')
+        )
+    }
+    const [wrl, threeMf] = boxes
+
+    assert.deepEqual(threeMf, wrl)
+    assert.deepEqual(
+        threeMf.max.map((value, axis) =>
+            Math.round((value - threeMf.min[axis]) * 10)
+        ),
+        [20, 60, 40]
+    )
 })
 
 test('exported Altium boards hold the models that lie beside them', async () => {
