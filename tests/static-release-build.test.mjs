@@ -13,10 +13,6 @@ const MODULE_REFERENCES = [
     /\bimport\(\s*['"]([^'"]+)['"]/g,
     /new URL\(\s*['"]([^'"]+)['"]\s*,\s*import\.meta\.url/g
 ]
-// The static build has never shipped the loader of 3MF models.
-const KNOWN_MISSING_MODULES = new Set([
-    'node_modules/three/examples/jsm/loaders/3MFLoader.js'
-])
 const scratch = await mkdtemp(path.join(tmpdir(), 'static-release-'))
 const outputRoot = path.join(scratch, 'deploy')
 const build = await StaticDeployBuilder.build({
@@ -143,10 +139,7 @@ test('every module reachable from the app stays inside its release', async () =>
             }
         }
     }
-    assert.deepEqual(
-        missing.filter((file) => !KNOWN_MISSING_MODULES.has(file)),
-        []
-    )
+    assert.deepEqual(missing, [])
     assert.ok(seen.size > 500, 'only ' + seen.size + ' modules were reached')
 })
 

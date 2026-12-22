@@ -122,6 +122,24 @@ const browserDependencyAssets = [
             'examples',
             'jsm',
             'loaders',
+            '3MFLoader.js'
+        ],
+        outputParts: [
+            'node_modules',
+            'three',
+            'examples',
+            'jsm',
+            'loaders',
+            '3MFLoader.js'
+        ]
+    },
+    {
+        sourceParts: [
+            'node_modules',
+            'three',
+            'examples',
+            'jsm',
+            'loaders',
             'VRMLLoader.js'
         ],
         outputParts: [
@@ -149,6 +167,24 @@ const browserDependencyAssets = [
             'jsm',
             'libs',
             'chevrotain.module.min.js'
+        ]
+    },
+    {
+        sourceParts: [
+            'node_modules',
+            'three',
+            'examples',
+            'jsm',
+            'libs',
+            'fflate.module.js'
+        ],
+        outputParts: [
+            'node_modules',
+            'three',
+            'examples',
+            'jsm',
+            'libs',
+            'fflate.module.js'
         ]
     }
 ]
