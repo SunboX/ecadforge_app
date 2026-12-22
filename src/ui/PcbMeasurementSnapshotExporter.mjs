@@ -1,12 +1,12 @@
 import { EcadDocumentType } from '../core/ecad/EcadDocumentType.mjs'
-import { PcbDrawingFrame } from '../core/PcbDrawingFrame.mjs'
+import { PcbBoardFrame } from '../core/PcbBoardFrame.mjs'
 import { PcbDrawingPageStyles } from '../core/PcbDrawingPageStyles.mjs'
 import { SvgMarkupScanner } from '../core/SvgMarkupScanner.mjs'
 import { SvgXmlWriter } from '../core/SvgXmlWriter.mjs'
 
 const PCB_SVG_CLASS = /\bclass="[^"]*\bpcb-svg\b[^"]*"/u
 
-// The marks and buttons of the measuring tool lie inside the drawing.
+// The marks of the measuring tool lie inside the drawing.
 const MEASUREMENT_CLASS =
     /\bclass="[^"]*\bpcb-measurement-(?:overlay|snap-targets)\b/u
 
@@ -16,7 +16,7 @@ const MEASUREMENT_CLASS =
 export class PcbMeasurementSnapshotExporter {
     /**
      * Exports a clipped SVG snapshot.
-     * @param {{ documentRef?: Document | null, drawing?: Element | null, markup: string, bounds: object, fileBase: string, downloadBytes?: ((fileName: string, bytes: Uint8Array, contentType: string) => void) | null }} options Export options.
+     * @param {{ documentRef?: Document | null, documentModel?: object | object[] | null, drawing?: Element | null, markup: string, bounds: object, fileBase: string, downloadBytes?: ((fileName: string, bytes: Uint8Array, contentType: string) => void) | null }} options Export options.
      * @returns {boolean}
      */
     static exportSvg(options) {
@@ -37,7 +37,7 @@ export class PcbMeasurementSnapshotExporter {
 
     /**
      * Exports a clipped PNG snapshot when browser raster APIs are available.
-     * @param {{ documentRef?: Document | null, windowRef?: Window | null, drawing?: Element | null, markup: string, bounds: object, fileBase: string, downloadBytes?: ((fileName: string, bytes: Uint8Array, contentType: string) => void) | null }} options Export options.
+     * @param {{ documentRef?: Document | null, documentModel?: object | object[] | null, windowRef?: Window | null, drawing?: Element | null, markup: string, bounds: object, fileBase: string, downloadBytes?: ((fileName: string, bytes: Uint8Array, contentType: string) => void) | null }} options Export options.
      * @returns {Promise<boolean>}
      */
     static async exportPng(options) {
@@ -99,8 +99,8 @@ export class PcbMeasurementSnapshotExporter {
      * its own: well-formed, without the marks of the measuring tool, and with
      * the colors of the view.
      * @param {string} markup Source markup containing a PCB SVG.
-     * @param {{ minX?: unknown, minY?: unknown, maxX?: unknown, maxY?: unknown }} bounds Clip bounds in board coordinates.
-     * @param {{ documentRef?: Document | null, drawing?: Element | null } | null} [view] Page with the drawing, for its colors.
+     * @param {{ minX?: unknown, minY?: unknown, maxX?: unknown, maxY?: unknown }} bounds Clip bounds on the board in millimeters.
+     * @param {{ documentRef?: Document | null, documentModel?: object | object[] | null, drawing?: Element | null } | null} [view] Document of the drawing and the page that shows it, for its colors.
      * @returns {string}
      */
     static clippedSvgMarkup(markup, bounds, view = null) {
@@ -110,15 +110,10 @@ export class PcbMeasurementSnapshotExporter {
         const svg = PcbMeasurementSnapshotExporter.#extractSvg(markup)
         if (!svg) return ''
 
-        const drawnBounds = PcbDrawingFrame.bounds(
-            {
-                x: normalizedBounds.minX,
-                y: normalizedBounds.minY,
-                width: normalizedBounds.width,
-                height: normalizedBounds.height
-            },
-            PcbDrawingFrame.ySum(svg)
-        )
+        const drawnBounds = PcbBoardFrame.resolve(
+            svg,
+            view?.documentModel
+        ).boundsToDrawing(normalizedBounds)
         const viewBox = [
             drawnBounds.x,
             drawnBounds.y,

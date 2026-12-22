@@ -13,6 +13,7 @@ import { PcbHoveredNetHighlighter } from './PcbHoveredNetHighlighter.mjs'
 import { PcbInteractionCandidatePolicy } from './PcbInteractionCandidatePolicy.mjs'
 import { PcbMeasurementActionHandler } from './PcbMeasurementActionHandler.mjs'
 import { PcbMeasurementInteractionController } from './PcbMeasurementInteractionController.mjs'
+import { PcbMeasurementLayout } from './PcbMeasurementLayout.mjs'
 import { PcbSelectionMarkerBoundsResolver } from './PcbSelectionMarkerBoundsResolver.mjs'
 import { PcbTraceLengthToggleController } from './PcbTraceLengthToggleController.mjs'
 import { PcbViewRenderer } from './PcbViewRenderer.mjs'
@@ -48,6 +49,7 @@ export class PcbViewController {
     #gerberLayerId
     #gerberLayerIds
     #measurement
+    #measurementLayout
     #diagnosticNavigation
     #layerShortcuts
     #interactionGate
@@ -55,6 +57,7 @@ export class PcbViewController {
     #onNetSelectionChange
     #onInteractionCandidatesChange
     #downloadBytes
+    #showStatus
     #svgViewportController
     #boardClickGuard
     #touchTapGuard
@@ -70,7 +73,7 @@ export class PcbViewController {
     /**
      * @param {HTMLElement} contentNode PCB panel mount node.
      * @param {object} documentModel Document model.
-     * @param {{ documentId?: string, side?: 'top' | 'bottom', hiddenLayers?: string[], hiddenObjects?: string[], objectOpacities?: { [objectKey: string]: number }, selectedComponentKey?: string, selectedNetName?: string, showTraceLengths?: boolean, gerberRenderMode?: string, gerberLayerId?: string, gerberLayerIds?: string[], onComponentSelectionChange?: ((change: { documentId: string, componentKey: string, source?: string }) => void) | null, onNetSelectionChange?: ((change: { documentId: string, netName: string, source?: string }) => void) | null, onInteractionCandidatesChange?: ((change: { documentId: string, point: { x: number, y: number }, candidates: object[], selectedCandidate: object | null, source?: string }) => void) | null, downloadBytes?: ((fileName: string, bytes: Uint8Array, contentType: string) => void) | null, translate?: ((key: string) => string) | null }} [options] Initial options.
+     * @param {{ documentId?: string, side?: 'top' | 'bottom', hiddenLayers?: string[], hiddenObjects?: string[], objectOpacities?: { [objectKey: string]: number }, selectedComponentKey?: string, selectedNetName?: string, showTraceLengths?: boolean, gerberRenderMode?: string, gerberLayerId?: string, gerberLayerIds?: string[], onComponentSelectionChange?: ((change: { documentId: string, componentKey: string, source?: string }) => void) | null, onNetSelectionChange?: ((change: { documentId: string, netName: string, source?: string }) => void) | null, onInteractionCandidatesChange?: ((change: { documentId: string, point: { x: number, y: number }, candidates: object[], selectedCandidate: object | null, source?: string }) => void) | null, downloadBytes?: ((fileName: string, bytes: Uint8Array, contentType: string) => void) | null, showStatus?: ((message: string, status?: string) => void) | null, translate?: ((key: string) => string) | null }} [options] Initial options.
      */
     constructor(contentNode, documentModel, options = {}) {
         this.#contentNode = contentNode
@@ -146,6 +149,7 @@ export class PcbViewController {
             typeof options.downloadBytes === 'function'
                 ? options.downloadBytes
                 : null
+        this.#showStatus = options.showStatus || null
         this.#translate = options.translate || null
         this.#svgViewportController = null
         this.#boardClickGuard = new PcbBoardClickGuard((target) =>
@@ -154,6 +158,7 @@ export class PcbViewController {
         this.#touchTapGuard = new TouchTapSelectionGuard({
             readState: () => this.#readActiveSvgViewBox()
         })
+        this.#measurementLayout = new PcbMeasurementLayout(this.#contentNode)
         this.#measurement = new PcbMeasurementInteractionController({
             documentModel: this.#documentModel,
             render: () =>
@@ -161,8 +166,6 @@ export class PcbViewController {
             resolvePcbSvgNode: (target) => this.#resolvePcbSvgNode(target),
             resolveSvgPoint: (svgNode, event) =>
                 this.#resolveSvgPoint(svgNode, event),
-            resolveHitTestPoint: (svgNode, point) =>
-                this.#resolveHitTestPoint(svgNode, point),
             onAction: (change) => this.#handleMeasurementAction(change)
         })
         this.#diagnosticNavigation = new PcbDiagnosticNavigationController(
@@ -447,8 +450,10 @@ export class PcbViewController {
             hiddenLayers: this.#hiddenLayers,
             hiddenObjects: this.#hiddenObjects,
             downloadBytes: this.#downloadBytes,
+            showStatus: this.#showStatus,
+            translate: this.#translate,
             focusBounds: (bounds, options) =>
-                this.#focusBoardBounds(bounds, options),
+                this.#svgViewportController?.focusBounds(bounds, options),
             emitCandidates: (point, candidates, selectedCandidate, source) =>
                 this.#emitInteractionCandidates(
                     point,
@@ -918,8 +923,10 @@ export class PcbViewController {
         }
 
         this.#svgViewportController = new SchematicViewportController(svgNode, {
-            defaultViewBox
+            defaultViewBox,
+            onViewBoxChange: () => this.#measurementLayout.update()
         })
+        this.#measurementLayout.observe(svgNode)
     }
     /**
      * Centers the active PCB viewport on a newly selected component marker.
@@ -979,6 +986,7 @@ export class PcbViewController {
     }
     /** Disposes the active SVG viewport controller. @returns {void} */
     #disposeSvgViewportController() {
+        this.#measurementLayout.dispose()
         this.#svgViewportController?.dispose()
         this.#svgViewportController = null
     }

@@ -285,9 +285,13 @@ File intake and parsing share one overall progress bar, and scene preparation th
    focus, measurement actions, and clipped bounds exports, which
    `PcbMeasurementSnapshotExporter` writes as files of their own, without the marks of
    the tool and with the rules and colors of the page (`PcbDrawingPageStyles`), and mounts the
-   interactive 3D controller when needed. A PCB render performs no up-front
-   interaction primitive preparation when the toolbar is hidden and neither
-   measurement nor diagnostic focus is active. The common resolved-key path
+   interactive 3D controller when needed. The marks of a measurement lie in the
+   drawing, the buttons for a measured area in the page above it.
+   `PcbMeasurementLayout` keeps both at one size on the screen whenever the zoom
+   or the panel changes. A clipping that cannot be saved is reported in the
+   status over the document. A PCB render performs no up-front
+   interaction primitive preparation when the controls beside the measuring
+   tool are hidden and neither measurement nor diagnostic focus is active. The common resolved-key path
    therefore builds no primitive model. When a consumer is active, the renderer
    prepares one model and shares it with the toolbar, measurement overlay,
    diagnostic focus, and compatibility fallback. Component-side attributes use
@@ -453,9 +457,13 @@ and the sheets hold the symbol.
 - The drawing of a board that counts `y` up is turned over, and states in
   `data-pcb-y-sum` how to get back to the board. `PcbDrawingFrame` converts points and
   areas. Hits, measurements, and net data stay in board coordinates; clicks, the
-  measurement overlay, zoom targets, exported clippings, and the pictures of
-  `EcadPcbPictureFrame` go through it. The 3D view and the assembly export take the
+  pictures of `EcadPcbPictureFrame`, and `PcbBoardFrame` go through it. The 3D view and the assembly export take the
   direction from the same frame of `pcb-scene3d-viewer`.
+- Measured points are millimeters of the board model for every format and side.
+  `PcbBoardFrame` says where they lie in the drawing: CircuitJSON drawings turn `y`
+  over, Gerber and the bottom of KiCad boards turn a group of the drawing over, and
+  native Altium drawings count in mils and mirror the bottom around the outline. The
+  marks, snap points, zoom targets, and clippings of the measuring tool go through it.
 - The drawing of a schematic that counts `y` up states `data-schematic-y-sum` in the
   same way. `SchematicDrawingFrame` hands the click areas, the selection frame, and the
   nets the rows at their drawn places, which `circuitjson-toolkit` computes with the

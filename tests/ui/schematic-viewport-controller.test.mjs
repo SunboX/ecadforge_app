@@ -286,6 +286,31 @@ test('SchematicViewportController resets to the default viewBox', () => {
 })
 
 /**
+ * Verifies marks with a fixed size on the screen can follow every zoom.
+ */
+test('SchematicViewportController reports every new viewBox', () => {
+    const svg = new FakeSvgElement({
+        viewBox: '0 0 200 100',
+        rect: { left: 0, top: 0, width: 400, height: 200 }
+    })
+    const seen = []
+    const controller = new SchematicViewportController(svg, {
+        onViewBoxChange: () => seen.push(svg.getAttribute('viewBox'))
+    })
+    const before = seen.length
+
+    controller.centerBounds({ x: 20, y: 30, width: 10, height: 10 })
+    assert.equal(seen.length, before + 1)
+    assert.equal(seen.at(-1), svg.getAttribute('viewBox'))
+    assert.notEqual(seen.at(-1), '0 0 200 100')
+
+    controller.resetViewBox()
+    assert.equal(seen.at(-1), '0 0 200 100')
+
+    controller.dispose()
+})
+
+/**
  * Verifies drag panning updates the viewBox and toggles the panning class.
  */
 test('SchematicViewportController pans while the primary mouse button is held', () => {

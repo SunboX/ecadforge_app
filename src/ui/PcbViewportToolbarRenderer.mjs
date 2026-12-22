@@ -3,7 +3,8 @@ import { PcbMeasurementRenderer } from './PcbMeasurementRenderer.mjs'
 import { PcbViewSettingsRenderer } from './PcbViewSettingsRenderer.mjs'
 
 /**
- * Renders temporary PCB viewport toolbar controls.
+ * Renders PCB viewport toolbar controls. `hidden` applies to all of them but
+ * the measuring tool.
  */
 export class PcbViewportToolbarRenderer {
     /**
@@ -47,8 +48,7 @@ export class PcbViewportToolbarRenderer {
             }) +
             PcbMeasurementRenderer.renderToolbarButtons(
                 String(options?.measurementMode || ''),
-                translate,
-                { hidden }
+                translate
             ) +
             PcbViewportToolbarRenderer.#renderTraceLengthButton(
                 traceLengthButtonRows,

@@ -20,6 +20,7 @@ import { SvgPanelChromeStripper } from './SvgPanelChromeStripper.mjs'
 import { UiText } from './UiText.mjs'
 import { ViewportInteractionGateRenderer } from './ViewportInteractionGateRenderer.mjs'
 
+// Hides the controls beside the measuring tool, which is always there.
 const PCB_VIEWPORT_TOOLBAR_CONTROLS_VISIBLE = false
 
 /**

@@ -46,6 +46,7 @@
     "export.doneWithWarningsOne": "已导出 {fileName}，有 {count} 条警告",
     "export.doneWithWarningsOther": "已导出 {fileName}，有 {count} 条警告",
     "export.manufacturingFailed": "制造数据导出失败：{error}",
+    "export.measuredAreaFailed": "无法将测量区域保存为 {format}。",
     "export.selectedPartFailed": "所选元件导出失败：{error}",
     "export.selectedPartPadsMissing": "已导出 {fileName}。未能从打开的电路板中读取 {part} 的焊盘，因此其封装没有焊盘。",
     "export.selectedPartPadsUnnumbered": "已导出 {fileName}。{part} 的焊盘编号未知，因此其符号和封装尚未关联。",

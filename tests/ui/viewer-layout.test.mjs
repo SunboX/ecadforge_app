@@ -133,20 +133,6 @@ test('PCB measurement toolbar buttons center icon-only controls', async () => {
 })
 
 /**
- * Verifies PCB measurement control icons can be temporarily hidden without
- * removing the button markup or delegated click targets.
- */
-test('PCB measurement toolbar hides icon SVGs while retaining controls', async () => {
-    const css = await readViewerStylesheet()
-    const iconBlock =
-        css.match(
-            /\.pcb-view__measure-tool\[data-pcb-measure-tool\]\s*>\s*svg\s*\{(?<rules>[\s\S]*?)\}/
-        )?.groups?.rules || ''
-
-    assert.match(iconBlock, /visibility:\s*hidden;/)
-})
-
-/**
  * Verifies the primary viewer stage is a bounded work surface on the landing
  * page instead of a full-screen empty panel.
  */

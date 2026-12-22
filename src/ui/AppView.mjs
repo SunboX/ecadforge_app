@@ -896,13 +896,14 @@ export class AppView {
             return
         }
 
+        const onComponentSelectionChange = (change) =>
+            this.#handleRenderedComponentSelection(change)
         if (snapshot.activeView === 'schematic') {
             const schematicPanel = AppViewSchematicPanelRenderer.render({
                 contentNode: this.#contentNode,
                 snapshot,
                 preservedViewBox: preservedSchematicViewBox,
-                onComponentSelectionChange: (change) =>
-                    this.#handleRenderedComponentSelection(change),
+                onComponentSelectionChange,
                 onNetSelectionChange: this.#pcbNetSelectionCallback
             })
             this.#svgViewportController = schematicPanel.svgViewportController
@@ -917,11 +918,11 @@ export class AppView {
                 contentNode: this.#contentNode,
                 snapshot,
                 side: previousPcbSide,
-                onComponentSelectionChange: (change) =>
-                    this.#handleRenderedComponentSelection(change),
+                onComponentSelectionChange,
                 onNetSelectionChange: this.#pcbNetSelectionCallback,
                 onInteractionCandidatesChange: (change) =>
                     this.#handlePcbInteractionCandidates(change),
+                showStatus: (...status) => this.setStatus(...status),
                 translate: this.#translate
             })
             return
@@ -941,8 +942,7 @@ export class AppView {
                     snapshot.autoSearchMissingModels === true,
                 renderAdjustmentControlsInSelection: false,
                 selectedComponentKey: selectedKey,
-                onComponentSelectionChange: (change) =>
-                    this.#handleRenderedComponentSelection(change),
+                onComponentSelectionChange,
                 onSessionAssetsResolved: (change) =>
                     this.#sessionAssetsResolvedCallback?.(change),
                 translate: this.#translate,

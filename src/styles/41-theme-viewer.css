@@ -388,6 +388,15 @@
     border-color: var(--border-accent);
 }
 
+[data-theme='dark']
+    :is(.pcb-measurement-copy, .pcb-measurement-action):is(
+        :hover,
+        :focus-visible
+    ) {
+    background: var(--surface-hover);
+    border-color: var(--accent);
+}
+
 [data-theme='dark'] .viewer-status[data-status] {
     background: #123139;
     color: var(--accent);

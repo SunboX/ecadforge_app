@@ -26,6 +26,9 @@ export class SchematicViewportController {
     /** @type {number | null} */
     #animationFrame
 
+    /** @type {(() => void) | null} */
+    #onViewBoxChange
+
     /** @type {(event: any) => void} */
     #boundWheel
 
@@ -49,7 +52,7 @@ export class SchematicViewportController {
 
     /**
      * @param {{ getAttribute: (name: string) => string | null, setAttribute: (name: string, value: string) => void, getBoundingClientRect: () => { left: number, top: number, width: number, height: number }, addEventListener: (type: string, listener: (event: any) => void, options?: any) => void, removeEventListener: (type: string, listener: (event: any) => void, options?: any) => void, classList?: { add: (...tokens: string[]) => void, remove: (...tokens: string[]) => void }, ownerDocument?: { addEventListener: (type: string, listener: (event: any) => void) => void, removeEventListener: (type: string, listener: (event: any) => void) => void, documentElement?: { classList?: { add: (...tokens: string[]) => void, remove: (...tokens: string[]) => void } } } }} svgElement
-     * @param {{ defaultViewBox?: string }} [options] Viewport options.
+     * @param {{ defaultViewBox?: string, onViewBoxChange?: () => void }} [options] Viewport options.
      */
     constructor(svgElement, options = {}) {
         this.#svg = svgElement
@@ -61,6 +64,7 @@ export class SchematicViewportController {
         this.#dragState = null
         this.#touchState = null
         this.#animationFrame = null
+        this.#onViewBoxChange = options.onViewBoxChange || null
         this.#boundWheel = (event) => this.#handleWheel(event)
         this.#boundMouseDown = (event) => this.#handleMouseDown(event)
         this.#boundMouseMove = (event) => this.#handleMouseMove(event)
@@ -855,6 +859,7 @@ export class SchematicViewportController {
                 SchematicViewportController.#formatNumber(this.#viewBox.height)
             ].join(' ')
         )
+        this.#onViewBoxChange?.()
     }
 
     /**

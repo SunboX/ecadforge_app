@@ -446,11 +446,6 @@ body.is-viewer-mode.is-viewer-report .viewer-stage {
     stroke-width: 1.8;
 }
 
-.pcb-view__measure-tool[data-pcb-measure-tool] > svg {
-    /* Temporary: keep measurement controls active while the icons are hidden. */
-    visibility: hidden;
-}
-
 .pcb-view__measure-tool circle {
     fill: currentColor;
     stroke: none;
@@ -642,38 +637,6 @@ body.is-viewer-mode.is-viewer-pcb .pcb-svg {
     fill: none;
     stroke-linecap: round;
     stroke-linejoin: round;
-}
-
-.pcb-measurement-overlay {
-    pointer-events: none;
-}
-
-.pcb-measurement-overlay__line,
-.pcb-measurement-overlay__bounds {
-    fill: none;
-    stroke: rgba(7, 79, 89, 0.95);
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 0.06;
-    vector-effect: non-scaling-stroke;
-}
-
-.pcb-measurement-overlay__handle {
-    fill: rgba(255, 255, 255, 0.95);
-    stroke: rgba(7, 79, 89, 0.95);
-    stroke-width: 0.05;
-    vector-effect: non-scaling-stroke;
-}
-
-.pcb-measurement-overlay__label {
-    fill: rgba(7, 79, 89, 0.98);
-    font-size: 1.8%;
-    font-weight: 700;
-    paint-order: stroke;
-    stroke: rgba(255, 255, 255, 0.92);
-    stroke-linejoin: round;
-    stroke-width: 0.08;
-    vector-effect: non-scaling-stroke;
 }
 
 .pcb-arc {

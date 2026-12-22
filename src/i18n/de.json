@@ -46,6 +46,7 @@
     "export.doneWithWarningsOne": "{fileName} mit {count} Warnung exportiert",
     "export.doneWithWarningsOther": "{fileName} mit {count} Warnungen exportiert",
     "export.manufacturingFailed": "Fertigungsexport fehlgeschlagen: {error}",
+    "export.measuredAreaFailed": "Der Messbereich konnte nicht als {format} gespeichert werden.",
     "export.selectedPartFailed": "Export des ausgewählten Bauteils fehlgeschlagen: {error}",
     "export.selectedPartPadsMissing": "{fileName} exportiert. Aus der offenen Platine ließen sich keine Pads von {part} lesen, das Footprint hat deshalb keine.",
     "export.selectedPartPadsUnnumbered": "{fileName} exportiert. Die Padnummern von {part} sind nicht bekannt, Symbol und Footprint sind deshalb noch nicht verbunden.",

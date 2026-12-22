@@ -18,7 +18,7 @@ LIVE: [https://ecadforge.app/](https://ecadforge.app/)
 - Bundled Altium and KiCad demo projects with preserved third-party license notices
 - GitHub raw/blob URL loading for supported ECAD files, Gerber/Excellon files, CircuitJSON JSON, and KiCad project triplets
 - Schematic SVG view derived from recovered record geometry, text, symbols, and highlightable nets
-- PCB SVG view with recovered board outline, layer stack, fabrication layers, component placements, aligned and knockout PCB text, reset/fit viewport control, top/bottom component filters, in-board view settings, persistent diagnostic focus, optional rats-nest connectivity, trace-length budget labels, solder-mask/paste inspection layers, source-net group metadata, group/anchor-offset overlays, bounds measurement zoom/selection, clipped SVG/PNG bounds export, and highlightable nets where available
+- PCB SVG view with recovered board outline, layer stack, fabrication layers, component placements, aligned and knockout PCB text, reset/fit viewport control, top/bottom component filters, in-board view settings, persistent diagnostic focus, optional rats-nest connectivity, trace-length budget labels, solder-mask/paste inspection layers, source-net group metadata, group/anchor-offset overlays, distance and area measurement in millimeters with zoom/selection, clipped SVG/PNG export of a measured area, and highlightable nets where available
 - BOM grouping from recovered component metadata, searchable across all part parameters and sortable by every column, with values grouped by electrical type
 - Interactive 3D PCB viewer with pan, orbit, zoom, bare-board Gerber
   fabrication scenes with source-continuous profile/cutout topology and
@@ -63,8 +63,8 @@ LIVE: [https://ecadforge.app/](https://ecadforge.app/)
   are separated by host scheduling opportunities. Direct, main-thread fallback,
   and compatibility inputs stay on the exact defensive context path, including
   altered-prototype and cross-realm binary values.
-- The common default PCB path does not build interaction primitives while its
-  toolbar is hidden and no measurement or diagnostic focus is active. Active
+- The common default PCB path does not build interaction primitives while no
+  measurement or diagnostic focus is active. Active
   toolbar, measurement, and diagnostic consumers share one prepared interaction
   model; common component-side tagging uses resolved document rows directly,
   while unresolved native renderer keys can request the compatibility fallback.

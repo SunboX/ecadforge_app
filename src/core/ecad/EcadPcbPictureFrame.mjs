@@ -1,13 +1,14 @@
 import { PcbAssemblyBoardArtwork } from 'pcb-scene3d-viewer/scene3d'
 import { PcbDrawingFrame } from '../PcbDrawingFrame.mjs'
+import { SvgTransformMatrix } from '../SvgTransformMatrix.mjs'
 import { EcadRendererService } from './EcadRendererService.mjs'
 
 const MM_PER_MIL = 0.0254
-const IDENTITY = [1, 0, 0, 1, 0, 0]
+const IDENTITY = SvgTransformMatrix.IDENTITY
 const CIRCUIT_JSON_CLASS = 'pcb-svg--circuitjson'
 
 /**
- * @typedef {[number, number, number, number, number, number]} Matrix Affine matrix in the order of the SVG `matrix()` function.
+ * @typedef {import('../SvgTransformMatrix.mjs').Matrix} Matrix
  */
 
 /**
@@ -35,10 +36,10 @@ export class EcadPcbPictureFrame {
             ? [1, 0, 0, -1, -area.minX, area.maxY]
             : [1, 0, 0, 1, -area.minX, -area.minY]
         const drawing = EcadPcbPictureFrame.#drawing(markup, area, options)
-        const back = EcadPcbPictureFrame.#invert(drawing.fromScene)
+        const back = SvgTransformMatrix.invert(drawing.fromScene)
         if (!back) return null
 
-        const matrix = EcadPcbPictureFrame.#multiply(toPicture, back)
+        const matrix = SvgTransformMatrix.multiply(toPicture, back)
 
         return {
             widthMil: area.widthMil,
@@ -60,17 +61,17 @@ export class EcadPcbPictureFrame {
     static #drawing(markup, area, options) {
         const text = String(markup || '')
         const scaled = (matrix) =>
-            EcadPcbPictureFrame.#multiply(
+            SvgTransformMatrix.multiply(
                 [MM_PER_MIL, 0, 0, MM_PER_MIL, 0, 0],
                 matrix
             )
-        const gerberGroup = EcadPcbPictureFrame.#groupTransform(
+        const gerberGroup = SvgTransformMatrix.ofGroup(
             text,
             'gerber-coordinate-space'
         )
         if (gerberGroup) {
             return {
-                fromScene: EcadPcbPictureFrame.#multiply(
+                fromScene: SvgTransformMatrix.multiply(
                     gerberGroup,
                     scaled(EcadPcbPictureFrame.#countY(area, 'up'))
                 ),
@@ -78,13 +79,10 @@ export class EcadPcbPictureFrame {
             }
         }
 
-        const kicadGroup = EcadPcbPictureFrame.#groupTransform(
-            text,
-            'pcb-scene'
-        )
+        const kicadGroup = SvgTransformMatrix.ofGroup(text, 'pcb-scene')
         if (kicadGroup) {
             return {
-                fromScene: EcadPcbPictureFrame.#multiply(
+                fromScene: SvgTransformMatrix.multiply(
                     kicadGroup,
                     scaled(EcadPcbPictureFrame.#countY(area, 'down'))
                 ),
@@ -100,7 +98,7 @@ export class EcadPcbPictureFrame {
                 fromScene:
                     ySum === null
                         ? scaled(IDENTITY)
-                        : EcadPcbPictureFrame.#multiply(
+                        : SvgTransformMatrix.multiply(
                               [1, 0, 0, -1, 0, ySum],
                               scaled(IDENTITY)
                           ),
@@ -114,7 +112,7 @@ export class EcadPcbPictureFrame {
         return {
             fromScene:
                 options.side === 'bottom'
-                    ? EcadPcbPictureFrame.#multiply(
+                    ? SvgTransformMatrix.multiply(
                           [
                               -1,
                               0,
@@ -172,106 +170,5 @@ export class EcadPcbPictureFrame {
         return (/<svg\b[^>]*?\sclass="([^"]*)"/u.exec(markup)?.[1] || '').split(
             /\s+/u
         )
-    }
-
-    /**
-     * Reads the transform of the group that holds a whole drawing.
-     * @param {string} markup SVG markup.
-     * @param {string} className Class of the group.
-     * @returns {Matrix | null} Matrix, or `null` without such a group.
-     */
-    static #groupTransform(markup, className) {
-        const tag = new RegExp(
-            '<g\\b[^>]*?\\sclass="(?:[^"]*\\s)?' +
-                className +
-                '(?:\\s[^"]*)?"[^>]*>',
-            'u'
-        ).exec(markup)?.[0]
-        if (!tag) return null
-
-        const list = /\stransform="([^"]*)"/u.exec(tag)?.[1] || ''
-        return [...list.matchAll(/([a-z]+)\s*\(([^)]*)\)/giu)].reduce(
-            (matrix, [, name, values]) =>
-                EcadPcbPictureFrame.#multiply(
-                    matrix,
-                    EcadPcbPictureFrame.#transform(
-                        name,
-                        values
-                            .split(/[\s,]+/u)
-                            .filter(Boolean)
-                            .map(Number)
-                    )
-                ),
-            IDENTITY
-        )
-    }
-
-    /**
-     * Resolves the matrix of one SVG transform function.
-     * @param {string} name Function name.
-     * @param {number[]} values Arguments.
-     * @returns {Matrix}
-     */
-    static #transform(name, values) {
-        if (name === 'translate') {
-            return [1, 0, 0, 1, values[0] || 0, values[1] || 0]
-        }
-        if (name === 'scale') {
-            return [values[0], 0, 0, values[1] ?? values[0], 0, 0]
-        }
-        if (name === 'matrix' && values.length === 6) {
-            return /** @type {Matrix} */ (values)
-        }
-        if (name === 'rotate') {
-            const angle = ((values[0] || 0) * Math.PI) / 180
-            const [x, y] = [values[1] || 0, values[2] || 0]
-            const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
-            return [
-                cos,
-                sin,
-                -sin,
-                cos,
-                x - cos * x + sin * y,
-                y - sin * x - cos * y
-            ]
-        }
-
-        return IDENTITY
-    }
-
-    /**
-     * Multiplies two matrices. The second one is applied first.
-     * @param {Matrix} left Outer matrix.
-     * @param {Matrix} right Inner matrix.
-     * @returns {Matrix}
-     */
-    static #multiply(left, right) {
-        return [
-            left[0] * right[0] + left[2] * right[1],
-            left[1] * right[0] + left[3] * right[1],
-            left[0] * right[2] + left[2] * right[3],
-            left[1] * right[2] + left[3] * right[3],
-            left[0] * right[4] + left[2] * right[5] + left[4],
-            left[1] * right[4] + left[3] * right[5] + left[5]
-        ]
-    }
-
-    /**
-     * Inverts a matrix.
-     * @param {Matrix} matrix Matrix.
-     * @returns {Matrix | null} Inverse matrix, or `null` when there is none.
-     */
-    static #invert([a, b, c, d, e, f]) {
-        const determinant = a * d - b * c
-        if (!Number.isFinite(determinant) || determinant === 0) return null
-
-        return [
-            d / determinant,
-            -b / determinant,
-            -c / determinant,
-            a / determinant,
-            (c * f - d * e) / determinant,
-            (b * e - a * f) / determinant
-        ]
     }
 }

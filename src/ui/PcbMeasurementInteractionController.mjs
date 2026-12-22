@@ -1,4 +1,5 @@
 import { PcbInteractionPrimitiveModel } from 'circuitjson-toolkit/extensions'
+import { PcbBoardFrame } from '../core/PcbBoardFrame.mjs'
 import { SvgViewBoxParser } from './SvgViewBoxParser.mjs'
 
 /**
@@ -13,8 +14,6 @@ export class PcbMeasurementInteractionController {
     #resolvePcbSvgNode
     /** @type {(svgNode: SVGSVGElement | HTMLElement, event: any) => ({ x: number, y: number } | null)} */
     #resolveSvgPoint
-    /** @type {(svgNode: SVGSVGElement | HTMLElement, point: { x: number, y: number }) => { x: number, y: number }} */
-    #resolveHitTestPoint
     /** @type {((change: { action: string, bounds: object }) => void) | null} */
     #onAction
     /** @type {'' | 'distance' | 'bounds'} */
@@ -27,14 +26,13 @@ export class PcbMeasurementInteractionController {
     #end
 
     /**
-     * @param {{ documentModel: object, render: () => void, resolvePcbSvgNode: (target: unknown) => SVGSVGElement | HTMLElement | null, resolveSvgPoint: (svgNode: SVGSVGElement | HTMLElement, event: any) => ({ x: number, y: number } | null), resolveHitTestPoint: (svgNode: SVGSVGElement | HTMLElement, point: { x: number, y: number }) => { x: number, y: number }, onAction?: ((change: { action: string, bounds: object }) => void) | null }} options Controller options.
+     * @param {{ documentModel: object, render: () => void, resolvePcbSvgNode: (target: unknown) => SVGSVGElement | HTMLElement | null, resolveSvgPoint: (svgNode: SVGSVGElement | HTMLElement, event: any) => ({ x: number, y: number } | null), onAction?: ((change: { action: string, bounds: object }) => void) | null }} options Controller options.
      */
     constructor(options) {
         this.#documentModel = options.documentModel
         this.#render = options.render
         this.#resolvePcbSvgNode = options.resolvePcbSvgNode
         this.#resolveSvgPoint = options.resolveSvgPoint
-        this.#resolveHitTestPoint = options.resolveHitTestPoint
         this.#onAction =
             typeof options.onAction === 'function' ? options.onAction : null
         this.#mode = ''
@@ -233,7 +231,7 @@ export class PcbMeasurementInteractionController {
     }
 
     /**
-     * Resolves a snapped board-space measurement point.
+     * Resolves a snapped measurement point on the board, in millimeters.
      * @param {Event | { target?: unknown, clientX?: number, clientY?: number }} event Pointer event.
      * @returns {{ x: number, y: number } | null}
      */
@@ -244,25 +242,25 @@ export class PcbMeasurementInteractionController {
         const point = this.#resolveSvgPoint(svgNode, event)
         if (!point) return null
 
+        const frame = PcbBoardFrame.resolve(svgNode, this.#documentModel)
         return PcbInteractionPrimitiveModel.resolveSnapPoint(
             this.#documentModel,
-            this.#resolveHitTestPoint(svgNode, point),
-            { tolerance: this.#snapTolerance(svgNode) }
+            frame.toBoard(point),
+            { tolerance: this.#snapTolerance(svgNode) / frame.unitsPerMm }
         ).point
     }
 
     /**
-     * Resolves board-space snap tolerance for the current viewport.
+     * Resolves how far a click may be from the point it snaps to. The distance
+     * looks the same at every zoom, so that a close view allows free points.
      * @param {SVGSVGElement | HTMLElement} svgNode SVG node.
-     * @returns {number}
+     * @returns {number} Distance in units of the drawing.
      */
     #snapTolerance(svgNode) {
         const viewBox = SvgViewBoxParser.parse(
             svgNode.getAttribute?.('viewBox')
         )
-        return viewBox
-            ? Math.max(Math.min(viewBox.width, viewBox.height) / 60, 0.25)
-            : 0.25
+        return viewBox ? Math.min(viewBox.width, viewBox.height) / 60 : 0
     }
 
     /**

@@ -15,6 +15,7 @@ export class AppViewPcbControllerBinder {
      * @param {((change: { documentId: string, componentKey: string, source?: string }) => void) | null} options.onComponentSelectionChange Component selection callback.
      * @param {((change: { documentId: string, netName: string, source?: string }) => void) | null} options.onNetSelectionChange Net selection callback.
      * @param {((change: { documentId: string, point: object, candidates: object[], selectedCandidate: object | null, source?: string }) => void) | null} options.onInteractionCandidatesChange Candidate preview callback.
+     * @param {((message: string, status?: string) => void) | null} options.showStatus Shows a message over the document.
      * @param {((key: string) => string) | null} options.translate Translation lookup.
      * @returns {PcbViewController}
      */
@@ -25,6 +26,7 @@ export class AppViewPcbControllerBinder {
         onComponentSelectionChange,
         onNetSelectionChange,
         onInteractionCandidatesChange,
+        showStatus = null,
         translate
     }) {
         const documentId = String(snapshot?.activeDocumentId || '')
@@ -73,6 +75,7 @@ export class AppViewPcbControllerBinder {
                         bytes,
                         contentType
                     ),
+                showStatus,
                 translate
             }
         )

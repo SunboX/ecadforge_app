@@ -2,7 +2,9 @@ import {
     PcbBoundsSelectionModel,
     PcbCandidateSelectionModel
 } from 'circuitjson-toolkit/extensions'
+import { PcbBoardFrame } from '../core/PcbBoardFrame.mjs'
 import { PcbMeasurementSnapshotExporter } from './PcbMeasurementSnapshotExporter.mjs'
+import { UiText } from './UiText.mjs'
 
 const MEASUREMENT_FOCUS_PADDING_FACTOR = 1.6
 
@@ -13,7 +15,7 @@ export class PcbMeasurementActionHandler {
     /**
      * Handles one completed measurement action.
      * @param {{ action?: string, bounds?: object }} change Action change.
-     * @param {{ documentModel?: object, markup?: string, documentRef?: Document | null, drawing?: Element | null, side?: string, hiddenLayers?: string[], hiddenObjects?: string[], downloadBytes?: ((fileName: string, bytes: Uint8Array, contentType: string) => void) | null, focusBounds?: ((bounds: { x: number, y: number, width: number, height: number }, options?: { paddingFactor?: number }) => void) | null, emitCandidates?: ((point: object, candidates: object[], selectedCandidate: object | null, source: string) => void) | null, emitComponent?: ((candidate: object | null) => void) | null, emitNet?: ((candidate: object | null) => void) | null }} [options] Action dependencies.
+     * @param {{ documentModel?: object, markup?: string, documentRef?: Document | null, drawing?: Element | null, side?: string, hiddenLayers?: string[], hiddenObjects?: string[], downloadBytes?: ((fileName: string, bytes: Uint8Array, contentType: string) => void) | null, focusBounds?: ((bounds: { x: number, y: number, width: number, height: number }, options?: { paddingFactor?: number }) => void) | null, showStatus?: ((message: string, status?: string) => void) | null, translate?: ((key: string) => string) | null, emitCandidates?: ((point: object, candidates: object[], selectedCandidate: object | null, source: string) => void) | null, emitComponent?: ((candidate: object | null) => void) | null, emitNet?: ((candidate: object | null) => void) | null }} [options] Action dependencies.
      * @returns {boolean}
      */
     static handle(change, options = {}) {
@@ -23,7 +25,10 @@ export class PcbMeasurementActionHandler {
 
         if (action === 'zoom') {
             options.focusBounds?.(
-                PcbMeasurementActionHandler.#viewportBounds(bounds),
+                PcbBoardFrame.resolve(
+                    options.drawing || options.markup,
+                    options.documentModel
+                ).boundsToDrawing(bounds),
                 { paddingFactor: MEASUREMENT_FOCUS_PADDING_FACTOR }
             )
             return true
@@ -34,34 +39,57 @@ export class PcbMeasurementActionHandler {
             return true
         }
 
-        if (action === 'export-svg') {
-            return PcbMeasurementSnapshotExporter.exportSvg({
-                documentRef: options.documentRef || null,
-                drawing: options.drawing || null,
-                markup: options.markup || '',
+        if (action === 'export-svg' || action === 'export-png') {
+            void PcbMeasurementActionHandler.#exportBounds(
+                action === 'export-png' ? 'PNG' : 'SVG',
                 bounds,
-                fileBase: PcbMeasurementSnapshotExporter.fileBase(
-                    options.documentModel
-                ),
-                downloadBytes: options.downloadBytes
-            })
-        }
-
-        if (action === 'export-png') {
-            void PcbMeasurementSnapshotExporter.exportPng({
-                documentRef: options.documentRef || null,
-                drawing: options.drawing || null,
-                markup: options.markup || '',
-                bounds,
-                fileBase: PcbMeasurementSnapshotExporter.fileBase(
-                    options.documentModel
-                ),
-                downloadBytes: options.downloadBytes
-            })
+                options
+            )
             return true
         }
 
         return false
+    }
+
+    /**
+     * Saves the measured area as a file and tells the user when that fails.
+     * @param {'PNG' | 'SVG'} format File format.
+     * @param {object} bounds Normalized board-space bounds.
+     * @param {object} options Action dependencies.
+     * @returns {Promise<void>}
+     */
+    static async #exportBounds(format, bounds, options) {
+        const request = {
+            documentRef: options.documentRef || null,
+            documentModel: options.documentModel || null,
+            drawing: options.drawing || null,
+            markup: options.markup || '',
+            bounds,
+            fileBase: PcbMeasurementSnapshotExporter.fileBase(
+                options.documentModel
+            ),
+            downloadBytes: options.downloadBytes
+        }
+        let isSaved = false
+        try {
+            isSaved =
+                format === 'PNG'
+                    ? await PcbMeasurementSnapshotExporter.exportPng(request)
+                    : PcbMeasurementSnapshotExporter.exportSvg(request)
+        } catch (error) {
+            // The cause helps developers, the message below helps users.
+            console.error(error)
+        }
+        if (isSaved) return
+
+        options.showStatus?.(
+            UiText.format(
+                UiText.createTranslator(options.translate),
+                'export.measuredAreaFailed',
+                { format }
+            ),
+            'error'
+        )
     }
 
     /**
@@ -93,20 +121,6 @@ export class PcbMeasurementActionHandler {
         options.emitNet?.(
             PcbCandidateSelectionModel.netCandidate(selection.candidates)
         )
-    }
-
-    /**
-     * Converts normalized min/max bounds into viewport bounds.
-     * @param {object} bounds Normalized bounds.
-     * @returns {{ x: number, y: number, width: number, height: number }}
-     */
-    static #viewportBounds(bounds) {
-        return {
-            x: Number(bounds.minX),
-            y: Number(bounds.minY),
-            width: Number(bounds.width),
-            height: Number(bounds.height)
-        }
     }
 
     /**

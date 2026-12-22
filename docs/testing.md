@@ -349,6 +349,10 @@ npm run build:static
   `tests/core/pcb-drawing-page-styles.test.mjs`: clippings of made-up boards of every
   format, read as strictly as an SVG file, without the buttons of the measuring tool and
   with the colors of the page
+- `tests/core/pcb-board-frame.test.mjs`, `tests/ui/pcb-measurement-layout.test.mjs`, and
+  `tests/ui/pcb-measurement-formats.test.mjs`: way between board and drawing for every
+  format and side, fixed size and place of the marks and buttons at any zoom, clicks that
+  snap to a pad on both sides, and the message when a clipping cannot be saved
 - `tests/ui/schematic-sheet-orientation.test.mjs`: the same made-up sheet in rows that
   count `y` up and down gives one drawing with the same click areas, frames, and nets
 - `tests/ui/schematic-selection-scale.test.mjs`: selection frames leave the neighbors
@@ -427,6 +431,11 @@ After changes to the direction of boards, open a made-up CircuitJSON board that 
 KiCad or Altium tool, with an uneven outline, parts on both sides, and odd angles. The
 2D view, the 3D view, and the exported GLB file have to show the same board, with high
 `y` at the top. Click a pad and a body on both sides, and measure around a part.
+
+After changes to the measuring tool, open a made-up Altium, KiCad, Gerber, and
+CircuitJSON board, measure an area on both sides, zoom, and resize the window. Marks and
+buttons have to keep their size, and a click beside a pad has to snap to it. Press every
+button with the mouse and by touch, in the light and in the dark theme.
 
 After changes to the direction of schematics, open a made-up CircuitJSON sheet that names
 no KiCad or Altium tool, with parts, nets, a table, and an arc. High `y` has to be at the

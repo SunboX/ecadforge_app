@@ -46,6 +46,7 @@
     "export.doneWithWarningsOne": "{fileName} exporté avec {count} avertissement",
     "export.doneWithWarningsOther": "{fileName} exporté avec {count} avertissements",
     "export.manufacturingFailed": "Échec de l'export de fabrication : {error}",
+    "export.measuredAreaFailed": "La zone mesurée n'a pas pu être enregistrée en {format}.",
     "export.selectedPartFailed": "Échec de l'export du composant sélectionné : {error}",
     "export.selectedPartPadsMissing": "{fileName} exporté. Aucune pastille de {part} n’a été lue dans la carte ouverte, son empreinte n’en a donc pas.",
     "export.selectedPartPadsUnnumbered": "{fileName} exporté. Les numéros des pastilles de {part} ne sont pas connus, son symbole et son empreinte ne sont donc pas encore reliés.",

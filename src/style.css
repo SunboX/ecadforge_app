@@ -14,6 +14,7 @@
 @import './styles/24-viewer-sidebar-resize.css';
 @import './styles/25-kicad-pcb.css';
 @import './styles/26-pcb-detail-layers.css';
+@import './styles/26-pcb-measurement.css';
 @import './styles/26-viewer-interaction-gate.css';
 @import './styles/27-bom-table.css';
 @import './styles/28-viewer-fullscreen.css';

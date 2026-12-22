@@ -1,0 +1,80 @@
+/*
+ * Marks and buttons of the measuring tool. `PcbMeasurementLayout` keeps one
+ * unit inside the marks at one pixel on the screen, for every board format.
+ */
+.pcb-measurement-overlay,
+.pcb-measurement-snap-targets {
+    pointer-events: none;
+}
+
+.pcb-measurement-overlay__line,
+.pcb-measurement-overlay__bounds {
+    fill: none;
+    stroke: rgba(7, 79, 89, 0.95);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2px;
+    vector-effect: non-scaling-stroke;
+}
+
+.pcb-measurement-overlay__handle {
+    fill: rgba(255, 255, 255, 0.95);
+    stroke: rgba(7, 79, 89, 0.95);
+    stroke-width: 1.5px;
+}
+
+.pcb-measurement-overlay__label {
+    fill: rgba(7, 79, 89, 0.98);
+    font-size: 13px;
+    font-weight: 700;
+    paint-order: stroke;
+    stroke: rgba(255, 255, 255, 0.92);
+    stroke-linejoin: round;
+    stroke-width: 4px;
+}
+
+.pcb-measurement-snap-target {
+    fill: rgba(255, 255, 255, 0.86);
+    stroke: rgba(27, 143, 180, 0.82);
+    stroke-width: 1px;
+}
+
+.pcb-measurement-tools {
+    display: flex;
+    gap: 4px;
+    left: 0;
+    position: absolute;
+    top: 0;
+    z-index: 2;
+}
+
+.pcb-measurement-copy,
+.pcb-measurement-action {
+    align-items: center;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(27, 143, 180, 0.42);
+    border-radius: 6px;
+    color: rgba(36, 65, 80, 0.94);
+    cursor: pointer;
+    display: inline-flex;
+    height: 28px;
+    justify-content: center;
+    padding: 0;
+    width: 28px;
+}
+
+.pcb-measurement-copy:hover,
+.pcb-measurement-copy:focus-visible,
+.pcb-measurement-action:hover,
+.pcb-measurement-action:focus-visible {
+    background: rgba(230, 248, 251, 0.96);
+    border-color: rgba(27, 143, 180, 0.72);
+}
+
+.pcb-measurement-tools svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.6;
+}

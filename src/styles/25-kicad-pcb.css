@@ -502,68 +502,6 @@
     fill: rgba(190, 55, 50, 0.96);
 }
 
-.pcb-svg--circuitjson .pcb-measurement-snap-target {
-    fill: rgba(255, 255, 255, 0.86);
-    stroke: rgba(27, 143, 180, 0.82);
-    stroke-width: 0.025;
-    vector-effect: non-scaling-stroke;
-}
-
-.pcb-svg--circuitjson .pcb-measurement-copy-host,
-.pcb-svg--circuitjson .pcb-measurement-actions-host {
-    overflow: visible;
-}
-
-.pcb-svg--circuitjson .pcb-measurement-actions {
-    display: inline-flex;
-    gap: 2px;
-}
-
-.pcb-svg--circuitjson .pcb-measurement-copy,
-.pcb-svg--circuitjson .pcb-measurement-action {
-    align-items: center;
-    background: rgba(255, 255, 255, 0.92);
-    border: 1px solid rgba(27, 143, 180, 0.42);
-    border-radius: 4px;
-    color: rgba(36, 65, 80, 0.94);
-    cursor: pointer;
-    display: inline-flex;
-    height: 18px;
-    justify-content: center;
-    padding: 0;
-    width: 18px;
-}
-
-.pcb-svg--circuitjson .pcb-measurement-action {
-    font-size: 11px;
-    font-weight: 700;
-    line-height: 1;
-}
-
-.pcb-svg--circuitjson .pcb-measurement-copy:hover,
-.pcb-svg--circuitjson .pcb-measurement-copy:focus-visible,
-.pcb-svg--circuitjson .pcb-measurement-action:hover,
-.pcb-svg--circuitjson .pcb-measurement-action:focus-visible {
-    background: rgba(230, 248, 251, 0.96);
-    border-color: rgba(27, 143, 180, 0.72);
-}
-
-.pcb-svg--circuitjson .pcb-measurement-copy svg {
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.6;
-}
-
-.pcb-svg--circuitjson .pcb-measurement-action svg {
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.6;
-}
-
 .pcb-view-settings {
     position: relative;
 }

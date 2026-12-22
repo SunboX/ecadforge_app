@@ -138,8 +138,11 @@ test('measured bounds lie on the drawn part and keep the values of the board', (
         markup,
         /pcb-measurement-overlay__bounds" x="2" y="2" width="6" height="2"/
     )
-    assert.match(markup, /overlay__handle" cx="2" cy="4"/)
-    assert.match(markup, /minX: 2\.00, minY: 16\.00, maxX: 8\.00, maxY: 18\.00/)
+    assert.match(markup, /measure-mark="2 4"[^>]*><circle class="[^"]*handle"/)
+    assert.match(
+        markup,
+        /minX: 2\.00 mm, minY: 16\.00 mm, maxX: 8\.00 mm, maxY: 18\.00 mm/
+    )
     assert.match(
         PcbMeasurementSnapshotExporter.clippedSvgMarkup(markup, {
             minX: 2,
@@ -181,7 +184,10 @@ test('distances and snap targets follow the drawing', () => {
 
     assert.match(markup, /data-pcb-measurement-distance="14"/)
     assert.match(markup, /overlay__line" x1="5" y1="3" x2="5" y2="17"/)
-    assert.match(markup, /snap-target" cx="3\.5" cy="2\.5"/)
+    assert.match(
+        markup,
+        /measure-mark="3\.5 2\.5"[^>]*><circle class="[^"]*snap-target"/
+    )
 })
 
 test('selecting measured bounds finds the parts inside them', () => {

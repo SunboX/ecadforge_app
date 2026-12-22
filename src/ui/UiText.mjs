@@ -29,6 +29,8 @@ const FALLBACK_MESSAGES = {
     'export.doneWithWarningsOne': 'Exported {fileName} with {count} warning',
     'export.doneWithWarningsOther': 'Exported {fileName} with {count} warnings',
     'export.manufacturingFailed': 'Manufacturing export failed: {error}',
+    'export.measuredAreaFailed':
+        'The measured area could not be saved as {format}.',
     'export.selectedPartFailed': 'Selected part export failed: {error}',
     'export.selectedPartPadsMissing':
         'Exported {fileName}. No pads of {part} were read from the open board, so its footprint has none.',

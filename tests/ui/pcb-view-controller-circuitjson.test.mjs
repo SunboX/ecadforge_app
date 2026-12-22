@@ -795,7 +795,7 @@ test('PcbViewController measures snapped board distances', () => {
 
     assert.match(content.innerHTML, /class="[^"]*\bpcb-measurement-overlay\b/)
     assert.match(content.innerHTML, /data-pcb-measurement-distance="2"/)
-    assert.match(content.innerHTML, />2\.00<\/text>/)
+    assert.match(content.innerHTML, />2\.00 mm<\/text>/)
 
     controller.dispose()
 })
@@ -861,7 +861,9 @@ test('PcbViewController copies CircuitJSON PCB measurement bounds', async () => 
     content.clickMeasurementCopy()
     await Promise.resolve()
 
-    assert.deepEqual(copied, ['minX: 0.40, minY: 0.60, maxX: 3.00, maxY: 1.00'])
+    assert.deepEqual(copied, [
+        'minX: 0.40 mm, minY: 0.60 mm, maxX: 3.00 mm, maxY: 1.00 mm'
+    ])
 
     controller.dispose()
     Object.defineProperty(globalThis, 'navigator', {

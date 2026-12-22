@@ -114,13 +114,18 @@ for (const fileName of Object.keys(BOARDS)) {
             .slice(0, drawing.lastIndexOf('</svg>') + 6)
             .slice(-60)
 
-        // The buttons of the tool are drawings inside the drawing.
-        assert.match(
-            view,
-            /pcb-measurement-actions[\s\S]*<\/svg>[\s\S]*<\/svg>/u
-        )
+        // The buttons of the tool are drawings behind the drawing.
+        assert.match(view, /<\/svg>[\s\S]*<div class="pcb-measurement-tools"/u)
+        assert.match(view, /pcb-measurement-action"[\s\S]*<\/svg>/u)
         assert.equal(XmlReader.fault(clipping), '')
-        assert.match(clipping, /^<svg [^>]*\sviewBox="[^"]* 8 6"/u)
+        // The area is measured in millimeters, Altium boards are drawn in mil.
+        const unitsPerMm = fileName.endsWith('.PcbDoc') ? 1000 / 25.4 : 1
+        const [, , width, height] = clipping
+            .match(/^<svg [^>]*\sviewBox="([^"]*)"/u)[1]
+            .split(' ')
+            .map(Number)
+        assert.ok(Math.abs(width - 8 * unitsPerMm) < 0.001)
+        assert.ok(Math.abs(height - 6 * unitsPerMm) < 0.001)
         assert.ok(clipping.endsWith(end))
         assert.doesNotMatch(clipping, /pcb-measurement|foreignObject|<button/u)
     })

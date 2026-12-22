@@ -417,7 +417,7 @@ test('PcbViewRenderer renders copyable CircuitJSON measurement bounds', () => {
 
     assert.match(
         html,
-        /data-pcb-measure-copy="minX: 0\.00, minY: 0\.00, maxX: 2\.00, maxY: 1\.00"/
+        /data-pcb-measure-copy="minX: 0\.00 mm, minY: 0\.00 mm, maxX: 2\.00 mm, maxY: 1\.00 mm"/
     )
     assert.match(html, /class="[^"]*\bpcb-measurement-copy\b/)
 })
@@ -453,7 +453,7 @@ test('PcbViewRenderer renders CircuitJSON measurement bounds actions', () => {
     })
     assert.match(html, /data-pcb-bounds-min-x="0"/)
     assert.match(html, /data-pcb-bounds-max-x="2"/)
-    assert.match(html, /class="[^"]*\bpcb-measurement-actions\b/)
+    assert.match(html, /class="[^"]*\bpcb-measurement-tools\b/)
 })
 
 /**

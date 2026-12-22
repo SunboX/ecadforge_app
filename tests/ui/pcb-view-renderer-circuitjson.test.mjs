@@ -139,16 +139,20 @@ test('PcbViewRenderer renders CircuitJSON PCB artwork and interaction metadata',
 })
 
 /**
- * Verifies temporary PCB viewport toolbar controls stay hidden but retained.
+ * Verifies the measuring tool is offered while the other controls stay hidden.
  */
-test('PcbViewRenderer hides temporary PCB viewport toolbar controls', () => {
+test('PcbViewRenderer shows the measuring tool and hides the controls beside it', () => {
     const html = PcbViewRenderer.render(createCircuitJsonPcbDocument(), 'top')
 
     assert.match(html, /hidden[^>]*data-pcb-view-reset="true"/)
     assert.match(html, /hidden[^>]*data-pcb-hover-focus-toggle="true"/)
-    assert.match(html, /hidden[^>]*data-pcb-measure-tool="distance"/)
-    assert.match(html, /hidden[^>]*data-pcb-measure-tool="bounds"/)
-    assert.match(html, /hidden[^>]*data-pcb-measure-tool="clear"/)
+    ;['distance', 'bounds', 'clear'].forEach((tool) => {
+        const button = html.match(
+            new RegExp('<button[^>]*data-pcb-measure-tool="' + tool + '"[^>]*>')
+        )?.[0]
+        assert.ok(button, tool)
+        assert.doesNotMatch(button, /\shidden/, tool)
+    })
     assert.match(html, /data-pcb-hover-focus-visible="false"/)
     assert.match(html, /aria-pressed="false"/)
 })
