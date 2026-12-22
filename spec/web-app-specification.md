@@ -312,7 +312,14 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - Lines, arcs, curves, rectangles, circles, and polygons that a KiCad board or its parts
   draw on `F.Cu` or `B.Cu` are copper: the board view, the 3D view, and exported boards
   (STEP, WRL, GLTF, GLB) show them on their side, in their place, and in their size.
-- Shapes without a filling show their line only, in the width the board states.
+- Shapes without a filling show their line only, in the width the board states. This holds
+  for the silkscreen too.
+- Dashed, dotted, and dash-dotted lines have their gaps on every layer of the board view, and
+  on copper also in 3D and in exported boards. As in KiCad, dashed shapes have no filling.
+- Dimensions, targets, and barcodes on copper are copper. The board view shows the bars of
+  barcodes. Images on copper are not made by KiCad, so 3D and exports leave them out.
+- Copper that KiCad also puts on the mask layer of its side is bare in 3D. Exported boards
+  show all copper in one color.
 - Shapes and copper areas on inner layers are not visible in 3D or in exported boards.
 
 ## Sidebar of the 3D view
@@ -356,7 +363,8 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - Lines and areas on the layers for notes, masks, paste, and glue of KiCad parts stay on
   their layer in both exports. Curves run as in KiCad, and filled circles keep their size.
 - Lines, arcs, circles, and areas that a KiCad or Altium part draws on copper stay on their
-  copper layer in both exports. Arcs and circles stay arcs and circles.
+  copper layer in both exports. Arcs and circles stay arcs and circles. Dashes, dimensions,
+  and barcodes come as lines and areas that look the same, and bare copper stays bare.
 - KiCad opens every exported footprint, also one that has holes without copper.
 - The files carry the name of the footprint. Without one, a symbol of a library keeps
   its own name and a part of a sheet its reference. The kind of a part, such as

@@ -12,6 +12,9 @@ import { FakePartDocuments } from '../helpers/FakePartDocuments.mjs'
 const { child, children } = SExpressionTree
 const MILLIMETERS = 0.0254
 
+/** Dark modules of the QR code for the letter A. */
+const DARK_MODULES = 236
+
 /** Copper layers of KiCad as a library names them, and their layer in Altium. */
 const LAYERS = new Map([
     ['F.Cu', 1],
@@ -327,4 +330,116 @@ for (const isBottom of [false, true]) {
             ]
         )
     })
+}
+
+/**
+ * Computes the area of an outline.
+ * @param {number[][]} points Corners.
+ * @returns {number}
+ */
+function area(points) {
+    return Math.abs(
+        points.reduce((sum, [x, y], index) => {
+            const [nextX, nextY] = points[(index + 1) % points.length]
+            return sum + (x * nextY - nextX * y) / 2
+        }, 0)
+    )
+}
+
+for (const isBottom of [false, true]) {
+    const side = isBottom ? 'bottom' : 'top'
+    const letter = isBottom ? 'B' : 'F'
+    /**
+     * Opens a part with a dashed line, a bare line, and a barcode on its copper.
+     * @returns {Promise<object[]>}
+     */
+    const openDetails = () =>
+        FakePartDocuments.open({
+            'made/part.kicad_pcb': FakePartDocuments.board([
+                FakePartDocuments.footprint({
+                    isBottom,
+                    more: `(fp_line (start 0 5) (end 6 5)
+                            (stroke (width 0.2) (type dash)) (layer "${letter}.Cu"))
+                        (fp_line (start 0 7) (end 6 7)
+                            (stroke (width 0.3) (type solid))
+                            (layers "${letter}.Cu" "${letter}.Mask"))
+                        (barcode (at 10 10 0) (layer "${letter}.Cu") (size 7 7)
+                            (text "A") (text_height 1) (type qr) (ecc_level L)
+                            (hide yes) (knockout no))`
+                })
+            ])
+        })
+    // Dark modules of the code, each a third of a millimeter wide.
+    const codeArea = (count) => count / 9
+
+    test(
+        'KiCad footprints keep gaps, bars, and bare copper: ' + side,
+        async () => {
+            const result = await FakePartDocuments.export(
+                'kicad',
+                await openDetails()
+            )
+            const root = result.tree(
+                result.paths.find((path) =>
+                    /^kicad\/[^/]+\.kicad_mod$/u.test(path)
+                )
+            )
+            const lines = children(root, 'fp_line').map((node) => [
+                Number(child(child(node, 'stroke'), 'width')[1]),
+                (child(node, 'layers') ?? child(node, 'layer')).slice(1).join()
+            ])
+            const dark = children(root, 'fp_poly').reduce(
+                (sum, node) =>
+                    sum +
+                    area(
+                        children(child(node, 'pts'), 'xy').map((point) =>
+                            point.slice(1).map(Number)
+                        )
+                    ),
+                0
+            )
+
+            assert.deepEqual(
+                lines.filter(([, layers]) => layers.includes('.Cu')),
+                [
+                    [0.2, 'F.Cu'],
+                    [0.2, 'F.Cu'],
+                    [0.3, 'F.Cu,F.Mask']
+                ]
+            )
+            assert.ok(Math.abs(dark - codeArea(DARK_MODULES)) < 0.01, `${dark}`)
+        }
+    )
+
+    test(
+        'Altium footprints keep gaps, bars, and bare copper: ' + side,
+        async () => {
+            const on = await altiumCopper(await openDetails())
+            const widths = (layer) =>
+                on('tracks', layer)
+                    .map(
+                        ({ width }) => Math.round(width * MILLIMETERS * 10) / 10
+                    )
+                    .sort()
+            const points = (loop) =>
+                loop.map(({ x, y }) => [x * MILLIMETERS, y * MILLIMETERS])
+            const regions = on('regions', 1)
+            const dark = regions.reduce(
+                (sum, region) =>
+                    sum +
+                    area(points(region.points)) -
+                    region.holes.reduce(
+                        (holes, hole) => holes + area(points(hole)),
+                        0
+                    ),
+                0
+            )
+
+            assert.deepEqual(widths(1), [0.2, 0.2, 0.3])
+            // Altium Designer opens the mask with a line on the mask layer.
+            assert.deepEqual(widths(37), [0.3])
+            assert.ok(regions.some(({ holes }) => holes.length === 1))
+            assert.ok(Math.abs(dark - codeArea(DARK_MODULES)) < 0.01, `${dark}`)
+        }
+    )
 }

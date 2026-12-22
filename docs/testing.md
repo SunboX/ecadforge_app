@@ -242,7 +242,7 @@ npm run build:static
 - `tests/core/selected-part-copper.test.mjs`: lines, arcs, circles, and areas that a
   generated KiCad part draws on four copper layers, and arcs, fills, and regions of a
   generated native Altium part, in the exported KiCad and Altium footprint, for both sides
-  of the board
+  of the board; dashes, a QR code with its holes, and copper without solder mask as well
 - `tests/core/embedded-model-assets.test.mjs`: a part of an Altium board is
   exported with the 3D model that the board file carries, which lies on its pads on
   both sides, a missing model is still reported, and the online search leaves out
@@ -336,8 +336,13 @@ npm run build:static
   arcs, curves, rectangles, circles, and polygons that a made-up KiCad board and its parts
   draw on copper, on both faces of exported GLB, GLTF, WRL, and STEP files, without those
   of inner layers
+- `tests/core/kicad-copper-details-export.test.mjs`: gaps of dashed lines, bars of a QR code,
+  and lines of a dimension that a made-up KiCad board and its parts have on copper, on both
+  faces of exported GLB, GLTF, WRL, and STEP files; copper on the mask layer is bare in the
+  scene of the 3D view. `tests/helpers/AssemblyExportTriangles.mjs` reads the files
 - `tests/ui/pcb-footprint-region-style.test.mjs`: shapes on the silkscreen of the board
-  view keep their colors, and drawings on copper are filled only where the board fills them
+  view keep their colors, and drawings on silkscreen and copper are filled only where the
+  board fills them; barcodes have the color of their layer
 - `tests/core/pcb-export-notched-areas.test.mjs`: area of boards and copper with notches in exported
   WRL, GLB, and STEP files, and pictures of the board on both of its sides
 - `tests/core/pcb-export-texts.test.mjs`: place, size, and side of the letters in exported

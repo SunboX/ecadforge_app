@@ -38,8 +38,24 @@ test('KiCad silkscreen drawings use the active footprint palette', async () => {
     const rules =
         css.match(/\.pcb-svg--kicad \.pcb-drawing--silk\s*\{([^}]+)\}/)?.[1] ||
         ''
-    assert.match(rules, /fill:\s*var\(--pcb-footprint-fill\)/)
     assert.match(rules, /stroke:\s*var\(--pcb-footprint-track-color\)/)
+})
+
+/** Ensures the board view fills silkscreen only where the board fills it. */
+test('KiCad silkscreen drawings without a filling stay empty', async () => {
+    const css = await readFile(
+        new URL('../../src/styles/25-kicad-pcb.css', import.meta.url),
+        'utf8'
+    )
+    const fills = [...css.matchAll(/([^{}]+)\{([^{}]+)\}/gu)].filter(
+        ([, selector, rules]) =>
+            selector.includes('.pcb-svg--kicad .pcb-drawing--silk') &&
+            /(?:^|[\s;])fill:/u.test(rules)
+    )
+
+    assert.equal(fills.length, 1)
+    assert.match(fills[0][1], /:not\(\[fill='none'\]\)/u)
+    assert.match(fills[0][2], /fill:\s*var\(--pcb-footprint-fill\)/u)
 })
 
 /** Ensures the board view fills copper drawings only where the board fills them. */
@@ -70,4 +86,40 @@ test('KiCad copper drawings without a filling stay empty', async () => {
         [true, '--pcb-subsurface-fill'],
         [true, '--pcb-surface-fill']
     ])
+})
+
+/** Ensures the bars of barcodes have the color of the lines on their layer. */
+test('KiCad barcodes have the color of their layer', async () => {
+    const css = await readFile(
+        new URL('../../src/styles/25-kicad-pcb.css', import.meta.url),
+        'utf8'
+    )
+    const fillOf = (selector) =>
+        [
+            ...css
+                .replace(/\/\*.*?\*\//gsu, '')
+                .matchAll(/([^{}]+)\{([^{}]+)\}/gu)
+        ]
+            .find(([, selectors]) =>
+                selectors.split(',').some((one) => one.trim() === selector)
+            )?.[2]
+            .match(/fill:\s*var\((--[\w-]+)\)/u)?.[1]
+    const bars = '.pcb-barcode__bars--copper'
+
+    assert.equal(fillOf(`.pcb-svg--kicad ${bars}`), '--pcb-surface-track-color')
+    assert.equal(
+        fillOf('.pcb-svg--kicad .pcb-barcode__bars--silk'),
+        '--pcb-footprint-track-color'
+    )
+    for (const [side, layer] of [
+        ['top', 'B.Cu'],
+        ['bottom', 'F.Cu']
+    ]) {
+        assert.equal(
+            fillOf(
+                `.pcb-svg--kicad.pcb-svg--${side} ${bars}[data-layer='${layer}']`
+            ),
+            '--pcb-subsurface-track-color'
+        )
+    }
 })

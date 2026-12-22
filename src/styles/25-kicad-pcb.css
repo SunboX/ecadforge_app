@@ -156,8 +156,26 @@
     fill: var(--pcb-surface-fill);
 }
 
-.pcb-svg--kicad .pcb-drawing--silk {
+/* The bars of a barcode stay as dark as the lines around them. */
+.pcb-svg--kicad .pcb-barcode__bars--copper {
+    fill: var(--pcb-surface-track-color);
+}
+
+.pcb-svg--kicad .pcb-barcode__bars--silk {
+    fill: var(--pcb-footprint-track-color);
+}
+
+.pcb-svg--kicad.pcb-svg--top .pcb-barcode__bars--copper[data-layer='B.Cu'],
+.pcb-svg--kicad.pcb-svg--bottom .pcb-barcode__bars--copper[data-layer='F.Cu'] {
+    fill: var(--pcb-subsurface-track-color);
+    opacity: 0.78;
+}
+
+.pcb-svg--kicad .pcb-drawing--silk:not([fill='none']) {
     fill: var(--pcb-footprint-fill);
+}
+
+.pcb-svg--kicad .pcb-drawing--silk {
     stroke: var(--pcb-footprint-track-color);
     opacity: 0.82;
 }

@@ -491,9 +491,12 @@ export class SelectedPartAltiumRowsExporter {
                 layerId
             })
         }
-        const fillArea = (points) => {
+        const outline = (points) =>
+            points.map(({ x, y }) => ({ x: mil(x), y: mil(y) }))
+        const fillArea = (points, holes = []) => {
             footprint.regions.push({
-                points: points.map(({ x, y }) => ({ x: mil(x), y: mil(y) })),
+                points: outline(points),
+                ...(holes.length ? { holes: holes.map(outline) } : {}),
                 layerId
             })
         }
@@ -573,12 +576,18 @@ export class SelectedPartAltiumRowsExporter {
                 { x: row.x2, y: row.y2 }
             ])
         } else {
-            const points = row.route || row.outline || row.points || []
+            const { outer_ring: outer, inner_rings: inner } =
+                row.brep_shape || {}
+            const points =
+                row.route || row.outline || row.points || outer?.vertices || []
             if (
                 SelectedPartAltiumRowsExporter.#isFilled(row) &&
                 points.length > 2
             ) {
-                fillArea(points)
+                fillArea(
+                    points,
+                    (inner || []).map(({ vertices }) => vertices)
+                )
                 if (!width) return
             }
             const isOutline = !row.route && points.length > 2
