@@ -200,6 +200,8 @@ npm run build:static
   draws its vias and fills in the record lengths of earlier and current versions
 - `tests/core/altium-pcb-keepout-tracks.test.mjs`: tracks of a generated native Altium
   board that are keepouts do not count as tracks in the overview
+- `tests/core/altium-pcb-arc-ways.test.mjs`: short, half, and long arcs of a generated
+  native Altium board follow their stored way in the board view from both sides
 - `tests/core/selected-part-pad-layers.test.mjs`: exported Altium and KiCad footprints
   keep the copper layers and oval shapes of pads without a hole, and a pad on all
   layers counts once
