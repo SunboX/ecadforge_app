@@ -20,16 +20,17 @@ const stroke = (type) => `(stroke (width 0.4) (type ${type}))`
  * Writes the drawings of one side. KiCad states dimensions and barcodes by their place on
  * the board, also inside of parts.
  * @param {string} prefix `gr` for a board and `fp` for a part.
- * @param {string} side Letter of the side.
+ * @param {string} name Layer of the drawings.
  * @param {number} dy Way down of dimensions and barcodes.
  * @returns {string}
  */
-function drawings(prefix, side, dy) {
-    const layer = `(layer "${side}.Cu")`
+function drawings(prefix, name, dy) {
+    const layer = `(layer "${name}")`
     const line = (y, type) =>
         `(${prefix}_line (start 4 ${y}) (end 22 ${y}) ${stroke(type)} ${layer})`
     return `${line(3, 'dash')} ${line(5, 'dot')} ${line(7, 'dash_dot')}
         (${prefix}_rect (start 4 10) (end 22 16) ${stroke('dash')} (fill yes) ${layer})
+        (${prefix}_rect (start 26 3) (end 32 6) ${stroke('solid')} (fill yes) ${layer})
         (barcode (at 40 ${dy + 8} 0) ${layer} (size 10.5 10.5) (text "A")
             (text_height 1) (type qr) (ecc_level L) (hide yes) (knockout no))
         (dimension (type aligned) ${layer} (pts (xy 54 ${dy + 14}) (xy 74 ${dy + 14}))
@@ -47,7 +48,7 @@ function open(items) {
     const source = `(kicad_pcb (version 20260206) (generator "pcbnew")
         (general (thickness 1.6)) (paper "A4")
         (layers (0 "F.Cu" signal) (2 "B.Cu" signal) (1 "F.Mask" user) (3 "B.Mask" user)
-            (25 "Edge.Cuts" user))
+            (5 "F.SilkS" user) (7 "B.SilkS" user) (25 "Edge.Cuts" user))
         (gr_rect (start 0 0) (end ${WIDTH} ${HEIGHT}) (stroke (width 0.05) (type solid))
             (fill no) (layer "Edge.Cuts"))
         ${items})`
@@ -60,11 +61,14 @@ function open(items) {
 
 /**
  * Opens a made-up board that draws the same on both sides, once itself and once in parts.
+ * @param {string} kind Kind of layer, `Cu` or `SilkS`.
  * @returns {object} Document model.
  */
-function madeBoard() {
+function madeBoard(kind) {
     const sides = ['F', 'B']
-    return open(`${sides.map((side) => drawings('gr', side, 0)).join('')}
+    return open(`${sides
+        .map((side) => drawings('gr', `${side}.${kind}`, 0))
+        .join('')}
         ${sides
             .map(
                 (
@@ -72,31 +76,34 @@ function madeBoard() {
                 ) => `(footprint "Made:P" (layer "${side}.Cu") (at 0 ${PART})
                     (property "Reference" "${side}1" (at 0 0) (layer "${side}.SilkS")
                         (hide yes))
-                    ${drawings('fp', side, PART)})`
+                    ${drawings('fp', `${side}.${kind}`, PART)})`
             )
             .join('')}`)
 }
 
-/** Places with copper: dashes and dots, and the lines of the dimension. */
-const COPPER = [
+/** Places that are drawn: dashes, dots, a filled shape up to its line, and the dimension. */
+const DRAWN = [
     [6, 3],
     [12, 3],
     [4, 5],
     [6, 7],
     [10, 7],
     [6, 10],
+    [29, 4.5],
+    [25.9, 4.5],
     [64, 6],
     [54, 10],
     [74, 10]
 ]
 
-/** Places without copper: gaps, the plate of the dashed frame, and an image. */
+/** Places that stay bare: gaps, the plate of the dashed frame, and an image. */
 const BARE = [
     [9.2, 3],
     [4.9, 5],
     [9.2, 7],
     [9.2, 10],
     [13, 13],
+    [25.7, 4.5],
     [64, 17]
 ]
 
@@ -125,13 +132,18 @@ function finders(sign) {
     }
 }
 
-for (const format of Object.keys(ASSEMBLY_READERS)) {
-    test(`exported ${format.toUpperCase()} files hold dashes, dimensions, and barcodes on copper`, async () => {
+const CASES = Object.keys(ASSEMBLY_READERS).flatMap((format) => [
+    [format, 'Cu', 'copper'],
+    [format, 'SilkS', 'the silkscreen']
+])
+
+for (const [format, kind, name] of CASES) {
+    test(`exported ${format.toUpperCase()} files hold dashes, dimensions, and barcodes on ${name}`, async () => {
         const { bytes } = await new PcbAssemblyExportService({
             boardTextureRenderer: null
         }).export({
             format,
-            documentModel: madeBoard(),
+            documentModel: madeBoard(kind),
             renderFallbackBodies: false
         })
         const triangles = await ASSEMBLY_READERS[format](new Uint8Array(bytes))
@@ -150,19 +162,16 @@ for (const format of Object.keys(ASSEMBLY_READERS)) {
                 )
             const code = finders(up)
             for (const dy of [0, PART]) {
-                const isCopper = ([x, y]) =>
+                const isDrawn = ([x, y]) =>
                     face.some((triangle) => covers(triangle, [x, y + dy]))
-                for (const place of COPPER) {
-                    assert.ok(
-                        isCopper(place),
-                        `copper at ${place}, ${up} ${dy}`
-                    )
+                for (const place of DRAWN) {
+                    assert.ok(isDrawn(place), `drawn at ${place}, ${up} ${dy}`)
                 }
                 for (const place of code.dark) {
-                    assert.ok(isCopper(place), `bar at ${place}, ${up} ${dy}`)
+                    assert.ok(isDrawn(place), `bar at ${place}, ${up} ${dy}`)
                 }
                 for (const place of [...BARE, ...code.light]) {
-                    assert.ok(!isCopper(place), `bare at ${place}, ${up} ${dy}`)
+                    assert.ok(!isDrawn(place), `bare at ${place}, ${up} ${dy}`)
                 }
             }
         }

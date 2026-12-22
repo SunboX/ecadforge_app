@@ -315,9 +315,11 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - Shapes without a filling show their line only, in the width the board states. This holds
   for the silkscreen too.
 - Dashed, dotted, and dash-dotted lines have their gaps on every layer of the board view, and
-  on copper also in 3D and in exported boards. As in KiCad, dashed shapes have no filling.
+  on copper and the silkscreen also in 3D and in exported boards. As in KiCad, dashed shapes have no filling.
 - Dimensions, targets, and barcodes on copper are copper. The board view shows the bars of
   barcodes. Images on copper are not made by KiCad, so 3D and exports leave them out.
+- The silkscreen of 3D views and exported boards shows the lines of dimensions and targets and
+  the bars of barcodes as well. A filled shape reaches up to the edge of its line.
 - Copper that KiCad also puts on the mask layer of its side is bare in 3D. Exported boards
   show all copper in one color.
 - Shapes and copper areas on inner layers are not visible in 3D or in exported boards.

@@ -385,7 +385,8 @@ File intake and parsing share one overall progress bar, and scene preparation th
    and bottom of the board as board-face textures.
    Copper of both outer sides has bodies, and so have the shapes that KiCad boards and
    parts draw on copper, which arrive as traces and copper areas: `kicad-toolkit` splits
-   dashed lines, dimensions, and barcodes into their lines and bars. The board is one solid body, so copper of inner
+   dashed lines, dimensions, and barcodes on copper and on the silkscreen into their lines and
+   bars. The board is one solid body, so copper of inner
    layers is left out, and the pictures of the board hide it as well.
    Bodies may have faces with notches. The writers split them where a format holds triangles or
    expects convex faces (GLTF, GLB, WRL, large STEP files), STEP solids keep them whole.
