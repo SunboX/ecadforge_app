@@ -1,3 +1,4 @@
+import { CircuitJsonPcbPrimitiveBuilder } from 'circuitjson-toolkit/extensions'
 import { EcadDocumentType } from './ecad/EcadDocumentType.mjs'
 import { EcadFormatRegistry } from './ecad/EcadFormatRegistry.mjs'
 
@@ -27,7 +28,10 @@ export class SelectedPartRows {
         if (!documents.length) return null
 
         const board = SelectedPartRows.#board(documents, key)
-        const reference = SelectedPartRows.#text(board?.source?.name) || key
+        const reference =
+            SelectedPartRows.#text(board?.source?.name) ||
+            board?.reference ||
+            key
         const drawings = SelectedPartRows.#drawings(
             documents,
             board,
@@ -39,7 +43,7 @@ export class SelectedPartRows {
             source:
                 board?.source ||
                 drawings[0]?.source ||
-                SelectedPartRows.#anySource(documents, key),
+                SelectedPartRows.#anySource(documents, reference),
             board,
             drawings
         }
@@ -69,30 +73,44 @@ export class SelectedPartRows {
     }
 
     /**
-     * Finds the footprint of the part, in the active document first.
+     * Finds the footprint of the part, in the active document first. The key
+     * tells parts with one reference apart, a mere reference names the first.
      * @param {{ documentModel: object, elements: object[] }[]} documents Open documents.
      * @param {string} key Selected component key.
-     * @returns {{ documentModel: object, elements: object[], source: object | null, component: object } | null}
+     * @returns {{ documentModel: object, elements: object[], source: object | null, component: object, reference: string } | null}
      */
     static #board(documents, key) {
+        if (!key) return null
         for (const { documentModel, elements } of documents) {
             const sources = SelectedPartRows.#sources(elements)
             const ids = SelectedPartRows.#matchingIds(sources.values(), key)
-            const component = elements.find(
-                (element) =>
-                    element?.type === 'pcb_component' &&
-                    (ids.has(element.source_component_id) ||
-                        SelectedPartRows.#isNamed(element, key, [
-                            'pcb_component_id',
-                            'name'
-                        ]))
+            const components = elements.filter(
+                (element) => element?.type === 'pcb_component'
             )
-            if (!component) continue
+            const names = CircuitJsonPcbPrimitiveBuilder.resolveComponentKeys(
+                components,
+                [...sources.values()]
+            )
+            const exact = names.findIndex((name) => name.key === key)
+            const position =
+                exact >= 0
+                    ? exact
+                    : components.findIndex(
+                          (element) =>
+                              ids.has(element.source_component_id) ||
+                              SelectedPartRows.#isNamed(element, key, [
+                                  'pcb_component_id',
+                                  'name'
+                              ])
+                      )
+            if (position < 0) continue
+            const component = components[position]
             return {
                 documentModel,
                 elements,
                 source: sources.get(component.source_component_id) || null,
-                component
+                component,
+                reference: names[position].reference
             }
         }
         return null

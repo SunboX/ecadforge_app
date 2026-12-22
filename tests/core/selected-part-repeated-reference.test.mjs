@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { SExpressionTree } from 'kicad-toolkit/extensions'
 import { EcadDocumentComponents } from '../../src/core/ecad/EcadDocumentComponents.mjs'
+import { SelectedPartStitchedModelExporter } from '../../src/core/SelectedPartStitchedModelExporter.mjs'
 import { FakePartDocuments } from '../helpers/FakePartDocuments.mjs'
 
 const { child, children } = SExpressionTree
@@ -72,4 +73,68 @@ test('the keepout of a part is exported with it', async () => {
     assert.deepEqual(points.sort().map(String), ['1,2', '1,4', '5,2', '5,4'])
     assert.equal(child(child(zone, 'keepout'), 'pads')[1], 'allowed')
     assert.equal(child(child(zone, 'keepout'), 'tracks')[1], 'not_allowed')
+})
+
+test('files of a part with a shared reference carry the reference, not the key', async () => {
+    const documents = await FakePartDocuments.open({
+        'made/part.kicad_pcb': FakePartDocuments.board([
+            FakePartDocuments.footprint(),
+            FakePartDocuments.footprint({ x: 80 })
+        ])
+    })
+    const [first, second] = EcadDocumentComponents.resolve(
+        documents[0].documentModel
+    )
+    const { manifest, paths } = await FakePartDocuments.export(
+        'kicad',
+        documents,
+        { part: second.componentKey }
+    )
+
+    assert.notEqual(first.componentKey, second.componentKey)
+    assert.equal(manifest.selectedPart.designator, 'U1')
+    assert.ok(paths.every((path) => !path.includes(second.componentKey)))
+})
+
+test('the stitched model holds the bodies of the exported part only', async () => {
+    const body = (key, x) => ({
+        componentKey: key,
+        designator: 'U1',
+        mountSide: 'top',
+        rotationDeg: 0,
+        positionMil: { x, y: 0, z: 0 },
+        geometry: {
+            kind: 'box',
+            sizeMil: { x: 40, y: 20, z: 10 }
+        }
+    })
+    const requested = []
+    const exporter = new SelectedPartStitchedModelExporter({
+        modelMeshLoader: (placement) => {
+            requested.push(placement.componentKey)
+            return []
+        }
+    })
+    const placement = (key, x) => ({
+        ...body(key, x),
+        externalModel: { name: key + '.step', format: 'step' }
+    })
+    await exporter.append(
+        { models: [], entries: [], diagnostics: [] },
+        { designator: 'U1', componentKey: 'second' },
+        {
+            sceneDescription: {
+                components: [],
+                externalPlacements: ['first', 'second'].flatMap(
+                    (key, index) => [
+                        placement(key, 1000 * index),
+                        placement(key, 1000 * index + 50)
+                    ]
+                )
+            }
+        },
+        'LAND'
+    )
+
+    assert.deepEqual([...new Set(requested)], ['second'])
 })

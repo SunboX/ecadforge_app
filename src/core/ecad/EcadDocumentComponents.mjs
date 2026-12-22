@@ -1,3 +1,4 @@
+import { CircuitJsonPcbPrimitiveBuilder } from 'circuitjson-toolkit/extensions'
 import { EcadCircuitJsonContext } from './EcadCircuitJsonContext.mjs'
 import { EcadFormatRegistry } from './EcadFormatRegistry.mjs'
 
@@ -5,6 +6,9 @@ import { EcadFormatRegistry } from './EcadFormatRegistry.mjs'
  * Projects canonical source and placement elements into sidebar component rows.
  */
 export class EcadDocumentComponents {
+    /** @type {WeakMap<object[], { length: number, rows: object[] }>} */
+    static #distinctRows = new WeakMap()
+
     /**
      * Returns component rows appropriate for the document's primary view.
      * @param {unknown} documentModel Loaded document.
@@ -13,7 +17,9 @@ export class EcadDocumentComponents {
     static resolve(documentModel) {
         if (!EcadFormatRegistry.isCircuitJsonDocument(documentModel)) {
             if (Array.isArray(documentModel?.pcb?.components)) {
-                return documentModel.pcb.components
+                return EcadDocumentComponents.#withDistinctKeys(
+                    documentModel.pcb.components
+                )
             }
             return Array.isArray(documentModel?.schematic?.components)
                 ? documentModel.schematic.components
@@ -31,13 +37,19 @@ export class EcadDocumentComponents {
                 )
             )
             if (index.elementsByType.has('pcb_component')) {
-                return (index.elementsByType.get('pcb_component') || []).map(
-                    (component, position) =>
-                        EcadDocumentComponents.#pcbRow(
-                            component,
-                            sourceById.get(component.source_component_id),
-                            position
-                        )
+                const components =
+                    index.elementsByType.get('pcb_component') || []
+                const names =
+                    CircuitJsonPcbPrimitiveBuilder.resolveComponentKeys(
+                        components,
+                        [...sourceById.values()]
+                    )
+                return components.map((component, position) =>
+                    EcadDocumentComponents.#pcbRow(
+                        component,
+                        sourceById.get(component.source_component_id),
+                        names[position]
+                    )
                 )
             }
             return EcadDocumentComponents.#sourceRows(index, sourceById)
@@ -45,21 +57,59 @@ export class EcadDocumentComponents {
     }
 
     /**
+     * Adds keys to the parts of a board without canonical rows when several
+     * of them share a reference. Other boards keep their rows as they are.
+     * @param {object[]} components Parts of the board.
+     * @returns {object[]} Component rows.
+     */
+    static #withDistinctKeys(components) {
+        const cached = EcadDocumentComponents.#distinctRows.get(components)
+        if (cached && cached.length === components.length) return cached.rows
+
+        const references = components.map((component) =>
+            String(
+                component?.designator ??
+                    component?.reference ??
+                    component?.refdes ??
+                    component?.name ??
+                    ''
+            ).trim()
+        )
+        const named = references.filter(Boolean)
+        let rows = components
+        if (new Set(named).size < named.length) {
+            const keys = CircuitJsonPcbPrimitiveBuilder.distinctComponentKeys(
+                references.map((reference, index) => ({
+                    reference: reference || 'Component ' + (index + 1),
+                    id: ''
+                }))
+            )
+            rows = components.map((component, index) =>
+                keys[index] === references[index] || !references[index]
+                    ? component
+                    : { ...component, componentKey: keys[index] }
+            )
+        }
+        EcadDocumentComponents.#distinctRows.set(components, {
+            length: components.length,
+            rows
+        })
+        return rows
+    }
+
+    /**
      * Builds one PCB placement row with source metadata.
      * @param {object} component PCB component element.
      * @param {object | undefined} source Source component element.
-     * @param {number} position Stable component position.
+     * @param {{ key: string, reference: string }} names Key and reference of the part.
      * @returns {object} Projected component row.
      */
-    static #pcbRow(component, source, position) {
-        const designator = String(
-            source?.name ||
-                component?.name ||
-                component?.pcb_component_id ||
-                'Component ' + (position + 1)
-        )
+    static #pcbRow(component, source, names) {
+        const designator = names.reference
         const layer = EcadDocumentComponents.#layerName(component?.layer)
         return {
+            // The reference is the key, unless several parts share it.
+            ...(names.key === designator ? {} : { componentKey: names.key }),
             designator,
             reference: designator,
             refdes: designator,

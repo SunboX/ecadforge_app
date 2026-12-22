@@ -18,6 +18,7 @@ import { PcbScene3dCircuitJsonAdapter } from 'pcb-scene3d-viewer/scene3d'
 import { EcadCircuitJsonContext } from './EcadCircuitJsonContext.mjs'
 import { EcadFormatRegistry } from './EcadFormatRegistry.mjs'
 import { EcadGerberFabrication } from './EcadGerberFabrication.mjs'
+import { EcadScene3dComponentKeys } from './EcadScene3dComponentKeys.mjs'
 
 /**
  * Chooses format-specific 3D scene builders.
@@ -33,7 +34,10 @@ export class EcadScene3dService {
         const altiumDocument =
             AltiumExtensionResolver.nativeModel(documentModel)
         if (altiumDocument) {
-            return AltiumScene3dBuilder.build(altiumDocument, options)
+            return EcadScene3dComponentKeys.apply(
+                AltiumScene3dBuilder.build(altiumDocument, options),
+                documentModel
+            )
         }
         const gerberDocument =
             EcadGerberFabrication.nativeDocument(documentModel)
@@ -62,7 +66,10 @@ export class EcadScene3dService {
             )
         }
 
-        return AltiumScene3dBuilder.build(documentModel, options)
+        return EcadScene3dComponentKeys.apply(
+            AltiumScene3dBuilder.build(documentModel, options),
+            documentModel
+        )
     }
 
     /**
@@ -75,7 +82,13 @@ export class EcadScene3dService {
         const altiumDocument =
             AltiumExtensionResolver.nativeModel(documentModel)
         if (altiumDocument) {
-            return AltiumScene3dScenePreparator.prepare(altiumDocument, options)
+            return EcadScene3dComponentKeys.apply(
+                await AltiumScene3dScenePreparator.prepare(
+                    altiumDocument,
+                    options
+                ),
+                documentModel
+            )
         }
         const gerberDocument =
             EcadGerberFabrication.nativeDocument(documentModel)
@@ -110,7 +123,10 @@ export class EcadScene3dService {
             )
         }
 
-        return AltiumScene3dScenePreparator.prepare(documentModel, options)
+        return EcadScene3dComponentKeys.apply(
+            await AltiumScene3dScenePreparator.prepare(documentModel, options),
+            documentModel
+        )
     }
 
     /**

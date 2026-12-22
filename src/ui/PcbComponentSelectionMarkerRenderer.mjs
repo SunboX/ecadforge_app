@@ -1,5 +1,5 @@
 import { PcbComponentSelectionModel } from '../core/PcbComponentSelectionModel.mjs'
-import { EcadDocumentComponents } from '../core/ecad/EcadDocumentComponents.mjs'
+import { EcadPcbPartIdentity } from '../core/ecad/EcadPcbPartIdentity.mjs'
 import { PcbRenderedFootprintBoundsResolver } from './PcbRenderedFootprintBoundsResolver.mjs'
 import { SvgTransformBoundsMapper } from './SvgTransformBoundsMapper.mjs'
 
@@ -19,11 +19,10 @@ export class PcbComponentSelectionMarkerRenderer {
         const key = String(selectedComponentKey || '').trim()
         if (!key) return markup
 
-        const componentRecord =
-            PcbComponentSelectionMarkerRenderer.#resolveComponentRecordByKey(
-                documentModel,
-                key
-            )
+        const componentRecord = PcbComponentSelectionModel.componentRecord(
+            documentModel,
+            key
+        )
         const viewBox =
             PcbRenderedFootprintBoundsResolver.resolveSvgViewBox(markup)
         const primitiveBounds = componentRecord
@@ -59,7 +58,7 @@ export class PcbComponentSelectionMarkerRenderer {
         const renderedBounds =
             PcbRenderedFootprintBoundsResolver.resolveMarkerBounds(
                 markup,
-                key,
+                EcadPcbPartIdentity.renderedPart(documentModel, key),
                 viewBox
             )
         if (renderedBounds) {
@@ -207,29 +206,6 @@ export class PcbComponentSelectionMarkerRenderer {
         const transform = String(match?.[1] || '').trim()
 
         return /\bNaN\b/.test(transform) ? '' : transform
-    }
-
-    /**
-     * Resolves a component metadata record and source index by selection key.
-     * @param {object} documentModel Document model.
-     * @param {string} selectedComponentKey Selected component key.
-     * @returns {{ component: object, index: number, key: string } | null}
-     */
-    static #resolveComponentRecordByKey(documentModel, selectedComponentKey) {
-        const components = EcadDocumentComponents.resolve(documentModel)
-
-        for (let index = 0; index < components.length; index += 1) {
-            const component = components[index]
-            const key = PcbComponentSelectionModel.resolveComponentKey(
-                component,
-                index
-            )
-            if (key === selectedComponentKey) {
-                return { component, index, key }
-            }
-        }
-
-        return null
     }
 
     /**
@@ -457,11 +433,18 @@ export class PcbComponentSelectionMarkerRenderer {
             return true
         }
 
+        const footprintId = String(
+            componentRecord?.component?.footprintId || ''
+        )
         const key = String(componentRecord?.key || '')
         const ownerId = String(primitive?.ownerId || '')
+        if (!ownerId || !key) return false
+        if (footprintId) return ownerId === footprintId
 
-        return Boolean(
-            key && (ownerId === key || ownerId.startsWith('footprint:' + key))
+        return (
+            ownerId === key ||
+            ownerId === 'footprint:' + key ||
+            ownerId.startsWith('footprint:' + key + ':')
         )
     }
 

@@ -1,3 +1,4 @@
+import { PcbComponentSelectionModel } from '../core/PcbComponentSelectionModel.mjs'
 import { AppViewSchematicContentReuseModel } from './AppViewSchematicContentReuseModel.mjs'
 import { SchematicComponentSelectionBinder } from './SchematicComponentSelectionBinder.mjs'
 import { SchematicSelectionMarkerBoundsResolver } from './SchematicSelectionMarkerBoundsResolver.mjs'
@@ -51,9 +52,12 @@ export class AppViewSchematicPanelRenderer {
         const contentNode = options.contentNode
         const snapshot = options.snapshot
         const documentId = String(snapshot?.activeDocumentId || '')
-        const selectedComponentKey = String(
-            snapshot?.selectedPcbComponents?.[documentId] || ''
-        )
+        // Symbols are known by their reference, also beside a board.
+        const selectedComponentKey =
+            PcbComponentSelectionModel.resolveReference(
+                snapshot?.documentModel,
+                snapshot?.selectedPcbComponents?.[documentId]
+            )
         contentNode.innerHTML = SchematicViewRenderer.render(
             snapshot.documentModel,
             selectedComponentKey,

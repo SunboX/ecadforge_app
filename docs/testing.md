@@ -317,6 +317,14 @@ without a horizontal scroll bar at the smallest width, in German as well, and th
 Double-click the handle to get the default width back. At 800 pixels width the
 sidebar stands under the drawing and has no handle.
 
+After changes to the selection of parts, open a KiCad board on which several
+footprints carry the same reference, such as `REF**`, together with their 3D
+models. Click one of them on the board, in the list, and in 3D: only this part may
+be marked, framed, and highlighted, and the list and the inspector have to show
+the reference. Export it, and look for its own pads in the footprint. Open the
+address of the page again, and once more with `component=REF**`, which selects the
+first of the parts.
+
 After changes to the 3D view, hide its sidebar with the button at the right end
 of the toolbar. The board has to keep its shape and use the whole width. Reload
 the page and open a board again: the sidebar has to be hidden still. Check the

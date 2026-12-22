@@ -609,7 +609,7 @@ export class ViewerSidebarRenderer {
 
     /**
      * Renders the app-owned 3D model adjustment host.
-     * @param {{ activeView?: string, activeDocumentId?: string, selectedPcbComponents?: { [documentId: string]: string } }} snapshot Viewer snapshot.
+     * @param {{ activeView?: string, activeDocumentId?: string, documentModel?: object, selectedPcbComponents?: { [documentId: string]: string } }} snapshot Viewer snapshot.
      * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
@@ -634,7 +634,12 @@ export class ViewerSidebarRenderer {
                       translate('sidebar.model3dSelected')
                   ) +
                   '</span><strong>' +
-                  ViewerSidebarRenderer.#escapeHtml(selectedComponent) +
+                  ViewerSidebarRenderer.#escapeHtml(
+                      PcbComponentSelectionModel.resolveReference(
+                          snapshot?.documentModel,
+                          selectedComponent
+                      )
+                  ) +
                   '</strong></div>'
                 : '') +
             '<div class="viewer-sidebar__scene3d-adjustments" data-scene-3d-adjustment-host>' +

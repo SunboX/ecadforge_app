@@ -11,7 +11,7 @@ export class SelectedPartCanonicalResolver {
     /**
      * Resolves a part from its rows.
      * @param {{ source: object | null, board: { elements: object[], source: object | null, component: object } | null, drawings: { elements: object[], component: object }[] }} rows Rows found in the open documents.
-     * @param {string} designator Selected component key.
+     * @param {string} designator Reference of the part.
      * @returns {{ designator: string, symbol: object, footprint: object, diagnostics: object[], rows: object }}
      */
     static resolve(rows, designator) {
@@ -55,7 +55,7 @@ export class SelectedPartCanonicalResolver {
     /**
      * Names the symbol and its pins. The sheet knows more than the board.
      * @param {{ source: object | null, board: object | null, drawings: object[] }} rows Rows found in the open documents.
-     * @param {string} designator Selected component key.
+     * @param {string} designator Reference of the part.
      * @returns {{ name: string, value: string, pins: object[] }}
      */
     static #symbol(rows, designator) {
@@ -93,7 +93,7 @@ export class SelectedPartCanonicalResolver {
     /**
      * Names the footprint, its pads, and its 3D models.
      * @param {{ source: object | null, board: { elements: object[], component: object } | null }} rows Rows found in the open documents.
-     * @param {string} designator Selected component key.
+     * @param {string} designator Reference of the part.
      * @returns {{ name: string, component: object, pads: object[], models: object[] }}
      */
     static #footprint(rows, designator) {

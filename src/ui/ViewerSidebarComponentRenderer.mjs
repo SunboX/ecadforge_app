@@ -68,8 +68,8 @@ export class ViewerSidebarComponentRenderer {
         )
         const previewKey =
             ViewerSidebarComponentRenderer.#previewComponentKey(snapshot)
-        const repeatedKeys =
-            ViewerSidebarComponentRenderer.#repeatedKeys(components)
+        const repeatedReferences =
+            ViewerSidebarComponentRenderer.#repeatedReferences(components)
         const rows = components.map((component, index) =>
             ViewerSidebarComponentRenderer.#buildComponentRow(
                 component,
@@ -79,7 +79,7 @@ export class ViewerSidebarComponentRenderer {
                 selectedKey,
                 previewKey,
                 snapshot?.documents || [],
-                repeatedKeys
+                repeatedReferences
             )
         )
         const renderedRows = EcadDocumentType.isSchematic(documentModel)
@@ -98,21 +98,22 @@ export class ViewerSidebarComponentRenderer {
     }
 
     /**
-     * Lists the keys that several components share, such as the reference of
+     * Lists the references that several components share, such as those of
      * logos and placeholders on a board.
      * @param {any[]} components Component metadata.
      * @returns {Set<string>}
      */
-    static #repeatedKeys(components) {
+    static #repeatedReferences(components) {
         const known = new Set()
         const repeated = new Set()
         components.forEach((component, index) => {
-            const key = PcbComponentSelectionModel.resolveComponentKey(
-                component,
-                index
-            )
-            if (known.has(key)) repeated.add(key)
-            known.add(key)
+            const reference =
+                PcbComponentSelectionModel.resolveComponentReference(
+                    component,
+                    index
+                )
+            if (known.has(reference)) repeated.add(reference)
+            known.add(reference)
         })
         return repeated
     }
@@ -126,7 +127,7 @@ export class ViewerSidebarComponentRenderer {
      * @param {string} selectedKey Selected component key.
      * @param {string} previewKey Previewed component key.
      * @param {{ id: string, documentModel: any }[]} sessionDocuments Loaded session documents.
-     * @param {Set<string>} repeatedKeys Keys that several components share.
+     * @param {Set<string>} repeatedReferences References that several components share.
      * @returns {{ component: any, detail: string, documentId: string, group: string, key: string, label: string, preview: boolean, search: string, selected: boolean, value: string }}
      */
     static #buildComponentRow(
@@ -137,10 +138,14 @@ export class ViewerSidebarComponentRenderer {
         selectedKey,
         previewKey,
         sessionDocuments,
-        repeatedKeys
+        repeatedReferences
     ) {
         const isPcb = EcadDocumentType.isPcb(documentModel)
         const key = PcbComponentSelectionModel.resolveComponentKey(
+            component,
+            index
+        )
+        const reference = PcbComponentSelectionModel.resolveComponentReference(
             component,
             index
         )
@@ -153,18 +158,21 @@ export class ViewerSidebarComponentRenderer {
                   component,
                   documentModel,
                   sessionDocuments,
-                  key,
+                  reference,
                   detail,
-                  repeatedKeys.has(key)
+                  repeatedReferences.has(reference)
               )
             : ViewerSidebarComponentRenderer.#resolveSchematicValue(
                   component,
                   documentModel,
-                  key,
+                  reference,
                   detail
               )
         // The row leaves the value empty when it repeats the detail text.
-        const labels = [key, value || component?.value || component?.comment]
+        const labels = [
+            reference,
+            value || component?.value || component?.comment
+        ]
         const parameters = [
             detail,
             component?.source,
@@ -175,7 +183,7 @@ export class ViewerSidebarComponentRenderer {
             component?.side,
             component?.mountSide,
             // Every further parameter, such as a supplier part number.
-            ...(EcadPartSearchIndex.resolve(documentModel).get(key) || [])
+            ...(EcadPartSearchIndex.resolve(documentModel).get(reference) || [])
         ]
         const search = EcadPartSearchMatcher.compose(labels, parameters)
 
@@ -187,7 +195,7 @@ export class ViewerSidebarComponentRenderer {
                 ? ViewerSidebarComponentRenderer.#resolveBoardSide(component)
                 : 'symbols',
             key,
-            label: key || 'Component',
+            label: reference || 'Component',
             preview: Boolean(previewKey && key === previewKey),
             search,
             selected: Boolean(selectedKey && key === selectedKey),

@@ -1,4 +1,5 @@
 import { AppControllerParserData } from './AppControllerParserData.mjs'
+import { PcbComponentSelectionModel } from './core/PcbComponentSelectionModel.mjs'
 import { UiText } from './ui/UiText.mjs'
 
 /** Warnings that the message about an export names, the gravest first. */
@@ -58,7 +59,10 @@ export class AppControllerSelectedPartExport {
             options.view.setStatus?.(
                 AppControllerSelectedPartExport.#statusMessage(
                     archive,
-                    selectedComponentKey,
+                    PcbComponentSelectionModel.resolveReference(
+                        documentModel,
+                        selectedComponentKey
+                    ),
                     translate
                 )
             )

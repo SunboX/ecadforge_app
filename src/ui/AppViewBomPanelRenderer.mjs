@@ -1,3 +1,4 @@
+import { PcbComponentSelectionModel } from '../core/PcbComponentSelectionModel.mjs'
 import { EcadPartSearchMatcher } from '../core/ecad/EcadPartSearchMatcher.mjs'
 import { EcadRendererService } from '../core/ecad/EcadRendererService.mjs'
 import { AppViewBomTableState } from './AppViewBomTableState.mjs'
@@ -107,8 +108,12 @@ export class AppViewBomPanelRenderer {
         const bomMarkup = EcadRendererService.renderBom(
             snapshot?.documentModel,
             {
+                // Parts lists name components by their reference.
                 selectedComponentKey:
-                    snapshot?.selectedPcbComponents?.[documentId] || '',
+                    PcbComponentSelectionModel.resolveReference(
+                        snapshot?.documentModel,
+                        snapshot?.selectedPcbComponents?.[documentId]
+                    ),
                 sort: panel.tableState.sort(documentId),
                 translate: panel.translate
             }

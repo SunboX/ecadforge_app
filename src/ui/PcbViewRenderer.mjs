@@ -1,3 +1,4 @@
+import { EcadPcbPartIdentity } from '../core/ecad/EcadPcbPartIdentity.mjs'
 import { EcadRendererService } from '../core/ecad/EcadRendererService.mjs'
 import { PcbComponentSelectionModel } from '../core/PcbComponentSelectionModel.mjs'
 import { EcadDocumentComponents } from '../core/ecad/EcadDocumentComponents.mjs'
@@ -225,6 +226,7 @@ export class PcbViewRenderer {
         const highlightedMarkup =
             PcbViewRenderer.#injectComponentHighlightStyle(
                 visibleMarkup,
+                documentModel,
                 selectedComponentKey
             )
         const netHighlightedMarkup =
@@ -816,28 +818,33 @@ export class PcbViewRenderer {
     /**
      * Injects SVG-local CSS rules for selected component highlighting.
      * @param {string} markup Renderer-owned SVG markup.
+     * @param {object} documentModel Document model.
      * @param {string} selectedComponentKey Selected component key.
      * @returns {string}
      */
-    static #injectComponentHighlightStyle(markup, selectedComponentKey) {
+    static #injectComponentHighlightStyle(
+        markup,
+        documentModel,
+        selectedComponentKey
+    ) {
         const key = String(selectedComponentKey || '').trim()
         if (!key) return markup
 
         const componentKey = PcbViewRenderer.#escapeCssString(key)
-        const footprintPrefix = PcbViewRenderer.#escapeCssString(
-            'footprint:' + key + ':'
+        const footprint = PcbViewRenderer.#footprintIdCondition(
+            EcadPcbPartIdentity.renderedPart(documentModel, key)
         )
         const rules =
             '.pcb-svg [data-footprint-id], .pcb-svg [data-component-key] {' +
             ' transition: opacity 120ms ease, filter 120ms ease; }' +
-            ".pcb-svg [data-footprint-id]:not([data-footprint-id^='" +
-            footprintPrefix +
-            "']), .pcb-svg [data-component-key]:not([data-component-key='" +
+            '.pcb-svg [data-footprint-id]:not(' +
+            footprint +
+            "), .pcb-svg [data-component-key]:not([data-component-key='" +
             componentKey +
             "']) { opacity: 0.28; }" +
-            ".pcb-svg [data-footprint-id^='" +
-            footprintPrefix +
-            "'], .pcb-svg [data-component-key='" +
+            '.pcb-svg ' +
+            footprint +
+            ", .pcb-svg [data-component-key='" +
             componentKey +
             "'] { opacity: 1 !important; filter: drop-shadow(0 0 1.4px rgba(27, 191, 227, 0.68)) drop-shadow(0 0 3px rgba(27, 191, 227, 0.32)); }" +
             '.pcb-svg .pcb-component-selection-marker { pointer-events: none; }' +
@@ -849,6 +856,25 @@ export class PcbViewRenderer {
             '$1<style class="pcb-component-highlight-style">' +
                 PcbViewRenderer.#escapeHtml(rules) +
                 '</style>'
+        )
+    }
+
+    /**
+     * Builds the CSS condition for the footprint of a part. Its id starts with
+     * the key, except for native parts that share their reference.
+     * @param {{ key: string, isShared: boolean, footprintId: string }} part Rendered part.
+     * @returns {string}
+     */
+    static #footprintIdCondition(part) {
+        const isExact = part.isShared && Boolean(part.footprintId)
+        return (
+            '[data-footprint-id' +
+            (isExact ? '' : '^') +
+            "='" +
+            PcbViewRenderer.#escapeCssString(
+                isExact ? part.footprintId : 'footprint:' + part.key + ':'
+            ) +
+            "']"
         )
     }
 

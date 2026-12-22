@@ -73,7 +73,7 @@ export class ViewerSidebarInteractionInspectorRenderer {
                 )
         const label = String(candidate?.kind || candidate?.role || 'item')
         const detail = [
-            candidate?.componentKey,
+            candidate?.componentReference || candidate?.componentKey,
             ViewerSidebarInteractionInspectorRenderer.#netName(candidate),
             candidate?.layer || candidate?.layerKey
         ]

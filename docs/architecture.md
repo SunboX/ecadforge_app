@@ -277,6 +277,21 @@ File intake and parsing share one overall progress bar, and scene preparation th
    hovered or selected net, and `PcbNetHighlightCssRenderer` colors them. Tracks
    take the color as stroke, pads and vias as fill, also where a renderer draws
    them as a group around a copper shape. Drill holes keep their color.
+   A part is selected by its key. The key is the reference as long as one part of
+   the board uses it, otherwise the `pcb_component_id`, by the rule that
+   `circuitjson-toolkit` and `pcb-scene3d-viewer` share. Rows state a
+   `componentKey` only where it is not the reference, and everything the app
+   shows, searches, or puts into the BOM is the reference.
+   `PcbComponentSelectionModel` answers all questions about keys: it finds the row
+   of a key, takes a reference from an older link for the first part that carries
+   it, and finds the counterpart of a part in another document. Board and sheet
+   are linked by the reference, unless both hold several parts with it.
+   `EcadPcbPartIdentity` connects the rows with the parts of the native KiCad or
+   Altium model, which stand in the same order: it names the part behind a click
+   and tells `PcbViewRenderer` and `PcbComponentSelectionMarkerRenderer` which
+   footprint of the drawing to light up and to frame.
+   `EcadScene3dComponentKeys` writes the keys into 3D scenes of native Altium
+   boards; KiCad and CircuitJSON scenes get them from the viewer.
    On a schematic, `SchematicComponentAreaModel` finds the area of every placed
    symbol. Native files store no size for a symbol, and its stated center is its
    origin, which can lie beside the drawing. The area therefore joins the

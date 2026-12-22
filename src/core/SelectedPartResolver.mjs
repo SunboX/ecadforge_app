@@ -1,3 +1,4 @@
+import { PcbComponentSelectionModel } from './PcbComponentSelectionModel.mjs'
 import { SelectedPartCanonicalResolver } from './SelectedPartCanonicalResolver.mjs'
 import { SelectedPartRows } from './SelectedPartRows.mjs'
 
@@ -8,7 +9,7 @@ export class SelectedPartResolver {
     /**
      * Resolves a selected part from a document model.
      * @param {{ documentModel?: object, documents?: { documentModel?: object }[], selectedComponentKey?: string }} options Resolution options.
-     * @returns {{ designator: string, symbol: object, footprint: object, diagnostics: object[], rows?: object }}
+     * @returns {{ componentKey: string, designator: string, symbol: object, footprint: object, diagnostics: object[], rows?: object }}
      */
     static resolve(options = {}) {
         const documentModel = options.documentModel || {}
@@ -16,18 +17,25 @@ export class SelectedPartResolver {
             documentModel,
             options.documents
         )
-        const designator = String(options.selectedComponentKey || '').trim()
-        const rows = SelectedPartRows.find(documentModels, designator)
+        const componentKey = String(options.selectedComponentKey || '').trim()
+        const rows = SelectedPartRows.find(documentModels, componentKey)
         if (rows) {
-            return SelectedPartCanonicalResolver.resolve(rows, designator)
+            return {
+                ...SelectedPartCanonicalResolver.resolve(rows, rows.reference),
+                componentKey
+            }
         }
+        const designator = SelectedPartResolver.#reference(
+            documentModels,
+            componentKey
+        )
         const schematicComponent = SelectedPartResolver.#findSchematicComponent(
             documentModels,
             designator
         )
         const pcbComponent = SelectedPartResolver.#findPcbComponent(
             documentModels,
-            designator
+            componentKey
         )
         const diagnostics = []
 
@@ -62,6 +70,7 @@ export class SelectedPartResolver {
         }
 
         return {
+            componentKey,
             designator,
             symbol: SelectedPartResolver.#buildSymbol(
                 schematicComponent?.component || null,
@@ -99,20 +108,46 @@ export class SelectedPartResolver {
     /**
      * Finds one PCB component by selected key.
      * @param {object[]} documentModels Candidate document models.
-     * @param {string} designator Selected component key.
+     * @param {string} componentKey Selected component key.
      * @returns {{ component: object, documentModel: object } | null}
      */
-    static #findPcbComponent(documentModels, designator) {
+    static #findPcbComponent(documentModels, componentKey) {
         for (const documentModel of documentModels) {
-            const component = SelectedPartResolver.#array(
+            const components = SelectedPartResolver.#array(
                 documentModel?.pcb?.components
-            ).find((entry) =>
-                SelectedPartResolver.#matchesComponent(entry, designator)
             )
+            const record = components.length
+                ? PcbComponentSelectionModel.componentRecord(
+                      documentModel,
+                      componentKey
+                  )
+                : null
+            const component =
+                components[record?.index] ||
+                components.find((entry) =>
+                    SelectedPartResolver.#matchesComponent(entry, componentKey)
+                )
             if (component) return { component, documentModel }
         }
 
         return null
+    }
+
+    /**
+     * Resolves the reference of the selected component.
+     * @param {object[]} documentModels Candidate document models.
+     * @param {string} componentKey Selected component key.
+     * @returns {string}
+     */
+    static #reference(documentModels, componentKey) {
+        for (const documentModel of documentModels) {
+            const record = PcbComponentSelectionModel.componentRecord(
+                documentModel,
+                componentKey
+            )
+            if (record) return record.reference
+        }
+        return componentKey
     }
 
     /**

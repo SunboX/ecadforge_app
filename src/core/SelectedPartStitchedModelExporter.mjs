@@ -61,7 +61,7 @@ export class SelectedPartStitchedModelExporter {
                 archiveBaseName: partName,
                 sceneDescription,
                 includeRawModels: false,
-                stitchedDesignators: [designator],
+                stitchedDesignators: [selectedPart.componentKey || designator],
                 modelMeshLoader: (placement) =>
                     this.#loadPlacementMesh(placement)
             })

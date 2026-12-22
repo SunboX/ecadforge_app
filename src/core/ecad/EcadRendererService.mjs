@@ -24,7 +24,7 @@ import {
     PcbInteractionIndex as GerberPcbInteractionIndex,
     PcbInteractionLayerModel as GerberPcbInteractionLayerModel
 } from 'gerber-toolkit/extensions'
-import { PcbComponentSelectionModel } from '../PcbComponentSelectionModel.mjs'
+import { EcadPcbPartIdentity } from './EcadPcbPartIdentity.mjs'
 import { EcadCircuitJsonRendererService } from './EcadCircuitJsonRendererService.mjs'
 import { EcadBomRowSearchIndex } from './EcadBomRowSearchIndex.mjs'
 import { EcadDocumentBom } from './EcadDocumentBom.mjs'
@@ -224,7 +224,7 @@ export class EcadRendererService {
         const gerberDocument =
             EcadGerberFabrication.nativeDocument(documentModel)
         if (gerberDocument) {
-            return EcadRendererService.#withResolvedPcbComponentKeys(
+            return EcadPcbPartIdentity.withComponentKeys(
                 gerberDocument,
                 GerberPcbInteractionIndex.hitTestItems(
                     EcadRendererService.#pcbInteractionItems(
@@ -241,8 +241,8 @@ export class EcadRendererService {
         if (altiumDocument) {
             const hitTestDocumentModel =
                 AltiumPcbFootprintPadAxisNormalizer.apply(altiumDocument)
-            return EcadRendererService.#withResolvedPcbComponentKeys(
-                hitTestDocumentModel,
+            return EcadPcbPartIdentity.withComponentKeys(
+                documentModel,
                 AltiumPcbInteractionIndex.hitTestItems(
                     EcadRendererService.#pcbInteractionItems(
                         hitTestDocumentModel,
@@ -260,8 +260,8 @@ export class EcadRendererService {
         if (kicadDocument) {
             const hitTestDocumentModel =
                 KicadPcbFootprintPadAxisNormalizer.apply(kicadDocument)
-            return EcadRendererService.#withResolvedPcbComponentKeys(
-                hitTestDocumentModel,
+            return EcadPcbPartIdentity.withComponentKeys(
+                documentModel,
                 KicadPcbInteractionIndex.hitTestItems(
                     EcadRendererService.#pcbInteractionItems(
                         hitTestDocumentModel,
@@ -276,15 +276,18 @@ export class EcadRendererService {
             )
         }
         if (EcadRendererService.#isCircuitJson(documentModel)) {
-            return EcadCircuitJsonRendererService.hitTestPcb(
+            return EcadPcbPartIdentity.withComponentKeys(
                 documentModel,
-                point,
-                {
-                    side,
-                    hiddenLayers: options.hiddenLayers,
-                    hiddenObjects: options.hiddenObjects,
-                    tolerance: options.tolerance
-                }
+                EcadCircuitJsonRendererService.hitTestPcb(
+                    documentModel,
+                    point,
+                    {
+                        side,
+                        hiddenLayers: options.hiddenLayers,
+                        hiddenObjects: options.hiddenObjects,
+                        tolerance: options.tolerance
+                    }
+                )
             )
         }
 
@@ -292,8 +295,8 @@ export class EcadRendererService {
         const hitTestDocumentModel =
             EcadRendererService.#normalizePcbPadAxes(documentModel)
         if (EcadRendererService.#isGerber(documentModel)) {
-            return EcadRendererService.#withResolvedPcbComponentKeys(
-                hitTestDocumentModel,
+            return EcadPcbPartIdentity.withComponentKeys(
+                documentModel,
                 GerberPcbInteractionIndex.hitTestItems(
                     EcadRendererService.#pcbInteractionItems(
                         hitTestDocumentModel,
@@ -318,8 +321,8 @@ export class EcadRendererService {
                   side
               }
 
-        return EcadRendererService.#withResolvedPcbComponentKeys(
-            hitTestDocumentModel,
+        return EcadPcbPartIdentity.withComponentKeys(
+            documentModel,
             interactionIndex.hitTestItems(
                 EcadRendererService.#pcbInteractionItems(
                     hitTestDocumentModel,
@@ -487,89 +490,6 @@ export class EcadRendererService {
         }
 
         return indexesByToolkit.get(interactionIndex)
-    }
-    /**
-     * Restores component keys for toolkit candidates backed by owned primitives.
-     * @param {object} documentModel Document model.
-     * @param {object[]} candidates Hit-test candidates.
-     * @returns {object[]}
-     */
-    static #withResolvedPcbComponentKeys(documentModel, candidates) {
-        const components = Array.isArray(documentModel?.pcb?.components)
-            ? documentModel.pcb.components
-            : []
-        if (!components.length || !Array.isArray(candidates)) {
-            return candidates
-        }
-
-        return candidates.map((candidate) => {
-            if (EcadRendererService.#candidateComponentKey(candidate)) {
-                return candidate
-            }
-
-            const component = EcadRendererService.#componentForPcbPrimitive(
-                candidate?.source,
-                components
-            )
-            if (!component) return candidate
-
-            const componentIndex = components.indexOf(component)
-            const componentKey = PcbComponentSelectionModel.resolveComponentKey(
-                component,
-                componentIndex
-            )
-            if (!componentKey) return candidate
-
-            return {
-                ...candidate,
-                componentKey,
-                componentId: componentKey
-            }
-        })
-    }
-    /**
-     * Returns an existing component key from one hit-test candidate.
-     * @param {object | null | undefined} candidate Hit-test candidate.
-     * @returns {string}
-     */
-    static #candidateComponentKey(candidate) {
-        return String(
-            candidate?.componentKey ?? candidate?.componentId ?? ''
-        ).trim()
-    }
-    /**
-     * Resolves the component that owns one PCB primitive.
-     * @param {object | null | undefined} primitive Source primitive.
-     * @param {object[]} components PCB components.
-     * @returns {object | null}
-     */
-    static #componentForPcbPrimitive(primitive, components) {
-        const rawComponentIndex =
-            primitive?.componentIndex ?? primitive?.ownerIndex
-        if (
-            rawComponentIndex === undefined ||
-            rawComponentIndex === null ||
-            rawComponentIndex === ''
-        ) {
-            return null
-        }
-
-        const componentIndex = Number(rawComponentIndex)
-        if (!Number.isInteger(componentIndex)) return null
-
-        return (
-            components.find((component) => {
-                const rawIndex = component?.componentIndex
-                return (
-                    rawIndex !== undefined &&
-                    rawIndex !== null &&
-                    rawIndex !== '' &&
-                    Number(rawIndex) === componentIndex
-                )
-            }) ||
-            components[componentIndex] ||
-            null
-        )
     }
     /**
      * Renders or returns cached renderer output for one document/key pair.

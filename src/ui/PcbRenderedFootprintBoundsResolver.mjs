@@ -7,29 +7,17 @@ export class PcbRenderedFootprintBoundsResolver {
     /**
      * Resolves SVG-space marker bounds from rendered footprint elements.
      * @param {string} markup Renderer-owned SVG markup.
-     * @param {string} selectedComponentKey Selected component key.
+     * @param {{ key: string, isShared: boolean, footprintId: string, componentIndex: number | null }} part Selected part as the drawing marks it.
      * @param {{ width: number, height: number } | null} viewBox SVG viewBox.
      * @returns {{ x: number, y: number, width: number, height: number, rx: number } | null}
      */
-    static resolveMarkerBounds(markup, selectedComponentKey, viewBox) {
-        const escapedComponentKey =
-            PcbRenderedFootprintBoundsResolver.#escapeRegExp(
-                PcbRenderedFootprintBoundsResolver.#escapeHtml(
-                    selectedComponentKey
-                )
-            )
-        const footprintPrefix =
-            PcbRenderedFootprintBoundsResolver.#escapeRegExp(
-                PcbRenderedFootprintBoundsResolver.#escapeHtml(
-                    'footprint:' + selectedComponentKey + ':'
-                )
-            )
+    static resolveMarkerBounds(markup, part, viewBox) {
         const matcher = new RegExp(
-            '<([a-zA-Z][\\w:-]*)\\b(?=[^>]*\\b(?:data-footprint-id="' +
-                footprintPrefix +
-                '|data-component="' +
-                escapedComponentKey +
-                '"))[^>]*>',
+            '<([a-zA-Z][\\w:-]*)\\b(?=[^>]*\\b(?:' +
+                PcbRenderedFootprintBoundsResolver.#partConditions(part).join(
+                    '|'
+                ) +
+                '))[^>]*>',
             'g'
         )
         let bounds = null
@@ -52,6 +40,40 @@ export class PcbRenderedFootprintBoundsResolver {
                 viewBox
             )
         )
+    }
+
+    /**
+     * Lists the attributes that mark elements of one part. Elements of parts
+     * with a shared reference are told apart by the ids of the native model.
+     * @param {{ key: string, isShared: boolean, footprintId: string, componentIndex: number | null }} part Selected part.
+     * @returns {string[]} Regular expression sources.
+     */
+    static #partConditions(part) {
+        const attribute = (name, value, end = '"') =>
+            name +
+            '="' +
+            PcbRenderedFootprintBoundsResolver.#escapeRegExp(
+                PcbRenderedFootprintBoundsResolver.#escapeHtml(value)
+            ) +
+            end
+        const conditions = part.isShared
+            ? [
+                  part.footprintId &&
+                      attribute('data-footprint-id', part.footprintId),
+                  part.componentIndex !== null &&
+                      attribute('data-component-index', part.componentIndex)
+              ].filter(Boolean)
+            : []
+        return conditions.length
+            ? conditions
+            : [
+                  attribute(
+                      'data-footprint-id',
+                      'footprint:' + part.key + ':',
+                      ''
+                  ),
+                  attribute('data-component', part.key)
+              ]
     }
 
     /**

@@ -46,10 +46,17 @@ export class EcadPcbInspectionModel {
         const pinNetNameByKey =
             EcadPcbInspectionModel.#pinNetNames(connectivity)
         const cadByPcbId = EcadPcbInspectionModel.#cadByPcbId(elements)
+        const refdesByPcbId = new Map(
+            componentRows.map((row) => [row.pcbComponentId, row.refdes])
+        )
         const pads = interaction.primitives
             .filter((primitive) => primitive.kind === 'pad')
             .map((primitive) =>
-                EcadPcbInspectionModel.#pad(primitive, pinNetNameByKey)
+                EcadPcbInspectionModel.#pad(
+                    primitive,
+                    pinNetNameByKey,
+                    refdesByPcbId
+                )
             )
         const tracks = interaction.primitives
             .filter((primitive) => primitive.kind === 'track')
@@ -167,13 +174,18 @@ export class EcadPcbInspectionModel {
      * Projects one prepared pad primitive.
      * @param {object} primitive Prepared primitive.
      * @param {Map<string, string>} pinNetNameByKey Net names by component pin.
+     * @param {Map<string, string>} refdesByPcbId References by PCB component id.
      * @returns {object}
      */
-    static #pad(primitive, pinNetNameByKey) {
+    static #pad(primitive, pinNetNameByKey, refdesByPcbId) {
         const pin = String(
             primitive.source?.port_hints?.[0] || primitive.source?.name || ''
         )
-        const refdes = String(primitive.componentKey || '')
+        const refdes = String(
+            refdesByPcbId.get(primitive.componentId) ||
+                primitive.componentKey ||
+                ''
+        )
         const net =
             primitive.netName ||
             pinNetNameByKey.get(EcadPcbInspectionModel.#pinKey(refdes, pin)) ||

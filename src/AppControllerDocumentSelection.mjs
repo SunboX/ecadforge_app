@@ -185,13 +185,17 @@ export class AppControllerDocumentSelection {
      * @returns {string}
      */
     static #resolveSelectedComponentDocumentId(documents, viewName, snapshot) {
+        const activeDocumentId = String(snapshot?.activeDocumentId || '')
         const selectedKey = PcbComponentSelectionModel.resolveSelectedKey(
             snapshot?.selectedPcbComponents,
-            String(snapshot?.activeDocumentId || '')
+            activeDocumentId
         )
         if (!selectedKey) {
             return ''
         }
+        const activeModel = (documents || []).find(
+            (entry) => String(entry?.id || '') === activeDocumentId
+        )?.documentModel
 
         const matchedDocument = (documents || []).find(
             (entry) =>
@@ -199,9 +203,10 @@ export class AppControllerDocumentSelection {
                     entry?.documentModel,
                     viewName
                 ) &&
-                PcbComponentSelectionModel.documentHasComponentKey(
-                    entry?.documentModel,
-                    selectedKey
+                PcbComponentSelectionModel.documentsShareComponent(
+                    activeModel,
+                    selectedKey,
+                    entry?.documentModel
                 )
         )
 

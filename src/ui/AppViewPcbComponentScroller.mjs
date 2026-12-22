@@ -1,3 +1,5 @@
+import { PcbComponentSelectionModel } from '../core/PcbComponentSelectionModel.mjs'
+
 /**
  * Keeps selected PCB footprint, schematic symbol, and net rows visible in the viewer sidebar.
  */
@@ -43,7 +45,7 @@ export class AppViewPcbComponentScroller {
     /**
      * Scrolls the selected BOM row into view in the active BOM panel.
      * @param {HTMLElement | null} contentNode Viewer content node.
-     * @param {{ activeView?: string, activeDocumentId?: string, selectedPcbComponents?: { [documentId: string]: string } }} snapshot
+     * @param {{ activeView?: string, activeDocumentId?: string, documentModel?: object, selectedPcbComponents?: { [documentId: string]: string } }} snapshot
      * @param {{ suppressScroll?: boolean }} [options] Scroll behavior options.
      * @returns {void}
      */
@@ -52,16 +54,17 @@ export class AppViewPcbComponentScroller {
         if (snapshot?.activeView !== 'bom') return
 
         const documentId = String(snapshot?.activeDocumentId || '')
-        const selectedKey = String(
-            snapshot?.selectedPcbComponents?.[documentId] || ''
+        const reference = PcbComponentSelectionModel.resolveReference(
+            snapshot?.documentModel,
+            snapshot?.selectedPcbComponents?.[documentId]
         )
-        if (!selectedKey) return
+        if (!reference) return
 
         const row = AppViewPcbComponentScroller.#findRow(
             contentNode,
             '[data-bom-selected-component-key]',
             'data-bom-selected-component-key',
-            selectedKey
+            reference
         )
         if (typeof row?.scrollIntoView !== 'function') return
 

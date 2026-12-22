@@ -116,10 +116,16 @@ export class AppControllerPcbStateHandlers {
             snapshot,
             change
         )
-        const componentKey = String(change?.componentKey || '')
         const selectedKey = PcbComponentSelectionModel.resolveSelectedKey(
             snapshot.selectedPcbComponents,
             documentId
+        )
+        const componentKey = PcbComponentSelectionModel.resolveRequestedKey(
+            (snapshot.documents || []).find(
+                (entry) => String(entry?.id || '') === documentId
+            )?.documentModel,
+            change?.componentKey,
+            selectedKey
         )
         const nextComponentKey =
             componentKey && componentKey === selectedKey ? '' : componentKey

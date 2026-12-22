@@ -5,12 +5,30 @@ import { EcadDocumentComponents } from './ecad/EcadDocumentComponents.mjs'
  */
 export class PcbComponentSelectionModel {
     /**
-     * Returns a stable component key for state and DOM events.
+     * Returns a stable component key for state and DOM events. It is the
+     * reference of the part, unless several parts of a board share it.
      * @param {any} component Component metadata.
      * @param {number} index Component index.
      * @returns {string}
      */
     static resolveComponentKey(component, index = 0) {
+        return (
+            String(component?.componentKey ?? '').trim() ||
+            PcbComponentSelectionModel.resolveComponentReference(
+                component,
+                index
+            )
+        )
+    }
+
+    /**
+     * Returns the reference that names a component in views, schematics, and
+     * parts lists. Several parts of a board may share it.
+     * @param {any} component Component metadata.
+     * @param {number} index Component index.
+     * @returns {string}
+     */
+    static resolveComponentReference(component, index = 0) {
         return String(
             component?.designator ??
                 component?.reference ??
@@ -56,25 +74,152 @@ export class PcbComponentSelectionModel {
      * @returns {'top' | 'bottom' | ''}
      */
     static resolveSelectedComponentSide(documentModel, componentKey) {
-        const key = String(componentKey || '').trim()
-        if (!key) return ''
+        const record = PcbComponentSelectionModel.componentRecord(
+            documentModel,
+            componentKey
+        )
+        return record
+            ? PcbComponentSelectionModel.resolveComponentSide(record.component)
+            : ''
+    }
 
-        const components = EcadDocumentComponents.resolve(documentModel)
-        for (let index = 0; index < components.length; index += 1) {
-            const component = components[index]
-            if (
-                PcbComponentSelectionModel.resolveComponentKey(
-                    component,
-                    index
-                ) === key
-            ) {
-                return PcbComponentSelectionModel.resolveComponentSide(
-                    component
-                )
+    /**
+     * Finds the component row that a key stands for.
+     * @param {object} documentModel Document model.
+     * @param {string} componentKey Component key.
+     * @returns {{ component: object, index: number, key: string, reference: string } | null}
+     */
+    static componentRecord(documentModel, componentKey) {
+        const key = String(componentKey || '').trim()
+        if (!key) return null
+
+        return PcbComponentSelectionModel.#findRecord(
+            documentModel,
+            (record) => record.key === key
+        )
+    }
+
+    /**
+     * Resolves a requested component to the key of one part. A request is a
+     * key, the id of a part, or a reference as in links of earlier versions.
+     * @param {object} documentModel Document model.
+     * @param {string} requested Requested key, id, or reference.
+     * @param {string} [currentKey] Selected key, preferred among parts that share the reference.
+     * @returns {string} Component key, or the request when no part matches.
+     */
+    static resolveRequestedKey(documentModel, requested, currentKey = '') {
+        const text = String(requested || '').trim()
+        if (!text) return ''
+
+        const exact = PcbComponentSelectionModel.componentRecord(
+            documentModel,
+            text
+        )
+        if (exact) return exact.key
+
+        const current = PcbComponentSelectionModel.componentRecord(
+            documentModel,
+            currentKey
+        )
+        if (current?.reference === text) return current.key
+
+        const match =
+            PcbComponentSelectionModel.#findRecord(
+                documentModel,
+                (record) => record.component?.pcbComponentId === text
+            ) ||
+            PcbComponentSelectionModel.#findRecord(
+                documentModel,
+                (record) => record.reference === text
+            )
+        return match?.key || text
+    }
+
+    /**
+     * Resolves the reference that a component key stands for.
+     * @param {object} documentModel Document model.
+     * @param {string} componentKey Component key.
+     * @returns {string} Reference, or the key when no part matches.
+     */
+    static resolveReference(documentModel, componentKey) {
+        return (
+            PcbComponentSelectionModel.componentRecord(
+                documentModel,
+                componentKey
+            )?.reference || String(componentKey || '').trim()
+        )
+    }
+
+    /**
+     * Tells whether several parts of a document share a reference.
+     * @param {object} documentModel Document model.
+     * @param {string} reference Component reference.
+     * @returns {boolean}
+     */
+    static isSharedReference(documentModel, reference) {
+        const keys = new Set()
+        EcadDocumentComponents.resolve(documentModel).forEach(
+            (component, index) => {
+                if (
+                    PcbComponentSelectionModel.resolveComponentReference(
+                        component,
+                        index
+                    ) === reference
+                ) {
+                    keys.add(
+                        PcbComponentSelectionModel.resolveComponentKey(
+                            component,
+                            index
+                        )
+                    )
+                }
             }
+        )
+        return keys.size > 1
+    }
+
+    /**
+     * Resolves the key under which another document knows a component. The
+     * reference connects both, unless it names several parts in each of them.
+     * @param {object} documentModel Document of the component.
+     * @param {string} componentKey Component key in that document.
+     * @param {object} otherModel Other document.
+     * @param {string} [currentKey] Selected key in the other document.
+     * @returns {string} Key in the other document, or an empty text.
+     */
+    static resolveCounterpartKey(
+        documentModel,
+        componentKey,
+        otherModel,
+        currentKey = ''
+    ) {
+        const reference = PcbComponentSelectionModel.resolveReference(
+            documentModel,
+            componentKey
+        )
+        const match = PcbComponentSelectionModel.#findRecord(
+            otherModel,
+            (record) => record.reference === reference
+        )
+        if (!match) return ''
+        if (
+            PcbComponentSelectionModel.isSharedReference(
+                otherModel,
+                reference
+            ) &&
+            PcbComponentSelectionModel.isSharedReference(
+                documentModel,
+                reference
+            )
+        ) {
+            return ''
         }
 
-        return ''
+        const current = PcbComponentSelectionModel.componentRecord(
+            otherModel,
+            currentKey
+        )
+        return current?.reference === reference ? current.key : match.key
     }
 
     /**
@@ -102,7 +247,8 @@ export class PcbComponentSelectionModel {
     }
 
     /**
-     * Applies one component selection across compatible open documents.
+     * Applies one component selection across compatible open documents. Every
+     * document gets the key under which it knows the component itself.
      * @param {{ [documentId: string]: string }} selectedPcbComponents Current map.
      * @param {{ id: string, documentModel: any }[]} documents Open documents.
      * @param {string} documentId Target document id.
@@ -121,12 +267,28 @@ export class PcbComponentSelectionModel {
         const normalizedComponentKey = String(componentKey || '').trim()
         const normalizedClearKey = String(clearKey || '').trim()
         const next = PcbComponentSelectionModel.cloneMap(selectedPcbComponents)
+        const targetModel = (documents || []).find(
+            (entry) => String(entry?.id || '').trim() === targetDocumentId
+        )?.documentModel
 
         if (!normalizedComponentKey) {
+            const modelById = new Map(
+                (documents || []).map((entry) => [
+                    String(entry?.id || '').trim(),
+                    entry?.documentModel
+                ])
+            )
             Object.keys(next).forEach((entryDocumentId) => {
                 if (
                     entryDocumentId === targetDocumentId ||
-                    next[entryDocumentId] === normalizedClearKey
+                    next[entryDocumentId] === normalizedClearKey ||
+                    (normalizedClearKey &&
+                        PcbComponentSelectionModel.resolveCounterpartKey(
+                            targetModel,
+                            normalizedClearKey,
+                            modelById.get(entryDocumentId),
+                            next[entryDocumentId]
+                        ) === next[entryDocumentId])
                 ) {
                     delete next[entryDocumentId]
                 }
@@ -134,18 +296,25 @@ export class PcbComponentSelectionModel {
             return next
         }
 
+        const targetKey = PcbComponentSelectionModel.resolveRequestedKey(
+            targetModel,
+            normalizedComponentKey,
+            next[targetDocumentId]
+        )
         for (const entry of documents || []) {
             const entryDocumentId = String(entry?.id || '').trim()
-            if (
-                entryDocumentId &&
-                (entryDocumentId === targetDocumentId ||
-                    PcbComponentSelectionModel.documentHasComponentKey(
-                        entry?.documentModel,
-                        normalizedComponentKey
-                    ))
-            ) {
-                next[entryDocumentId] = normalizedComponentKey
-            }
+            if (!entryDocumentId) continue
+
+            const key =
+                entryDocumentId === targetDocumentId
+                    ? targetKey
+                    : PcbComponentSelectionModel.resolveCounterpartKey(
+                          targetModel,
+                          targetKey,
+                          entry?.documentModel,
+                          next[entryDocumentId]
+                      )
+            if (key) next[entryDocumentId] = key
         }
 
         return next
@@ -170,20 +339,71 @@ export class PcbComponentSelectionModel {
     }
 
     /**
-     * Returns true when a document contains the selected component key.
+     * Returns true when a document contains the requested component.
      * @param {any} documentModel Document model.
-     * @param {string} componentKey Component key.
+     * @param {string} componentKey Component key, id, or reference.
      * @returns {boolean}
      */
     static documentHasComponentKey(documentModel, componentKey) {
+        return Boolean(
+            PcbComponentSelectionModel.componentRecord(
+                documentModel,
+                PcbComponentSelectionModel.resolveRequestedKey(
+                    documentModel,
+                    componentKey
+                )
+            )
+        )
+    }
+
+    /**
+     * Returns true when another document holds a component of this one, or is
+     * the same document.
+     * @param {object} documentModel Document of the component.
+     * @param {string} componentKey Component key in that document.
+     * @param {object} otherModel Other document.
+     * @returns {boolean}
+     */
+    static documentsShareComponent(documentModel, componentKey, otherModel) {
+        return Boolean(
+            documentModel === otherModel
+                ? PcbComponentSelectionModel.componentRecord(
+                      documentModel,
+                      componentKey
+                  )
+                : PcbComponentSelectionModel.resolveCounterpartKey(
+                      documentModel,
+                      componentKey,
+                      otherModel
+                  )
+        )
+    }
+
+    /**
+     * Finds the first component row that meets a condition.
+     * @param {object} documentModel Document model.
+     * @param {(record: { component: object, index: number, key: string, reference: string }) => boolean} matches Condition.
+     * @returns {{ component: object, index: number, key: string, reference: string } | null}
+     */
+    static #findRecord(documentModel, matches) {
         const components = EcadDocumentComponents.resolve(documentModel)
-        return components.some(
-            (component, index) =>
-                PcbComponentSelectionModel.resolveComponentKey(
+        for (let index = 0; index < components.length; index += 1) {
+            const component = components[index]
+            const record = {
+                component,
+                index,
+                key: PcbComponentSelectionModel.resolveComponentKey(
                     component,
                     index
-                ) === componentKey
-        )
+                ),
+                reference: PcbComponentSelectionModel.resolveComponentReference(
+                    component,
+                    index
+                )
+            }
+            if (matches(record)) return record
+        }
+        return null
     }
 
     /**
