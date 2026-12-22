@@ -196,6 +196,9 @@ npm run build:static
   draws every copper area, also behind an outline with 256 or 512 corners
 - `tests/core/altium-pcb-older-records.test.mjs`: a generated native Altium board
   draws its vias and fills in the record lengths of earlier and current versions
+- `tests/core/selected-part-pad-layers.test.mjs`: exported Altium and KiCad footprints
+  keep the copper layers and oval shapes of pads without a hole, and a pad on all
+  layers counts once
 - `tests/core/selected-part-altium-pads.test.mjs`: a part of a generated native
   Altium board and sheet has the same numbers on pins and pads, such as `1` and
   `A1`, on both sides of the board, and pads without a name are reported

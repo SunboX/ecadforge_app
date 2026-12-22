@@ -1,3 +1,4 @@
+import { PcbPadLayers } from './PcbPadLayers.mjs'
 import { SelectedPartRowConventions } from './SelectedPartRowConventions.mjs'
 import { SelectedPartRows } from './SelectedPartRows.mjs'
 
@@ -49,7 +50,8 @@ const RECT_PAD_SIZE_FIELDS = [
  */
 export class SelectedPartLibraryRows {
     /**
-     * Brings the rows of the footprint into the frame of a library.
+     * Brings the rows of the footprint into the frame of a library, with one
+     * row for every pad.
      * @param {object[]} model Rows of the part.
      * @param {object[]} elements All rows of the board the footprint is on.
      * @param {import('./SelectedPartRowConventions.mjs').RowConventions} [frame] How the returned rows count, as CircuitJSON does without one.
@@ -63,7 +65,7 @@ export class SelectedPartLibraryRows {
         )
         if (!placement) return model
         const numbers = SelectedPartLibraryRows.#padNumbers(model)
-        return model.map((row) => {
+        return PcbPadLayers.join(model).map((row) => {
             if (row.type === 'cad_component') {
                 return SelectedPartLibraryRows.#modelRow(row, placement)
             }

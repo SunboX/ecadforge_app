@@ -10,6 +10,9 @@ const NO_WIDE_STRING = 0xffffffff
 // Layer numbers of pads.
 const PAD_LAYERS = { top: 1, bottom: 32 }
 
+// Width and height of a pad in mil.
+const PAD_SIZE = 40
+
 // Net or polygon index of a pad that belongs to none.
 const NO_INDEX = 0xffff
 
@@ -83,28 +86,43 @@ function createTextRecord(componentIndex, text, role) {
 }
 
 /**
- * Encodes one square pad as the six blocks of a native record.
+ * Encodes one pad as the six blocks of a native record.
  * @param {number} componentIndex Index of the owning component.
- * @param {{ name: string, x: number, y: number }} pad Name and place in mil.
+ * @param {{ name: string, x: number, y: number, layer?: number, sizes?: (number | [number, number])[], isRound?: boolean, rotation?: number }} pad Name and place in mil, its layer if it is not on the side of the part, its sizes on the top, inner, and bottom layers, as one number for square pads or as width and height, whether it has round ends, and its angle.
  * @param {'top' | 'bottom'} side Side of the board.
  * @returns {Uint8Array}
  */
-function createPadRecord(componentIndex, { name, x, y }, side) {
+function createPadRecord(
+    componentIndex,
+    {
+        name,
+        x,
+        y,
+        layer,
+        sizes = [PAD_SIZE, PAD_SIZE, PAD_SIZE],
+        isRound = false,
+        rotation = 0
+    },
+    side
+) {
     const label = new TextEncoder().encode(name)
     const main = new Uint8Array(61)
     const view = new DataView(main.buffer)
 
-    main[0] = PAD_LAYERS[side]
+    main[0] = layer ?? PAD_LAYERS[side]
     view.setUint16(3, NO_INDEX, true)
     view.setUint16(5, NO_INDEX, true)
     view.setUint16(7, componentIndex, true)
     view.setInt32(13, x * 10000, true)
     view.setInt32(17, y * 10000, true)
     // Width and height on the top, inner, and bottom layers.
-    for (let offset = 21; offset < 45; offset += 4) {
-        view.setInt32(offset, 40 * 10000, true)
-    }
-    main.fill(2, 49, 52)
+    sizes.forEach((size, index) => {
+        const [width, height] = Array.isArray(size) ? size : [size, size]
+        view.setInt32(21 + index * 8, width * 10000, true)
+        view.setInt32(25 + index * 8, height * 10000, true)
+    })
+    main.fill(isRound ? 1 : 2, 49, 52)
+    view.setFloat64(52, rotation, true)
     main[60] = 1
 
     return concatBytes([
@@ -177,7 +195,7 @@ function createOutlineRecord(corners) {
  * Creates a generated native board file with placed parts. Every part owns
  * its designator, a free footprint text, its comment if it has one, and its
  * pads.
- * @param {{ designator: string, footprint: string, comment?: string, side?: 'top' | 'bottom', pads?: { name: string, x: number, y: number }[] }[]} parts Placed parts.
+ * @param {{ designator: string, footprint: string, comment?: string, side?: 'top' | 'bottom', pads?: { name: string, x: number, y: number, layer?: number, sizes?: (number | [number, number])[], isRound?: boolean, rotation?: number }[] }[]} parts Placed parts.
  * @param {{ outline?: { x: number, y: number }[], regions?: { x: number, y: number }[][], records?: Record<string, Uint8Array[]> }} [options] Corners of the board and of copper areas on its top layer, and further records by the name of their storage.
  * @returns {ArrayBuffer}
  */

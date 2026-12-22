@@ -1,4 +1,5 @@
 import { CircuitJsonUnits } from 'circuitjson-toolkit'
+import { PcbPadLayers } from '../PcbPadLayers.mjs'
 import { EcadCircuitJsonContext } from './EcadCircuitJsonContext.mjs'
 import { EcadDocumentBom } from './EcadDocumentBom.mjs'
 import { EcadDocumentComponents } from './EcadDocumentComponents.mjs'
@@ -44,8 +45,10 @@ export class EcadDocumentSummary {
                 trackCount: (byType.get('pcb_trace') || []).length,
                 viaCount: (byType.get('pcb_via') || []).length,
                 padCount:
-                    (byType.get('pcb_smtpad') || []).length +
-                    (byType.get('pcb_plated_hole') || []).length,
+                    PcbPadLayers.byPad([
+                        ...(byType.get('pcb_port') || []),
+                        ...(byType.get('pcb_smtpad') || [])
+                    ]).length + (byType.get('pcb_plated_hole') || []).length,
                 outlineSegmentCount:
                     EcadDocumentSummary.#outlineSegmentCount(board),
                 lineSegmentCount:

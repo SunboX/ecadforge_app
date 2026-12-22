@@ -1,4 +1,5 @@
 import { SelectedPartAltiumExportAdapter } from 'altium-toolkit/extensions'
+import { PcbPadLayers } from './PcbPadLayers.mjs'
 import { SelectedPartAltiumModels } from './SelectedPartAltiumModels.mjs'
 import { SelectedPartAltiumSymbol } from './SelectedPartAltiumSymbol.mjs'
 import { SelectedPartAltiumTextAnchor } from './SelectedPartAltiumTextAnchor.mjs'
@@ -109,7 +110,6 @@ export class SelectedPartAltiumRowsExporter {
         const slot = row.type === 'pcb_smtpad' ? null : row
         const place = box || { x: Number(row.x) || 0, y: Number(row.y) || 0 }
         const mil = SelectedPartAltiumRowsExporter.#mil
-        const layer = row.layer?.name || row.layer
         const cornerRadius =
             row.corner_radius ?? row.rect_border_radius ?? row.border_radius
         const rotation = Number(row.rect_ccw_rotation ?? row.ccw_rotation) || 0
@@ -149,16 +149,28 @@ export class SelectedPartAltiumRowsExporter {
                 : {}),
             ...(cornerRadius > 0 ? { cornerRadius: mil(cornerRadius) } : {}),
             rotation,
-            layerId:
-                row.type === 'pcb_smtpad'
-                    ? (COPPER_LAYERS[layer] ?? COPPER_LAYERS.top)
-                    : COPPER_LAYERS.both,
+            layerId: SelectedPartAltiumRowsExporter.#padLayer(row),
             isPlated: row.type !== 'pcb_hole',
             shape:
                 row.type === 'pcb_hole' || ROUND_PADS.has(row.shape)
                     ? 'round'
                     : 'rect'
         }
+    }
+
+    /**
+     * Returns the layer of a pad or a hole.
+     * @param {object} row Pad or hole row.
+     * @returns {number} Number in Altium Designer. Inner layers follow the top.
+     */
+    static #padLayer(row) {
+        if (row.type !== 'pcb_smtpad' || PcbPadLayers.isOnAllLayers(row)) {
+            return COPPER_LAYERS.both
+        }
+        const inner = PcbPadLayers.innerNumber(row)
+        return inner
+            ? COPPER_LAYERS.top + inner
+            : (COPPER_LAYERS[row.layer?.name || row.layer] ?? COPPER_LAYERS.top)
     }
 
     /**

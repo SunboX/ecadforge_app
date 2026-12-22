@@ -33,7 +33,7 @@ export class AltiumLibraryProbe {
     /**
      * Reads pads, texts, and 3D bodies of the only footprint of a library.
      * @param {Uint8Array} bytes `.PcbLib` file.
-     * @returns {{ pads: { number: string, holeLength: number, holeRotation: number, rotation: number, corner: number }[], texts: { text: string, x: number, y: number }[], bodies: Record<string, string>[] }} Places in mil, corners in percent.
+     * @returns {{ pads: { number: string, layer: number, width: number, height: number, isRound: boolean, holeLength: number, holeRotation: number, rotation: number, corner: number }[], texts: { text: string, x: number, y: number }[], bodies: Record<string, string>[] }} Places in mil, corners in percent.
      */
     static footprint(bytes) {
         const data = AltiumLibraryProbe.#data(bytes)
@@ -116,15 +116,23 @@ export class AltiumLibraryProbe {
     }
 
     /**
-     * Reads what a pad states about its hole and corners.
+     * Reads what a pad states about its layer, size, shape, hole, and corners.
      * @param {Uint8Array[]} parts Parts of its record.
-     * @returns {{ number: string, holeLength: number, holeRotation: number, rotation: number, corner: number }}
+     * @returns {{ number: string, layer: number, width: number, height: number, isRound: boolean, holeLength: number, holeRotation: number, rotation: number, corner: number }}
      */
     static #pad(parts) {
         const extras = AltiumLibraryProbe.#view(parts[5])
         const hasExtras = parts[5].length > 0
         return {
             number: AltiumLibraryProbe.#text(parts[0].subarray(1)),
+            layer: parts[4][0],
+            width:
+                AltiumLibraryProbe.#view(parts[4]).getInt32(21, true) /
+                STEPS_PER_MIL,
+            height:
+                AltiumLibraryProbe.#view(parts[4]).getInt32(25, true) /
+                STEPS_PER_MIL,
+            isRound: parts[4][49] === 1,
             rotation: AltiumLibraryProbe.#view(parts[4]).getFloat64(52, true),
             holeLength: hasExtras
                 ? extras.getInt32(263, true) / STEPS_PER_MIL
