@@ -275,7 +275,8 @@ npm run build:static
   schematic routing, native KiCad PCB/hit/layer routing, canonical fallback,
   and canonical BOM behavior
 - `tests/core/ecad-scene3d-vrml-units.test.mjs`: size of a WRL model of a KiCad
-  board in the 3D view and in the exported assembly
+  board in the 3D view and in the exported assembly, and of WRL and OBJ files of the
+  same body beside an Altium board
 - Viewer-owned package tests cover all live model formats, safe companion
   resources, opt-in URL policy, exact cache identities, retry eviction, and raw
   ZIP format/payload parity; app integration tests verify the direct canonical

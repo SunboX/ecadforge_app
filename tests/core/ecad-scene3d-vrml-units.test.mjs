@@ -6,6 +6,7 @@ import { VRMLLoader } from 'three/examples/jsm/loaders/VRMLLoader.js'
 import { EcadParserService } from '../../src/core/ecad/EcadParserService.mjs'
 import { EcadScene3dService } from '../../src/core/ecad/EcadScene3dService.mjs'
 import { PcbAssemblyExportService } from '../../src/core/PcbAssemblyExportService.mjs'
+import { createNativePcbBuffer } from '../helpers/FakeNativePcbBuffers.mjs'
 
 const BODY_MM = [11, 6, 2]
 const VRML_UNIT_MM = 2.54
@@ -36,23 +37,37 @@ function corners(unitMm) {
 }
 
 /**
- * Creates the made-up body as a VRML companion file in tenths of an inch, the
- * unit of KiCad.
- * @returns {object} Session asset.
+ * Creates the made-up body as companion files of a board: VRML in tenths of an
+ * inch, as part libraries write it, and OBJ in millimeters.
+ * @param {string} name File name without its ending.
+ * @returns {object[]} Session assets.
  */
-function bodyAsset() {
+function bodyAssets(name) {
     const points = corners(VRML_UNIT_MM).map((point) => point.join(' '))
     const faces = FACES.map((face) => face.join(', ') + ', -1')
 
-    return {
-        name: 'body.wrl',
-        relativePath: 'body.wrl',
-        format: 'wrl',
-        payloadText:
-            '#VRML V2.0 utf8\nShape { geometry IndexedFaceSet { coord' +
-            ` Coordinate { point [ ${points.join(', ')} ] }` +
-            ` coordIndex [ ${faces.join(', ')} ] } }\n`
-    }
+    return [
+        {
+            name: name + '.wrl',
+            relativePath: name + '.wrl',
+            format: 'wrl',
+            payloadText:
+                '#VRML V2.0 utf8\nShape { geometry IndexedFaceSet { coord' +
+                ` Coordinate { point [ ${points.join(', ')} ] }` +
+                ` coordIndex [ ${faces.join(', ')} ] } }\n`
+        },
+        {
+            name: name + '.obj',
+            relativePath: name + '.obj',
+            format: 'obj',
+            payloadText: [
+                ...corners(1).map((point) => 'v ' + point.join(' ')),
+                ...FACES.map(
+                    (face) => 'f ' + face.map((index) => index + 1).join(' ')
+                )
+            ].join('\n')
+        }
+    ]
 }
 
 /**
@@ -138,7 +153,7 @@ test('VRML models of KiCad boards have their true size', async () => {
         'neutral.kicad_pcb',
         createKicadBoard()
     )
-    const sessionAssets = [bodyAsset()]
+    const sessionAssets = bodyAssets('body')
 
     assert.deepEqual(
         await exportedBodySize(documentModel, sessionAssets),
@@ -149,5 +164,22 @@ test('VRML models of KiCad boards have their true size', async () => {
         await EcadScene3dService.prepare(documentModel, { sessionAssets })
     ]) {
         assert.deepEqual(await shownBodySize(scene), BODY_MM)
+    }
+})
+
+test('VRML models beside Altium boards have their true size', async () => {
+    const documentModel = EcadParserService.parseArrayBuffer(
+        'neutral.PcbDoc',
+        createNativePcbBuffer([{ designator: 'U1', footprint: 'BODY' }])
+    )
+
+    // Both files show the same body, each in the unit of its format.
+    for (const { name, relativePath, payloadText } of bodyAssets('BODY')) {
+        const file = new File([payloadText], name)
+        const scene = await EcadScene3dService.prepare(documentModel, {
+            sessionAssets: [{ name, relativePath, file }]
+        })
+
+        assert.deepEqual(await shownBodySize(scene), BODY_MM, name)
     }
 })
