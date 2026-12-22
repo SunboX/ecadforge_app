@@ -287,7 +287,7 @@ remains accessible when JavaScript or WebMCP is unavailable.
 
 ## Keepouts of boards
 
-- The board view shows the keepouts of KiCad and CircuitJSON boards as tinted
+- The board view shows the keepouts of KiCad, Altium, and CircuitJSON boards as tinted
   areas with a dashed red edge, above the copper and below texts and pads. Those of KiCad
   footprints belong to them.
 - Areas on the shown side and on inner layers are drawn in full, those of the other
