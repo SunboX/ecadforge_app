@@ -1,4 +1,5 @@
 import { PcbComponentSelectionModel } from '../core/PcbComponentSelectionModel.mjs'
+import { SchematicDrawingFrame } from '../core/SchematicDrawingFrame.mjs'
 import { EcadFormatRegistry } from '../core/ecad/EcadFormatRegistry.mjs'
 import { SchematicComponentAreaModel } from './SchematicComponentAreaModel.mjs'
 import { SchematicCoordinateProjector } from './SchematicCoordinateProjector.mjs'
@@ -74,7 +75,7 @@ export class SchematicComponentHighlightRenderer {
     }
 
     /**
-     * Adds direct-coordinate targets for canonical CircuitJSON components.
+     * Adds targets in the coordinates of the drawing for canonical CircuitJSON components.
      * @param {string} markup Rendered schematic markup.
      * @param {object} documentModel Canonical document.
      * @param {string} selectedComponentKey Selected component key.
@@ -82,7 +83,10 @@ export class SchematicComponentHighlightRenderer {
      */
     static #injectCanonical(markup, documentModel, selectedComponentKey) {
         const targets = SchematicComponentAreaModel.resolve(
-            EcadFormatRegistry.circuitJsonElementsForDocument(documentModel)
+            SchematicDrawingFrame.rows(
+                markup,
+                EcadFormatRegistry.circuitJsonElementsForDocument(documentModel)
+            )
         ).map((area) => ({
             ...area,
             box: this.#padBounds(area.bounds, true, 0)

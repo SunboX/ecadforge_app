@@ -296,6 +296,8 @@ npm run build:static
   origin, direction of texts, size, and colors
 - `tests/ui/pcb-view-board-orientation.test.mjs`: clicks, markers, measurements, and
   exported clippings on the drawing of CircuitJSON boards that count `y` up or down
+- `tests/ui/schematic-sheet-orientation.test.mjs`: the same made-up sheet in rows that
+  count `y` up and down gives one drawing with the same click areas, frames, and nets
 - Viewer-owned package tests cover all live model formats, safe companion
   resources, opt-in URL policy, exact cache identities, retry eviction, and raw
   ZIP format/payload parity; app integration tests verify the direct canonical
@@ -370,6 +372,11 @@ After changes to the direction of boards, open a made-up CircuitJSON board that 
 KiCad or Altium tool, with an uneven outline, parts on both sides, and odd angles. The
 2D view, the 3D view, and the exported GLB file have to show the same board, with high
 `y` at the top. Click a pad and a body on both sides, and measure around a part.
+
+After changes to the direction of schematics, open a made-up CircuitJSON sheet that names
+no KiCad or Altium tool, with parts, nets, a table, and an arc. High `y` has to be at the
+top, and texts have to read normally. Click every part and a net, and open links with
+`component` and `net`. Drawings of KiCad and Altium files have to stay the same.
 
 After changes to the 3D view, hide its sidebar with the button at the right end
 of the toolbar. The board has to keep its shape and use the whole width. Reload

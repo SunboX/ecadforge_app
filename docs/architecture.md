@@ -420,6 +420,11 @@ and the sheets hold the symbol.
   measurement overlay, zoom targets, exported clippings, and the pictures of
   `EcadPcbPictureFrame` go through it. The 3D view and the assembly export take the
   direction from the same frame of `pcb-scene3d-viewer`.
+- The drawing of a schematic that counts `y` up states `data-schematic-y-sum` in the
+  same way. `SchematicDrawingFrame` hands the click areas, the selection frame, and the
+  nets the rows at their drawn places, which `circuitjson-toolkit` computes with the
+  code that also draws the sheet. Links name components and nets, and zoom follows the
+  drawn frame, so both need no conversion.
 - `EcadEmbeddedModelAssets` lists the STEP files that an Altium board carries,
   under the names that the 3D model rows of `altium-toolkit` state. They come
   before the companion files of the session, and `EcadMissingModelSearchService`

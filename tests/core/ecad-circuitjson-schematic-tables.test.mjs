@@ -50,22 +50,22 @@ test('CircuitJsonSchematicSvgRenderer computes table grid cells', () => {
 
     assert.match(
         markup,
-        /class="schematic-table" data-schematic-table-id="table_1" x="2" y="3" width="10" height="4" stroke-width="0\.05"/
+        /class="schematic-table" data-schematic-table-id="table_1" x="2" y="9" width="10" height="4" stroke-width="0\.05"/
     )
     assert.match(
         markup,
-        /data-schematic-table-cell-id="cell_header"[\s\S]*<rect x="2" y="3" width="4" height="1\.5" stroke-width="0\.05"/
+        /data-schematic-table-cell-id="cell_header"[\s\S]*<rect x="2" y="9" width="4" height="1\.5" stroke-width="0\.05"/
     )
     assert.match(
         markup,
-        /<text x="2\.25" y="3\.75" text-anchor="start" dominant-baseline="central" font-size="0\.8">NET/
+        /<text x="2\.25" y="9\.75" text-anchor="start" dominant-baseline="central" font-size="0\.8">NET/
     )
     assert.match(
         markup,
-        /data-schematic-table-cell-id="cell_span"[\s\S]*<rect x="2" y="4\.5" width="10" height="2\.5" stroke-width="0\.05"/
+        /data-schematic-table-cell-id="cell_span"[\s\S]*<rect x="2" y="10\.5" width="10" height="2\.5" stroke-width="0\.05"/
     )
     assert.match(
         markup,
-        /<text x="11\.75" y="5\.75" text-anchor="end" dominant-baseline="central" font-size="0\.7">Total/
+        /<text x="11\.75" y="11\.75" text-anchor="end" dominant-baseline="central" font-size="0\.7">Total/
     )
 })

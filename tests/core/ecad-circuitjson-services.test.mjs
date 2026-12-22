@@ -340,7 +340,7 @@ test('EcadRendererService renders expanded CircuitJSON schematic elements', () =
     assert.match(markup, />A1</)
     assert.match(markup, /class="[^"]*\bschematic-text\b/)
     assert.match(markup, /font-size="1\.4"/)
-    assert.match(markup, /rotate\(15 18 6\)/)
+    assert.match(markup, /rotate\(15 18 18\)/)
     assert.match(markup, />GAIN</)
     assert.match(markup, /class="[^"]*\bschematic-probe\b/)
     assert.match(markup, />VOUT</)
@@ -438,14 +438,14 @@ test('CircuitJsonSchematicSvgRenderer renders symbol preview primitives', () => 
     assert.match(markup, /fill="#ffeeaa"/)
     assert.match(
         markup,
-        /<path class="schematic-shape schematic-shape--arc" d="M 1 0 A 1 1 0 0 1 0 1"/
+        /<path class="schematic-shape schematic-shape--arc" d="M 1 8 A 1 1 0 1 1 0 7"/
     )
     assert.match(
         markup,
         /<polygon class="schematic-shape schematic-shape--path"/
     )
     assert.match(markup, /fill="#ddeeff"/)
-    assert.match(markup, /<text class="schematic-text" x="4" y="5"/)
+    assert.match(markup, /<text class="schematic-text" x="4" y="3"/)
     assert.match(markup, />PIN BANK</)
 })
 

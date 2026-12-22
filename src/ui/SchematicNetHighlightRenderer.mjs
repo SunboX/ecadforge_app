@@ -1,3 +1,4 @@
+import { SchematicDrawingFrame } from '../core/SchematicDrawingFrame.mjs'
 import { EcadDocumentConnectivity } from '../core/ecad/EcadDocumentConnectivity.mjs'
 import { EcadFormatRegistry } from '../core/ecad/EcadFormatRegistry.mjs'
 import { SchematicMarkupTools } from './SchematicMarkupTools.mjs'
@@ -23,7 +24,7 @@ export class SchematicNetHighlightRenderer {
             EcadFormatRegistry.sourceFormatForDocument(documentModel) ===
                 'kicad'
         const overlays = canonical
-            ? this.#resolveCanonicalNetOverlays(documentModel)
+            ? this.#resolveCanonicalNetOverlays(markup, documentModel)
             : this.#resolveNetOverlays(schematic, nets, directCoordinates)
         if (!overlays.length) return markup
 
@@ -48,10 +49,11 @@ export class SchematicNetHighlightRenderer {
     /**
      * Resolves canonical schematic geometry through shared CircuitJSON
      * connectivity instead of requiring a parser-specific schematic model.
+     * @param {string} markup Rendered schematic markup.
      * @param {object} documentModel Canonical CircuitJSON document.
      * @returns {{ name: string, paths: string[] }[]}
      */
-    static #resolveCanonicalNetOverlays(documentModel) {
+    static #resolveCanonicalNetOverlays(markup, documentModel) {
         const connectivity = EcadDocumentConnectivity.resolve(documentModel)
         const netsById = new Map(
             connectivity.nets.map((net) => [String(net.id || ''), net])
@@ -60,10 +62,10 @@ export class SchematicNetHighlightRenderer {
             connectivity.traces.map((trace) => [String(trace.id || ''), trace])
         )
         const pathsByName = new Map()
-        for (const element of EcadFormatRegistry.circuitJsonElementsForDocument(
+        const traces = EcadFormatRegistry.circuitJsonElementsForDocument(
             documentModel
-        )) {
-            if (element?.type !== 'schematic_trace') continue
+        ).filter((element) => element?.type === 'schematic_trace')
+        for (const element of SchematicDrawingFrame.rows(markup, traces)) {
             const sourceTraceId = String(element.source_trace_id || '')
             const trace = tracesById.get(sourceTraceId)
             if (!trace) continue

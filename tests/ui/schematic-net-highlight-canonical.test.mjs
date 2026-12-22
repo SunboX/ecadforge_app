@@ -55,6 +55,6 @@ test('canonical schematic traces receive direct-coordinate net overlays', () => 
     assert.match(markup, /class="schematic-net-highlight"/)
     assert.match(markup, /class="schematic-net-hit-target"/)
     assert.match(markup, /data-schematic-net-name="SIGNAL"/)
-    assert.match(markup, /d="M2 3 L8 3"/)
-    assert.match(markup, /d="M8 3 L8 6"/)
+    assert.match(markup, /d="M2 7 L8 7"/)
+    assert.match(markup, /d="M8 7 L8 4"/)
 })

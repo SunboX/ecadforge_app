@@ -6,11 +6,40 @@ import { Parser } from 'circuitjson-toolkit/parser'
  */
 export class FakeSchematicRows {
     /**
-     * Parses rows into a canonical document with one sheet of 400 by 300.
+     * Parses rows into a canonical document with one sheet of 400 by 300. The
+     * rows count `y` down the sheet, as those of the KiCad tools do.
      * @param {...(object | object[])} rows Canonical rows or lists of them.
      * @returns {object} Canonical document.
      */
     static document(...rows) {
+        return FakeSchematicRows.#parse([
+            {
+                type: 'source_project_metadata',
+                software_used_string: 'KiCad'
+            },
+            ...rows.flat()
+        ])
+    }
+
+    /**
+     * Parses the same rows into a document of a program that counts `y` up.
+     * @param {...(object | object[])} rows Rows that count `y` down the sheet.
+     * @returns {object} Canonical document.
+     */
+    static foreignDocument(...rows) {
+        return FakeSchematicRows.#parse(
+            JSON.parse(JSON.stringify(rows.flat()), (key, value) =>
+                /^y[12]?$/u.test(key) ? 300 - value : value
+            )
+        )
+    }
+
+    /**
+     * Parses rows together with their sheet.
+     * @param {object[]} rows Canonical rows.
+     * @returns {object} Canonical document.
+     */
+    static #parse(rows) {
         return Parser.parse({
             fileName: 'sheet.json',
             data: JSON.stringify([
@@ -20,7 +49,7 @@ export class FakeSchematicRows {
                     width: 400,
                     height: 300
                 },
-                ...rows.flat()
+                ...rows
             ])
         })
     }
