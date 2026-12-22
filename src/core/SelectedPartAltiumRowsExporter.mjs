@@ -12,6 +12,15 @@ const MIL = 0.0254
 /** Layers of pads by the side they are on. */
 const COPPER_LAYERS = Object.freeze({ top: 1, bottom: 32, both: 74 })
 
+/** Layer whose objects keep others away on all copper layers. */
+const KEEPOUT_LAYER = 56
+
+/** What keepouts of Altium Designer can keep away. */
+const KEEPOUT_TARGETS = ['tracks', 'vias', 'pads', 'copperpour']
+
+/** Number of inner layers that rows can name. */
+const LAST_INNER_LAYER = 6
+
 /** Layers of drawings by the start of their row type: overlay, assembly, courtyard, paste. */
 const DRAWING_LAYERS = Object.freeze({
     pcb_silkscreen_: { top: 33, bottom: 34 },
@@ -59,7 +68,11 @@ export class SelectedPartAltiumRowsExporter {
                 footprint: {
                     name: partName,
                     component: { x: 0, y: 0, rotation: 0, layer: 'top' },
-                    ...SelectedPartAltiumRowsExporter.#footprint(rows)
+                    ...SelectedPartAltiumRowsExporter.#footprint(
+                        rows,
+                        elements.find((row) => row?.type === 'pcb_board')
+                            ?.num_layers
+                    )
                 },
                 // The rows keep what the libraries have no record for.
                 circuitJson: model
@@ -77,9 +90,10 @@ export class SelectedPartAltiumRowsExporter {
     /**
      * Converts the footprint into mil.
      * @param {object[]} rows Rows laid out as a library stores them.
+     * @param {number} [layerCount] Number of copper layers of the board.
      * @returns {{ pads: object[], tracks: object[], arcs: object[], fills: object[], regions: object[], texts: object[] }}
      */
-    static #footprint(rows) {
+    static #footprint(rows, layerCount) {
         const footprint = {
             pads: [],
             tracks: [],
@@ -97,6 +111,14 @@ export class SelectedPartAltiumRowsExporter {
             }
             if (row.type === 'pcb_trace') {
                 SelectedPartAltiumRowsExporter.#trace(footprint, row)
+                continue
+            }
+            if (row.type === 'pcb_keepout') {
+                SelectedPartAltiumRowsExporter.#keepout(
+                    footprint,
+                    row,
+                    layerCount
+                )
                 continue
             }
             const drawing =
@@ -234,6 +256,92 @@ export class SelectedPartAltiumRowsExporter {
                 layerId: SelectedPartAltiumRowsExporter.#copperLayer(start)
             })
         }
+    }
+
+    /**
+     * Adds a keepout, which Altium Designer draws as an area with a mark.
+     * @param {{ fills: object[], regions: object[], arcs: object[] }} footprint Footprint, which gets the area.
+     * @param {object} row Keepout row.
+     * @param {number} [layerCount] Number of copper layers of the board.
+     * @returns {void}
+     */
+    static #keepout(footprint, row, layerCount) {
+        const stated = row.keepout_targets || {}
+        // One that only keeps whole footprints away has no counterpart.
+        if (KEEPOUT_TARGETS.every((name) => stated[name] === false)) return
+        const mark = {
+            isKeepout: true,
+            keepoutTargets: Object.fromEntries(
+                KEEPOUT_TARGETS.map((name) => [name, stated[name] !== false])
+            )
+        }
+        const mil = SelectedPartAltiumRowsExporter.#mil
+        const points = row.points || row.outline
+        for (const layerId of SelectedPartAltiumRowsExporter.#keepoutLayers(
+            row,
+            layerCount
+        )) {
+            if (!points && row.shape === 'circle') {
+                // A stroke as wide as the radius covers the whole circle.
+                footprint.arcs.push({
+                    x: mil(row.center.x),
+                    y: mil(row.center.y),
+                    radius: mil(row.radius / 2),
+                    startAngle: 0,
+                    endAngle: 360,
+                    width: mil(row.radius),
+                    layerId,
+                    ...mark
+                })
+                continue
+            }
+            const corners =
+                points || SelectedPartAltiumRowsExporter.#corners(row)
+            if (points || row.ccw_rotation) {
+                footprint.regions.push({
+                    points: corners.map(({ x, y }) => ({
+                        x: mil(x),
+                        y: mil(y)
+                    })),
+                    layerId,
+                    ...mark
+                })
+            } else {
+                footprint.fills.push({
+                    x1: mil(corners[0].x),
+                    y1: mil(corners[0].y),
+                    x2: mil(corners[2].x),
+                    y2: mil(corners[2].y),
+                    layerId,
+                    ...mark
+                })
+            }
+        }
+    }
+
+    /**
+     * Returns the layers of a keepout. Altium Designer has a layer of its own
+     * for those that count for all copper layers.
+     * @param {object} row Keepout row.
+     * @param {number} [layerCount] Number of copper layers of the board.
+     * @returns {number[]} Numbers in Altium Designer.
+     */
+    static #keepoutLayers(row, layerCount) {
+        const names = new Set(
+            (row.layers?.length ? row.layers : [row.layer || 'top']).map(
+                (layer) => layer?.name || layer
+            )
+        )
+        const innerCount = Math.min((layerCount || 2) - 2, LAST_INNER_LAYER)
+        const isOnAll =
+            names.has('top') &&
+            names.has('bottom') &&
+            names.size >= innerCount + 2
+        return isOnAll
+            ? [KEEPOUT_LAYER]
+            : [...names].map((layer) =>
+                  SelectedPartAltiumRowsExporter.#copperLayer({ layer })
+              )
     }
 
     /**

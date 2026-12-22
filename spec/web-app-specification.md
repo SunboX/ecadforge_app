@@ -332,7 +332,10 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - The footprint lies as in a library, whatever its place, angle, and side on the
   board, and so do its designator and value. Unplated holes stay holes and are no
   pins. Pads without a number stay without one, and openings of the paste mask are
-  no copper. Keepouts of the footprint come with it to KiCad.
+  no copper.
+- Keepouts of the footprint come with it to KiCad and Altium, with their area, their
+  layers, and what they keep away. They are never copper. Altium footprints leave out
+  those that only keep whole footprints away, which Altium does not know.
 - The drawing of the footprint comes with it: lines, arcs, circles, and filled areas
   on silkscreen, mask, paste, and mechanical layers, also from Altium boards. Round
   shapes and round corners stay round, and copper lines of the part come with it.

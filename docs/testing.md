@@ -205,6 +205,12 @@ npm run build:static
   native Altium board follow their stored way in the board view from both sides
 - `tests/core/altium-pcb-outline-size.test.mjs`: the overview and the 3D view of generated
   round and half round Altium boards use the size with the arcs of the outline
+- `tests/core/selected-part-keepouts.test.mjs`: exported Altium and KiCad footprints keep
+  the keepouts of a part of a generated native Altium board from both sides, with their
+  area, layers, and what they keep away; Altium footprints keep round and turned ones and
+  use the keepout layer for those on all copper layers
+- `tests/ui/altium-copper-text-style.test.mjs`: the board view draws texts on the copper
+  of a made-up Altium board in the color of copper
 - `tests/core/selected-part-names.test.mjs`: exported library symbols keep their own
   names, parts without a footprint take their reference, and file names suit every
   system

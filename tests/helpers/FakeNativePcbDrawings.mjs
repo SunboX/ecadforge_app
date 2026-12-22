@@ -1,6 +1,14 @@
 // Number of steps in one mil.
 const UNITS_PER_MIL = 10000
 
+// Places of the byte that tells what a keepout keeps away, by the kind of
+// record: arc, track, and fill. Areas do without it.
+const KEPT_AWAY = new Map([
+    [1, 56],
+    [4, 45],
+    [6, 46]
+])
+
 // Net or polygon index of a drawing that belongs to none.
 const NO_INDEX = 0xffff
 
@@ -79,6 +87,23 @@ export class FakeNativePcbDrawings {
             view.setFloat64(offset, x * UNITS_PER_MIL, true)
             view.setFloat64(offset + 8, y * UNITS_PER_MIL, true)
         }
+        return bytes
+    }
+
+    /**
+     * Marks a drawing as a keepout.
+     * @param {Uint8Array} drawing Record of the drawing.
+     * @param {number} [keptAway] Bits for vias, tracks, copper areas, and pads without and with a hole. All of them if omitted.
+     * @returns {Uint8Array} Record of the keepout.
+     */
+    static keepout(drawing, keptAway = 0x1f) {
+        const place = KEPT_AWAY.get(drawing[0])
+        const size = Math.max(drawing.length, place ? 5 + place + 1 : 0)
+        const bytes = new Uint8Array(size)
+        bytes.set(drawing)
+        new DataView(bytes.buffer).setUint32(1, size - 5, true)
+        bytes[5 + 2] |= 2
+        if (place) bytes[5 + place] = keptAway
         return bytes
     }
 
