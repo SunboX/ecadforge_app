@@ -373,7 +373,8 @@ File intake and parsing share one overall progress bar, and scene preparation th
    Bodies may have faces with notches. The writers split them where a format holds triangles or
    expects convex faces (GLTF, GLB, WRL, large STEP files), STEP solids keep them whole.
    Texts have the strokes of the 3D view as bodies. GLTF and GLB exports leave them out on
-   sides with a picture, which shows them already.
+   sides with a picture, which shows them already. Texts on the copper of Altium boards
+   belong to the copper in the board view, so the pictures show them in its color.
    Assembly meshes hold linear colors, whatever their source states, and the WRL and
    STEP writers turn them into display colors.
    `PcbAssemblyBoardTextureRenderer` takes the drawing of the PCB view,

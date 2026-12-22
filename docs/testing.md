@@ -325,6 +325,8 @@ npm run build:static
   WRL, GLB, and STEP files, and pictures of the board on both of its sides
 - `tests/core/pcb-export-texts.test.mjs`: place, size, and side of the letters in exported
   boards, exports with pictures of the board, and wide letters in the board view
+- `tests/core/altium-copper-texts.test.mjs`: texts on the copper of both sides of an Altium
+  board in the board view, in the 3D scene, and in the exported GLB file
 - `tests/core/pcb-assembly-board-texture-renderer.test.mjs` and
   `tests/core/pcb-board-artwork-styles.test.mjs`: place of the pads and texts in the pictures of
   both faces of a KiCad, an Altium, a Gerber, and a CircuitJSON board away from the
