@@ -193,7 +193,12 @@ export class SelectedPartAltiumRowsExporter {
      * @returns {object}
      */
     static #pad(row) {
-        const outline = row.points || row.pad_outline
+        const outline =
+            row.points ||
+            row.pad_outline?.map(({ x, y }) => ({
+                x: row.x + x,
+                y: row.y + y
+            }))
         const box = Array.isArray(outline)
             ? SelectedPartAltiumRowsExporter.#box(outline)
             : null

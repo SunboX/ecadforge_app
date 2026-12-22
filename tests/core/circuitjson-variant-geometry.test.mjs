@@ -74,10 +74,10 @@ function createVariantGeometryDocument() {
             hole_width: 0.6,
             hole_height: 0.24,
             pad_outline: [
-                { x: -2.5, y: -1.2 },
-                { x: -1.5, y: -1.2 },
-                { x: -1.6, y: -0.4 },
-                { x: -2.4, y: -0.4 }
+                { x: -0.5, y: -0.4 },
+                { x: 0.5, y: -0.4 },
+                { x: 0.4, y: 0.4 },
+                { x: -0.4, y: 0.4 }
             ],
             layer: 'top',
             layers: ['top', 'bottom']

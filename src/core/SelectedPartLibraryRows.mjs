@@ -1,3 +1,4 @@
+import { CircuitJsonPcbHolePrimitiveModel } from 'circuitjson-toolkit/extensions'
 import { PcbPadLayers } from './PcbPadLayers.mjs'
 import { SelectedPartRowConventions } from './SelectedPartRowConventions.mjs'
 import { SelectedPartRows } from './SelectedPartRows.mjs'
@@ -37,6 +38,11 @@ const RECT_PAD_SIZE_FIELDS = [
     ['hole_width', 'hole_height', 'hole_ccw_rotation']
 ]
 
+/** Sizes of a pad with an outline of its own, which has no angle left. */
+const OUTLINE_PAD_SIZE_FIELDS = [
+    ['hole_width', 'hole_height', 'hole_ccw_rotation']
+]
+
 /**
  * @typedef {object} Placement
  * @property {{ x: number, y: number }} center Place of the footprint on the board.
@@ -69,7 +75,8 @@ export class SelectedPartLibraryRows {
         )
         if (!placement) return model
         const numbers = SelectedPartLibraryRows.#padNumbers(model)
-        return PcbPadLayers.join(model).map((row) => {
+        const rows = CircuitJsonPcbHolePrimitiveModel.canonicalRows(model)
+        return PcbPadLayers.join(rows).map((row) => {
             if (row.type === 'cad_component') {
                 return SelectedPartLibraryRows.#modelRow(row, placement)
             }
@@ -148,12 +155,19 @@ export class SelectedPartLibraryRows {
 
     /**
      * Lays out a pad, a hole, or a drawing of the footprint.
-     * @param {object} row Row of the footprint.
+     * @param {object} source Row of the footprint.
      * @param {Placement} placement Placement on the board.
      * @returns {object}
      */
-    static #footprintRow(row, placement) {
+    static #footprintRow(source, placement) {
+        const row = CircuitJsonPcbHolePrimitiveModel.withUnturnedOutline(source)
         const laid = SelectedPartLibraryRows.#moved(row, placement)
+        // These points count from the pad and only turn with the footprint.
+        if (Array.isArray(row.pad_outline)) {
+            laid.pad_outline = row.pad_outline.map(({ x, y }) =>
+                SelectedPartLibraryRows.#turned(x, y, placement)
+            )
+        }
         if (placement.isBottom) {
             for (const field of LAYER_FIELDS) {
                 if (field in row) {
@@ -340,8 +354,11 @@ export class SelectedPartLibraryRows {
      * @returns {object}
      */
     static #withTurnedSizes(row, laid, placement) {
-        const fields =
-            'rect_pad_width' in row ? RECT_PAD_SIZE_FIELDS : SIZE_FIELDS
+        const fields = Array.isArray(row.pad_outline)
+            ? OUTLINE_PAD_SIZE_FIELDS
+            : 'rect_pad_width' in row
+              ? RECT_PAD_SIZE_FIELDS
+              : SIZE_FIELDS
         let shared = null
         for (const [width, height, angle] of fields) {
             if (!(width in row) || !(height in row)) continue

@@ -33,7 +33,7 @@ export class AltiumLibraryProbe {
     /**
      * Reads pads, texts, and 3D bodies of the only footprint of a library.
      * @param {Uint8Array} bytes `.PcbLib` file.
-     * @returns {{ pads: { number: string, layer: number, width: number, height: number, isRound: boolean, holeLength: number, holeRotation: number, rotation: number, corner: number }[], texts: { text: string, layer: number, x: number, y: number, rotation: number, isMirrored: boolean, height: number, isInverted: boolean, margin: number, frame: { width: number, height: number, point: number } | null }[], bodies: Record<string, string>[] }} Places in mil, corners in percent.
+     * @returns {{ pads: { number: string, layer: number, x: number, y: number, width: number, height: number, isRound: boolean, holeLength: number, holeRotation: number, rotation: number, corner: number }[], texts: { text: string, layer: number, x: number, y: number, rotation: number, isMirrored: boolean, height: number, isInverted: boolean, margin: number, frame: { width: number, height: number, point: number } | null }[], bodies: Record<string, string>[] }} Places in mil, corners in percent.
      */
     static footprint(bytes) {
         const data = AltiumLibraryProbe.#data(bytes)
@@ -134,9 +134,9 @@ export class AltiumLibraryProbe {
     }
 
     /**
-     * Reads what a pad states about its layer, size, shape, hole, and corners.
+     * Reads what a pad states about its layer, place, size, shape, hole, and corners.
      * @param {Uint8Array[]} parts Parts of its record.
-     * @returns {{ number: string, layer: number, width: number, height: number, isRound: boolean, holeLength: number, holeRotation: number, rotation: number, corner: number }}
+     * @returns {{ number: string, layer: number, x: number, y: number, width: number, height: number, isRound: boolean, holeLength: number, holeRotation: number, rotation: number, corner: number }}
      */
     static #pad(parts) {
         const extras = AltiumLibraryProbe.#view(parts[5])
@@ -144,6 +144,12 @@ export class AltiumLibraryProbe {
         return {
             number: AltiumLibraryProbe.#text(parts[0].subarray(1)),
             layer: parts[4][0],
+            x:
+                AltiumLibraryProbe.#view(parts[4]).getInt32(13, true) /
+                STEPS_PER_MIL,
+            y:
+                AltiumLibraryProbe.#view(parts[4]).getInt32(17, true) /
+                STEPS_PER_MIL,
             width:
                 AltiumLibraryProbe.#view(parts[4]).getInt32(21, true) /
                 STEPS_PER_MIL,

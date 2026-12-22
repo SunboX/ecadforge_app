@@ -360,6 +360,10 @@ npm run build:static
 - `tests/core/pcb-hole-offsets.test.mjs`: place of holes beside the middle of their pad in the
   board view and clicks on the copper beside them, on both sides and on turned parts of KiCad
   boards, and on CircuitJSON boards
+- `tests/core/pcb-pad-outline-origin.test.mjs`: drawing of and clicks on drilled pads with an
+  outline of their own on CircuitJSON boards of other programs, and of earlier and current
+  KiCad boards, and their place in exported KiCad and Altium footprints, on turned parts and
+  both sides
 - `tests/core/kicad-own-pad-shapes-3d.test.mjs`: the form of KiCad pads with shapes of their
   own on both faces of exported GLB, GLTF, WRL, and STEP files, on turned parts and with a
   hole, and the place and width of holes in the 3D view
