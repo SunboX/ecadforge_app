@@ -304,6 +304,9 @@ npm run build:static
 - `tests/core/obj-material-files.test.mjs`: colors of OBJ models with material files of the
   same name in several folders, in the 3D view and in the exported GLB, WRL, and STEP
   files of KiCad, Altium, and CircuitJSON boards, and without their material file
+- `tests/core/selected-part-model-materials.test.mjs`: material files beside the OBJ models
+  of an exported part, their names in the archive, missing files, and models of the same
+  name in several folders
 - `tests/core/pcb-assembly-export-orientation.test.mjs`: place, turn, and size of parts
   and copper in the exported GLB file of a KiCad, an Altium, a Gerber, and another
   CircuitJSON board, read with the loader of Three.js, models of CircuitJSON boards turned

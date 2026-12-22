@@ -348,6 +348,10 @@ remains accessible when JavaScript or WebMCP is unavailable.
   models only. The files carry its reference.
 - A part of an Altium board is exported with the 3D model that the board file
   carries. No online source is asked for a model that is in the file.
+- An OBJ model comes with the material files it names, so it keeps its colors. The manifest
+  lists material files that are not open.
+- Of several models with the same file name, the part gets the one in the folder that its
+  footprint states.
 - The exported `.SchLib` and `.PcbLib` files open in Altium Designer, and KiCad
   imports them. Symbol and footprint are linked, slots and rounded corners are kept,
   and STEP models are embedded. Designator and value are left to the placed part.

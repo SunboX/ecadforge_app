@@ -429,6 +429,12 @@ and the sheets hold the symbol.
   models clockwise, Altium Designer counter-clockwise. A
   symbol that is turned or mirrored on its sheet is exported as it is drawn
   there, in pieces side by side when it has several units.
+- `SelectedPartModelAssets` finds the file of a 3D model by the path that agrees furthest
+  from its end, since files in several folders can share a name. Files that the document
+  carries come first.
+- `SelectedPartModelMaterials` puts the `.mtl` files of an OBJ model beside every copy of it
+  in the archive. The `mtllib` line only changes when it states another folder, or when two
+  different files would get the same name. All other bytes of the model stay as they are.
 - `SelectedPartRowConventions` knows how rows count. CircuitJSON counts `y` up.
   `kicad-toolkit` and `altium-toolkit` keep the direction, the unit, and the
   angles of their files instead, where `y` counts down, and name the source in

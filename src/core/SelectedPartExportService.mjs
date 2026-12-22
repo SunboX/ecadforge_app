@@ -10,6 +10,8 @@ import { SelectedPartCircuitJson } from './SelectedPartCircuitJson.mjs'
 import { SelectedPartDiagnostics } from './SelectedPartDiagnostics.mjs'
 import { SelectedPartKicadExportAdapter } from './SelectedPartKicadExportAdapter.mjs'
 import { SelectedPartKicadRowsExporter } from './SelectedPartKicadRowsExporter.mjs'
+import { SelectedPartModelAssets } from './SelectedPartModelAssets.mjs'
+import { SelectedPartModelMaterials } from './SelectedPartModelMaterials.mjs'
 import { SelectedPartResolver } from './SelectedPartResolver.mjs'
 import { SelectedPartStitchedModelExporter } from './SelectedPartStitchedModelExporter.mjs'
 import { EcadDocumentType } from './ecad/EcadDocumentType.mjs'
@@ -60,6 +62,12 @@ export class SelectedPartExportService {
                 !target.entries.some((entry) => entry.path === modelEntry.path)
         )
         const exportEntries = [...target.entries, ...modelEntries]
+        exportEntries.push(
+            ...SelectedPartModelMaterials.entries(
+                exportEntries,
+                modelBundle.models
+            )
+        )
         const manifest = SelectedPartExportService.#buildManifest({
             format,
             documentId: options.documentId || '',
@@ -270,12 +278,8 @@ export class SelectedPartExportService {
         const modelBundle =
             await SelectedPartExportService.#buildReferencedModelBundle(
                 selectedPart,
-                [
-                    ...EcadEmbeddedModelAssets.forDocument(
-                        options.documentModel
-                    ),
-                    ...SelectedPartExportService.#array(options.sessionAssets)
-                ],
+                EcadEmbeddedModelAssets.forDocument(options.documentModel),
+                SelectedPartExportService.#array(options.sessionAssets),
                 partName
             )
 
@@ -292,12 +296,14 @@ export class SelectedPartExportService {
     /**
      * Builds matched 3D model assets and archive entries.
      * @param {object} selectedPart Selected part data.
-     * @param {object[]} sessionAssets Files of the document and companion assets of the session.
+     * @param {object[]} embeddedAssets Model files that the document carries. They come first.
+     * @param {object[]} sessionAssets Companion assets of the session.
      * @param {string} partName Export artifact name.
      * @returns {Promise<{ models: object[], entries: { path: string, bytes: Uint8Array, contentType: string }[], diagnostics: object[] }>}
      */
     static async #buildReferencedModelBundle(
         selectedPart,
+        embeddedAssets,
         sessionAssets,
         partName
     ) {
@@ -307,12 +313,12 @@ export class SelectedPartExportService {
         const models = []
         const entries = []
         const usedPaths = new Set()
+        const materialFiles = new SelectedPartModelMaterials(sessionAssets)
 
         for (const reference of references) {
-            const asset = SelectedPartExportService.#findModelAsset(
-                reference,
-                sessionAssets
-            )
+            const asset =
+                SelectedPartModelAssets.find(reference, embeddedAssets) ||
+                SelectedPartModelAssets.find(reference, sessionAssets)
             if (!asset) {
                 diagnostics.push(
                     SelectedPartExportService.#diagnostic(
@@ -328,7 +334,7 @@ export class SelectedPartExportService {
                 continue
             }
 
-            const bytes = await SelectedPartExportService.#readAssetBytes(asset)
+            const bytes = await SelectedPartModelAssets.bytes(asset)
             if (!bytes.byteLength) {
                 diagnostics.push(
                     SelectedPartExportService.#diagnostic(
@@ -352,6 +358,25 @@ export class SelectedPartExportService {
                 ),
                 usedPaths
             )
+            const packed = name.endsWith('.obj')
+                ? await materialFiles.pack(asset, bytes)
+                : { bytes, materials: [], missing: [] }
+            for (const material of packed.missing) {
+                diagnostics.push(
+                    SelectedPartExportService.#diagnostic(
+                        'warning',
+                        'selected_part_model_material_missing',
+                        'No session asset was found for material file ' +
+                            material +
+                            ' of 3D model ' +
+                            SelectedPartExportService.#modelDisplayName(
+                                reference
+                            ) +
+                            '.'
+                    )
+                )
+            }
+
             const model = {
                 id: 'selected-part-model-' + models.length,
                 name,
@@ -360,7 +385,8 @@ export class SelectedPartExportService {
                     asset.format ||
                     SelectedPartExportService.#fileExtension(name) ||
                     'step',
-                bytes,
+                bytes: packed.bytes,
+                materials: packed.materials,
                 path: reference.path || reference.relativePath || '',
                 sourcePath: asset.relativePath || asset.name || '',
                 transform: reference.transform || null
@@ -369,7 +395,7 @@ export class SelectedPartExportService {
             models.push(model)
             entries.push({
                 path: 'models/' + name,
-                bytes,
+                bytes: packed.bytes,
                 contentType: SelectedPartExportService.#modelContentType(model)
             })
         }
@@ -442,156 +468,15 @@ export class SelectedPartExportService {
     }
 
     /**
-     * Finds a session asset matching one model reference.
-     * @param {object} reference Normalized model reference.
-     * @param {object[] | undefined} sessionAssets Session assets.
-     * @returns {object | null}
-     */
-    static #findModelAsset(reference, sessionAssets) {
-        const referenceTokens =
-            SelectedPartExportService.#modelMatchTokens(reference)
-
-        return (
-            SelectedPartExportService.#array(sessionAssets).find((asset) => {
-                const assetTokens =
-                    SelectedPartExportService.#modelMatchTokens(asset)
-
-                return [...referenceTokens].some((token) =>
-                    assetTokens.has(token)
-                )
-            }) || null
-        )
-    }
-
-    /**
-     * Builds normalized matching tokens for model references and assets.
-     * @param {object} source Model reference or asset.
-     * @returns {Set<string>}
-     */
-    static #modelMatchTokens(source) {
-        const rawTokens = [
-            source?.relativePath,
-            source?.path,
-            source?.modelPath,
-            source?.sourceUrl,
-            source?.name,
-            source?.modelName,
-            source?.fileName
-        ]
-        const tokens = new Set()
-
-        for (const rawToken of rawTokens) {
-            const token =
-                SelectedPartExportService.#normalizeModelPath(rawToken)
-            if (!token) continue
-            tokens.add(token)
-            tokens.add(SelectedPartExportService.#baseName(token))
-        }
-
-        tokens.delete('')
-        return tokens
-    }
-
-    /**
-     * Reads raw bytes from a session asset.
-     * @param {object} asset Session asset.
-     * @returns {Promise<Uint8Array>}
-     */
-    static async #readAssetBytes(asset) {
-        if (asset?.bytes) {
-            return SelectedPartExportService.#toUint8Array(asset.bytes)
-        }
-
-        if (asset?.file?.arrayBuffer) {
-            return SelectedPartExportService.#toUint8Array(
-                await asset.file.arrayBuffer()
-            )
-        }
-
-        if (asset?.file) {
-            return SelectedPartExportService.#toUint8Array(asset.file)
-        }
-
-        if (typeof asset?.text === 'string') {
-            return new TextEncoder().encode(asset.text)
-        }
-
-        if (typeof asset?.content === 'string') {
-            return new TextEncoder().encode(asset.content)
-        }
-
-        return new Uint8Array(0)
-    }
-
-    /**
-     * Converts common binary inputs into Uint8Array.
-     * @param {unknown} value Candidate binary value.
-     * @returns {Uint8Array}
-     */
-    static #toUint8Array(value) {
-        if (value instanceof Uint8Array) {
-            return new Uint8Array(value)
-        }
-
-        if (value instanceof ArrayBuffer) {
-            return new Uint8Array(value)
-        }
-
-        if (ArrayBuffer.isView(value)) {
-            return new Uint8Array(
-                value.buffer,
-                value.byteOffset,
-                value.byteLength
-            )
-        }
-
-        if (typeof value === 'string') {
-            return new TextEncoder().encode(value)
-        }
-
-        return new Uint8Array(0)
-    }
-
-    /**
      * Builds a stable reference key.
      * @param {object} reference Normalized model reference.
      * @returns {string}
      */
     static #modelReferenceKey(reference) {
         return (
-            SelectedPartExportService.#normalizeModelPath(
-                reference.relativePath
-            ) ||
-            SelectedPartExportService.#normalizeModelPath(reference.path) ||
-            SelectedPartExportService.#normalizeModelPath(reference.name)
-        )
-    }
-
-    /**
-     * Normalizes a model path for matching.
-     * @param {unknown} value Raw model path.
-     * @returns {string}
-     */
-    static #normalizeModelPath(value) {
-        return String(value || '')
-            .replace(/\\/gu, '/')
-            .replace(/^\$\{KIPRJMOD\}\//iu, '')
-            .replace(/^\.\//u, '')
-            .toLowerCase()
-    }
-
-    /**
-     * Returns the last path segment.
-     * @param {unknown} value Raw path.
-     * @returns {string}
-     */
-    static #baseName(value) {
-        return (
-            String(value || '')
-                .replace(/\\/gu, '/')
-                .split('/')
-                .filter(Boolean)
-                .at(-1) || ''
+            SelectedPartModelAssets.normalize(reference.relativePath) ||
+            SelectedPartModelAssets.normalize(reference.path) ||
+            SelectedPartModelAssets.normalize(reference.name)
         )
     }
 
