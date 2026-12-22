@@ -347,6 +347,9 @@ npm run build:static
   of inner layers
 - `tests/core/kicad-own-pad-shapes.test.mjs`: clicks on the whole form of KiCad pads with
   shapes of their own, on both sides and on turned parts, and lines in the width of the file
+- `tests/core/kicad-own-pad-shapes-3d.test.mjs`: the form of KiCad pads with shapes of their
+  own on both faces of exported GLB, GLTF, WRL, and STEP files, on turned parts and with a
+  hole, and the place and width of holes in the 3D view
 - `tests/core/kicad-drawing-details-export.test.mjs`: gaps of dashed lines, bars of a QR code,
   lines of a dimension, and a filled shape with its line that a made-up KiCad board and its
   parts have on copper and on the silkscreen, on both faces of exported GLB, GLTF, WRL, and STEP files; copper on the mask layer is bare in the
