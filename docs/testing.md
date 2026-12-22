@@ -373,6 +373,10 @@ npm run build:static
 - `tests/ui/pcb-board-side-clicks.test.mjs`: clicks on both sides of opened KiCad, Altium,
   and Gerber boards meet what is drawn there, also in a zoomed section and with two
   Altium parts on top of each other
+- `tests/ui/pcb-selection-frame.test.mjs`: the frame of a selected part surrounds all its
+  pads with an even margin on opened KiCad, Altium, and CircuitJSON boards, on both sides,
+  for turned parts, drilled pads, and pads of own shape; `tests/ui/svg-shape-bounds.test.mjs`
+  checks the areas of single shapes below transforms
 - `tests/ui/schematic-sheet-orientation.test.mjs`: the same made-up sheet in rows that
   count `y` up and down gives one drawing with the same click areas, frames, and nets
 - `tests/ui/schematic-selection-scale.test.mjs`: selection frames leave the neighbors

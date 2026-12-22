@@ -317,6 +317,11 @@ File intake and parsing share one overall progress bar, and scene preparation th
    Altium model, which stand in the same order: it names the part behind a click
    and tells `PcbViewRenderer` and `PcbComponentSelectionMarkerRenderer` which
    footprint of the drawing to light up and to frame.
+   `PcbRenderedFootprintBoundsResolver` computes that frame from the drawing: it
+   goes through all groups with their transforms and joins the areas of the
+   shapes that belong to the part, by a mark of their own or of a group around
+   them. Texts do not count. `SvgShapeBoundsResolver` returns the area of one
+   shape, and `SvgTagAttributes` reads attributes by their whole name.
    `EcadScene3dComponentKeys` writes the keys into 3D scenes of native Altium
    boards; KiCad and CircuitJSON scenes get them from the viewer.
    On a schematic, `SchematicComponentAreaModel` finds the area of every placed

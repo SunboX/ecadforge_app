@@ -725,7 +725,7 @@ test('PcbViewRenderer keeps KiCad selection markers on the rendered footprint', 
 
         assert.match(
             html,
-            /pcb-component-selection-marker__fill" x="87\.938" y="83\.837" width="8\.55" height="6\.875"/
+            /pcb-component-selection-marker__fill" x="87\.865" y="83\.765" width="8\.694" height="7\.019"/
         )
         assert.doesNotMatch(
             html,

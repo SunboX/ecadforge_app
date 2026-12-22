@@ -1,3 +1,6 @@
+import { SvgAffineMatrix } from './SvgAffineMatrix.mjs'
+import { SvgBounds } from './SvgBounds.mjs'
+
 /**
  * Resolves SVG elliptical arc path segment bounds.
  */
@@ -11,14 +14,23 @@ export class SvgArcBoundsResolver {
      * @param {number} largeArcFlag Large-arc flag.
      * @param {number} sweepFlag Sweep flag.
      * @param {{ x: number, y: number }} end End point.
+     * @param {{ a: number, b: number, c: number, d: number, e: number, f: number }} [matrix] Transform of the path.
      * @returns {{ minX: number, minY: number, maxX: number, maxY: number }}
      */
-    static resolve(start, rx, ry, xAxisRotation, largeArcFlag, sweepFlag, end) {
-        let bounds = SvgArcBoundsResolver.#includeSegmentBounds(
-            null,
-            start,
-            end
-        )
+    static resolve(
+        start,
+        rx,
+        ry,
+        xAxisRotation,
+        largeArcFlag,
+        sweepFlag,
+        end,
+        matrix = SvgAffineMatrix.IDENTITY
+    ) {
+        let bounds = SvgBounds.withPoints(null, [
+            SvgAffineMatrix.point(matrix, start),
+            SvgAffineMatrix.point(matrix, end)
+        ])
         let radiusX = Math.abs(rx)
         let radiusY = Math.abs(ry)
         if (
@@ -85,7 +97,8 @@ export class SvgArcBoundsResolver {
         for (const angle of SvgArcBoundsResolver.#extremaAngles(
             radiusX,
             radiusY,
-            radians
+            radians,
+            matrix
         )) {
             if (
                 !SvgArcBoundsResolver.#angleIsInSweep(
@@ -103,10 +116,9 @@ export class SvgArcBoundsResolver {
                 radians,
                 angle
             )
-            bounds = SvgArcBoundsResolver.#includePoint(
+            bounds = SvgBounds.withPoint(
                 bounds,
-                point.x,
-                point.y
+                SvgAffineMatrix.point(matrix, point)
             )
         }
 
@@ -140,20 +152,24 @@ export class SvgArcBoundsResolver {
     }
 
     /**
-     * Resolves ellipse parameter angles where x or y reaches an extremum.
+     * Resolves ellipse parameter angles where x or y reaches an extremum
+     * after the transform.
      * @param {number} radiusX Arc x radius.
      * @param {number} radiusY Arc y radius.
      * @param {number} radians Arc rotation in radians.
+     * @param {{ a: number, b: number, c: number, d: number, e: number, f: number }} matrix Transform of the path.
      * @returns {number[]}
      */
-    static #extremaAngles(radiusX, radiusY, radians) {
+    static #extremaAngles(radiusX, radiusY, radians, matrix) {
+        const cosine = Math.cos(radians)
+        const sine = Math.sin(radians)
         const xAngle = Math.atan2(
-            -radiusY * Math.sin(radians),
-            radiusX * Math.cos(radians)
+            radiusY * (matrix.c * cosine - matrix.a * sine),
+            radiusX * (matrix.a * cosine + matrix.c * sine)
         )
         const yAngle = Math.atan2(
-            radiusY * Math.cos(radians),
-            radiusX * Math.sin(radians)
+            radiusY * (matrix.d * cosine - matrix.b * sine),
+            radiusX * (matrix.b * cosine + matrix.d * sine)
         )
 
         return [xAngle, xAngle + Math.PI, yAngle, yAngle + Math.PI]
@@ -229,38 +245,5 @@ export class SvgArcBoundsResolver {
             from.x * to.y - from.y * to.x,
             from.x * to.x + from.y * to.y
         )
-    }
-
-    /**
-     * Includes the endpoints of one segment.
-     * @param {{ minX: number, minY: number, maxX: number, maxY: number } | null} bounds Current bounds.
-     * @param {{ x: number, y: number }} start Start point.
-     * @param {{ x: number, y: number }} end End point.
-     * @returns {{ minX: number, minY: number, maxX: number, maxY: number }}
-     */
-    static #includeSegmentBounds(bounds, start, end) {
-        return SvgArcBoundsResolver.#includePoint(
-            SvgArcBoundsResolver.#includePoint(bounds, start.x, start.y),
-            end.x,
-            end.y
-        )
-    }
-
-    /**
-     * Includes one point in raw SVG bounds.
-     * @param {{ minX: number, minY: number, maxX: number, maxY: number } | null} bounds Current bounds.
-     * @param {number} x Point x.
-     * @param {number} y Point y.
-     * @returns {{ minX: number, minY: number, maxX: number, maxY: number }}
-     */
-    static #includePoint(bounds, x, y) {
-        if (!bounds) return { minX: x, minY: y, maxX: x, maxY: y }
-
-        return {
-            minX: Math.min(bounds.minX, x),
-            minY: Math.min(bounds.minY, y),
-            maxX: Math.max(bounds.maxX, x),
-            maxY: Math.max(bounds.maxY, y)
-        }
     }
 }

@@ -1,3 +1,5 @@
+import { SvgTagAttributes } from './SvgTagAttributes.mjs'
+
 /**
  * Resolves bounds from rendered PCB selected-component marker markup.
  */
@@ -27,63 +29,20 @@ export class PcbSelectionMarkerBoundsResolver {
         )
         if (!rectMatch) return null
 
-        const x = PcbSelectionMarkerBoundsResolver.#svgAttributeNumber(
-            rectMatch[1],
-            'x'
-        )
-        const y = PcbSelectionMarkerBoundsResolver.#svgAttributeNumber(
-            rectMatch[1],
-            'y'
-        )
-        const width = PcbSelectionMarkerBoundsResolver.#svgAttributeNumber(
-            rectMatch[1],
-            'width'
-        )
-        const height = PcbSelectionMarkerBoundsResolver.#svgAttributeNumber(
-            rectMatch[1],
-            'height'
-        )
+        const x = SvgTagAttributes.number(rectMatch[1], 'x')
+        const y = SvgTagAttributes.number(rectMatch[1], 'y')
+        const width = SvgTagAttributes.number(rectMatch[1], 'width')
+        const height = SvgTagAttributes.number(rectMatch[1], 'height')
         if (x === null || y === null || width === null || height === null) {
             return null
         }
 
         const offset =
             PcbSelectionMarkerBoundsResolver.#svgTransformTranslation(
-                PcbSelectionMarkerBoundsResolver.#svgAttribute(
-                    groupMatch[1],
-                    'transform'
-                )
+                SvgTagAttributes.text(groupMatch[1], 'transform')
             )
 
         return { x: x + offset.x, y: y + offset.y, width, height }
-    }
-
-    /**
-     * Reads a numeric SVG attribute from an attribute string.
-     * @param {string} attributes SVG attribute fragment.
-     * @param {string} name Attribute name.
-     * @returns {number | null}
-     */
-    static #svgAttributeNumber(attributes, name) {
-        const value = Number(
-            PcbSelectionMarkerBoundsResolver.#svgAttribute(attributes, name)
-        )
-        return Number.isFinite(value) ? value : null
-    }
-
-    /**
-     * Reads one SVG attribute from an attribute string.
-     * @param {string} attributes SVG attribute fragment.
-     * @param {string} name Attribute name.
-     * @returns {string}
-     */
-    static #svgAttribute(attributes, name) {
-        const pattern = new RegExp(
-            '\\b' +
-                PcbSelectionMarkerBoundsResolver.#escapeRegExp(name) +
-                '="([^"]*)"'
-        )
-        return String(String(attributes || '').match(pattern)?.[1] || '')
     }
 
     /**

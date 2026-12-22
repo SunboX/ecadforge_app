@@ -1,3 +1,5 @@
+import { SvgTagAttributes } from './SvgTagAttributes.mjs'
+
 /**
  * Resolves bounds from rendered schematic selected-component marker markup.
  */
@@ -64,24 +66,10 @@ export class SchematicSelectionMarkerBoundsResolver {
         )
         if (!rectMatch) return null
 
-        const x = SchematicSelectionMarkerBoundsResolver.#svgAttributeNumber(
-            rectMatch[1],
-            'x'
-        )
-        const y = SchematicSelectionMarkerBoundsResolver.#svgAttributeNumber(
-            rectMatch[1],
-            'y'
-        )
-        const width =
-            SchematicSelectionMarkerBoundsResolver.#svgAttributeNumber(
-                rectMatch[1],
-                'width'
-            )
-        const height =
-            SchematicSelectionMarkerBoundsResolver.#svgAttributeNumber(
-                rectMatch[1],
-                'height'
-            )
+        const x = SvgTagAttributes.number(rectMatch[1], 'x')
+        const y = SvgTagAttributes.number(rectMatch[1], 'y')
+        const width = SvgTagAttributes.number(rectMatch[1], 'width')
+        const height = SvgTagAttributes.number(rectMatch[1], 'height')
         if (x === null || y === null || width === null || height === null) {
             return null
         }
@@ -126,10 +114,7 @@ export class SchematicSelectionMarkerBoundsResolver {
         let sceneMatch = scenePattern.exec(markup)
         let transform = ''
         while (sceneMatch && sceneMatch.index < markerIndex) {
-            transform = SchematicSelectionMarkerBoundsResolver.#svgAttribute(
-                sceneMatch[1],
-                'transform'
-            )
+            transform = SvgTagAttributes.text(sceneMatch[1], 'transform')
             sceneMatch = scenePattern.exec(markup)
         }
 
@@ -152,37 +137,6 @@ export class SchematicSelectionMarkerBoundsResolver {
         }
 
         return { x: scaleX, y: scaleY }
-    }
-
-    /**
-     * Reads a numeric SVG attribute from an attribute string.
-     * @param {string} attributes SVG attribute fragment.
-     * @param {string} name Attribute name.
-     * @returns {number | null}
-     */
-    static #svgAttributeNumber(attributes, name) {
-        const value = Number(
-            SchematicSelectionMarkerBoundsResolver.#svgAttribute(
-                attributes,
-                name
-            )
-        )
-        return Number.isFinite(value) ? value : null
-    }
-
-    /**
-     * Reads one SVG attribute from an attribute string.
-     * @param {string} attributes SVG attribute fragment.
-     * @param {string} name Attribute name.
-     * @returns {string}
-     */
-    static #svgAttribute(attributes, name) {
-        const pattern = new RegExp(
-            '\\b' +
-                SchematicSelectionMarkerBoundsResolver.#escapeRegExp(name) +
-                '="([^"]*)"'
-        )
-        return String(String(attributes || '').match(pattern)?.[1] || '')
     }
 
     /**
