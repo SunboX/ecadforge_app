@@ -350,11 +350,17 @@ File intake and parsing share one overall progress bar, and scene preparation th
    `/api/component-source/*` proxy. Whole-board assembly export reuses the same
    scene-description and model-resolution path, then writes mesh-derived STEP
    B-rep, WRL, GLTF, or GLB geometry for the board substrate, copper,
-   silkscreen, pads, vias, resolved component models, and fallback bodies for
-   unresolved models; mesh imports preserve translucent material alpha, vertex
-   colors, and OBJ sidecar materials, and GLTF/GLB exports attach rendered top
-   and bottom PCB artwork as configurable board-face textures when the active
-   document can render PCB views. The viewer's raw-model ZIP path preserves all
+   silkscreen, pads, vias, resolved component models, bodies that the board file
+   describes itself, and fallback bodies for unresolved models; mesh imports preserve translucent material alpha, vertex
+   colors, and OBJ sidecar materials, and GLTF/GLB exports attach pictures of the top
+   and bottom of the board as board-face textures.
+   `PcbAssemblyBoardTextureRenderer` takes the drawing of the PCB view,
+   `EcadPcbPictureFrame` tells where the board lies in it for each source,
+   `PcbBoardArtworkMarkup` cuts it to the area of the board, and
+   `PcbBoardArtworkRasterizer` draws it as PNG in the browser, because glTF knows
+   neither SVG nor HTML. The colors come from `PcbBoardArtworkStyles`, not from the
+   theme of the page. Without a canvas the board stays plain and the export reports
+   `board_artwork_unavailable`. The viewer's raw-model ZIP path preserves all
    source formats, including 3MF, without converting them.
 9. `WebMcpRuntimeLoader` preserves a usable native `document.modelContext` directly, importing `@mcp-b/global` with same-origin tab and iframe transports only when native registration is unavailable; `WebMcpAdapter` then registers read-only tools, awaits registration completion, and counts registration failures before startup continues; those tools query the current `AppState` snapshot, dispatch loaded documents to the matching toolkit query service, produce review/audit/search/diagnostic/cross-reference summaries, emit privacy-safe method-usage analytics, and never read local paths directly
 10. SPICE simulation callers use `SpiceSimulationWorkerClient`, which posts netlist text to `spice-simulation.worker.mjs`; the worker delegates compatibility preprocessing, compatibility diagnostics, requested-plot diagnostics, and CircuitJSON transient graph shaping to `circuitjson-toolkit`, then returns complete simulation CircuitJSON, graph-only elements, graph summaries, and diagnostics without network access

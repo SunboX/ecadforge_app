@@ -77,8 +77,9 @@ npm test
    project-relative document/session assets. Use the `Info` sidebar actions to
    export the whole PCB as one STEP, WRL, GLTF, or GLB assembly. The export
    includes board geometry, copper, silkscreen, pads, vias, supported resolved
-   component meshes, fallback bodies, material/vertex colors, and alpha;
-   GLTF/GLB downloads can also include rendered board-face artwork textures and
+   component meshes, bodies the board file describes, fallback bodies,
+   material/vertex colors, and alpha; GLTF/GLB downloads also include PNG
+   pictures of the top and bottom of the board and
    default camera/light metadata. Mesh-derived exports preserve tessellated
    surfaces, not recovered analytic CAD surfaces. STEP and WRL files count in
    millimeters, GLTF and GLB files in meters.

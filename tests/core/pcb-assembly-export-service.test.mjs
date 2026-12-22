@@ -371,39 +371,34 @@ test('PcbAssemblyExportService forwards GLB scene camera options', async () => {
     )
 })
 
-test('PcbAssemblyExportService embeds rendered board textures in GLB exports', async () => {
+test('PcbAssemblyExportService leaves boards plain when no picture can be drawn', async () => {
     const service = new PcbAssemblyExportService({
         modelMeshLoader: createModelMeshLoader()
     })
-
     const result = await service.export({
         format: 'glb',
         documentModel: createCircuitJsonPcbDocument(),
         sceneDescription: createSceneDescription()
     })
     const gltf = parseGlbJson(result.bytes)
-    const binaryChunk = parseGlbBinaryChunk(result.bytes)
-    const decodedImages = gltf.images.map((image) => {
-        assert.equal(image.uri, undefined)
-        assert.equal(image.mimeType, 'image/svg+xml')
-        return readGlbImageBytes(gltf, binaryChunk, image).toString('utf8')
-    })
-    const texturedMaterials = gltf.materials.filter((material) =>
-        Number.isInteger(
-            material?.pbrMetallicRoughness?.baseColorTexture?.index
+
+    // This runtime has no canvas, and GLTF does not know SVG pictures.
+    assert.equal(gltf.images, undefined)
+    assert.ok(
+        gltf.materials.every(
+            (material) => !material.pbrMetallicRoughness.baseColorTexture
         )
     )
-
-    assert.equal(gltf.images.length, 2)
-    assert.ok(decodedImages.some((image) => /pcb-svg--top/.test(image)))
-    assert.ok(decodedImages.some((image) => /pcb-svg--bottom/.test(image)))
-    assert.ok(texturedMaterials.length >= 2)
-    assert.ok(
-        gltf.meshes.some((mesh) =>
-            mesh.primitives.some((primitive) =>
-                Number.isInteger(primitive.attributes.TEXCOORD_0)
-            )
-        )
+    assert.deepEqual(
+        result.diagnostics
+            .filter((entry) => entry.code === 'board_artwork_unavailable')
+            .map((entry) => [entry.severity, entry.message]),
+        [
+            [
+                'warning',
+                'The board is exported without the picture of its top and bottom side.'
+            ]
+        ]
     )
 })
 
@@ -427,11 +422,11 @@ test('PcbAssemblyExportService passes board texture image options to GLB exports
     })
 
     const documentModel = createCircuitJsonPcbDocument()
+    const sceneDescription = createSceneDescription()
     const result = await service.export({
         format: 'glb',
         documentModel,
-        sceneDescription: createSceneDescription(),
-        boardTextureFormat: 'png',
+        sceneDescription,
         boardTextureResolution: 768
     })
     const gltf = parseGlbJson(result.bytes)
@@ -444,7 +439,13 @@ test('PcbAssemblyExportService passes board texture image options to GLB exports
 
     assert.equal(renderCalls.length, 1)
     assert.equal(renderCalls[0].documentModel, documentModel)
-    assert.equal(renderCalls[0].options.imageFormat, 'png')
+    assert.equal(renderCalls[0].options.sceneDescription, sceneDescription)
+    assert.equal(
+        result.diagnostics.some(
+            (entry) => entry.code === 'board_artwork_unavailable'
+        ),
+        false
+    )
     assert.equal(renderCalls[0].options.resolution, 768)
     assert.deepEqual(imagePayloads.sort(), ['bottom-png', 'top-png'])
 })
@@ -617,4 +618,44 @@ test('PcbAssemblyExportService progress can be shown in any language', async () 
                 '[[Encoding GLB download]]'
         )
     )
+})
+
+test('PcbAssemblyExportService exports the bodies that a board file describes', async () => {
+    for (const format of ['step', 'wrl', 'gltf']) {
+        const service = new PcbAssemblyExportService({
+            modelMeshLoader: createModelMeshLoader(),
+            boardTextureRenderer: null
+        })
+        const result = await service.export({
+            format,
+            documentModel: createCircuitJsonPcbDocument(),
+            sceneDescription: {
+                ...createSceneDescription(),
+                staticBodyPlacements: [
+                    {
+                        designator: 'R9',
+                        mountSide: 'top',
+                        rotationDeg: 0,
+                        positionMil: { x: 200, y: 100, z: 51 },
+                        geometry: {
+                            kind: 'cylinder',
+                            radiusMil: 20,
+                            heightMil: 40
+                        }
+                    }
+                ]
+            }
+        })
+
+        assert.match(
+            new TextDecoder().decode(result.bytes),
+            /component[-_]R9[-_]solid[-_]1/u
+        )
+        assert.equal(
+            result.diagnostics.some((entry) =>
+                /R9/u.test(JSON.stringify(entry))
+            ),
+            false
+        )
+    }
 })

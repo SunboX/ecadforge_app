@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { PcbBoardArtworkStyles } from '../../src/core/PcbBoardArtworkStyles.mjs'
+
+const rule = (selectorText) => ({
+    selectorText,
+    cssText: selectorText + '{stroke-width:1;}'
+})
+
+test('pictures take the drawing rules of the linked stylesheets', () => {
+    const css = PcbBoardArtworkStyles.render({
+        styleSheets: [
+            {
+                href: 'https://app.invalid/style.css',
+                cssRules: [
+                    {
+                        styleSheet: {
+                            cssRules: [rule('.pcb-track'), rule('.menu')]
+                        }
+                    },
+                    rule('.gerber-line'),
+                    { cssText: '@font-face{}' }
+                ]
+            },
+            // What the user hides in the view stands in style elements.
+            { href: null, cssRules: [rule('.pcb-pad')] },
+            {
+                href: 'https://other.invalid/style.css',
+                get cssRules() {
+                    throw new Error('not readable')
+                }
+            }
+        ]
+    })
+
+    assert.ok(css.startsWith('.pcb-track{stroke-width:1;}\n.gerber-line{'))
+    assert.equal(css.includes('.menu{'), false)
+    assert.equal(css.includes('.pcb-pad{'), false)
+})
+
+test('the colors of a board win without a page', () => {
+    const css = PcbBoardArtworkStyles.render(null)
+
+    assert.match(css, /--pcb-board-fill:#3f9a76;/u)
+    assert.match(
+        css,
+        /\.pcb-copper--subsurface,[^{]*\{display:none!important;\}/u
+    )
+})

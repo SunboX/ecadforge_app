@@ -27,7 +27,7 @@ LIVE: [https://ecadforge.app/](https://ecadforge.app/)
   OBJ MTL, and WRL texture companions resolve directly; remote model loading
   remains opt-in. Single-file PCB assembly export supports STEP, WRL, GLTF, or
   GLB with board, copper, silkscreen, pads, vias, resolved or fallback 3D
-  components, material alpha/colors, and optional board-face artwork textures.
+  components, material alpha/colors, and pictures of both board faces.
 - WebMCP runtime and read-only tools for querying designs already loaded in the current session
 - Worker-backed parse flow with one app-owned outer parser worker, automatic
   toolkit workers for direct callers, main-thread fallback, and a local SPICE

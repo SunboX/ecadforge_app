@@ -28,8 +28,10 @@ Build a browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design f
    companions resolve without an app wrapper or network access. URL loading is
    explicit and collision-safe caches distinguish equal basenames by source
    path. Whole-board STEP/WRL/GLTF/GLB export includes board detail, supported
-   component meshes or fallback bodies, material alpha/colors, bounding-box CAD
-   flags, and optional GLTF/GLB board-face artwork textures. Opt-in missing-model
+   component meshes, bodies the board file describes, or fallback bodies, material
+   alpha/colors, bounding-box CAD flags, and PNG pictures of both board faces in
+   GLTF/GLB files. The pictures lie on the pads and the outline of the board, and
+   both read the right way round. Opt-in missing-model
    search retains fetched STEP/WRL assets as session data for view/export reuse.
    A click selects the component drawn under the pointer; hidden components and
    components behind the board are not hit. The mouse pointer is the pointing

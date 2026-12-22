@@ -287,6 +287,10 @@ npm run build:static
 - `tests/core/pcb-assembly-export-orientation.test.mjs`: place, turn, and size of parts
   and copper in the exported GLB file of a KiCad, an Altium, a Gerber, and another
   CircuitJSON board, read with the loader of Three.js
+- `tests/core/pcb-assembly-board-texture-renderer.test.mjs` and
+  `tests/core/pcb-board-artwork-styles.test.mjs`: place of the pads in the pictures of
+  both faces of a KiCad, an Altium, a Gerber, and a CircuitJSON board away from the
+  origin, direction of texts, size, and colors
 - Viewer-owned package tests cover all live model formats, safe companion
   resources, opt-in URL policy, exact cache identities, retry eviction, and raw
   ZIP format/payload parity; app integration tests verify the direct canonical
@@ -351,6 +355,11 @@ the exported assembly.
 After changes to the export of whole boards, export a made-up KiCad board with an uneven
 outline and parts on both sides as STEP, WRL, and GLB. Compare the files with
 `kicad-cli pcb export glb`: neither the board nor its parts may be mirrored.
+
+After changes to the pictures on the faces of an exported board, export a made-up KiCad,
+Altium, Gerber, and CircuitJSON board with an uneven outline as GLB in the browser, and
+load it with `GLTFLoader`. No picture may fail to load. On both faces the pads of the
+picture have to lie under the pads of the file, and texts have to read as in the PCB view.
 
 After changes to the 3D view, hide its sidebar with the button at the right end
 of the toolbar. The board has to keep its shape and use the whole width. Reload

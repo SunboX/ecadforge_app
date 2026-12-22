@@ -2,6 +2,7 @@ import { EcadScene3dService } from './ecad/EcadScene3dService.mjs'
 import { PcbAssemblyBoardTextureRenderer } from './PcbAssemblyBoardTextureRenderer.mjs'
 import { EcadDocumentSummary } from './ecad/EcadDocumentSummary.mjs'
 import {
+    PcbAssemblyBoardArtwork,
     PcbAssemblyGeometryBuildProgress,
     PcbAssemblyGeometryBuilder,
     PcbAssemblyGltfWriter,
@@ -48,7 +49,7 @@ export class PcbAssemblyExportService {
 
     /**
      * Exports one PCB assembly.
-     * @param {{ format?: string, documentModel?: object, sceneDescription?: object, sessionAssets?: object[], includeModels?: boolean, renderFallbackBodies?: boolean, boardDrillQuality?: string, drawFauxBoard?: boolean, boardTextureFormat?: string, boardTextureResolution?: number, boardTextureShowNotes?: boolean, projectBaseUrl?: string, modelUrlResolver?: (url: string, context: object) => string | object | null | undefined, allowNetworkModelFetch?: boolean, modelFetch?: (url: string, options: object) => Promise<any>, modelFetchTimeoutMs?: number, authHeaders?: Record<string, string>, modelCache?: Map<string, Promise<Uint8Array>>, includeSceneMetadata?: boolean, sceneCameraPreset?: string, sceneCameraAspectRatio?: number, sceneCameraFovDegrees?: number, onProgress?: (progress: { value: number, message: string, phase: 'scene' | 'geometry' | 'write' | 'encode' | 'ready', stage?: string, completed?: number, total?: number, format?: string }) => void }} options Export options. During the geometry phase `stage`, `completed` and `total` come from the 3D library.
+     * @param {{ format?: string, documentModel?: object, sceneDescription?: object, sessionAssets?: object[], includeModels?: boolean, renderFallbackBodies?: boolean, boardDrillQuality?: string, drawFauxBoard?: boolean, boardTextureResolution?: number, boardTextureShowNotes?: boolean, projectBaseUrl?: string, modelUrlResolver?: (url: string, context: object) => string | object | null | undefined, allowNetworkModelFetch?: boolean, modelFetch?: (url: string, options: object) => Promise<any>, modelFetchTimeoutMs?: number, authHeaders?: Record<string, string>, modelCache?: Map<string, Promise<Uint8Array>>, includeSceneMetadata?: boolean, sceneCameraPreset?: string, sceneCameraAspectRatio?: number, sceneCameraFovDegrees?: number, onProgress?: (progress: { value: number, message: string, phase: 'scene' | 'geometry' | 'write' | 'encode' | 'ready', stage?: string, completed?: number, total?: number, format?: string }) => void }} options Export options. During the geometry phase `stage`, `completed` and `total` come from the 3D library.
      * @returns {Promise<{ fileName: string, bytes: Uint8Array, contentType: string, diagnostics: object[], meshCount: number }>}
      */
     async export(options = {}) {
@@ -85,13 +86,18 @@ export class PcbAssemblyExportService {
             'Writing ' + format.toUpperCase() + ' assembly',
             { phase: 'write', format }
         )
-        const boardTextures = await this.#renderBoardTextures(format, options)
+        const boardTextures = await this.#renderBoardTextures(
+            format,
+            sceneDescription,
+            options
+        )
         const payload = PcbAssemblyExportService.#writeAssembly(
             format,
             assemblyName,
-            PcbAssemblyExportService.#withBoardTextures(
+            PcbAssemblyBoardArtwork.apply(
                 geometry.meshes,
-                boardTextures
+                sceneDescription,
+                boardTextures?.pictures
             ),
             options
         )
@@ -116,7 +122,10 @@ export class PcbAssemblyExportService {
                 PcbAssemblyExportService.#fileExtension(format),
             bytes: payload.bytes,
             contentType: PcbAssemblyExportService.#contentType(format),
-            diagnostics: geometry.diagnostics,
+            diagnostics: [
+                ...geometry.diagnostics,
+                ...(boardTextures?.diagnostics || [])
+            ],
             meshCount: geometry.meshes.length
         }
     }
@@ -180,12 +189,13 @@ export class PcbAssemblyExportService {
     }
 
     /**
-     * Renders board texture data for texture-capable export formats.
+     * Renders the pictures of the board faces for formats that hold pictures.
      * @param {'step' | 'wrl' | 'gltf' | 'glb'} format Export format.
-     * @param {{ documentModel?: object, boardTextureFormat?: string, boardTextureResolution?: number, boardTextureShowNotes?: boolean }} options Export options.
-     * @returns {Promise<{ top?: string, bottom?: string } | null>}
+     * @param {object} sceneDescription Prepared scene, which states where the board lies.
+     * @param {{ documentModel?: object, boardTextureResolution?: number, boardTextureShowNotes?: boolean }} options Export options.
+     * @returns {Promise<{ pictures: { top?: string, bottom?: string }, diagnostics: object[] } | null>}
      */
-    async #renderBoardTextures(format, options) {
+    async #renderBoardTextures(format, sceneDescription, options) {
         if (
             !this.#boardTextureRenderer ||
             (format !== 'gltf' && format !== 'glb')
@@ -193,24 +203,40 @@ export class PcbAssemblyExportService {
             return null
         }
 
-        return (
+        const pictures =
             (await this.#boardTextureRenderer.render?.(
                 options.documentModel || {},
-                PcbAssemblyExportService.#boardTextureOptions(options)
-            )) || null
-        )
+                {
+                    sceneDescription,
+                    ...PcbAssemblyExportService.#boardTextureOptions(options)
+                }
+            )) || {}
+        const missing = ['top', 'bottom'].filter((side) => !pictures[side])
+
+        return {
+            pictures,
+            diagnostics: missing.length
+                ? [
+                      {
+                          severity: 'warning',
+                          code: 'board_artwork_unavailable',
+                          message:
+                              'The board is exported without the picture of its ' +
+                              missing.join(' and ') +
+                              ' side.'
+                      }
+                  ]
+                : []
+        }
     }
 
     /**
-     * Builds texture render options for board artwork export.
-     * @param {{ boardTextureFormat?: string, boardTextureResolution?: number, boardTextureShowNotes?: boolean }} options Export options.
-     * @returns {{ imageFormat?: string, resolution?: number, showNotes?: boolean }}
+     * Builds the picture options of the board faces.
+     * @param {{ boardTextureResolution?: number, boardTextureShowNotes?: boolean }} options Export options.
+     * @returns {{ resolution?: number, showNotes?: boolean }}
      */
     static #boardTextureOptions(options) {
         const textureOptions = {}
-        if (options.boardTextureFormat) {
-            textureOptions.imageFormat = options.boardTextureFormat
-        }
         if (options.boardTextureResolution) {
             textureOptions.resolution = options.boardTextureResolution
         }
@@ -347,33 +373,6 @@ export class PcbAssemblyExportService {
             }
         }
         return sceneOptions
-    }
-
-    /**
-     * Applies rendered board texture data to board substrate meshes.
-     * @param {object[]} meshes Assembly meshes.
-     * @param {{ top?: string, bottom?: string } | null} textures Texture data.
-     * @returns {object[]}
-     */
-    static #withBoardTextures(meshes, textures) {
-        if (!textures?.top && !textures?.bottom) {
-            return meshes
-        }
-
-        return meshes.map((mesh) =>
-            String(mesh?.name || '') === 'board'
-                ? {
-                      ...mesh,
-                      texture: {
-                          ...(mesh.texture || {}),
-                          ...(textures.top ? { top: textures.top } : {}),
-                          ...(textures.bottom
-                              ? { bottom: textures.bottom }
-                              : {})
-                      }
-                  }
-                : mesh
-        )
     }
 
     /**

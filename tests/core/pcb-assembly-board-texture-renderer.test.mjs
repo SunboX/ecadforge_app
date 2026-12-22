@@ -1,140 +1,320 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PcbAssemblyBoardTextureRenderer } from '../../src/core/PcbAssemblyBoardTextureRenderer.mjs'
+import { EcadParserService } from '../../src/core/ecad/EcadParserService.mjs'
+import { EcadScene3dService } from '../../src/core/ecad/EcadScene3dService.mjs'
+import { createNativePcbBuffer } from '../helpers/FakeNativePcbBuffers.mjs'
+import { SvgPictureReader } from '../helpers/SvgPictureReader.mjs'
+
+const ENCODER = new TextEncoder()
+const MM_PER_MIL = 0.0254
+
+// Every board measures 60 by 40 mm. A pad of the top lies 10 mm east and 5 mm
+// south of its north-west corner, one of the bottom 45 mm east and 30 mm south.
+const TOP_PAD = '10 5'
+const BOTTOM_PAD = '45 30'
 
 /**
- * Builds a compact element-array PCB document with distinct top and bottom
- * render classes.
+ * Builds a CircuitJSON board around the origin, which counts `y` up.
  * @returns {object[]}
  */
-function createCircuitJsonPcbDocument() {
-    const documentModel = [
+function circuitJsonBoard() {
+    const pad = (layer, x, y) => ({
+        type: 'pcb_smtpad',
+        pcb_smtpad_id: 'pad_' + layer,
+        shape: 'rect',
+        layer,
+        x,
+        y,
+        width: 2,
+        height: 1
+    })
+    const text = (layer) => ({
+        type: 'pcb_silkscreen_text',
+        pcb_silkscreen_text_id: 'text_' + layer,
+        layer,
+        text: 'NEUTRAL',
+        font_size: 2,
+        ccw_rotation: 30,
+        anchor_position: { x: 4, y: 6 },
+        anchor_alignment: 'center'
+    })
+    const model = [
         {
             type: 'pcb_board',
             pcb_board_id: 'board_1',
             center: { x: 0, y: 0 },
-            width: 10,
-            height: 6
+            width: 60,
+            height: 40
         },
-        {
-            type: 'pcb_trace',
-            pcb_trace_id: 'trace_top',
-            route: [
-                {
-                    route_type: 'wire',
-                    x: -3,
-                    y: 0,
-                    width: 0.35,
-                    layer: 'top'
-                },
-                {
-                    route_type: 'wire',
-                    x: 3,
-                    y: 0,
-                    width: 0.35,
-                    layer: 'top'
-                }
-            ],
-            net: 'SIG'
-        }
+        pad('top', -20, 15),
+        pad('bottom', 15, -10),
+        text('top'),
+        text('bottom')
     ]
-    Object.assign(documentModel, {
-        fileName: 'texture-board.json',
-        kind: 'pcb',
-        sourceFormat: 'circuitjson'
-    })
-    return documentModel
+    model.fileName = 'neutral.circuit.json'
+    model.kind = 'pcb'
+    model.sourceFormat = 'circuitjson'
+    return model
 }
 
 /**
- * Decodes a base64 SVG data URI.
- * @param {string} uri Data URI.
- * @returns {string}
+ * Builds a KiCad board away from the origin of its sheet.
+ * @returns {Promise<object>}
  */
-function decodeSvgDataUri(uri) {
-    const prefix = 'data:image/svg+xml;base64,'
-    assert.ok(uri.startsWith(prefix))
-    return Buffer.from(uri.slice(prefix.length), 'base64').toString('utf8')
+function kicadBoard() {
+    const source =
+        '(kicad_pcb (version 20240108) (generator pcbnew)' +
+        ' (general (thickness 1.6)) (paper "A4")' +
+        ' (layers (0 "F.Cu" signal) (31 "B.Cu" signal)' +
+        ' (44 "Edge.Cuts" user))' +
+        ' (gr_rect (start 100 50) (end 160 90)' +
+        ' (stroke (width 0.05) (type default)) (fill none)' +
+        ' (layer "Edge.Cuts"))' +
+        ' (footprint "Fixture:A" (layer "F.Cu") (at 110 55)' +
+        ' (pad "1" smd rect (at 0 0) (size 2 1) (layers "F.Cu")))' +
+        ' (footprint "Fixture:B" (layer "B.Cu") (at 145 80)' +
+        ' (pad "1" smd rect (at 0 0) (size 2 1) (layers "B.Cu"))))'
+    return EcadParserService.parseArrayBuffer(
+        'neutral.kicad_pcb',
+        ENCODER.encode(source).buffer
+    )
 }
 
-test('PcbAssemblyBoardTextureRenderer renders top and bottom SVG texture data URIs', async () => {
-    const textures = await PcbAssemblyBoardTextureRenderer.render(
-        createCircuitJsonPcbDocument()
-    )
-
-    assert.equal(typeof textures.top, 'string')
-    assert.equal(typeof textures.bottom, 'string')
-    assert.match(decodeSvgDataUri(textures.top), /pcb-svg--top/)
-    assert.match(decodeSvgDataUri(textures.bottom), /pcb-svg--bottom/)
-    assert.notEqual(textures.top, textures.bottom)
-})
-
-test('PcbAssemblyBoardTextureRenderer renders opt-in PNG texture data URIs', async () => {
-    const conversions = []
-    const textures = await PcbAssemblyBoardTextureRenderer.render(
-        createCircuitJsonPcbDocument(),
-        {
-            imageFormat: 'png',
-            resolution: 512,
-            svgToPng(markup, options) {
-                conversions.push({ markup, options })
-                return (
-                    'data:image/png;base64,' +
-                    Buffer.from('png-' + options.side).toString('base64')
-                )
+/**
+ * Builds an Altium board away from the origin.
+ * @returns {Promise<object>}
+ */
+function altiumBoard() {
+    const mil = (value) => value / MM_PER_MIL
+    const corner = (x, y) => ({ x: mil(x + 30), y: mil(y + 20) })
+    const part = (designator, side, place) => ({
+        designator,
+        footprint: 'NEUTRAL',
+        side,
+        pads: [
+            {
+                name: '1',
+                ...place,
+                layer: side === 'top' ? 1 : 32,
+                sizes: [60, 60, 60]
             }
+        ]
+    })
+    return EcadParserService.parseArrayBuffer(
+        'neutral.PcbDoc',
+        createNativePcbBuffer(
+            // Altium counts y up in its files.
+            [
+                part('U1', 'top', corner(10, 35)),
+                part('U2', 'bottom', corner(45, 10))
+            ],
+            {
+                outline: [
+                    corner(0, 0),
+                    corner(60, 0),
+                    corner(60, 40),
+                    corner(0, 40)
+                ]
+            }
+        )
+    )
+}
+
+/**
+ * Builds the Gerber files of a board away from the origin.
+ * @returns {Promise<object>}
+ */
+async function gerberBoard() {
+    const at = (x, y) => `X${(x + 20) * 1e6}Y${(y + 30) * 1e6}`
+    const file = (name, ...lines) => ({
+        name,
+        buffer: ENCODER.encode(
+            ['%FSLAX46Y46*%', '%MOMM*%', ...lines, 'M02*', ''].join('\n')
+        ).buffer
+    })
+    const result = await EcadParserService.parseEntries([
+        file(
+            'neutral.GKO',
+            '%ADD10C,0.05*%',
+            'D10*',
+            at(0, 0) + 'D02*',
+            ...[at(60, 0), at(60, 40), at(0, 40), at(0, 0)].map(
+                (point) => point + 'D01*'
+            )
+        ),
+        file('neutral.GTL', '%ADD10R,2X1*%', 'D10*', at(10, 35) + 'D03*'),
+        file('neutral.GBL', '%ADD10C,1.5*%', 'D10*', at(45, 10) + 'D03*')
+    ])
+    return result.documentModel || result.documents[0]
+}
+
+const BOARDS = {
+    CircuitJSON: circuitJsonBoard,
+    KiCad: kicadBoard,
+    Altium: altiumBoard,
+    Gerber: gerberBoard
+}
+
+/**
+ * Renders both pictures of a board and returns the markup that is drawn.
+ * @param {object} documentModel Document model.
+ * @param {object} [options] Further render options.
+ * @returns {Promise<{ pictures: object | null, drawn: Record<string, { markup: string, options: object }> }>}
+ */
+async function renderPictures(documentModel, options = {}) {
+    const drawn = {}
+    const pictures = await PcbAssemblyBoardTextureRenderer.render(
+        documentModel,
+        {
+            sceneDescription: await EcadScene3dService.prepare(documentModel, {
+                sessionAssets: []
+            }),
+            svgToPng(markup, drawOptions) {
+                drawn[drawOptions.side] = { markup, options: drawOptions }
+                return new Uint8Array([1, 2, 3])
+            },
+            ...options
         }
     )
 
-    assert.equal(conversions.length, 2)
-    assert.deepEqual(
-        conversions.map((conversion) => conversion.options.side),
-        ['top', 'bottom']
-    )
-    assert.equal(conversions[0].options.width, 512)
-    assert.equal(conversions[0].options.height, 512)
-    assert.ok(textures.top.startsWith('data:image/png;base64,'))
-    assert.ok(textures.bottom.startsWith('data:image/png;base64,'))
+    return { pictures, drawn }
+}
+
+for (const [name, build] of Object.entries(BOARDS)) {
+    test(`the pictures of a board from ${name} have its pads in their place`, async () => {
+        const { pictures, drawn } = await renderPictures(await build())
+
+        assert.deepEqual(Object.keys(pictures), ['top', 'bottom'])
+        for (const [side, own] of [
+            ['top', TOP_PAD],
+            ['bottom', BOTTOM_PAD]
+        ]) {
+            const { markup, options } = drawn[side]
+            const [, width, height] = /viewBox="0 0 ([\d.]+) ([\d.]+)"/u.exec(
+                markup
+            )
+            assert.equal(Math.round(width * MM_PER_MIL), 60)
+            assert.equal(Math.round(height * MM_PER_MIL), 40)
+            assert.deepEqual([options.width, options.height], [2048, 1365])
+
+            // The bottom is seen through the board, so both sides agree.
+            const centers = SvgPictureReader.padCenters(markup, (mil) =>
+                Math.round(mil * MM_PER_MIL)
+            )
+            assert.ok(centers.includes(own), side + ': ' + centers.join(', '))
+            for (const center of centers) {
+                assert.ok([TOP_PAD, BOTTOM_PAD].includes(center), center)
+            }
+        }
+    })
+}
+
+test('texts read the right way round on both faces', async () => {
+    const { drawn } = await renderPictures(circuitJsonBoard())
+    const direction = (side) => {
+        const [text] = SvgPictureReader.elements(
+            drawn[side].markup,
+            (attributes, tagName) =>
+                tagName === 'text' && /silkscreen/u.test(attributes.class)
+        )
+        const { matrix } = text
+        const place = SvgPictureReader.at(matrix, [
+            Number(text.attributes.x),
+            Number(text.attributes.y)
+        ])
+        assert.deepEqual(
+            place.map((mil) => Math.round(mil * MM_PER_MIL)),
+            [34, 14]
+        )
+        // Directions of the baseline and of the height, in picture axes.
+        return [matrix.slice(0, 2), matrix.slice(2, 4)].map((vector) =>
+            vector.map((value) => Math.sign(Math.round(value)))
+        )
+    }
+
+    // Turned to the left by 30 degrees, letters stand upright.
+    assert.deepEqual(direction('top'), [
+        [1, -1],
+        [1, 1]
+    ])
+    // Seen through the board the text runs to the west.
+    assert.deepEqual(direction('bottom'), [
+        [-1, 1],
+        [1, 1]
+    ])
 })
 
-test('PcbAssemblyBoardTextureRenderer forwards note visibility to PCB renders', async () => {
-    const renderCalls = []
-    const textures = await PcbAssemblyBoardTextureRenderer.render(
-        createCircuitJsonPcbDocument(),
-        {
-            showNotes: true,
+test('pictures are drawn in the colors of a board, without helper marks', async () => {
+    const { drawn } = await renderPictures(circuitJsonBoard())
+
+    assert.equal(drawn.top.options.background, '#3f9a76')
+    assert.match(drawn.top.markup, /--pcb-board-fill:#3f9a76/u)
+    assert.match(drawn.top.markup, /\.pcb-reference[^{]*\{display:none/u)
+    assert.doesNotMatch(drawn.top.markup, /<metadata/u)
+})
+
+test('markup that is wrapped in HTML or not well-formed is still a picture', async () => {
+    const { drawn } = await renderPictures(circuitJsonBoard(), {
+        renderer: {
+            renderPcb: (_documentModel, { side }) =>
+                `<section><svg class="pcb-svg pcb-svg--circuitjson pcb-svg--${side}" viewBox="0 0 1 1" data-mark="false""><metadata>{}</metadata><path d="M 0 0"/></svg></section>`
+        }
+    })
+
+    assert.match(
+        drawn.bottom.markup,
+        /^<svg [^>]*viewBox="0 0 [^>]*><g class="pcb-svg pcb-svg--circuitjson pcb-svg--bottom" transform="matrix\([^"]*\)"><path d="M 0 0"\/><\/g><style>/u
+    )
+})
+
+test('the resolution is the longer edge of a picture', async () => {
+    for (const [resolution, width] of [
+        [600, 600],
+        [9, 64],
+        [99999, 4096],
+        ['unknown', 2048]
+    ]) {
+        const { drawn } = await renderPictures(circuitJsonBoard(), {
+            resolution
+        })
+        assert.equal(drawn.top.options.width, width)
+    }
+})
+
+test('note visibility reaches the renderer and the stylesheet', async () => {
+    for (const showNotes of [true, false]) {
+        const calls = []
+        const { drawn } = await renderPictures(circuitJsonBoard(), {
+            showNotes,
             renderer: {
-                renderPcb(documentModel, options) {
-                    renderCalls.push({ documentModel, options })
-                    return `<svg class="pcb-svg--${options.side}"></svg>`
+                renderPcb(_documentModel, options) {
+                    calls.push(options)
+                    return '<svg class="pcb-svg"></svg>'
                 }
             }
-        }
-    )
-
-    assert.equal(renderCalls.length, 2)
-    assert.deepEqual(
-        renderCalls.map((call) => call.options),
-        [
-            { side: 'top', showNotes: true },
-            { side: 'bottom', showNotes: true }
-        ]
-    )
-    assert.match(decodeSvgDataUri(textures.top), /pcb-svg--top/)
-    assert.match(decodeSvgDataUri(textures.bottom), /pcb-svg--bottom/)
+        })
+        assert.deepEqual(calls, [
+            { side: 'top', showNotes },
+            { side: 'bottom', showNotes }
+        ])
+        assert.equal(/\.pcb-note\{/u.test(drawn.top.markup), !showNotes)
+    }
 })
 
-test('PcbAssemblyBoardTextureRenderer falls back to SVG when PNG conversion fails', async () => {
-    const textures = await PcbAssemblyBoardTextureRenderer.render(
-        createCircuitJsonPcbDocument(),
-        {
-            imageFormat: 'png',
-            svgToPng() {
-                throw new Error('conversion unavailable')
-            }
-        }
-    )
-
-    assert.match(decodeSvgDataUri(textures.top), /pcb-svg--top/)
-    assert.match(decodeSvgDataUri(textures.bottom), /pcb-svg--bottom/)
+test('a face without a PNG picture stays plain', async () => {
+    for (const svgToPng of [
+        () => {
+            throw new Error('unavailable')
+        },
+        () => 'data:image/svg+xml;base64,PHN2Zy8+',
+        () => null,
+        // This runtime cannot draw by itself.
+        undefined
+    ]) {
+        const { pictures } = await renderPictures(circuitJsonBoard(), {
+            svgToPng
+        })
+        assert.equal(pictures, null)
+    }
 })
