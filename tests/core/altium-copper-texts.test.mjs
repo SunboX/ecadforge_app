@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as THREE from 'three'
+import { PcbScene3dCopperOutlineTextFactory } from 'pcb-scene3d-viewer/scene3d'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { EcadParserService } from '../../src/core/ecad/EcadParserService.mjs'
 import { EcadRendererService } from '../../src/core/ecad/EcadRendererService.mjs'
@@ -137,4 +138,35 @@ test('exported Altium boards hold the texts on copper', async () => {
     assert.ok(Math.abs(bottom.left - 1395) < 1, String(bottom.left))
     assert.ok(Math.abs(bottom.right - 1505) < 1, String(bottom.right))
     assert.ok(bottom.low > 600 && bottom.high < 700, JSON.stringify(bottom))
+})
+
+test('outline texts on copper have no color in transparent pixels', (t) => {
+    const context = {
+        measureText: (text) => ({ width: text.length * 20 }),
+        scale() {},
+        fillRect() {},
+        fillText() {}
+    }
+    const before = globalThis.document
+    globalThis.document = {
+        createElement: () => ({ getContext: () => context })
+    }
+    t.after(() => {
+        if (before === undefined) delete globalThis.document
+        else globalThis.document = before
+    })
+    const scene = EcadScene3dService.build(madeBoard())
+    scene.detail.copperTexts.forEach((text) => (text.fontType = 1))
+    const materials = []
+    PcbScene3dCopperOutlineTextFactory.buildGroup(THREE, scene).traverse(
+        (part) => part.isMesh && materials.push(part.material)
+    )
+
+    assert.equal(materials.length, 2)
+    for (const { map, alphaMap, color } of materials) {
+        // Transparent pixels are black and would darken the edges of letters.
+        assert.equal(map, null)
+        assert.ok(alphaMap)
+        assert.ok(color.g > color.r && color.g > color.b)
+    }
 })
