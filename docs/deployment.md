@@ -21,10 +21,12 @@ and FTP (ProFTPD, with TLS on request); there is no SSH access.
 
 Scripts, styles, workers, the import map, translations, and sample files are addressed
 below `/releases/<id>/`. A page therefore never loads a module of another release: a
-page that was opened before a switch keeps loading its own files after it. Pages, app
-routes, `favicon.svg`, `robots.txt`, `sitemap.xml`, `llms.txt`, and `/og/` keep their
-root URL. The HTML and PHP files below `/releases/` answer 404 when they are requested
-directly, so search engines see each page once. There is no service worker.
+page that was opened before a switch keeps loading its own files after it. The page
+notices the switch within 15 seconds: without an open file it loads the new release, and
+with open files it stays on its own release and offers the new one in the footer. Pages,
+app routes, `favicon.svg`, `robots.txt`, `sitemap.xml`, `llms.txt`, and `/og/` keep
+their root URL. The HTML and PHP files below `/releases/` answer 404 when they are
+requested directly, so search engines see each page once. There is no service worker.
 
 ## Upload and switch
 

@@ -139,7 +139,7 @@
                             "price": 0,
                             "priceCurrency": "EUR"
                         },
-                        "softwareVersion": "1.13.122",
+                        "softwareVersion": "1.13.123",
                         "mainEntityOfPage": {
                             "@id": "https://ecadforge.app/#webpage"
                         }
@@ -1069,6 +1069,24 @@
                             aria-live="polite"
                         >
                             —
+                        </span>
+                    </span>
+                    <span class="app-update" role="status">
+                        <span class="app-update__notice" id="appUpdate" hidden>
+                            <span data-i18n="footer.updateAvailable"
+                                >New version available, your files stay
+                                open.</span
+                            >
+                            <button
+                                class="app-update__reload"
+                                id="appUpdateReload"
+                                type="button"
+                                title="Load the new version. Open files must be opened again."
+                                data-i18n="footer.updateReload"
+                                data-i18n-attr="title:footer.updateReloadTitle"
+                            >
+                                Reload
+                            </button>
                         </span>
                     </span>
                     <span

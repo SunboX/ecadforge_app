@@ -1,0 +1,38 @@
+/*
+ * Offer of a newer version next to the version number. The live region around
+ * it takes no place in the footer while the offer is hidden.
+ */
+.app-update {
+    display: contents;
+}
+
+.app-update__notice {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.45rem;
+    font-weight: 700;
+}
+
+.app-update__notice[hidden] {
+    display: none;
+}
+
+.app-update__reload {
+    padding: 0.15rem 0.6rem;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    color: var(--brand-strong);
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+}
+
+.app-update__reload:hover {
+    background: rgba(184, 90, 37, 0.12);
+}
+
+.app-update__reload:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 2px;
+}

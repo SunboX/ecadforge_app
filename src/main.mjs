@@ -5,6 +5,7 @@ import { AnalyticsConsent } from './AnalyticsConsent.mjs'
 import { HeroPreviewDemoLoader } from './HeroPreviewDemoLoader.mjs'
 import { AppMetaLoader } from './AppMetaLoader.mjs'
 import { AppRuntimeVersion } from './AppRuntimeVersion.mjs'
+import { AppVersionWatcher } from './AppVersionWatcher.mjs'
 import { AppState } from './core/AppState.mjs'
 import { EcadModelSearchPreference } from './core/ecad/EcadModelSearchPreference.mjs'
 import { EcadFormatRegistry } from './core/ecad/EcadFormatRegistry.mjs'
@@ -12,6 +13,7 @@ import { WebMcpFeedback } from './core/webmcp/WebMcpFeedback.mjs'
 import { WebMcpAdapter } from './core/webmcp/WebMcpAdapter.mjs'
 import { WebMcpRuntimeLoader } from './core/webmcp/WebMcpRuntimeLoader.mjs'
 import { Scene3dControllerFactory } from './Scene3dControllerFactory.mjs'
+import { AppUpdateNoticeController } from './ui/AppUpdateNoticeController.mjs'
 import { AppView } from './ui/AppView.mjs'
 import { Scene3dControlsToggleController } from './ui/Scene3dControlsToggleController.mjs'
 import { ViewerFullscreenController } from './ui/ViewerFullscreenController.mjs'
@@ -139,94 +141,19 @@ async function bootstrap() {
     await webMcpAdapter.initialize(webMcpRuntime)
     HeroPreviewDemoLoader.schedule(view, { state })
 
-    await loadVersion(view, loadedVersion, i18n)
-    startVersionRefreshLoop(view, loadedVersion, i18n)
-}
-
-/**
- * Loads the app version and updates the header.
- * @param {import('./ui/AppView.mjs').AppView} view
- * @param {string} loadedVersion
- * @param {{ translate: (key: string) => string }} i18n Translation service.
- * @returns {Promise<boolean>}
- */
-async function loadVersion(view, loadedVersion, i18n) {
-    try {
-        const serverVersion = await AppMetaLoader.loadVersion()
-
-        view.setVersion(
-            AppRuntimeVersion.resolveDisplayVersion(
-                loadedVersion,
-                serverVersion
-            )
-        )
-
-        if (
-            AppRuntimeVersion.shouldReloadForStaleModules(
-                loadedVersion,
-                serverVersion,
-                typeof window !== 'undefined' ? window.location.href : ''
-            )
-        ) {
-            view.setStatus(i18n.translate('status.refreshing'))
-
-            if (typeof window !== 'undefined') {
-                window.location.replace(
-                    AppRuntimeVersion.buildReloadUrl(
-                        window.location.href,
-                        serverVersion
-                    )
-                )
-            }
-
-            return true
-        }
-    } catch (_error) {
-        view.setVersion(
-            AppRuntimeVersion.resolveDisplayVersion(loadedVersion, '')
-        )
-    }
-
-    return false
-}
-
-/**
- * Rechecks the served version while the tab stays open so long-lived sessions
- * cannot keep stale renderer modules after local edits or deploys.
- * @param {import('./ui/AppView.mjs').AppView} view
- * @param {string} loadedVersion
- * @param {{ translate: (key: string) => string }} i18n Translation service.
- * @returns {void}
- */
-const startVersionRefreshLoop = (view, loadedVersion, i18n) => {
-    if (typeof window === 'undefined' || typeof document === 'undefined') {
-        return
-    }
-
-    let isChecking = false
-    let reloadRequested = false
-    const refreshVersion = async () => {
-        if (isChecking || reloadRequested) {
-            return
-        }
-
-        isChecking = true
-        try {
-            reloadRequested = await loadVersion(view, loadedVersion, i18n)
-        } finally {
-            isChecking = false
-        }
-    }
-
-    window.setInterval(refreshVersion, 15000)
-    window.addEventListener('focus', () => {
-        refreshVersion()
+    const updateNotice = new AppUpdateNoticeController(document)
+    const versionWatcher = new AppVersionWatcher(loadedVersion, {
+        loadServerVersion: () => AppMetaLoader.loadVersion(),
+        getSnapshot: () => state.getSnapshot(),
+        showVersion: (version) => view.setVersion(version),
+        showRefreshing: () =>
+            view.setStatus(i18n.translate('status.refreshing')),
+        showUpdate: (isAvailable) => updateNotice.setAvailable(isAvailable),
+        getPageUrl: () => window.location.href,
+        openPage: (url) => window.location.replace(url)
     })
-    document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
-            refreshVersion()
-        }
-    })
+    updateNotice.bindReload(() => versionWatcher.reload())
+    await versionWatcher.start(window, document)
 }
 
 /**

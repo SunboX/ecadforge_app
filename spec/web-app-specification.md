@@ -218,6 +218,17 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - Files loaded through a GitHub or GitLab address follow the same rules, also
   the project files that are loaded after the first document has opened.
 
+## New version while the page is open
+
+- The page asks the server for its version at the start, every 15 seconds, and
+  when the visitor returns to it.
+- Without an open file, the page loads a new version by itself.
+- While a file is open or is being opened, the page never reloads by itself. The
+  files, the active tab, and the rendered view stay as they are, and the footer
+  offers the new version next to the version number. The page reloads when the
+  visitor chooses it there.
+- The offer disappears when the server returns to the loaded version.
+
 ## Status messages over an open document
 
 - While a document is open, every status message is visible over the viewer in

@@ -4,6 +4,9 @@
 
 - `src/index.html`: static viewer shell with file intake, tabs, and render anchors
 - `src/main.mjs`: bootstrap and dependency wiring
+- `src/AppVersionWatcher.mjs`: follows the version the server offers; an idle page
+  reloads itself, a page with open files stays and offers the new version through
+  `src/ui/AppUpdateNoticeController.mjs` in the footer
 - `src/AppController.mjs`: file intake, worker coordination, state transitions
 - `src/AnalyticsTrackerLoader.mjs`: deployed-origin analytics tracker loader that disables production-key analytics on local/private dev origins and synchronizes retained host context when the remote tracker loads
 - `src/StartupSourceResolver.mjs`: route and query-string startup source detection
