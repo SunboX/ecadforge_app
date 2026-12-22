@@ -368,7 +368,8 @@ remains accessible when JavaScript or WebMCP is unavailable.
   for every alignment and for the stroke font as well as for others.
 - Texts in Altium footprints are placed by the width that Altium Designer draws, so centered
   ones have their middle and right-aligned ones their end where the source has them. The room
-  that KiCad leaves beside the first and the last letter is kept.
+  that KiCad leaves beside the first and the last letter is kept, which differs from letter
+  to letter.
 - Lines and areas on the layers for notes, masks, paste, and glue of KiCad parts stay on
   their layer in both exports. Curves run as in KiCad, and filled circles keep their size.
 - Lines, arcs, circles, and areas that a KiCad or Altium part draws on copper stay on their

@@ -16,9 +16,8 @@
  * @property {number} line Height of a line.
  * @property {number} strokeDrop How far letters of the stroke font reach below the base line.
  * @property {number} penLift How far their pen lifts them, as a part of its width.
- * @property {number} strokeInset Room between the place and the first or last letter of the stroke font.
- * @property {number} penInset Room that their pen adds to it, as a part of its width.
- * @property {number} fontInset Usual room between the place and the first or last letter of any other font.
+ * @property {boolean} hasRoom Whether the place lies beside the room that the font leaves around its letters.
+ * @property {number} penInset Room that the pen of the stroke font adds to it, as a part of its width.
  */
 
 /**
@@ -29,25 +28,22 @@ const PLAIN_PLACE = Object.freeze({
     line: 1,
     strokeDrop: 0,
     penLift: 0,
-    strokeInset: 0,
-    penInset: 0,
-    fontInset: 0
+    hasRoom: false,
+    penInset: 0
 })
 
 /**
  * KiCad aligns lines, which are higher than their letters. The room above the
  * letters belongs to the line, but not to a text that hangs from its top. The
- * stroke font counts in steps of 1/21. It begins one step too low, and most of
- * its letters have four steps of room on both sides.
+ * stroke font counts in steps of 1/21 and begins one step too low.
  * @type {TextPlace}
  */
 const KICAD_PLACE = Object.freeze({
     line: 1.17,
     strokeDrop: 1 / 21,
     penLift: 0.052,
-    strokeInset: 4 / 21,
-    penInset: 0.66,
-    fontInset: 0.06
+    hasRoom: true,
+    penInset: 0.66
 })
 
 /** @type {RowConventions} */

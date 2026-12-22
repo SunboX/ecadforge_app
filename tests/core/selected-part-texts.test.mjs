@@ -15,8 +15,8 @@ const MILLIMETERS = 0.0254
  */
 const KICAD_FEET = 0.17 - 1 / 21 + 0.0078
 
-/** Room between the place of such a text and its first or last letter. */
-const KICAD_ROOM = 4 / 21 + 0.099
+/** Room between the place of such a text and its first letter, `N` or `R`. */
+const KICAD_ROOM = 5 / 21 + 0.099
 const ANGLES = [0, 30, 90, 200]
 
 /** Number of inner copper layers of the fake KiCad board. */
@@ -523,7 +523,8 @@ test('notes in Altium libraries keep the alignment of their source file', async 
 
     // Four letters of Altium Designer are 22 sixths of their height wide.
     assert.ok(Math.abs(places[0] - KICAD_ROOM) < 0.001)
-    assert.ok(Math.abs(places[1] + KICAD_ROOM + 22 / 6) < 0.001)
+    // The room behind an `E` is a step of the font smaller.
+    assert.ok(Math.abs(places[1] + KICAD_ROOM - 1 / 21 + 22 / 6) < 0.001)
 })
 
 /**

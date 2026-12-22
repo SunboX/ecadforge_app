@@ -1,3 +1,5 @@
+import { KicadLetterRoom } from './KicadLetterRoom.mjs'
+
 /**
  * Tells which point of a text its place states.
  */
@@ -33,10 +35,11 @@ export class SelectedPartAltiumTextAnchor {
             ? 0
             : place.strokeDrop - (place.penLift * pen) / size
 
-        // The room is before the first letter or behind the last one.
+        // The room before the first letter pushes a text on, that behind the
+        // last one pushes it back.
+        const room = SelectedPartAltiumTextAnchor.#room(row, place, size, pen)
         const along =
-            SelectedPartAltiumTextAnchor.#inset(row, place, size, pen) *
-            (1 - 2 * anchor.x) *
+            (room.before * (1 - anchor.x) - room.behind * anchor.x) *
             (row.is_mirrored === true ? -1 : 1)
         const radians = ((Number(row.ccw_rotation) || 0) * Math.PI) / 180
         return {
@@ -50,18 +53,28 @@ export class SelectedPartAltiumTextAnchor {
     }
 
     /**
-     * Returns the room between the place of a text and its letters.
+     * Returns the room between the ends of a text and its letters.
      * @param {Record<string, any>} row Row of a text.
      * @param {import('./SelectedPartRowConventions.mjs').TextPlace} place How the texts of the document stand at their place.
      * @param {number} size Size of the text in millimeters.
      * @param {number} pen Width of its pen in millimeters.
-     * @returns {number} Length in millimeters.
+     * @returns {{ before: number, behind: number }} Lengths in millimeters.
      */
-    static #inset(row, place, size, pen) {
-        const room = row.source_font_face
-            ? place.fontInset * size
-            : place.strokeInset * size + place.penInset * pen
+    static #room(row, place, size, pen) {
+        if (!place.hasRoom) return { before: 0, behind: 0 }
+
+        const text = String(row.text ?? '')
+        const arial = KicadLetterRoom.ofArial(text)
+        const own = row.source_font_face
+            ? arial
+            : KicadLetterRoom.ofStrokeFont(text)
+        const lift = row.source_font_face ? 0 : place.penInset * pen
         // Inverted texts get the font Arial, whose letters bring their room.
-        return row.is_knockout === true ? room - place.fontInset * size : room
+        const brought =
+            row.is_knockout === true ? arial : { before: 0, behind: 0 }
+        return {
+            before: (own.before - brought.before) * size + lift,
+            behind: (own.behind - brought.behind) * size + lift
+        }
     }
 }
