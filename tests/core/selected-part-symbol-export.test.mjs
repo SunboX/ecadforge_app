@@ -1,11 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { SExpressionTree } from 'kicad-toolkit/extensions'
-import {
-    SchLibModelParser,
-    SchLibStreamExtractor
-} from 'altium-toolkit/extensions'
 import { CircuitJsonDocument } from 'circuitjson-toolkit'
+import { AltiumLibraryProbe } from '../helpers/AltiumLibraryProbe.mjs'
 import { FakePartDocuments } from '../helpers/FakePartDocuments.mjs'
 
 const { PINS } = FakePartDocuments
@@ -369,28 +366,13 @@ test('the export names pins without a number and shortens long lists', async () 
 
 test('an Altium part export has the pins of the KiCad export', async () => {
     const result = await FakePartDocuments.export('altium', await openProject())
-    const bytes = result.bytes('altium/LAND.SchLib')
-    const [symbol] = SchLibModelParser.parse(
-        'LAND.SchLib',
-        SchLibStreamExtractor.extractFromArrayBuffer(
-            bytes.buffer.slice(
-                bytes.byteOffset,
-                bytes.byteOffset + bytes.byteLength
-            )
-        )
-    ).schematicLibrary.symbols
+    const symbol = AltiumLibraryProbe.symbol(result.bytes('altium/LAND.SchLib'))
     const pins = symbol.pins
-        .map((pin) => [
-            String(pin.designator),
-            pin.name,
-            // Altium places a pin at the body, in steps of 10 mil.
-            pin.x,
-            pin.y,
-            pin.length
-        ])
+        // Altium places a pin at the body, in steps of 10 mil.
+        .map(({ number, name, x, y, length }) => [number, name, x, y, length])
         .sort((left, right) => (left[0] < right[0] ? -1 : 1))
 
-    assert.equal(symbol.name, 'UNEVEN')
+    assert.equal(symbol.records[0].LibReference, 'UNEVEN')
     assert.deepEqual(
         pins,
         PINS.map(([number, name, x, y, angle, length]) => {

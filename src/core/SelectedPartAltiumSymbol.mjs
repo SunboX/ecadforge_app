@@ -1,3 +1,4 @@
+import { SelectedPartAltiumTextAnchor } from './SelectedPartAltiumTextAnchor.mjs'
 import { SelectedPartCircuitJson } from './SelectedPartCircuitJson.mjs'
 import { SelectedPartRowConventions } from './SelectedPartRowConventions.mjs'
 import { SelectedPartRows } from './SelectedPartRows.mjs'
@@ -139,7 +140,8 @@ export class SelectedPartAltiumSymbol {
             texts: rows('schematic_text').map((row) => ({
                 ...frame.place(row.position.x, row.position.y),
                 text: String(row.text ?? ''),
-                rotation: Number(row.rotation) || 0
+                rotation: Number(row.rotation) || 0,
+                anchor: SelectedPartAltiumTextAnchor.of(row.anchor)
             }))
         }
     }
@@ -265,18 +267,17 @@ export class SelectedPartAltiumSymbol {
      */
     static #label(sourcePort) {
         const name = String(sourcePort?.name ?? '').trim()
-        return {
-            number: SelectedPartRows.pinNumber(sourcePort),
-            // KiCad writes a tilde for a pin without a name.
-            name: name === '~' ? '' : name
-        }
+        const number = SelectedPartRows.pinNumber(sourcePort)
+        // KiCad writes a tilde for a pin without a name, and rows of Altium
+        // sheets repeat the number. The symbol would show that one twice.
+        return { number, name: ['~', number].includes(name) ? '' : name }
     }
 
     /**
      * Builds a rectangle that stands upright or lies on its side.
      * @param {object} row Rectangle row.
      * @param {SymbolFrame} frame Frame of the symbol.
-     * @returns {{ x: number, y: number, width: number, height: number }}
+     * @returns {{ x: number, y: number, width: number, height: number, filled: boolean }}
      */
     static #rectangle(row, frame) {
         const isTurned =
@@ -288,7 +289,8 @@ export class SelectedPartAltiumSymbol {
             x: SelectedPartAltiumSymbol.#round(center.x - width / 2),
             y: SelectedPartAltiumSymbol.#round(center.y - height / 2),
             width,
-            height
+            height,
+            filled: row.is_filled !== false
         }
     }
 

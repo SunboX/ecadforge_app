@@ -366,7 +366,14 @@ and the sheets hold the symbol.
   `kicad-toolkit`, which reads them the way the software of the document counts.
   They are laid out in the same way, also when the board and the sheet of a part
   come from different software. `SelectedPartAltiumRowsExporter` and `SelectedPartAltiumSymbol`
-  bring them into the form that the library writer of `altium-toolkit` takes. A
+  bring them into the form that the library writer of `altium-toolkit` takes, which
+  since 1.4.57 writes files that Altium Designer opens. Slots count their angle from
+  the pad there, not from the footprint, and `SelectedPartAltiumTextAnchor` tells
+  which point of a text its place states. Designator and value become places for
+  those of the next placed part, so an exported library never says `U1`.
+  `SelectedPartModelRows` finds the 3D models of a footprint for both exports, and
+  `SelectedPartAltiumModels` converts their places: KiCad counts the angles of
+  models clockwise, Altium Designer counter-clockwise. A
   symbol that is turned or mirrored on its sheet is exported as it is drawn
   there, in pieces side by side when it has several units.
 - `SelectedPartRowConventions` knows how rows count. CircuitJSON counts `y` up.

@@ -1,5 +1,7 @@
 import { SelectedPartAltiumExportAdapter } from 'altium-toolkit/extensions'
+import { SelectedPartAltiumModels } from './SelectedPartAltiumModels.mjs'
 import { SelectedPartAltiumSymbol } from './SelectedPartAltiumSymbol.mjs'
+import { SelectedPartAltiumTextAnchor } from './SelectedPartAltiumTextAnchor.mjs'
 import { SelectedPartLibraryRows } from './SelectedPartLibraryRows.mjs'
 
 /** Millimeters in a mil, the unit of footprints in Altium Designer. */
@@ -33,28 +35,21 @@ export class SelectedPartAltiumRowsExporter {
     static export(part, model, models, partName) {
         const elements = part.board?.elements || []
         const placement = SelectedPartLibraryRows.placement(model, elements)
+        const rows = SelectedPartLibraryRows.build(model, elements)
         const { entries } = SelectedPartAltiumExportAdapter.export(
             {
                 designator: part.reference,
                 symbol: SelectedPartAltiumSymbol.build(part, model, partName),
                 footprint: {
                     name: partName,
-                    component: {
-                        x: 0,
-                        y: 0,
-                        // The writer turns generated models back by this angle.
-                        rotation: placement ? -placement.turn : 0,
-                        layer: 'top'
-                    },
-                    ...SelectedPartAltiumRowsExporter.#footprint(
-                        SelectedPartLibraryRows.build(model, elements)
-                    )
+                    component: { x: 0, y: 0, rotation: 0, layer: 'top' },
+                    ...SelectedPartAltiumRowsExporter.#footprint(rows)
                 },
                 // The rows keep what the libraries have no record for.
                 circuitJson: model
             },
             {
-                models,
+                models: SelectedPartAltiumModels.build(rows, models, placement),
                 partName,
                 libraryBasePath: 'altium',
                 sourceBasePath: 'source'
@@ -111,9 +106,15 @@ export class SelectedPartAltiumRowsExporter {
             Math.min(row.hole_width ?? 0, row.hole_height ?? 0)
         const diameter =
             row.outer_diameter ?? (row.radius ? row.radius * 2 : hole)
+        const slot = row.type === 'pcb_smtpad' ? null : row
         const place = box || { x: Number(row.x) || 0, y: Number(row.y) || 0 }
         const mil = SelectedPartAltiumRowsExporter.#mil
         const layer = row.layer?.name || row.layer
+        const cornerRadius =
+            row.corner_radius ?? row.rect_border_radius ?? row.border_radius
+        const rotation = Number(row.rect_ccw_rotation ?? row.ccw_rotation) || 0
+        const slotRotation =
+            Number(row.hole_ccw_rotation ?? row.ccw_rotation) || 0
         return {
             number: String(row.number ?? ''),
             x: mil(place.x),
@@ -133,7 +134,21 @@ export class SelectedPartAltiumRowsExporter {
                     diameter
             ),
             holeDiameter: mil(row.type === 'pcb_smtpad' ? 0 : hole),
-            rotation: row.rect_ccw_rotation ?? row.ccw_rotation ?? 0,
+            ...(slot?.hole_width > 0 && slot?.hole_height > 0
+                ? {
+                      holeLength: mil(
+                          Math.max(slot.hole_width, slot.hole_height)
+                      ),
+                      // Altium Designer counts this angle from the pad, and
+                      // rows count both angles from the footprint.
+                      holeRotation:
+                          (slot.hole_height > slot.hole_width ? 90 : 0) +
+                          slotRotation -
+                          rotation
+                  }
+                : {}),
+            ...(cornerRadius > 0 ? { cornerRadius: mil(cornerRadius) } : {}),
+            rotation,
             layerId:
                 row.type === 'pcb_smtpad'
                     ? (COPPER_LAYERS[layer] ?? COPPER_LAYERS.top)
@@ -175,7 +190,11 @@ export class SelectedPartAltiumRowsExporter {
                 x: mil(row.anchor_position?.x || 0),
                 y: mil(row.anchor_position?.y || 0),
                 height: mil(row.font_size || 1),
+                ...(row.stroke_width > 0
+                    ? { strokeWidth: mil(row.stroke_width) }
+                    : {}),
                 rotation: row.ccw_rotation || 0,
+                anchor: SelectedPartAltiumTextAnchor.of(row.anchor_alignment),
                 layerId
             })
         } else if (row.type.endsWith('_circle')) {

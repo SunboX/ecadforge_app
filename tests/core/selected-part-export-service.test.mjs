@@ -5,12 +5,11 @@ import { CircuitJsonDocument } from 'circuitjson-toolkit'
 import { unzipSync } from 'fflate'
 import {
     PcbLibModelParser,
-    PcbLibStreamExtractor,
-    SchLibModelParser,
-    SchLibStreamExtractor
+    PcbLibStreamExtractor
 } from 'altium-toolkit/extensions'
 import { SelectedPartExportService } from '../../src/core/SelectedPartExportService.mjs'
 import { SelectedPartResolver } from '../../src/core/SelectedPartResolver.mjs'
+import { AltiumLibraryProbe } from '../helpers/AltiumLibraryProbe.mjs'
 
 /**
  * Decodes one ZIP text entry.
@@ -532,11 +531,8 @@ test('SelectedPartExportService exports owner-linked Altium symbol and footprint
         ]
     })
     const zip = unzipSync(result.archiveBytes)
-    const schModel = SchLibModelParser.parse(
-        'Owner_Linked_Device.SchLib',
-        SchLibStreamExtractor.extractFromArrayBuffer(
-            toArrayBuffer(zip['altium/Owner_Linked_Device.SchLib'])
-        )
+    const symbol = AltiumLibraryProbe.symbol(
+        zip['altium/Owner_Linked_Device.SchLib']
     )
     const pcbModel = PcbLibModelParser.parse(
         'Owner_Linked_Device.PcbLib',
@@ -544,11 +540,16 @@ test('SelectedPartExportService exports owner-linked Altium symbol and footprint
             toArrayBuffer(zip['altium/Owner_Linked_Device.PcbLib'])
         )
     )
-    const symbol = schModel.schematicLibrary.symbols[0]
     const footprint = pcbModel.pcbLibrary.footprints[0]
 
     assert.equal(symbol.pins.length, 2)
-    assert.equal(symbol.primitives.length, 1)
+    // One rectangle and no other drawing.
+    assert.deepEqual(
+        symbol.records
+            .map(({ RECORD }) => Number(RECORD))
+            .filter((kind) => kind >= 4 && kind <= 14),
+        [14]
+    )
     assert.equal(footprint.pads.length, 2)
     assert.equal(footprint.tracks.length, 1)
     assert.equal(footprint.arcs.length, 1)
@@ -716,16 +717,15 @@ test('SelectedPartExportService places stitched Altium models into footprint fra
         sceneDescription: createStitchedSceneDescription()
     })
     const zip = unzipSync(result.archiveBytes)
-    const pcbModel = PcbLibModelParser.parse(
-        'Stacked_A.PcbLib',
-        PcbLibStreamExtractor.extractFromArrayBuffer(
-            toArrayBuffer(zip['altium/Stacked_A.PcbLib'])
-        )
-    )
-    const body = pcbModel.pcbLibrary.componentBodies[0]
+    const [body] = AltiumLibraryProbe.footprint(
+        zip['altium/Stacked_A.PcbLib']
+    ).bodies
 
-    assert.equal(body.name, 'Stacked_A-stitched.step')
-    assert.deepEqual(body.modelRotationDeg, { x: -90, y: 0, z: 90 })
+    assert.equal(body['MODEL.NAME'], 'Stacked_A-stitched.step')
+    assert.deepEqual(
+        ['X', 'Y', 'Z'].map((axis) => Number(body['MODEL.3D.ROT' + axis])),
+        [90, 0, 90]
+    )
 })
 
 /**
