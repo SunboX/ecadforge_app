@@ -307,7 +307,7 @@ npm run build:static
   bottom, and on inner layers in the exported GLB file of a KiCad board, and angles of
   pads in the scene of an Altium board
 - `tests/core/pcb-assembly-board-texture-renderer.test.mjs` and
-  `tests/core/pcb-board-artwork-styles.test.mjs`: place of the pads in the pictures of
+  `tests/core/pcb-board-artwork-styles.test.mjs`: place of the pads and texts in the pictures of
   both faces of a KiCad, an Altium, a Gerber, and a CircuitJSON board away from the
   origin, direction of texts, size, and colors
 - `tests/ui/pcb-view-board-orientation.test.mjs`: clicks, markers, measurements, and

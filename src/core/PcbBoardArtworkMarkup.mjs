@@ -55,8 +55,9 @@ export class PcbBoardArtworkMarkup {
     }
 
     /**
-     * Mirrors texts around their own anchor, so that they read the right way
-     * round in a drawing that is turned over as a whole.
+     * Mirrors texts where they stand, so that they read the right way round in
+     * a drawing that is turned over as a whole. A mirrored text runs to the
+     * other side of its anchor, so the anchor changes its end along with it.
      * @param {string} content SVG content.
      * @param {number[]} flip Factors for both axes.
      * @returns {string}
@@ -72,7 +73,15 @@ export class PcbBoardArtworkMarkup {
                 `${transform} translate(${x} ${y}) ` +
                 `scale(${flip.join(' ')}) translate(${-x} ${-y})`
 
-            return tag
+            return (
+                flip[0] === 1
+                    ? tag
+                    : tag.replace(
+                          /\stext-anchor="(start|end)"/u,
+                          (_, anchor) =>
+                              ` text-anchor="${anchor === 'start' ? 'end' : 'start'}"`
+                      )
+            )
                 .replace(/\stransform="[^"]*"/u, '')
                 .replace(/^<text/u, `<text transform="${flipped.trim()}"`)
         })

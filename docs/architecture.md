@@ -225,6 +225,9 @@ File intake and parsing share one overall progress bar, and scene preparation th
    independent from footprint board placement. On CircuitJSON boards of other
    programs `cad_component.rotation` states the whole position of a model on the
    board, its side included; the viewer turns the model around all three axes.
+   A text whose row does not state `is_mirrored` can be read from its own side.
+   The 3D view, the board drawing, and the pictures of exported boards share
+   this rule, so a text looks the same in all three.
 5. The last schematic or board of a batch decides which tab opens first.
    `DocumentPreferredViewResolver` turns to part libraries, project files, and
    other documents without a drawing only when the batch holds no design.

@@ -274,6 +274,37 @@ test('texts read the right way round on both faces', async () => {
     ])
 })
 
+test('texts run from their anchor as on the board, mirrored as their rows state', async () => {
+    for (const [layer, stated, isMirrored] of [
+        ['top', undefined, false],
+        ['top', true, true],
+        ['bottom', undefined, true],
+        ['bottom', true, true],
+        ['bottom', false, false]
+    ]) {
+        const board = circuitJsonBoard()
+        const row = board.find((entry) => entry.text && entry.layer === layer)
+        Object.assign(row, {
+            anchor_alignment: 'center_left',
+            ccw_rotation: 0,
+            ...(stated === undefined ? {} : { is_mirrored: stated })
+        })
+        const { drawn } = await renderPictures(board)
+        const [{ attributes, matrix }] = SvgPictureReader.elements(
+            drawn[layer].markup,
+            (candidate, tagName) =>
+                tagName === 'text' &&
+                candidate['data-layer'] === layer + '_silkscreen'
+        )
+        const name = [layer, stated].join(' ')
+
+        // Letters run to the west of a mirrored text. The text itself lies
+        // on that side of its anchor too.
+        assert.equal(Math.sign(matrix[0]), isMirrored ? -1 : 1, name)
+        assert.equal(attributes['text-anchor'], 'start', name)
+    }
+})
+
 test('pictures are drawn in the colors of a board, without helper marks', async () => {
     const { drawn } = await renderPictures(circuitJsonBoard())
 
