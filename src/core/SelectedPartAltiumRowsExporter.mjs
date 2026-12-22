@@ -70,6 +70,12 @@ const NOTE_LAYERS = Object.freeze({
     'Eco2.User': 65
 })
 
+/** Shorter sides of an outline give no angle, in millimeters. */
+const SMALLEST_SIDE = 0.01
+
+/** Boxes whose sizes differ by a smaller share count as equal. */
+const SAME_SIZE = 0.001
+
 /** Shapes of pads with round ends. */
 const ROUND_PADS = new Set(['circle', 'oval', 'pill', 'rotated_pill'])
 
@@ -212,7 +218,9 @@ export class SelectedPartAltiumRowsExporter {
         const mil = SelectedPartAltiumRowsExporter.#mil
         const cornerRadius =
             row.corner_radius ?? row.rect_border_radius ?? row.border_radius
-        const rotation = Number(row.rect_ccw_rotation ?? row.ccw_rotation) || 0
+        const rotation =
+            box?.rotation ??
+            (Number(row.rect_ccw_rotation ?? row.ccw_rotation) || 0)
         const slotRotation =
             Number(row.hole_ccw_rotation ?? row.ccw_rotation) || 0
         return {
@@ -675,20 +683,57 @@ export class SelectedPartAltiumRowsExporter {
     }
 
     /**
-     * Returns the box around points.
+     * Returns the smallest box around points. One of its sides always lies on a
+     * side of the outline. The box that is not turned goes first, then those on
+     * the longest sides, so that others have to be really smaller.
      * @param {{ x: number, y: number }[]} points Corners of an outline.
-     * @returns {{ x: number, y: number, width: number, height: number }} Center and size.
+     * @returns {{ x: number, y: number, width: number, height: number, rotation: number }} Center, size, and angle in degrees.
      */
     static #box(points) {
-        const xs = points.map((point) => point.x)
-        const ys = points.map((point) => point.y)
+        const sides = points
+            .map((point, index) => {
+                const next = points[(index + 1) % points.length]
+                return { x: next.x - point.x, y: next.y - point.y }
+            })
+            .filter(({ x, y }) => Math.hypot(x, y) > SMALLEST_SIDE)
+            .sort((a, b) => Math.hypot(b.x, b.y) - Math.hypot(a.x, a.y))
+        const angles = sides.map(({ x, y }) => {
+            const angle = (Math.atan2(y, x) * 180) / Math.PI
+            // Boxes repeat after a quarter turn.
+            const rest = angle - Math.round(angle / 90) * 90
+            return Number(rest.toFixed(4)) + 0
+        })
+        let smallest = null
+        for (const angle of new Set([0, ...angles])) {
+            const box = SelectedPartAltiumRowsExporter.#turnedBox(points, angle)
+            const size = box.width * box.height
+            if (!smallest || size < smallest.size * (1 - SAME_SIZE)) {
+                smallest = { box, size }
+            }
+        }
+        return smallest.box
+    }
+
+    /**
+     * Returns the box around points whose sides have a given angle.
+     * @param {{ x: number, y: number }[]} points Points.
+     * @param {number} rotation Angle in degrees.
+     * @returns {{ x: number, y: number, width: number, height: number, rotation: number }} Center, size, and angle.
+     */
+    static #turnedBox(points, rotation) {
+        const cosine = Math.cos((rotation * Math.PI) / 180)
+        const sine = Math.sin((rotation * Math.PI) / 180)
+        const xs = points.map(({ x, y }) => x * cosine + y * sine)
+        const ys = points.map(({ x, y }) => y * cosine - x * sine)
         const [left, right] = [Math.min(...xs), Math.max(...xs)]
         const [bottom, top] = [Math.min(...ys), Math.max(...ys)]
+        const middle = { x: (left + right) / 2, y: (bottom + top) / 2 }
         return {
-            x: (left + right) / 2,
-            y: (bottom + top) / 2,
+            x: middle.x * cosine - middle.y * sine,
+            y: middle.x * sine + middle.y * cosine,
             width: right - left,
-            height: top - bottom
+            height: top - bottom,
+            rotation
         }
     }
 

@@ -364,6 +364,8 @@ npm run build:static
   outline of their own on CircuitJSON boards of other programs, and of earlier and current
   KiCad boards, and their place in exported KiCad and Altium footprints, on turned parts and
   both sides
+- `tests/core/trapezoid-pads.test.mjs`: trapezoid pads of KiCad boards in the board view, clicks
+  on both sides, their outline in the 3D view, and the turned box around them in Altium footprints
 - `tests/core/kicad-own-pad-shapes-3d.test.mjs`: the form of KiCad pads with shapes of their
   own on both faces of exported GLB, GLTF, WRL, and STEP files, on turned parts and with a
   hole, and the place and width of holes in the 3D view
