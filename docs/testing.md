@@ -300,7 +300,8 @@ npm run build:static
   files of KiCad, Altium, and CircuitJSON boards, and without their material file
 - `tests/core/pcb-assembly-export-orientation.test.mjs`: place, turn, and size of parts
   and copper in the exported GLB file of a KiCad, an Altium, a Gerber, and another
-  CircuitJSON board, read with the loader of Three.js, of 3MF models beside WRL models, and
+  CircuitJSON board, read with the loader of Three.js, models of CircuitJSON boards turned
+  around all axes on both sides, of 3MF models beside WRL models, and
   colors of WRL and OBJ models, and of pictures of 3MF models in the GLTF file
 - `tests/core/pcb-copper-sides.test.mjs`: side and angle of copper on the top, on the
   bottom, and on inner layers in the exported GLB file of a KiCad board, and angles of

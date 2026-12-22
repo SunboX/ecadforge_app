@@ -222,7 +222,9 @@ File intake and parsing share one overall progress bar, and scene preparation th
    asset name. Canonical schematic image elements similarly resolve exact
    document asset bytes through `asset_id`. Each visible native model stays separate, parsed board thickness
    sets its top/bottom surface height, and model-local transforms remain
-   independent from footprint board placement.
+   independent from footprint board placement. On CircuitJSON boards of other
+   programs `cad_component.rotation` states the whole position of a model on the
+   board, its side included; the viewer turns the model around all three axes.
 5. The last schematic or board of a batch decides which tab opens first.
    `DocumentPreferredViewResolver` turns to part libraries, project files, and
    other documents without a drawing only when the batch holds no design.

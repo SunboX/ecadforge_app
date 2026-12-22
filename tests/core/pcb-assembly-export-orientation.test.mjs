@@ -410,3 +410,74 @@ test('exported CircuitJSON boards of other programs count y up', async () => {
     assert.deepEqual(pad.min.slice(0, 2), [-16, 4.5])
     assert.deepEqual(pad.max.slice(0, 2), [-14, 5.5])
 })
+
+test('exported CircuitJSON boards turn models around all axes on both sides', async () => {
+    const parts = [
+        // Drawn with y up, the wedge has to be tilted to stand on the board.
+        ['top', { x: 90, y: 0, z: 0 }, [0, -4, 0], [6, 0, 2]],
+        ['top', { x: 0, y: 0, z: 90 }, [-2, 0, 0], [0, 6, 4]],
+        // The bottom as tscircuit writes it: turned over, then the other way.
+        ['bottom', { x: 0, y: 180, z: 0 }, [-6, 0, -4], [0, 2, 0]],
+        ['bottom', { x: 0, y: 180, z: -90 }, [-2, -6, -4], [0, 0, 0]]
+    ]
+
+    for (const [layer, rotation, min, max] of parts) {
+        const position = { x: 5, y: 3, z: layer === 'top' ? 0.8 : -0.8 }
+        const boxes = await exportedBoxes(
+            EcadParserService.parseArrayBuffer(
+                'neutral.circuit.json',
+                ENCODER.encode(
+                    JSON.stringify([
+                        {
+                            type: 'pcb_board',
+                            pcb_board_id: 'board_1',
+                            center: { x: 0, y: 0 },
+                            width: 40,
+                            height: 20,
+                            thickness: 1.6
+                        },
+                        {
+                            type: 'source_component',
+                            source_component_id: 'source_1',
+                            name: 'U1',
+                            ftype: 'simple_chip'
+                        },
+                        {
+                            type: 'pcb_component',
+                            pcb_component_id: 'part_1',
+                            source_component_id: 'source_1',
+                            center: { x: 5, y: 3 },
+                            width: 6,
+                            height: 2,
+                            rotation: Math.abs(rotation.z),
+                            layer
+                        },
+                        {
+                            type: 'cad_component',
+                            cad_component_id: 'model_1',
+                            pcb_component_id: 'part_1',
+                            source_component_id: 'source_1',
+                            position,
+                            rotation,
+                            model_wrl_url: WEDGE.name,
+                            model_unit_to_mm_scale_factor: 2.54
+                        }
+                    ])
+                ).buffer
+            ),
+            [WEDGE]
+        )
+        const part = boxOf(boxes, 'component-U1')
+        const local = (corner) =>
+            corner.map((value, axis) => {
+                const origin = [position.x, position.y, position.z][axis]
+                return Math.round((value - origin) * 10) / 10 || 0
+            })
+
+        assert.deepEqual(
+            [local(part.min), local(part.max)],
+            [min, max],
+            layer + JSON.stringify(rotation)
+        )
+    }
+})
