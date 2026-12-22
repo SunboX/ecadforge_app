@@ -290,9 +290,9 @@ npm run build:static
 - `tests/core/ecad-native-fidelity-routing.test.mjs`: native-first Altium/KiCad
   schematic routing, native KiCad PCB/hit/layer routing, canonical fallback,
   and canonical BOM behavior
-- `tests/core/ecad-scene3d-vrml-units.test.mjs`: size of a WRL model of a KiCad
-  board in the 3D view and in the exported assembly, and of WRL and OBJ files of the
-  same body beside an Altium board
+- `tests/core/ecad-scene3d-model-units.test.mjs`: size of WRL, OBJ, GLTF, and GLB models
+  of the same body on a KiCad board in the 3D view and in the exported assembly, and
+  beside an Altium board in the 3D view
 - `tests/core/pcb-assembly-export-orientation.test.mjs`: place, turn, and size of parts
   and copper in the exported GLB file of a KiCad, an Altium, a Gerber, and another
   CircuitJSON board, read with the loader of Three.js, of 3MF models beside WRL models, and

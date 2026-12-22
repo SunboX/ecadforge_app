@@ -10,6 +10,7 @@ import { createNativePcbBuffer } from '../helpers/FakeNativePcbBuffers.mjs'
 
 const BODY_MM = [11, 6, 2]
 const VRML_UNIT_MM = 2.54
+const GLTF_UNIT_MM = 1000
 const MM_TO_MIL = 1000 / 25.4
 const FACES = [
     [0, 3, 2, 1],
@@ -37,8 +38,105 @@ function corners(unitMm) {
 }
 
 /**
- * Creates the made-up body as companion files of a board: VRML in tenths of an
- * inch, as part libraries write it, and OBJ in millimeters.
+ * Describes the made-up body as glTF defines it: in meters, with `y` pointing
+ * up.
+ * @returns {{ json: object, binary: Buffer }} Description and its geometry.
+ */
+function gltfBody() {
+    const points = corners(GLTF_UNIT_MM).map(([x, y, z]) => [x, z, -y])
+    const positions = Float32Array.from(points.flat())
+    const indices = Uint16Array.from(
+        FACES.flatMap(([a, b, c, d]) => [a, b, c, a, c, d])
+    )
+    const binary = Buffer.concat([
+        Buffer.from(positions.buffer),
+        Buffer.from(indices.buffer)
+    ])
+    const axes = [0, 1, 2].map((axis) => points.map((point) => point[axis]))
+
+    return {
+        json: {
+            asset: { version: '2.0' },
+            scene: 0,
+            scenes: [{ nodes: [0] }],
+            nodes: [{ mesh: 0 }],
+            meshes: [
+                { primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }
+            ],
+            accessors: [
+                {
+                    bufferView: 0,
+                    componentType: 5126,
+                    count: points.length,
+                    type: 'VEC3',
+                    min: axes.map((values) => Math.min(...values)),
+                    max: axes.map((values) => Math.max(...values))
+                },
+                {
+                    bufferView: 1,
+                    componentType: 5123,
+                    count: indices.length,
+                    type: 'SCALAR'
+                }
+            ],
+            bufferViews: [
+                {
+                    buffer: 0,
+                    byteOffset: 0,
+                    byteLength: positions.byteLength
+                },
+                {
+                    buffer: 0,
+                    byteOffset: positions.byteLength,
+                    byteLength: indices.byteLength
+                }
+            ],
+            buffers: [{ byteLength: binary.length }]
+        },
+        binary
+    }
+}
+
+/**
+ * Writes the made-up body as a GLTF file with its geometry inside.
+ * @returns {string} File content.
+ */
+function gltfText() {
+    const { json, binary } = gltfBody()
+    json.buffers[0].uri =
+        'data:application/octet-stream;base64,' + binary.toString('base64')
+
+    return JSON.stringify(json)
+}
+
+/**
+ * Writes the made-up body as a GLB file.
+ * @returns {Uint8Array} File content.
+ */
+function glbBytes() {
+    const { json, binary } = gltfBody()
+    const text = JSON.stringify(json)
+    const chunks = [
+        ['JSON', Buffer.from(text.padEnd(Math.ceil(text.length / 4) * 4))],
+        ['BIN\0', binary]
+    ].flatMap(([type, content]) => {
+        const head = Buffer.alloc(8)
+        head.writeUInt32LE(content.length, 0)
+        head.write(type, 4, 'latin1')
+        return [head, content]
+    })
+    const head = Buffer.alloc(12)
+    head.write('glTF', 0, 'latin1')
+    head.writeUInt32LE(2, 4)
+    head.writeUInt32LE(12 + Buffer.concat(chunks).length, 8)
+
+    return Uint8Array.from(Buffer.concat([head, ...chunks]))
+}
+
+/**
+ * Creates the made-up body as companion files of a board, each in the unit of
+ * its format: VRML in tenths of an inch, as part libraries write it, OBJ in
+ * millimeters, and glTF in meters.
  * @param {string} name File name without its ending.
  * @returns {object[]} Session assets.
  */
@@ -66,15 +164,28 @@ function bodyAssets(name) {
                     (face) => 'f ' + face.map((index) => index + 1).join(' ')
                 )
             ].join('\n')
+        },
+        {
+            name: name + '.gltf',
+            relativePath: name + '.gltf',
+            format: 'gltf',
+            payloadText: gltfText()
+        },
+        {
+            name: name + '.glb',
+            relativePath: name + '.glb',
+            format: 'glb',
+            bytes: glbBytes()
         }
     ]
 }
 
 /**
  * Encodes a KiCad board with one model on a part of its top side.
+ * @param {string} modelName File name of the model.
  * @returns {ArrayBuffer} Board bytes.
  */
-function createKicadBoard() {
+function createKicadBoard(modelName) {
     const source =
         '(kicad_pcb (version 20240108) (generator pcbnew)' +
         ' (general (thickness 1.6)) (paper "A4")' +
@@ -87,7 +198,7 @@ function createKicadBoard() {
         ' (property "Reference" "U1" (at 0 -4) (layer "F.SilkS"))' +
         ' (pad "1" smd rect (at -4 0) (size 1 1) (layers "F.Cu"))' +
         ' (pad "2" smd rect (at 4 0) (size 1 1) (layers "F.Cu"))' +
-        ' (model "${KIPRJMOD}/body.wrl" (offset (xyz 0 0 0))' +
+        ` (model "\${KIPRJMOD}/${modelName}" (offset (xyz 0 0 0))` +
         ' (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))))'
 
     return new TextEncoder().encode(source).buffer
@@ -148,34 +259,43 @@ async function shownBodySize(sceneDescription) {
         .map((size) => Number((size / MM_TO_MIL).toFixed(3)))
 }
 
-test('VRML models of KiCad boards have their true size', async () => {
-    const documentModel = EcadParserService.parseArrayBuffer(
-        'neutral.kicad_pcb',
-        createKicadBoard()
-    )
-    const sessionAssets = bodyAssets('body')
+test('models of KiCad boards have their true size in every format', async () => {
+    for (const asset of bodyAssets('body')) {
+        const documentModel = EcadParserService.parseArrayBuffer(
+            'neutral.kicad_pcb',
+            createKicadBoard(asset.name)
+        )
+        const sessionAssets = [asset]
 
-    assert.deepEqual(
-        await exportedBodySize(documentModel, sessionAssets),
-        BODY_MM
-    )
-    for (const scene of [
-        EcadScene3dService.build(documentModel, { sessionAssets }),
-        await EcadScene3dService.prepare(documentModel, { sessionAssets })
-    ]) {
-        assert.deepEqual(await shownBodySize(scene), BODY_MM)
+        assert.deepEqual(
+            await exportedBodySize(documentModel, sessionAssets),
+            BODY_MM,
+            asset.name + ' in the exported board'
+        )
+        for (const scene of [
+            EcadScene3dService.build(documentModel, { sessionAssets }),
+            await EcadScene3dService.prepare(documentModel, { sessionAssets })
+        ]) {
+            assert.deepEqual(
+                await shownBodySize(scene),
+                BODY_MM,
+                asset.name + ' in the 3D view'
+            )
+        }
     }
 })
 
-test('VRML models beside Altium boards have their true size', async () => {
+test('models beside Altium boards have their true size in every format', async () => {
     const documentModel = EcadParserService.parseArrayBuffer(
         'neutral.PcbDoc',
         createNativePcbBuffer([{ designator: 'U1', footprint: 'BODY' }])
     )
 
-    // Both files show the same body, each in the unit of its format.
-    for (const { name, relativePath, payloadText } of bodyAssets('BODY')) {
-        const file = new File([payloadText], name)
+    // All files show the same body, each in the unit of its format.
+    for (const { name, relativePath, payloadText, bytes } of bodyAssets(
+        'BODY'
+    )) {
+        const file = new File([bytes || payloadText], name)
         const scene = await EcadScene3dService.prepare(documentModel, {
             sessionAssets: [{ name, relativePath, file }]
         })
