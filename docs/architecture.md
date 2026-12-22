@@ -370,6 +370,8 @@ File intake and parsing share one overall progress bar, and scene preparation th
    and bottom of the board as board-face textures.
    Copper of both outer sides has bodies. The board is one solid body, so copper of inner
    layers is left out, and the pictures of the board hide it as well.
+   Bodies may have faces with notches. The writers split them where a format holds triangles or
+   expects convex faces (GLTF, GLB, WRL, large STEP files), STEP solids keep them whole.
    Texts have the strokes of the 3D view as bodies. GLTF and GLB exports leave them out on
    sides with a picture, which shows them already.
    Assembly meshes hold linear colors, whatever their source states, and the WRL and
