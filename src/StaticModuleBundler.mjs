@@ -1,0 +1,394 @@
+import path from 'node:path'
+import {
+    mkdir,
+    readFile,
+    readdir,
+    realpath,
+    rm,
+    writeFile
+} from 'node:fs/promises'
+import { build, transform } from 'esbuild'
+import { StaticReleaseRewriter } from './StaticReleaseRewriter.mjs'
+
+const IMPORT_MAP = /[ \t]*<script type="importmap">([\s\S]*?)<\/script>\n?/
+const BUNDLED_EXTENSIONS = new Set(['.mjs', '.js', '.css'])
+const CHUNK_DIRECTORY = 'chunks'
+
+/**
+ * Joins the modules and styles of one built release into a few files. A page
+ * that needs hundreds of files does not start when one request fails.
+ *
+ * Modules are resolved as the browser does it, from the import map and the
+ * URLs in the release, so the bundled release runs the same files as the
+ * unbundled app of the local server.
+ */
+export class StaticModuleBundler {
+    #releaseRoot
+    #basePath
+    #version
+    #files
+    #importMap = {}
+
+    /**
+     * @param {{ releaseRoot: string, basePath: string, version: string, files: string[] }} options Release tree whose asset paths already begin with the base path.
+     */
+    constructor({ releaseRoot, basePath, version, files }) {
+        this.#releaseRoot = releaseRoot
+        this.#basePath = basePath
+        this.#version = version
+        this.#files = new Set(files)
+    }
+
+    /**
+     * Bundles one release tree in place.
+     * @param {string} releaseRoot
+     * @param {string} version
+     * @returns {Promise<{ entries: string[], chunks: string[] }>} Written modules and styles.
+     */
+    static async bundle(releaseRoot, version) {
+        return new StaticModuleBundler({
+            // The bundler reports files by their real path.
+            releaseRoot: await realpath(releaseRoot),
+            basePath: StaticReleaseRewriter.releaseBasePath(
+                StaticReleaseRewriter.pendingReleaseId
+            ),
+            version,
+            files: await StaticReleaseRewriter.listFiles(releaseRoot)
+        }).#run()
+    }
+
+    /**
+     * Bundles everything the pages load and removes the single files.
+     * @returns {Promise<{ entries: string[], chunks: string[] }>}
+     */
+    async #run() {
+        const { entries, kept } = await this.#readPages()
+        const scanned = new Set()
+        let result
+
+        // Workers and modules that are loaded by their URL become known only
+        // from the modules that load them.
+        for (let known = -1; known !== entries.size; ) {
+            known = entries.size
+            result = await this.#build([...entries])
+            const inputs = Object.keys(result.metafile.inputs)
+                .map((input) => this.#fileOfInput(input))
+                .filter((file) => !scanned.has(file))
+            for (const file of inputs) scanned.add(file)
+            const found = await Promise.all(
+                inputs.map((file) => this.#findLoadedFiles(file))
+            )
+            for (const { modules, directories } of found) {
+                for (const file of modules) entries.add(file)
+                for (const directory of directories) kept.add(directory)
+            }
+        }
+
+        const written = await this.#write(result.outputFiles)
+        await this.#removeSingleFiles(written, kept)
+        return {
+            entries: [...entries].sort(),
+            chunks: written
+                .filter(
+                    (file) =>
+                        file.startsWith(CHUNK_DIRECTORY + '/') &&
+                        !file.endsWith('.map')
+                )
+                .sort()
+        }
+    }
+
+    /**
+     * Collects the modules and styles of all pages, and takes the import map
+     * out of them, because no bundled module names a package anymore.
+     * @returns {Promise<{ entries: Set<string>, kept: Set<string> }>} Files to bundle, and files or directories that stay as they are.
+     */
+    async #readPages() {
+        const entries = new Set()
+        const kept = new Set()
+
+        for (const page of this.#files) {
+            if (!/^[^/]+\.html$/.test(page)) continue
+            const pagePath = path.join(this.#releaseRoot, page)
+            const html = await readFile(pagePath, 'utf8')
+            const importMap = html.match(IMPORT_MAP)
+            if (importMap) {
+                Object.assign(this.#importMap, JSON.parse(importMap[1]).imports)
+                await writeFile(pagePath, html.replace(IMPORT_MAP, ''))
+            }
+            for (const [tag] of html.matchAll(/<(?:script|link)\b[^>]*>/g)) {
+                const url = tag.match(/\s(?:src|href)="([^"]+)"/)?.[1] || ''
+                const file = this.#fileOfUrl(url)
+                if (!file || !BUNDLED_EXTENSIONS.has(path.posix.extname(file)))
+                    continue
+                const isClassicScript =
+                    tag.startsWith('<script') && !/type="module"/.test(tag)
+                ;(isClassicScript ? kept : entries).add(file)
+            }
+        }
+
+        return { entries, kept }
+    }
+
+    /**
+     * Runs the bundler without writing files.
+     * @param {string[]} entries Release files that keep their address.
+     * @returns {Promise<import('esbuild').BuildResult>}
+     */
+    #build(entries) {
+        return build({
+            absWorkingDir: this.#releaseRoot,
+            entryPoints: entries.map((file) => ({
+                in: path.join(this.#releaseRoot, file),
+                out: StaticModuleBundler.#outputName(file)
+            })),
+            outdir: this.#releaseRoot,
+            outExtension: { '.js': '.mjs' },
+            chunkNames: CHUNK_DIRECTORY + '/[hash]',
+            bundle: true,
+            splitting: true,
+            format: 'esm',
+            platform: 'browser',
+            target: 'esnext',
+            minify: true,
+            // Error classes name their errors after themselves.
+            keepNames: true,
+            sourcemap: 'linked',
+            metafile: true,
+            write: false,
+            // Only the Node side of shared worker modules names these.
+            external: ['node:*'],
+            logLevel: 'silent',
+            plugins: [
+                {
+                    name: 'release-files',
+                    setup: (bundler) => this.#resolveInRelease(bundler)
+                }
+            ]
+        })
+    }
+
+    /**
+     * Makes the bundler load modules from the release the way a browser does.
+     * @param {import('esbuild').PluginBuild} bundler
+     * @returns {void}
+     */
+    #resolveInRelease(bundler) {
+        bundler.onResolve(
+            { filter: /.*/ },
+            ({ path: name, importer, kind }) => {
+                if (kind === 'entry-point' || name.startsWith('node:'))
+                    return null
+                const file = this.#resolveModule(
+                    name,
+                    this.#relativePath(importer)
+                )
+                if (!this.#files.has(file)) {
+                    return {
+                        errors: [
+                            { text: 'The release has no file for ' + name }
+                        ]
+                    }
+                }
+                return { path: path.join(this.#releaseRoot, file) }
+            }
+        )
+        bundler.onLoad({ filter: /\.m?js$/ }, async ({ path: filePath }) => ({
+            contents: (await readFile(filePath, 'utf8')).replace(
+                /\bimport\.meta\.url\b/g,
+                // A module keeps its own address, whatever file holds it.
+                () =>
+                    `new URL(${JSON.stringify(this.#urlOfFile(this.#relativePath(filePath)))},globalThis.location.href).href`
+            ),
+            loader: 'js'
+        }))
+    }
+
+    /**
+     * Resolves one module name to a release file.
+     * @param {string} name Package name, URL path, or relative path.
+     * @param {string} importer Release file that names the module.
+     * @returns {string} Release file, or an empty text outside of the release.
+     */
+    #resolveModule(name, importer) {
+        const prefix = Object.keys(this.#importMap)
+            .filter((key) => key.endsWith('/') && name.startsWith(key))
+            .sort((left, right) => right.length - left.length)[0]
+        const target =
+            this.#importMap[name] ||
+            (prefix && this.#importMap[prefix] + name.slice(prefix.length)) ||
+            name
+        if (!/^\.{0,2}\//.test(target)) return ''
+        return this.#fileOfUrl(
+            new URL(
+                target,
+                'https://release.invalid' + this.#urlOfFile(importer)
+            ).pathname
+        )
+    }
+
+    /**
+     * Finds what one module loads by its URL while the app runs.
+     * @param {string} file Release file.
+     * @returns {Promise<{ modules: string[], directories: string[] }>}
+     */
+    async #findLoadedFiles(file) {
+        if (!/\.m?js$/.test(file)) return { modules: [], directories: [] }
+        // Without comments, and with one form of quotes and spaces.
+        const { code } = await transform(
+            await readFile(path.join(this.#releaseRoot, file), 'utf8'),
+            { minifyWhitespace: true, legalComments: 'none', target: 'esnext' }
+        )
+        const modules = []
+        const directories = []
+
+        for (const [, name] of code.matchAll(
+            /new URL\("(\.{1,2}\/[^"?]+\.m?js)[^"]*",/g
+        )) {
+            modules.push(this.#resolveModule(name, file))
+        }
+        for (const [literal, before, name] of code.matchAll(
+            /(\bfrom|\bimport\(?|)"(\/[^"?]+)[^"]*"\)?/g
+        )) {
+            if (!name.startsWith(this.#basePath + '/')) continue
+            const isBundled =
+                before && (!before.endsWith('(') || literal.endsWith(')'))
+            if (isBundled) continue
+            const target = name.slice(this.#basePath.length + 1)
+            if (target.endsWith('/')) directories.push(target)
+            else if (/\.m?js$/.test(target)) modules.push(target)
+        }
+
+        const missing = modules.find((name) => !this.#files.has(name))
+        if (missing !== undefined) {
+            throw new Error(
+                `${file} loads a module that the release does not have: ${missing}`
+            )
+        }
+        return { modules, directories }
+    }
+
+    /**
+     * Writes the bundled files into the release.
+     * @param {import('esbuild').OutputFile[]} outputs
+     * @returns {Promise<string[]>} Written release files.
+     */
+    async #write(outputs) {
+        return Promise.all(
+            outputs.map(async (output) => {
+                const file = StaticModuleBundler.#withoutSecondExtension(
+                    this.#relativePath(output.path)
+                )
+                const target = path.join(this.#releaseRoot, file)
+                await mkdir(path.dirname(target), { recursive: true })
+                await writeFile(
+                    target,
+                    StaticModuleBundler.#withoutSecondExtension(output.text)
+                )
+                return file
+            })
+        )
+    }
+
+    /**
+     * Removes the modules and styles that the bundled files replace.
+     * @param {string[]} written Bundled files.
+     * @param {Set<string>} kept Files and directories that are loaded as they are.
+     * @returns {Promise<void>}
+     */
+    async #removeSingleFiles(written, kept) {
+        const needed = new Set([...written, ...kept])
+        const directories = [...kept].filter((name) => name.endsWith('/'))
+        await Promise.all(
+            [...this.#files]
+                .filter(
+                    (file) =>
+                        BUNDLED_EXTENSIONS.has(path.posix.extname(file)) &&
+                        !needed.has(file) &&
+                        !directories.some((name) => file.startsWith(name))
+                )
+                .map((file) => rm(path.join(this.#releaseRoot, file)))
+        )
+        await StaticModuleBundler.#removeEmptyDirectories(this.#releaseRoot)
+    }
+
+    /**
+     * Removes the directories below one directory that hold no file.
+     * @param {string} directory
+     * @returns {Promise<boolean>} Whether the directory is empty.
+     */
+    static async #removeEmptyDirectories(directory) {
+        const entries = await readdir(directory, { withFileTypes: true })
+        const empty = await Promise.all(
+            entries.map(async (entry) => {
+                if (!entry.isDirectory()) return false
+                const child = path.join(directory, entry.name)
+                const isEmpty =
+                    await StaticModuleBundler.#removeEmptyDirectories(child)
+                if (isEmpty) await rm(child, { recursive: true })
+                return isEmpty
+            })
+        )
+        return empty.every(Boolean)
+    }
+
+    /**
+     * Names the output of one entry. The bundler adds `.mjs` to every module
+     * and `.css` to every style, so `.js` files get a second extension.
+     * @param {string} file
+     * @returns {string}
+     */
+    static #outputName(file) {
+        return file.replace(/\.(?:mjs|css)$/, '')
+    }
+
+    /**
+     * Takes the second extension of `.js` files off again.
+     * @param {string} text File name or source with file names.
+     * @returns {string}
+     */
+    static #withoutSecondExtension(text) {
+        return text.replaceAll('.js.mjs', '.js')
+    }
+
+    /**
+     * Returns the release file of one path the bundler reports.
+     * @param {string} input Path relative to the release.
+     * @returns {string}
+     */
+    #fileOfInput(input) {
+        return input.split(path.sep).join('/')
+    }
+
+    /**
+     * Returns the release file of one absolute path.
+     * @param {string} filePath
+     * @returns {string}
+     */
+    #relativePath(filePath) {
+        return path
+            .relative(this.#releaseRoot, filePath)
+            .split(path.sep)
+            .join('/')
+    }
+
+    /**
+     * Returns the release file of one URL path.
+     * @param {string} url
+     * @returns {string} Release file, or an empty text outside of the release.
+     */
+    #fileOfUrl(url) {
+        return url.startsWith(this.#basePath + '/')
+            ? url.slice(this.#basePath.length + 1).split(/[?#]/)[0]
+            : ''
+    }
+
+    /**
+     * Returns the versioned URL path of one release file.
+     * @param {string} file
+     * @returns {string}
+     */
+    #urlOfFile(file) {
+        return `${this.#basePath}/${file}?v=${encodeURIComponent(this.#version)}`
+    }
+}

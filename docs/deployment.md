@@ -19,7 +19,7 @@ and FTP (ProFTPD, with TLS on request); there is no SSH access.
 
 `npm run build:static` writes the same layout into `.deploy-src/`.
 
-Scripts, styles, workers, the import map, translations, and sample files are addressed
+Scripts, styles, workers, translations, and sample files are addressed
 below `/releases/<id>/`. A page therefore never loads a module of another release: a
 page that was opened before a switch keeps loading its own files after it. The page
 notices the switch within 15 seconds: without an open file it loads the new release, and
@@ -27,6 +27,28 @@ with open files it stays on its own release and offers the new one in the footer
 app routes, `favicon.svg`, `robots.txt`, `sitemap.xml`, `llms.txt`, and `/og/` keep
 their root URL. The HTML and PHP files below `/releases/` answer 404 when they are
 requested directly, so search engines see each page once. There is no service worker.
+
+## Few files, kept by the browser
+
+The host resets connections when one address asks for many files at once, and the app
+does not start when one module is missing. `StaticModuleBundler` therefore joins the
+modules and styles of a release with esbuild:
+
+- Pages, workers, and modules that the app loads by their address keep that address, for
+  example `main.mjs`, `workers/ecad-parser.worker.mjs`, and
+  `node_modules/three/build/three.module.js`. Code that several of them use lies once in
+  `chunks/`. A start needs about 40 requests instead of more than 2,000.
+- The bundler resolves modules from the import map and the URLs in the release, as a
+  browser does. The build stops when a module is missing. The bundled pages need no
+  import map.
+- The OCCT runtime stays byte for byte as installed.
+- Source maps lie next to the files, browsers load them for the developer tools only.
+- `npm start` serves the single modules, nothing is bundled there.
+
+Files below `/releases/<id>/` are sent with `Cache-Control: public, max-age=31536000,
+immutable`: the id contains a hash of the content, so a changed file has a new address.
+Pages, `/api/`, the files with a root URL, and every error answer stay without this
+lifetime, so a switch and a rollback take effect at once.
 
 ## Upload and switch
 

@@ -9,9 +9,11 @@ import {
     writeFile
 } from 'node:fs/promises'
 import { ServerAssetVersioner } from './ServerAssetVersioner.mjs'
+import { StaticModuleBundler } from './StaticModuleBundler.mjs'
 import { StaticReleaseRewriter } from './StaticReleaseRewriter.mjs'
 
 const noStoreCacheControl = 'no-store, no-cache, must-revalidate, max-age=0'
+const releaseCacheControl = 'public, max-age=31536000, immutable'
 const originAgentClusterHeaderValue = '?1'
 const permissionsPolicyHeaderValue = 'tools=(self)'
 const browserDependencyAssets = [
@@ -231,6 +233,7 @@ export class StaticDeployBuilder {
         )
         await StaticDeployBuilder.rewriteStaticAssets(pendingRoot, version)
         await StaticReleaseRewriter.bindAssets(pendingRoot)
+        await StaticModuleBundler.bundle(pendingRoot, version)
 
         const documents = StaticReleaseRewriter.listPublicDocuments(
             await StaticReleaseRewriter.listFiles(pendingRoot)
@@ -386,7 +389,7 @@ export class StaticDeployBuilder {
             `    RewriteRule ^${releases}/[^/]+/[^/]+\\.(?:html|php)$ - [R=404,END]`,
             '    RewriteCond %{REQUEST_FILENAME} !-f',
             `    RewriteRule ^${releases}/. - [R=404,END]`,
-            `    RewriteRule ^${releases}/. - [END]`,
+            `    RewriteRule ^${releases}/. - [E=RELEASE_FILE:1,END]`,
             `    RewriteRule ^(?:index(?:\\.html|\\.php)?)?$ ${target}/index.php [END]`,
             ...(pages.length
                 ? [
@@ -409,8 +412,11 @@ export class StaticDeployBuilder {
             `    Header set X-App-Release "${releaseId}"`,
             `    Header set Origin-Agent-Cluster "${originAgentClusterHeaderValue}"`,
             `    Header set Permissions-Policy "${permissionsPolicyHeaderValue}"`,
+            // The address of a release file changes with its content, so a
+            // browser needs it once. A page has to name the active release.
+            `    Header set Cache-Control "${releaseCacheControl}" env=RELEASE_FILE`,
             '    <FilesMatch "\\.(?:html|css|mjs|js|json|wasm|svg|txt|xml)$">',
-            `        Header set Cache-Control "${noStoreCacheControl}"`,
+            `        Header set Cache-Control "${noStoreCacheControl}" env=!RELEASE_FILE`,
             '    </FilesMatch>',
             '</IfModule>',
             ''

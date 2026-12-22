@@ -13,20 +13,19 @@ PORT=3100 npm start
 - Check console for module import errors.
 - Verify `src/main.mjs` exists and matches the script tag in `src/index.html`.
 - Confirm the browser supports module workers.
-- If the console reports `Failed to resolve module specifier "fflate"`, confirm the import map in `src/index.html` includes `fflate`, the deployed site serves `/node_modules/fflate/esm/browser.js`, and the local server is rewriting toolkit worker modules when testing through `npm start`.
-- If the console reports `Failed to resolve module specifier "altium-toolkit"`, `kicad-toolkit`, `gerber-toolkit`, or `circuitjson-toolkit`, confirm `npm install` has installed the toolkit packages and the deployed site serves their `/node_modules/` trees. Parser worker failures should fall back to direct parsing instead of leaving the viewer in a permanent loading state.
+- If the console reports `Failed to resolve module specifier "fflate"`, confirm the import map in `src/index.html` includes `fflate` and the local server is rewriting toolkit worker modules when testing through `npm start`. The deployed files name no package, the build resolves all of them.
+- If the console reports `Failed to resolve module specifier "altium-toolkit"`, `kicad-toolkit`, `gerber-toolkit`, or `circuitjson-toolkit`, confirm `npm install` has installed the toolkit packages. Parser worker failures should fall back to direct parsing instead of leaving the viewer in a permanent loading state.
 
 ## LIVE works locally but not after deployment
 
 - Check the header `X-App-Release` of <https://ecadforge.app/>. It names the active release. If it is an older one, read the log of the FTP workflow: a release that the site did not serve correctly is switched back.
 - Return to the previous release with the workflow action `rollback`, see [deployment](deployment.md).
 - Run `npm run build:static` and verify `.deploy-src/releases/<id>/index.html` loads `/releases/<id>/main.mjs?v=<package version>`.
-- Confirm LIVE serves `/releases/<id>/main.mjs` and the response imports local modules with the same `?v=` key.
-- Check one LIVE asset response, such as `/releases/<id>/main.mjs`, for `Cache-Control: no-store, no-cache, must-revalidate, max-age=0`. If this header is missing, verify the generated root `.htaccess` was uploaded.
+- Confirm LIVE serves `/releases/<id>/main.mjs` and every file in `/releases/<id>/chunks/` that it imports.
+- Check one LIVE asset response, such as `/releases/<id>/main.mjs`, for `Cache-Control: public, max-age=31536000, immutable`, and the start page for `no-store, no-cache, must-revalidate, max-age=0`. If a header is missing, verify the generated root `.htaccess` was uploaded.
 
 ## LIVE 3D tab returns `404` for Three.js or STEP assets
 
-- Confirm the deployed page still contains the `importmap` block from `src/index.html`.
 - The paths below start with `/releases/<id>` on LIVE, `<id>` is the value of the header `X-App-Release`.
 - Confirm LIVE serves `/node_modules/three/build/three.module.js`.
 - Confirm LIVE serves `/node_modules/three/examples/jsm/controls/OrbitControls.js`.

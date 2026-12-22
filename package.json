@@ -1,6 +1,6 @@
 {
     "name": "ecadforge_app",
-    "version": "1.13.125",
+    "version": "1.13.126",
     "description": "Browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design files",
     "private": true,
     "serverStatisticsEnabled": true,
@@ -35,6 +35,7 @@
     },
     "devDependencies": {
         "basic-ftp": "^6.2.6",
+        "esbuild": "0.28.2",
         "prettier": "^3.4.2"
     },
     "engines": {

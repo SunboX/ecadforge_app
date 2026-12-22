@@ -109,58 +109,10 @@ test('static deploy builder writes versioned Apache assets', async (t) => {
         path.join(outputRoot, 'index.html'),
         'utf8'
     )
-    const mainSource = await readFile(path.join(outputRoot, 'main.mjs'), 'utf8')
     assert.equal(
         await readRequiredOutputFile(outputRoot, 'llms.txt'),
         await readFile(new URL('../src/llms.txt', import.meta.url), 'utf8')
     )
-    const webMcpLoaderSource = await readFile(
-        path.join(outputRoot, 'core', 'webmcp', 'WebMcpRuntimeLoader.mjs'),
-        'utf8'
-    )
-    const parserWorkerSource = await readFile(
-        path.join(outputRoot, 'workers', 'ecad-parser.worker.mjs'),
-        'utf8'
-    )
-    const altiumParserSource = await readRequiredOutputFile(
-        outputRoot,
-        'node_modules/altium-toolkit/src/parser.mjs'
-    )
-    const kicadParserSource = await readRequiredOutputFile(
-        outputRoot,
-        'node_modules/kicad-toolkit/src/parser.mjs'
-    )
-    const circuitJsonToolkitSource = await readRequiredOutputFile(
-        outputRoot,
-        'node_modules/circuitjson-toolkit/src/index.mjs'
-    )
-    const gerberToolkitSource = await readRequiredOutputFile(
-        outputRoot,
-        'node_modules/gerber-toolkit/src/parser.mjs'
-    )
-    const scene3dViewerSource = await readRequiredOutputFile(
-        outputRoot,
-        'node_modules/pcb-scene3d-viewer/src/PcbModelArchiveExporter.mjs'
-    )
-    for (const moduleName of [
-        'PcbScene3dGeometryWorker',
-        'PcbScene3dGeometryWorkerClient',
-        'PcbScene3dGeneratedGeometryBuilder',
-        'PcbScene3dGeometryTransfer'
-    ]) {
-        const modulePath =
-            'node_modules/pcb-scene3d-viewer/src/' + moduleName + '.mjs'
-        const source = await readRequiredOutputFile(outputRoot, modulePath)
-        assertNotHtmlShell(source, modulePath)
-        if (moduleName === 'PcbScene3dGeometryWorkerClient') {
-            assert.ok(
-                source.includes(
-                    'PcbScene3dGeometryWorker.mjs?v=' + pkg.version
-                ),
-                'Generated geometry worker URL must follow the deployed version'
-            )
-        }
-    }
     const occtImporterPath =
         'node_modules/@sunbox/occt-import-js/dist/occt-import-js.js'
     const occtWorkerPath =
@@ -191,60 +143,6 @@ test('static deploy builder writes versioned Apache assets', async (t) => {
         readFile(path.join(rootPath, occtWasmPath)),
         readFile(path.join(rootPath, occtExceptionPath))
     ])
-    const webMcpRuntimeSource = await readRequiredOutputFile(
-        outputRoot,
-        'node_modules/@mcp-b/global/dist/index.iife.js'
-    )
-    const earcutSource = await readRequiredOutputFile(
-        outputRoot,
-        'node_modules/earcut/src/earcut.js'
-    )
-    assertNotHtmlShell(earcutSource, 'node_modules/earcut/src/earcut.js')
-    assert.match(earcutSource, /export default function earcut/)
-    const fflateSource = await readRequiredOutputFile(
-        outputRoot,
-        'node_modules/fflate/esm/browser.js'
-    )
-    const polygonClippingSource = await readRequiredOutputFile(
-        outputRoot,
-        'node_modules/polygon-clipping/dist/polygon-clipping.esm.js'
-    )
-    const robustPredicatesSource = await readRequiredOutputFile(
-        outputRoot,
-        'node_modules/robust-predicates/index.js'
-    )
-    const robustOrient2dSource = await readRequiredOutputFile(
-        outputRoot,
-        'node_modules/robust-predicates/esm/orient2d.js'
-    )
-    const splaytreeSource = await readRequiredOutputFile(
-        outputRoot,
-        'node_modules/splaytree/dist/splaytree.js'
-    )
-    const altiumFontSource = await readRequiredOutputFile(
-        outputRoot,
-        'node_modules/altium-toolkit/src/core/altium/PcbEmbeddedFontExtractor.mjs'
-    )
-    const threeRuntimeSource = await readRequiredOutputFile(
-        outputRoot,
-        'node_modules/three/build/three.module.js'
-    )
-    const threeCoreSource = await readRequiredOutputFile(
-        outputRoot,
-        'node_modules/three/build/three.core.js'
-    )
-    const orbitControlsSource = await readRequiredOutputFile(
-        outputRoot,
-        'node_modules/three/examples/jsm/controls/OrbitControls.js'
-    )
-    const vrmlLoaderSource = await readRequiredOutputFile(
-        outputRoot,
-        'node_modules/three/examples/jsm/loaders/VRMLLoader.js'
-    )
-    const chevrotainSource = await readRequiredOutputFile(
-        outputRoot,
-        'node_modules/three/examples/jsm/libs/chevrotain.module.min.js'
-    )
     const htaccessSource = await readFile(
         path.join(deployRoot, '.htaccess'),
         'utf8'
@@ -263,140 +161,67 @@ test('static deploy builder writes versioned Apache assets', async (t) => {
         indexHtml.match(originTrial)[1],
         configuredHtml.match(originTrial)?.[1]
     )
-    assert.match(
-        mainSource,
-        new RegExp('\\./AppController\\.mjs\\?v=' + pkg.version)
-    )
-    assert.match(
-        webMcpLoaderSource,
-        new RegExp(
-            '/node_modules/@mcp-b/global/dist/index\\.iife\\.js\\?v=' +
-                pkg.version
-        )
-    )
-    assert.doesNotMatch(
-        parserWorkerSource,
-        /from ['"]\.\.\/core\/ecad\/EcadParserService\.mjs['"]/
-    )
-    assert.match(
-        parserWorkerSource,
-        new RegExp(
-            '\\.\\./core/ecad/EcadParserService\\.mjs\\?v=' + pkg.version
-        )
-    )
-    assertNotHtmlShell(
-        altiumParserSource,
-        'node_modules/altium-toolkit/src/parser.mjs'
-    )
-    assert.match(altiumParserSource, /export { Parser }/)
-    assertNotHtmlShell(
-        kicadParserSource,
-        'node_modules/kicad-toolkit/src/parser.mjs'
-    )
-    assert.match(kicadParserSource, /export { Parser }/)
-    assertNotHtmlShell(
-        circuitJsonToolkitSource,
-        'node_modules/circuitjson-toolkit/src/index.mjs'
-    )
-    assert.match(circuitJsonToolkitSource, /Parser/)
-    assertNotHtmlShell(
-        gerberToolkitSource,
-        'node_modules/gerber-toolkit/src/parser.mjs'
-    )
-    assert.match(gerberToolkitSource, /export { Parser }/)
-    assertNotHtmlShell(
-        scene3dViewerSource,
-        'node_modules/pcb-scene3d-viewer/src/PcbModelArchiveExporter.mjs'
-    )
-    assert.match(
-        scene3dViewerSource,
-        new RegExp('/node_modules/fflate/esm/browser\\.js\\?v=' + pkg.version)
-    )
     assert.deepEqual(occtImporterSource, installedOcctImporter)
     assert.deepEqual(occtWorkerSource, installedOcctWorker)
     assert.deepEqual(occtWasmSource, installedOcctWasm)
     assert.deepEqual(occtExceptionSource, installedOcctException)
     assert.match(String(occtWorkerSource), /import\s*\(/u)
     assert.doesNotMatch(String(occtWorkerSource), /importScripts/u)
-    assertNotHtmlShell(
-        webMcpRuntimeSource,
-        'node_modules/@mcp-b/global/dist/index.iife.js'
-    )
-    assert.match(webMcpRuntimeSource, /initializeWebModelContext/)
-    assertNotHtmlShell(fflateSource, 'node_modules/fflate/esm/browser.js')
-    assert.match(fflateSource, /unzlibSync/)
-    assertNotHtmlShell(
-        polygonClippingSource,
-        'node_modules/polygon-clipping/dist/polygon-clipping.esm.js'
-    )
-    assert.match(polygonClippingSource, /export \{ index as default \}/)
-    assert.match(
-        polygonClippingSource,
-        new RegExp(
-            '/node_modules/splaytree/dist/splaytree\\.js\\?v=' + pkg.version
+    // The 3D viewer loads these modules by their address while the app runs.
+    for (const [relativePath, exportName] of [
+        ['build/three.module.js', 'WebGLRenderer'],
+        ['examples/jsm/controls/OrbitControls.js', 'OrbitControls'],
+        ['examples/jsm/loaders/VRMLLoader.js', 'VRMLLoader'],
+        ['examples/jsm/loaders/3MFLoader.js', 'ThreeMFLoader']
+    ]) {
+        const source = await readRequiredOutputFile(
+            outputRoot,
+            'node_modules/three/' + relativePath
         )
-    )
-    assert.match(
-        polygonClippingSource,
-        new RegExp(
-            '/node_modules/robust-predicates/index\\.js\\?v=' + pkg.version
-        )
-    )
-    assertNotHtmlShell(
-        robustPredicatesSource,
-        'node_modules/robust-predicates/index.js'
-    )
-    assert.match(
-        robustPredicatesSource,
-        new RegExp('\\./esm/orient2d\\.js\\?v=' + pkg.version)
-    )
-    assertNotHtmlShell(
-        robustOrient2dSource,
-        'node_modules/robust-predicates/esm/orient2d.js'
-    )
-    assert.match(robustOrient2dSource, /orient2d/)
-    assertNotHtmlShell(
-        splaytreeSource,
-        'node_modules/splaytree/dist/splaytree.js'
-    )
-    assert.match(splaytreeSource, /export \{\s*z as default\s*\}/)
-    assert.match(
-        altiumFontSource,
-        new RegExp('/node_modules/fflate/esm/browser\\.js\\?v=' + pkg.version)
-    )
-    assertNotHtmlShell(
-        threeRuntimeSource,
-        'node_modules/three/build/three.module.js'
-    )
-    assert.match(threeRuntimeSource, /three\.core\.js/)
-    assertNotHtmlShell(
-        threeCoreSource,
-        'node_modules/three/build/three.core.js'
-    )
-    assert.match(threeCoreSource, /REVISION/)
-    assertNotHtmlShell(
-        orbitControlsSource,
-        'node_modules/three/examples/jsm/controls/OrbitControls.js'
-    )
-    assert.match(orbitControlsSource, /OrbitControls/)
-    assertNotHtmlShell(
-        vrmlLoaderSource,
-        'node_modules/three/examples/jsm/loaders/VRMLLoader.js'
-    )
-    assert.match(vrmlLoaderSource, /VRMLLoader/)
-    assertNotHtmlShell(
-        chevrotainSource,
-        'node_modules/three/examples/jsm/libs/chevrotain.module.min.js'
-    )
-    assert.match(chevrotainSource, /chevrotain/)
-    assert.match(htaccessSource, /Cache-Control/)
-    assert.match(htaccessSource, /no-store/)
+        const exported = [...source.matchAll(/export\s*\{([^}]*)\}/g)]
+            .flatMap(([, names]) => names.split(','))
+            .map((name) =>
+                name
+                    .trim()
+                    .split(/\s+as\s+/)
+                    .at(-1)
+            )
+        assert.ok(exported.includes(exportName), relativePath)
+    }
     assert.match(htaccessSource, /Header set Origin-Agent-Cluster "\?1"/)
     assert.match(
         htaccessSource,
         /Header set Permissions-Policy "tools=\(self\)"/
     )
     assert.match(htaccessSource, /RewriteEngine On/)
+})
+
+/**
+ * Verifies only files with the release in their address stay in the browser
+ * cache. The environment variable is set for direct requests of such files, so
+ * neither pages nor errors get the long lifetime.
+ */
+test('Apache lets browsers keep release files but no page', async () => {
+    const { StaticDeployBuilder } = await importStaticDeployBuilder()
+    const lines = StaticDeployBuilder.buildApacheCachePolicy({
+        releaseId: '1.0.0-test',
+        documents: ['page.html', 'robots.txt']
+    })
+        .split('\n')
+        .map((line) => line.trim())
+
+    assert.deepEqual(
+        lines.filter((line) => line.includes('RELEASE_FILE')),
+        [
+            'RewriteRule ^releases/. - [E=RELEASE_FILE:1,END]',
+            'Header set Cache-Control "public, max-age=31536000, immutable" env=RELEASE_FILE',
+            'Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0" env=!RELEASE_FILE'
+        ]
+    )
+    assert.equal(
+        lines[lines.findIndex((line) => line.includes('[E=')) - 1],
+        'RewriteRule ^releases/. - [R=404,END]'
+    )
 })
 
 /**

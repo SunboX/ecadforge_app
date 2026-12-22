@@ -8,11 +8,8 @@ import { StaticDeployBuilder } from '../src/StaticDeployBuilder.mjs'
 import { StaticReleaseRewriter } from '../src/StaticReleaseRewriter.mjs'
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url))
-const MODULE_REFERENCES = [
-    /(?:\bfrom|\bimport)\s*['"]([^'"]+)['"]/g,
-    /\bimport\(\s*['"]([^'"]+)['"]/g,
-    /new URL\(\s*['"]([^'"]+)['"]\s*,\s*import\.meta\.url/g
-]
+const STATIC_IMPORT = /(?:\bfrom|\bimport)"([\w./:@?=-]+)"/g
+const LAZY_IMPORT = /\bimport\("([\w./:@?=-]+)"\)/g
 const scratch = await mkdtemp(path.join(tmpdir(), 'static-release-'))
 const outputRoot = path.join(scratch, 'deploy')
 const build = await StaticDeployBuilder.build({
@@ -36,12 +33,40 @@ function readRelease(file) {
 }
 
 /**
- * Removes comments, whose type imports name files the browser never loads.
- * @param {string} source
- * @returns {string}
+ * Reads all modules of the release as one text.
+ * @returns {Promise<string>}
  */
-function withoutComments(source) {
-    return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+async function readScripts() {
+    const modules = files.filter((file) => /\.mjs$/.test(file))
+    return (await Promise.all(modules.map(readRelease))).join('\n')
+}
+
+/**
+ * Collects the files a browser loads with one module.
+ * @param {string} entry Release file.
+ * @param {RegExp[]} patterns Kinds of imports to follow.
+ * @returns {Promise<Set<string>>}
+ */
+async function collectModules(entry, patterns) {
+    const seen = new Set([entry])
+    for (const file of seen) {
+        const source = await readRelease(file)
+        for (const pattern of patterns) {
+            for (const [, name] of source.matchAll(pattern)) {
+                if (!/^\.{0,2}\//.test(name)) {
+                    assert.match(name, /^node:/, file + ' names ' + name)
+                    continue
+                }
+                const url = new URL(name, 'https://site.test' + base + file)
+                assert.ok(
+                    url.pathname.startsWith(base),
+                    file + ' leaves its release with ' + name
+                )
+                seen.add(url.pathname.slice(base.length))
+            }
+        }
+    }
+    return seen
 }
 
 test('the build holds one release and the two files that activate it', async () => {
@@ -83,64 +108,52 @@ test('pages load scripts and styles of their own release only', async () => {
             assert.ok(files.includes(file), page + ' misses ' + asset)
         }
     }
-    const { imports } = JSON.parse(
-        (await readRelease('index.html')).match(
-            /<script type="importmap">([\s\S]*?)<\/script>/
-        )[1]
-    )
-    for (const [name, target] of Object.entries(imports)) {
-        assert.ok(target.startsWith(base), name)
-        const file = target.slice(base.length)
-        assert.ok(
-            files.some((entry) =>
-                file.endsWith('/') ? entry.startsWith(file) : entry === file
-            ),
-            name + ' misses ' + target
-        )
-    }
+    // Bundled modules name no package, so no page needs an import map.
+    assert.doesNotMatch(await readRelease('index.html'), /importmap/)
 })
 
 test('every module reachable from the app stays inside its release', async () => {
-    const { imports } = JSON.parse(
-        (await readRelease('index.html')).match(
-            /<script type="importmap">([\s\S]*?)<\/script>/
-        )[1]
-    )
-    const queue = [
-        'main.mjs',
-        'legal/main.mjs',
-        ...files.filter((file) => /^workers\/.*\.mjs$/.test(file))
-    ]
-    const seen = new Set(queue)
-    const missing = []
-    for (const file of queue) {
-        const source = withoutComments(await readRelease(file))
-        for (const pattern of MODULE_REFERENCES) {
-            for (const [, name] of source.matchAll(pattern)) {
-                const addon = Object.keys(imports).find(
-                    (key) => key.endsWith('/') && name.startsWith(key)
-                )
-                const target =
-                    imports[name] ||
-                    (addon && imports[addon] + name.slice(addon.length)) ||
-                    name
-                // Text about modules, such as rewrite rules, is no reference.
-                if (!/^[./]/.test(target)) continue
-                const url = new URL(target, 'https://site.test' + base + file)
-                assert.ok(
-                    url.pathname.startsWith(base),
-                    file + ' leaves its release with ' + name
-                )
-                const next = url.pathname.slice(base.length)
-                if (!/\.(?:mjs|js)$/.test(next) || seen.has(next)) continue
-                seen.add(next)
-                if (files.includes(next)) queue.push(next)
-                else missing.push(next)
-            }
+    const modules = files.filter((file) => /\.m?js$/.test(file))
+    const reached = new Set()
+    for (const file of modules) {
+        if (file.startsWith('chunks/')) continue
+        for (const name of await collectModules(file, [
+            STATIC_IMPORT,
+            LAZY_IMPORT
+        ])) {
+            assert.ok(files.includes(name), file + ' misses ' + name)
+            reached.add(name)
         }
     }
-    assert.deepEqual(missing, [])
-    assert.ok(seen.size > 500, 'only ' + seen.size + ' modules were reached')
+    assert.deepEqual([...reached].sort(), modules)
+    for (const worker of [
+        'workers/ecad-parser.worker.mjs',
+        'workers/pcb-scene3d.worker.mjs',
+        'workers/spice-simulation.worker.mjs',
+        'ui/PcbObjectOpacityPreviewWorker.mjs',
+        'node_modules/pcb-scene3d-viewer/src/PcbScene3dGeometryWorker.mjs',
+        ...['altium', 'circuitjson', 'gerber', 'kicad'].map(
+            (name) =>
+                `node_modules/${name}-toolkit/src/workers/parser.worker.mjs`
+        )
+    ]) {
+        assert.ok(reached.has(worker), worker)
+    }
+})
+
+test('the app starts with a few requests', async () => {
+    const start = await collectModules('main.mjs', [STATIC_IMPORT])
+    assert.ok(start.size <= 40, start.size + ' modules start the app')
+    assert.ok(files.length < 250, files.length + ' files in the release')
+    for (const page of pages) {
+        const html = await readRelease(page)
+        for (const [, url] of html.matchAll(
+            /<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g
+        )) {
+            const file = url.slice(base.length).split('?')[0]
+            assert.doesNotMatch(await readRelease(file), /@import/, file)
+        }
+    }
 })
 
 test('no asset is addressed by a root path that a release switch changes', async () => {
@@ -153,16 +166,11 @@ test('no asset is addressed by a root path that a release switch changes', async
             source,
             file + ' addresses an asset outside of its release'
         )
-        assert.ok(
-            !source.includes('/releases/pending') ||
-                file === 'StaticReleaseRewriter.mjs',
-            file
-        )
+        assert.ok(!source.includes('/releases/pending'), file)
     }
-    const i18n = await readRelease('I18n.mjs')
-    assert.ok(i18n.includes(`'${base}i18n/'`))
-    const demos = await readRelease('DemoProjectRegistry.mjs')
-    assert.ok(demos.includes(`'${base}demo/kicad/`))
+    const scripts = await readScripts()
+    assert.ok(scripts.includes(`"${base}i18n/"`))
+    assert.ok(scripts.includes(`"${base}demo/kicad/`))
 })
 
 test('public addresses keep their root path', async () => {
@@ -174,7 +182,7 @@ test('public addresses keep their root path', async () => {
         await readRelease('kicad-viewer-online.html'),
         /"\/demo\/kicad"/
     )
-    assert.match(await readRelease('AppMetaLoader.mjs'), /'\/api\/app-meta'/)
+    assert.match(await readScripts(), /"\/api\/app-meta"/)
 
     const policy = await readRelease(StaticDeployBuilder.activationFile)
     for (const file of files.filter((name) =>

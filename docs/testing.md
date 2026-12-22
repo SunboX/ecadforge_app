@@ -98,8 +98,9 @@ npm run build:static
 - `tests/ui/renderers.test.mjs`: ECAD Forge 3D shell renderer coverage
 - `tests/app-meta-loader.test.mjs`: browser metadata endpoint fallback behavior
 - `tests/php-app-meta-endpoint.test.mjs`: deployable PHP metadata endpoint payloads
-- `tests/static-deploy-builder.test.mjs`: static Apache artifact cache-busting coverage
-- `tests/static-release-build.test.mjs`: every page, import, and worker of the built directory stays inside its release, and no module that the app loads is missing, also those of rare model formats; public URLs keep their root path
+- `tests/static-deploy-builder.test.mjs`: static Apache artifact cache-busting coverage; browsers keep release files but no page
+- `tests/static-module-bundler.test.mjs`: made releases are joined into a few files that run, workers and modules loaded by address keep it, error classes keep their names, and a missing module stops the build
+- `tests/static-release-build.test.mjs`: every page, import, and worker of the built directory stays inside its release, and no module that the app loads is missing, also those of rare model formats; the app starts with at most 40 modules; public URLs keep their root path
 - `tests/static-release-deployer.test.mjs`: upload, switch, rollback, and cleanup against a small FTP server; the served release is complete at every stored file
 - `tests/server-startup.test.mjs` and `tests/static-deploy-builder.test.mjs`:
   installed OCCT ESM, WASM, worker, and license assets remain byte-exact at the
