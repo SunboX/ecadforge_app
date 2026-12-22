@@ -3,13 +3,49 @@ name: Deploy to FTP (main)
 on:
     push:
         branches: ['main']
+    workflow_dispatch:
+        inputs:
+            action:
+                description: 'What to do with the releases on the server'
+                type: choice
+                options: ['rollback', 'remove-legacy']
+                default: rollback
+            release:
+                description: 'Release id to switch to, empty for the previous one'
+                type: string
+                default: ''
 
 concurrency:
     group: ftp-deploy-main
     cancel-in-progress: true
 
+env:
+    FTP_PROTOCOL: ftp
+    FTP_CONNECTIONS: '4'
+    SITE_URL: https://ecadforge.app/
+
 jobs:
+    manage:
+        if: github.event_name == 'workflow_dispatch'
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 20
+                  cache: npm
+            - run: npm ci
+            - name: Switch or clean up releases
+              env:
+                  FTP_SERVER: ${{ secrets.FTP_SERVER }}
+                  FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+                  FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+                  ACTION: ${{ inputs.action }}
+                  RELEASE: ${{ inputs.release }}
+              run: npm run deploy:static -- "$ACTION" "$RELEASE"
+
     deploy:
+        if: github.event_name == 'push'
         runs-on: ubuntu-latest
         steps:
             - name: Checkout
@@ -19,178 +55,41 @@ jobs:
               id: changes
               with:
                   filters: |
-                      deps:
+                      frontend:
                         - 'package.json'
                         - 'package-lock.json'
-                      src:
                         - 'src/**'
                         - 'scripts/**'
-                      api:
                         - 'api/**'
                       docs:
                         - 'docs/**'
 
             - uses: actions/setup-node@v4
-              if: steps.changes.outputs.src == 'true' || steps.changes.outputs.deps == 'true'
+              if: steps.changes.outputs.frontend == 'true'
               with:
                   node-version: 20
                   cache: npm
 
             - name: Install frontend build dependencies
-              if: steps.changes.outputs.src == 'true' || steps.changes.outputs.deps == 'true'
+              if: steps.changes.outputs.frontend == 'true'
               run: npm ci
 
             - name: Check structured data freshness
-              if: steps.changes.outputs.src == 'true' || steps.changes.outputs.deps == 'true'
+              if: steps.changes.outputs.frontend == 'true'
               run: npm run check:structured-data
 
             - name: Build static frontend deployment
-              if: steps.changes.outputs.src == 'true' || steps.changes.outputs.deps == 'true'
+              if: steps.changes.outputs.frontend == 'true'
               run: npm run build:static
 
-            - name: Deploy static frontend to ./
-              id: deploy_src
-              if: steps.changes.outputs.src == 'true' || steps.changes.outputs.deps == 'true'
-              continue-on-error: true
-              uses: SamKirkland/FTP-Deploy-Action@v4.3.6
-              with:
-                  server: ${{ secrets.FTP_SERVER }}
-                  username: ${{ secrets.FTP_USERNAME }}
-                  password: ${{ secrets.FTP_PASSWORD }}
-                  protocol: ftp
-                  local-dir: ./.deploy-src/
-                  server-dir: ./
-                  timeout: 60000
-                  exclude: |
-                      **/.DS_Store
-                      **/.env
-                      **/.env.*
-                      **/*.env
-                      **/*.env.*
-                  state-name: .ftp-deploy-src-state.json
-
-            - name: Retry deploy static frontend to ./
-              id: deploy_src_retry
-              if: steps.deploy_src.outcome == 'failure'
-              uses: SamKirkland/FTP-Deploy-Action@v4.3.6
-              with:
-                  server: ${{ secrets.FTP_SERVER }}
-                  username: ${{ secrets.FTP_USERNAME }}
-                  password: ${{ secrets.FTP_PASSWORD }}
-                  protocol: ftp
-                  local-dir: ./.deploy-src/
-                  server-dir: ./
-                  timeout: 60000
-                  exclude: |
-                      **/.DS_Store
-                      **/.env
-                      **/.env.*
-                      **/*.env
-                      **/*.env.*
-                  state-name: .ftp-deploy-src-state.json
-
-            - name: Ensure src deploy succeeded
-              if: steps.deploy_src.outcome == 'failure' && steps.deploy_src_retry.outcome == 'failure'
-              run: exit 1
-
-            - name: Deploy api to ./api/
-              id: deploy_api
-              if: steps.changes.outputs.api == 'true'
-              continue-on-error: true
-              uses: SamKirkland/FTP-Deploy-Action@v4.3.6
-              with:
-                  server: ${{ secrets.FTP_SERVER }}
-                  username: ${{ secrets.FTP_USERNAME }}
-                  password: ${{ secrets.FTP_PASSWORD }}
-                  protocol: ftp
-                  local-dir: ./api/
-                  server-dir: ./api/
-                  timeout: 60000
-                  exclude: |
-                      **/.DS_Store
-                      **/.htaccess
-                      **/.env
-                      **/.env.*
-                      **/*.env
-                      **/*.env.*
-                  state-name: .ftp-deploy-api-state.json
-
-            - name: Retry deploy api to ./api/
-              id: deploy_api_retry
-              if: steps.deploy_api.outcome == 'failure'
-              uses: SamKirkland/FTP-Deploy-Action@v4.3.6
-              with:
-                  server: ${{ secrets.FTP_SERVER }}
-                  username: ${{ secrets.FTP_USERNAME }}
-                  password: ${{ secrets.FTP_PASSWORD }}
-                  protocol: ftp
-                  local-dir: ./api/
-                  server-dir: ./api/
-                  timeout: 60000
-                  exclude: |
-                      **/.DS_Store
-                      **/.htaccess
-                      **/.env
-                      **/.env.*
-                      **/*.env
-                      **/*.env.*
-                  state-name: .ftp-deploy-api-state.json
-
-            - name: Ensure api deploy succeeded
-              if: steps.deploy_api.outcome == 'failure' && steps.deploy_api_retry.outcome == 'failure'
-              run: exit 1
-
-            - name: Stage package manifest for LIVE
-              if: steps.changes.outputs.src == 'true' || steps.changes.outputs.deps == 'true'
-              run: |
-                  rm -rf .deploy-root
-                  mkdir -p .deploy-root
-                  cp package.json .deploy-root/package.json
-
-            - name: Deploy package manifest to ./
-              id: deploy_package_manifest
-              if: steps.changes.outputs.src == 'true' || steps.changes.outputs.deps == 'true'
-              continue-on-error: true
-              uses: SamKirkland/FTP-Deploy-Action@v4.3.6
-              with:
-                  server: ${{ secrets.FTP_SERVER }}
-                  username: ${{ secrets.FTP_USERNAME }}
-                  password: ${{ secrets.FTP_PASSWORD }}
-                  protocol: ftp
-                  local-dir: ./.deploy-root/
-                  server-dir: ./
-                  timeout: 60000
-                  exclude: |
-                      **/.DS_Store
-                      **/.env
-                      **/.env.*
-                      **/*.env
-                      **/*.env.*
-                  state-name: .ftp-deploy-root-meta-state.json
-
-            - name: Retry deploy package manifest to ./
-              id: deploy_package_manifest_retry
-              if: steps.deploy_package_manifest.outcome == 'failure'
-              uses: SamKirkland/FTP-Deploy-Action@v4.3.6
-              with:
-                  server: ${{ secrets.FTP_SERVER }}
-                  username: ${{ secrets.FTP_USERNAME }}
-                  password: ${{ secrets.FTP_PASSWORD }}
-                  protocol: ftp
-                  local-dir: ./.deploy-root/
-                  server-dir: ./
-                  timeout: 60000
-                  exclude: |
-                      **/.DS_Store
-                      **/.env
-                      **/.env.*
-                      **/*.env
-                      **/*.env.*
-                  state-name: .ftp-deploy-root-meta-state.json
-
-            - name: Ensure package manifest deploy succeeded
-              if: steps.deploy_package_manifest.outcome == 'failure' && steps.deploy_package_manifest_retry.outcome == 'failure'
-              run: exit 1
+            # Uploads next to the public release and switches when all is there.
+            - name: Deploy static release
+              if: steps.changes.outputs.frontend == 'true'
+              env:
+                  FTP_SERVER: ${{ secrets.FTP_SERVER }}
+                  FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+                  FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+              run: npm run deploy:static
 
             - name: Deploy docs to ./docs/
               id: deploy_docs

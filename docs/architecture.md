@@ -65,7 +65,12 @@
 - `src/workers/spice-simulation.worker.mjs`: local SPICE simulation offload worker
 - `src/server.mjs`: local static server and metadata endpoints
 - `src/StaticDeployBuilder.mjs`: Apache/shared-hosting artifact builder that rewrites static assets before FTP upload
+- `src/StaticReleaseRewriter.mjs`: binds the assets of a static build to the directory of its release and derives the release id
 - `scripts/build-static-deploy.mjs`: CLI wrapper that writes `.deploy-src/`
+- `scripts/deploy-static-release.mjs`: CLI wrapper that uploads, switches, rolls back, and cleans up releases
+- `scripts/lib/StaticReleaseDeployer.mjs`: order of upload, checks, switch, history, and cleanup
+- `scripts/lib/FtpReleaseTransport.mjs`: file operations over a pool of FTP connections with retries
+- `scripts/lib/ReleaseSiteProbe.mjs`: checks which release the public site serves
 - `api/app-meta.php`: PHP metadata endpoint for FTP/shared-hosting deployments
 - `api/.htaccess`: extensionless route rewrite for `/api/app-meta`
 
@@ -577,7 +582,7 @@ schematic connectivity is unavailable.
 
 ## Static Deployment
 
-The LIVE FTP workflow runs `npm run build:static` before uploading frontend files. That command copies `src/` into `.deploy-src/`, copies the required browser dependency modules into `.deploy-src/node_modules/`, including the bundled `@mcp-b/global` runtime and the installed `@sunbox/occt-import-js/dist/` tree, rewrites `index.html` to load `/style.css?v=<package version>` and `/main.mjs?v=<package version>`, rewrites local `.mjs` imports and known worker-safe package imports with the same version key, and emits a root `.htaccess` that applies no-store cache headers to browser assets on Apache/shared-hosting. Generated OCCT JavaScript, worker, and WASM assets are copied without rewriting. The generated `.htaccess` first serves extensionless `.html` landing pages when they exist, then rewrites app routes such as `/demo/kicad`, `/demo/altium`, `/pcb`, and `/diagnostics` to `index.html` so route-driven viewer links return the app shell. The workflow uploads `.deploy-src/` to the document root, `api/` to `/api/`, `docs/` to `/docs/`, and `package.json` to `/`; the processed browser module tree reaches `/node_modules/` only through the `.deploy-src/` artifact upload.
+The LIVE FTP workflow runs `npm run build:static` and then `npm run deploy:static`. The build copies `src/`, `package.json`, and the required browser dependency modules, including the bundled `@mcp-b/global` runtime and the installed `@sunbox/occt-import-js/dist/` tree, into `.deploy-src/releases/<id>/`. It rewrites `index.html`, local `.mjs` imports, and known worker-safe package imports with the version key `?v=<package version>`, and `StaticReleaseRewriter` moves the root path of every asset below `/releases/<id>/`. Generated OCCT JavaScript, worker, and WASM assets are copied without rewriting. The generated root `.htaccess` maps the landing pages, `/favicon.svg`, `/og/`, and the text files to the active release, sends app routes such as `/demo/kicad`, `/demo/altium`, `/pcb`, and `/diagnostics` to its app shell, and applies no-store cache headers. `StaticReleaseDeployer` uploads the release next to the active one, checks it, and switches by renaming the new `.htaccess` into place. See [deployment](deployment.md) for the layout on the server, rollback, and cleanup.
 
 ### WebMCP observability and feedback
 

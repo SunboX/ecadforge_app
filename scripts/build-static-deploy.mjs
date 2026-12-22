@@ -13,6 +13,6 @@ const result = await StaticDeployBuilder.build({
 console.log(
     'Static frontend deployment written to ' +
         path.relative(projectRoot, result.outputRoot) +
-        ' for version ' +
-        result.version
+        ' for release ' +
+        result.releaseId
 )

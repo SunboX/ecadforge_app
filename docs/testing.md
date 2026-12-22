@@ -99,10 +99,12 @@ npm run build:static
 - `tests/app-meta-loader.test.mjs`: browser metadata endpoint fallback behavior
 - `tests/php-app-meta-endpoint.test.mjs`: deployable PHP metadata endpoint payloads
 - `tests/static-deploy-builder.test.mjs`: static Apache artifact cache-busting coverage
+- `tests/static-release-build.test.mjs`: every page, import, and worker of the built directory stays inside its release; public URLs keep their root path
+- `tests/static-release-deployer.test.mjs`: upload, switch, rollback, and cleanup against a small FTP server; the served release is complete at every stored file
 - `tests/server-startup.test.mjs` and `tests/static-deploy-builder.test.mjs`:
   installed OCCT ESM, WASM, worker, and license assets remain byte-exact at the
   scoped package path; removed vendored aliases stay unavailable
-- `tests/deploy-ftp-workflow.test.mjs`: FTP workflow deployment coverage for static frontend, `api/`, and metadata
+- `tests/deploy-ftp-workflow.test.mjs`: FTP workflow publishes complete releases only and offers a rollback
 - `tests/seo-pages.test.mjs`: canonical SEO page metadata, JSON-LD graph shape, and structured-data drift tooling
 - `tests/project-structure.test.mjs`: required file presence
 - `tests/mjs-line-limit.test.mjs`: source and test file length guard

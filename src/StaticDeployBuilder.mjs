@@ -1,6 +1,15 @@
 import path from 'node:path'
-import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import {
+    cp,
+    mkdir,
+    readFile,
+    readdir,
+    rename,
+    rm,
+    writeFile
+} from 'node:fs/promises'
 import { ServerAssetVersioner } from './ServerAssetVersioner.mjs'
+import { StaticReleaseRewriter } from './StaticReleaseRewriter.mjs'
 
 const noStoreCacheControl = 'no-store, no-cache, must-revalidate, max-age=0'
 const originAgentClusterHeaderValue = '?1'
@@ -149,10 +158,14 @@ const browserDependencyAssets = [
  * tree by applying the same version rewrites as the local Node server.
  */
 export class StaticDeployBuilder {
+    /** Release file with the root `.htaccess` that activates the release. */
+    static activationFile = 'root.htaccess'
+
     /**
-     * Copies and rewrites the browser source tree into one deploy directory.
+     * Builds one deploy directory that mirrors the document root: the release
+     * in its own directory plus the two root files that activate it.
      * @param {{ projectRoot: string, sourceRoot: string, outputRoot: string }} options
-     * @returns {Promise<{ version: string, outputRoot: string }>}
+     * @returns {Promise<{ version: string, outputRoot: string, releaseId: string, releaseRoot: string }>}
      */
     static async build(options) {
         const projectRoot = path.resolve(String(options?.projectRoot || ''))
@@ -162,15 +175,58 @@ export class StaticDeployBuilder {
 
         StaticDeployBuilder.#assertSafeOutputPath(sourceRoot, outputRoot)
 
-        await StaticDeployBuilder.copySourceTree(sourceRoot, outputRoot)
+        await rm(outputRoot, { force: true, recursive: true })
+        const releasesRoot = path.join(
+            outputRoot,
+            StaticReleaseRewriter.releasesDirectory
+        )
+        const pendingRoot = path.join(
+            releasesRoot,
+            StaticReleaseRewriter.pendingReleaseId
+        )
+        await StaticDeployBuilder.copySourceTree(sourceRoot, pendingRoot)
         await StaticDeployBuilder.copyBrowserDependencyAssets(
             projectRoot,
-            outputRoot
+            pendingRoot
         )
-        await StaticDeployBuilder.rewriteStaticAssets(outputRoot, version)
-        await StaticDeployBuilder.writeApacheCachePolicy(outputRoot)
+        await cp(
+            path.join(projectRoot, 'package.json'),
+            path.join(pendingRoot, 'package.json')
+        )
+        await StaticDeployBuilder.rewriteStaticAssets(pendingRoot, version)
+        await StaticReleaseRewriter.bindAssets(pendingRoot)
 
-        return { version, outputRoot }
+        const documents = StaticReleaseRewriter.listPublicDocuments(
+            await StaticReleaseRewriter.listFiles(pendingRoot)
+        ).filter((name) => name !== 'index.html')
+        // The pending policy takes part in the hash, a changed policy is a new
+        // release as well.
+        await StaticDeployBuilder.writeApacheCachePolicy(pendingRoot, {
+            releaseId: StaticReleaseRewriter.pendingReleaseId,
+            documents
+        })
+        const releaseId = await StaticReleaseRewriter.createReleaseId(
+            pendingRoot,
+            version
+        )
+        await StaticReleaseRewriter.assignReleaseId(pendingRoot, releaseId)
+        await StaticDeployBuilder.writeApacheCachePolicy(pendingRoot, {
+            releaseId,
+            documents
+        })
+
+        const releaseRoot = path.join(releasesRoot, releaseId)
+        await rename(pendingRoot, releaseRoot)
+        await cp(
+            path.join(releaseRoot, StaticDeployBuilder.activationFile),
+            path.join(outputRoot, '.htaccess')
+        )
+        await cp(
+            path.join(releaseRoot, 'package.json'),
+            path.join(outputRoot, 'package.json')
+        )
+
+        return { version, outputRoot, releaseId, releaseRoot }
     }
 
     /**
@@ -253,51 +309,76 @@ export class StaticDeployBuilder {
     }
 
     /**
-     * Writes root Apache cache headers for hosts that serve the artifact
-     * without the local Node server's no-store response headers.
-     * @param {string} outputRoot
+     * Writes the root Apache policy that activates one release. It is stored
+     * in the release under a name Apache does not apply to that directory.
+     * @param {string} releaseRoot
+     * @param {{ releaseId: string, documents: string[] }} release
      * @returns {Promise<void>}
      */
-    static async writeApacheCachePolicy(outputRoot) {
+    static async writeApacheCachePolicy(releaseRoot, release) {
         await writeFile(
-            path.join(outputRoot, '.htaccess'),
-            StaticDeployBuilder.buildApacheCachePolicy()
+            path.join(releaseRoot, StaticDeployBuilder.activationFile),
+            StaticDeployBuilder.buildApacheCachePolicy(release)
         )
     }
 
     /**
-     * Builds the Apache cache policy text for static deploys.
+     * Builds the root Apache policy of one release: it maps the public URLs to
+     * the release directory and sets the cache headers. Replacing this one file
+     * switches every page at once.
+     * @param {{ releaseId: string, documents?: string[] }} release
      * @returns {string}
      */
-    static buildApacheCachePolicy() {
-        return (
-            '# Generated by npm run build:static.\n' +
-            '<IfModule mod_rewrite.c>\n' +
-            '    RewriteEngine On\n' +
-            '    RewriteRule ^\\.usage-data(?:/|$) - [F,END]\n' +
-            '    RewriteRule ^(?:index\\.html)?$ index.php [END]\n' +
-            '    RewriteCond %{REQUEST_FILENAME} !-f\n' +
-            '    RewriteCond %{REQUEST_FILENAME} !-d\n' +
-            '    RewriteCond %{REQUEST_FILENAME}.html -f\n' +
-            '    RewriteRule ^(.+)$ $1.html [L]\n' +
-            '    RewriteCond %{REQUEST_FILENAME} !-f\n' +
-            '    RewriteCond %{REQUEST_URI} !\\.[^/]+$\n' +
-            '    RewriteRule ^ index.php [L]\n' +
-            '</IfModule>\n' +
-            '<IfModule mod_headers.c>\n' +
-            '    Header set Origin-Agent-Cluster "' +
-            originAgentClusterHeaderValue +
-            '"\n' +
-            '    Header set Permissions-Policy "' +
-            permissionsPolicyHeaderValue +
-            '"\n' +
-            '    <FilesMatch "\\.(?:html|css|mjs|js|json|wasm|svg|txt|xml)$">\n' +
-            '        Header set Cache-Control "' +
-            noStoreCacheControl +
-            '"\n' +
-            '    </FilesMatch>\n' +
-            '</IfModule>\n'
-        )
+    static buildApacheCachePolicy({ releaseId, documents = [] }) {
+        const releases = StaticReleaseRewriter.releasesDirectory
+        const target = releases + '/' + releaseId
+        const pages = documents.filter((name) => name.endsWith('.html'))
+        const files = documents.filter((name) => !name.endsWith('.html'))
+        const alternatives = (names) =>
+            names.map((name) => name.replaceAll('.', '\\.')).join('|')
+
+        return [
+            '# Generated by npm run build:static.',
+            '# Active release: ' + releaseId,
+            '<IfModule mod_rewrite.c>',
+            '    RewriteEngine On',
+            '    RewriteRule ^\\.usage-data(?:/|$) - [F,END]',
+            // Pages of a release have one public address, the root URL. Only the
+            // address the browser asked for tells it from a rewritten one,
+            // content negotiation makes Apache forget the END flag.
+            `    RewriteCond %{THE_REQUEST} \\s/+${releases}/`,
+            `    RewriteRule ^${releases}/[^/]+/[^/]+\\.(?:html|php)$ - [R=404,END]`,
+            '    RewriteCond %{REQUEST_FILENAME} !-f',
+            `    RewriteRule ^${releases}/. - [R=404,END]`,
+            `    RewriteRule ^${releases}/. - [END]`,
+            `    RewriteRule ^(?:index(?:\\.html|\\.php)?)?$ ${target}/index.php [END]`,
+            ...(pages.length
+                ? [
+                      `    RewriteRule ^(${alternatives(
+                          pages.map((name) => name.slice(0, -'.html'.length))
+                      )})(?:\\.html)?$ ${target}/$1.html [END]`
+                  ]
+                : []),
+            ...(files.length
+                ? [
+                      `    RewriteRule ^(${alternatives(files)})$ ${target}/$1 [END]`
+                  ]
+                : []),
+            `    RewriteRule ^((?:${StaticReleaseRewriter.publicDirectories.join('|')})/.+)$ ${target}/$1 [END]`,
+            '    RewriteCond %{REQUEST_FILENAME} !-f',
+            '    RewriteCond %{REQUEST_URI} !\\.[^/]+$',
+            `    RewriteRule ^ ${target}/index.php [END]`,
+            '</IfModule>',
+            '<IfModule mod_headers.c>',
+            `    Header set X-App-Release "${releaseId}"`,
+            `    Header set Origin-Agent-Cluster "${originAgentClusterHeaderValue}"`,
+            `    Header set Permissions-Policy "${permissionsPolicyHeaderValue}"`,
+            '    <FilesMatch "\\.(?:html|css|mjs|js|json|wasm|svg|txt|xml)$">',
+            `        Header set Cache-Control "${noStoreCacheControl}"`,
+            '    </FilesMatch>',
+            '</IfModule>',
+            ''
+        ].join('\n')
     }
 
     /**

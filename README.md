@@ -111,6 +111,7 @@ LIVE: [https://ecadforge.app/](https://ecadforge.app/)
 - `src/workers/ecad-parser.worker.mjs`: off-main-thread native parsing
 - `src/workers/spice-simulation.worker.mjs`: off-main-thread local SPICE transient simulation
 - `scripts/build-static-deploy.mjs`: Apache/shared-hosting frontend artifact builder
+- `scripts/deploy-static-release.mjs`: upload, switch, and rollback of releases, see [deployment](docs/deployment.md)
 - `tests/`: app state, server, interaction, and structure tests
 - `docs/`: architecture, setup, testing, security, troubleshooting
 - `spec/`: product scope and acceptance criteria

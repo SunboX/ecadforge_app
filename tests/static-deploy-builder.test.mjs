@@ -76,20 +76,22 @@ test('static deploy builder writes versioned Apache assets', async (t) => {
         new URL('../package.json', import.meta.url)
     )
     const pkg = JSON.parse(packageRaw)
-    const outputRoot = await mkdtemp(
+    const deployRoot = await mkdtemp(
         path.join(tmpdir(), 'ecadforge-static-deploy-')
     )
     const { StaticDeployBuilder } = await importStaticDeployBuilder()
 
     t.after(async () => {
-        await rm(outputRoot, { force: true, recursive: true })
+        await rm(deployRoot, { force: true, recursive: true })
     })
 
-    await StaticDeployBuilder.build({
-        projectRoot: rootPath,
-        sourceRoot: path.join(rootPath, 'src'),
-        outputRoot
-    })
+    const { releaseId, releaseRoot: outputRoot } =
+        await StaticDeployBuilder.build({
+            projectRoot: rootPath,
+            sourceRoot: path.join(rootPath, 'src'),
+            outputRoot: deployRoot
+        })
+    const base = '/releases/' + releaseId
 
     for (const slug of ['impressum', 'terms', 'refunds', 'privacy']) {
         const legalHtml = await readRequiredOutputFile(
@@ -97,9 +99,9 @@ test('static deploy builder writes versioned Apache assets', async (t) => {
             `${slug}.html`
         )
         assert.match(legalHtml, /<address>/)
-        assert.match(legalHtml, /src="\/legal\/main\.mjs/)
-        assert.doesNotMatch(legalHtml, /src="\/main\.mjs/)
-        assert.match(legalHtml, /href="\/styles\/50-legal\.css/)
+        assert.ok(legalHtml.includes(`src="${base}/legal/main.mjs`))
+        assert.ok(!legalHtml.includes(`src="${base}/main.mjs`))
+        assert.ok(legalHtml.includes(`href="${base}/styles/50-legal.css`))
     }
     await readRequiredOutputFile(outputRoot, 'styles/50-legal.css')
 
@@ -244,12 +246,12 @@ test('static deploy builder writes versioned Apache assets', async (t) => {
         'node_modules/three/examples/jsm/libs/chevrotain.module.min.js'
     )
     const htaccessSource = await readFile(
-        path.join(outputRoot, '.htaccess'),
+        path.join(deployRoot, '.htaccess'),
         'utf8'
     )
 
-    assert.match(indexHtml, new RegExp('/style\\.css\\?v=' + pkg.version))
-    assert.match(indexHtml, new RegExp('/main\\.mjs\\?v=' + pkg.version))
+    assert.ok(indexHtml.includes(`"${base}/style.css?v=${pkg.version}"`))
+    assert.ok(indexHtml.includes(`"${base}/main.mjs?v=${pkg.version}"`))
     const originTrial =
         /http-equiv="origin-trial"\s+content="([A-Za-z0-9+/=]+)"/
     const configuredHtml = await readFile(
@@ -395,14 +397,6 @@ test('static deploy builder writes versioned Apache assets', async (t) => {
         /Header set Permissions-Policy "tools=\(self\)"/
     )
     assert.match(htaccessSource, /RewriteEngine On/)
-    assert.match(htaccessSource, /RewriteRule \^\(\.\+\)\$ \$1\.html \[L\]/)
-    assert.match(htaccessSource, /RewriteRule \^ index\.php \[L\]/)
-    assert.match(htaccessSource, /RewriteCond %\{REQUEST_FILENAME\} !-f/)
-    assert.match(htaccessSource, /RewriteCond %\{REQUEST_FILENAME\} !-d/)
-    assert.match(
-        htaccessSource,
-        /RewriteCond %\{REQUEST_URI\} !\\\.\[\^\/\]\+\$/
-    )
 })
 
 /**
@@ -411,15 +405,42 @@ test('static deploy builder writes versioned Apache assets', async (t) => {
  */
 test('Apache fallback serves app routes that match asset directories', async () => {
     const { StaticDeployBuilder } = await importStaticDeployBuilder()
-    const htaccessSource = StaticDeployBuilder.buildApacheCachePolicy()
+    const htaccessSource = StaticDeployBuilder.buildApacheCachePolicy({
+        releaseId: '1.0.0-test'
+    })
     const extensionlessFallback = [
         '    RewriteCond %{REQUEST_FILENAME} !-f',
         '    RewriteCond %{REQUEST_URI} !\\.[^/]+$',
-        '    RewriteRule ^ index.php [L]'
+        '    RewriteRule ^ releases/1.0.0-test/index.php [END]'
     ].join('\n')
 
     assert.ok(
         htaccessSource.includes(extensionlessFallback),
         'extensionless directory routes should not be excluded from SPA fallback'
+    )
+})
+
+/**
+ * Verifies the rule that hides release pages looks at the requested address.
+ * Without it Apache answers 404 for `/page` while a root `page.html` of an
+ * earlier deployment makes it negotiate the content first.
+ */
+test('Apache hides release pages only when they are requested directly', async () => {
+    const { StaticDeployBuilder } = await importStaticDeployBuilder()
+    const lines = StaticDeployBuilder.buildApacheCachePolicy({
+        releaseId: '1.0.0-test',
+        documents: ['page.html']
+    }).split('\n')
+    const hidden = lines.findIndex((line) => line.includes('(?:html|php)$ -'))
+
+    assert.match(lines[hidden], /\[R=404,END\]/)
+    assert.equal(
+        lines[hidden - 1],
+        '    RewriteCond %{THE_REQUEST} \\s/+releases/'
+    )
+    assert.ok(
+        lines.includes(
+            '    RewriteRule ^(page)(?:\\.html)?$ releases/1.0.0-test/$1.html [END]'
+        )
     )
 })

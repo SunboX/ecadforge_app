@@ -1,6 +1,6 @@
 # Server statistics and consent boundaries
 
-The basic page-load counter remains independent of consent. Expanded collection activates only when the root package manifest has `serverStatisticsEnabled: true`. The FTP workflow uploads that manifest after the revised frontend and privacy pages; an absent, old or invalid manifest leaves expanded collection disabled. Additional statistics reduce ordinary HTTP request metadata on the ECAD Forge PHP server; no browser script or extra request asks the device for information.
+The basic page-load counter remains independent of consent. Expanded collection activates only when the package manifest of the active release has `serverStatisticsEnabled: true`. Each release carries its own manifest, so the manifest, the frontend, and the privacy pages become active in one step; an absent, old or invalid manifest leaves expanded collection disabled. Additional statistics reduce ordinary HTTP request metadata on the ECAD Forge PHP server; no browser script or extra request asks the device for information.
 
 ## Recorded categories
 
@@ -21,7 +21,7 @@ IP addresses, IP hashes/prefixes, full User-Agents, exact versions, device model
 
 ## Aggregation and retention
 
-`ServerRequestMetrics` derives bounded categories. `ServerStatistics` immediately increments separate marginal counters in a protected `.usage-data` directory. It never persists the feature tuple. Local daily counters have a seven-UTC-day working window; expired files are purged on the next statistics attempt. Both the generated root Apache policy and the directory's own access policy deny HTTP access. Static packaging excludes the directory.
+`ServerRequestMetrics` derives bounded categories. `ServerStatistics` immediately increments separate marginal counters in a protected `.usage-data` directory of the document root, which all releases share. It never persists the feature tuple. Local daily counters have a seven-UTC-day working window; expired files are purged on the next statistics attempt. Both the generated root Apache policy and the directory's own access policy deny HTTP access. Static packaging excludes the directory.
 
 At most one reporting attempt per UTC hour, triggered by a viewer request, batches up to seven days of cumulative histograms. Only buckets with at least five observations per site/day are exported. The analytics collector validates the vocabulary, dates, sample bounds and category totals before any writes. Cumulative snapshots merge by maximum, so retries and out-of-order arrival cannot double-count. The separate `analytics_server_statistics` table uses a 400-UTC-day window (a rolling year plus comparison margin), purged on new report ingestion. No exact request timestamp fields are retained in the statistics; the local throttle stores only an hour number.
 

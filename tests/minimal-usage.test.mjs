@@ -77,13 +77,12 @@ test(
 )
 
 test('Apache routes viewer document and SPA requests through the server counter', () => {
-    const config = StaticDeployBuilder.buildApacheCachePolicy()
-    assert.match(
-        config,
-        /RewriteRule \^\(\?:index\\\.html\)\?\$ index\.php \[END\]/
-    )
-    assert.match(config, /RewriteRule \^ index\.php \[L\]/)
+    const config = StaticDeployBuilder.buildApacheCachePolicy({
+        releaseId: '1.0.0-test'
+    })
+    const entry = 'releases/1.0.0-test/index.php [END]'
     assert.ok(
-        config.indexOf('index.php [END]') < config.indexOf('REQUEST_FILENAME')
+        config.includes('RewriteRule ^(?:index(?:\\.html|\\.php)?)?$ ' + entry)
     )
+    assert.ok(config.includes('RewriteRule ^ ' + entry))
 })

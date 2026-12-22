@@ -1,6 +1,6 @@
 {
     "name": "ecadforge_app",
-    "version": "1.13.117",
+    "version": "1.13.118",
     "description": "Browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design files",
     "private": true,
     "serverStatisticsEnabled": true,
@@ -9,6 +9,7 @@
     "scripts": {
         "start": "node src/server.mjs",
         "build:static": "node scripts/build-static-deploy.mjs",
+        "deploy:static": "node scripts/deploy-static-release.mjs",
         "test": "node --test",
         "check:circuitjson-schema": "node scripts/check-circuitjson-schema-drift.mjs",
         "sync:structured-data": "node scripts/sync-structured-data.mjs",
@@ -33,6 +34,7 @@
         "three": "^0.183.2"
     },
     "devDependencies": {
+        "basic-ftp": "^6.2.6",
         "prettier": "^3.4.2"
     },
     "engines": {

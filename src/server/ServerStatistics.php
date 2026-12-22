@@ -15,7 +15,7 @@ final class ServerStatistics
             || ($server['HTTP_DNT'] ?? '') === '1' || ($server['HTTP_SEC_GPC'] ?? '') === '1') {
             return 'disabled';
         }
-        $directory ??= dirname(__DIR__) . '/.usage-data';
+        $directory ??= ServerStatisticsConfig::dataDirectory();
         return function_exists('curl_init') && self::prepareDirectory($directory) && is_writable($directory)
             ? 'ready' : 'unavailable';
     }
@@ -30,7 +30,7 @@ final class ServerStatistics
         if ($metrics === []) {
             return;
         }
-        $directory ??= dirname(__DIR__) . '/.usage-data';
+        $directory ??= ServerStatisticsConfig::dataDirectory();
         $now ??= time();
         try {
             if (!self::prepareDirectory($directory)) {

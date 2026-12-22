@@ -189,7 +189,7 @@ test('static packaging excludes runtime histogram files and Apache denies direct
         await StaticDeployBuilder.copySourceTree(sourceRoot, outputRoot)
         await assert.rejects(access(path.join(outputRoot, '.usage-data')))
         assert.match(
-            StaticDeployBuilder.buildApacheCachePolicy(),
+            StaticDeployBuilder.buildApacheCachePolicy({ releaseId: 'test' }),
             /RewriteRule \^\\\.usage-data\(\?:\/\|\$\) - \[F,END\]/
         )
     } finally {
@@ -222,5 +222,25 @@ test(
         } finally {
             await rm(directory, { recursive: true, force: true })
         }
+    }
+)
+
+test(
+    'every release directory shares the histogram ledger of the document root',
+    { skip: !phpAvailable },
+    () => {
+        const directories = probe(`
+        require 'src/server/ServerStatisticsConfig.php';
+        echo json_encode([
+            ServerStatisticsConfig::dataDirectory('/site/releases/1.0.0-a'),
+            ServerStatisticsConfig::dataDirectory('/site/releases/1.1.0-b'),
+            ServerStatisticsConfig::dataDirectory('/site')
+        ]);
+    `)
+        assert.deepEqual(directories, [
+            '/site/.usage-data',
+            '/site/.usage-data',
+            '/site/.usage-data'
+        ])
     }
 )

@@ -8,73 +8,47 @@ const workflowPath = new URL(
 )
 
 /**
- * Verifies the FTP workflow deploys the PHP metadata directory used by LIVE.
+ * Verifies every part of a release goes through the deployer, which uploads
+ * next to the public release and switches at the end. A direct sync into the
+ * document root would mix two releases while it runs.
  */
-test('ftp workflow deploys the api directory', async () => {
+test('ftp workflow publishes the build only as a complete release', async () => {
     const workflow = await readFile(workflowPath, 'utf8')
-
-    assert.match(workflow, /api:\s*\n\s*- 'api\/\*\*'/)
-    assert.match(workflow, /name: Deploy api to \.\/api\//)
-    assert.match(workflow, /local-dir: \.\/api\//)
-    assert.match(workflow, /server-dir: \.\/api\//)
-})
-
-/**
- * Verifies the API deploy skips `.htaccess` so FTP hosts that reset dotfile
- * uploads can still publish the PHP metadata fallback.
- */
-test('ftp workflow excludes api htaccess from FTP sync', async () => {
-    const workflow = await readFile(workflowPath, 'utf8')
-
-    assert.match(
-        workflow,
-        /name: Deploy api to \.\/api\/[\s\S]*?exclude: \|[\s\S]*?\*\*\/\.htaccess/
-    )
-})
-
-/**
- * Verifies the FTP workflow deploys the package manifest to the LIVE document
- * root so the PHP metadata endpoint can read the current app version.
- */
-test('ftp workflow deploys package.json to the live root on frontend or dependency changes', async () => {
-    const workflow = await readFile(workflowPath, 'utf8')
-    const stageManifestBlock = workflow.match(
-        /name: Stage package manifest for LIVE[\s\S]*?cp package\.json \.deploy-root\/package\.json/
+    const block = workflow.match(
+        /name: Deploy static release\n[\s\S]*?run: npm run deploy:static\n/
     )?.[0]
-    const deployManifestBlock = workflow.match(
-        /name: Deploy package manifest to \.\/[\s\S]*?state-name: \.ftp-deploy-root-meta-state\.json/
-    )?.[0]
-    const manifestDeployCondition =
-        /if: steps\.changes\.outputs\.src == 'true' \|\| steps\.changes\.outputs\.deps == 'true'/
 
-    assert.match(workflow, /name: Stage package manifest for LIVE/)
-    assert.match(stageManifestBlock ?? '', manifestDeployCondition)
-    assert.match(workflow, /mkdir -p \.deploy-root/)
-    assert.match(workflow, /cp package\.json \.deploy-root\/package\.json/)
-    assert.match(deployManifestBlock ?? '', manifestDeployCondition)
-    assert.match(
-        workflow,
-        /name: Deploy package manifest to \.\/[\s\S]*?local-dir: \.\/\.deploy-root\/[\s\S]*?server-dir: \.\//
+    assert.ok(block)
+    assert.match(block, /if: steps\.changes\.outputs\.frontend == 'true'/)
+    assert.ok(
+        workflow.indexOf('run: npm run build:static') < workflow.indexOf(block)
     )
+    assert.doesNotMatch(workflow, /server-dir: \.\/\n/)
+    assert.doesNotMatch(workflow, /server-dir: \.\/api\//)
+    for (const source of ['package.json', 'src/**', 'scripts/**', 'api/**']) {
+        assert.match(
+            workflow.match(/frontend:\n[\s\S]*?docs:/)[0],
+            new RegExp("- '" + source.replaceAll('*', '\\*') + "'")
+        )
+    }
 })
 
 /**
- * Verifies the FTP workflow deploys the static frontend artifact produced for
- * Apache/shared-hosting instead of raw source files that rely on the Node
- * server's runtime rewrite hooks.
+ * Verifies a rollback can be started by hand and does not run the upload.
  */
-test('ftp workflow deploys the static frontend build artifact', async () => {
+test('ftp workflow offers a manual rollback', async () => {
     const workflow = await readFile(workflowPath, 'utf8')
 
-    assert.match(workflow, /name: Build static frontend deployment/)
-    assert.match(workflow, /run: npm run build:static/)
+    assert.match(workflow, /workflow_dispatch:/)
+    assert.match(workflow, /options: \['rollback', 'remove-legacy'\]/)
     assert.match(
         workflow,
-        /name: Deploy static frontend to \.\/[\s\S]*?local-dir: \.\/\.deploy-src\/[\s\S]*?server-dir: \.\//
+        /manage:\n\s+if: github\.event_name == 'workflow_dispatch'/
     )
+    assert.match(workflow, /deploy:\n\s+if: github\.event_name == 'push'/)
     assert.match(
         workflow,
-        /name: Retry deploy static frontend to \.\/[\s\S]*?local-dir: \.\/\.deploy-src\/[\s\S]*?server-dir: \.\//
+        /run: npm run deploy:static -- "\$ACTION" "\$RELEASE"/
     )
 })
 
@@ -108,25 +82,6 @@ test('ftp workflow installs browser build dependencies before static build', asy
         workflow,
         /name: Check structured data freshness[\s\S]*?run: npm run check:structured-data/
     )
-})
-
-/**
- * Verifies the static artifact upload includes the curated browser dependency
- * files emitted under `.deploy-src/node_modules`.
- */
-test('ftp workflow includes static browser node_modules in frontend deploy', async () => {
-    const workflow = await readFile(workflowPath, 'utf8')
-    const deployBlock = workflow.match(
-        /name: Deploy static frontend to \.\/[\s\S]*?state-name: \.ftp-deploy-src-state\.json/
-    )?.[0]
-    const retryBlock = workflow.match(
-        /name: Retry deploy static frontend to \.\/[\s\S]*?state-name: \.ftp-deploy-src-state\.json/
-    )?.[0]
-
-    assert.ok(deployBlock)
-    assert.ok(retryBlock)
-    assert.doesNotMatch(deployBlock, /\*\*\/node_modules\/\*\*/)
-    assert.doesNotMatch(retryBlock, /\*\*\/node_modules\/\*\*/)
 })
 
 /**

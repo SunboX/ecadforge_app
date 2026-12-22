@@ -1,0 +1,84 @@
+# Deployment
+
+Visitors of <https://ecadforge.app/> get one complete release at every moment, also
+while a new one is being uploaded. The site runs on shared hosting with Apache, PHP,
+and FTP (ProFTPD, with TLS on request); there is no SSH access.
+
+## Layout on the server
+
+| Path | Content |
+| --- | --- |
+| `/.htaccess` | Names the active release and maps the public URLs to it. Replacing this one file switches the site. |
+| `/package.json` | Manifest of the active release, read by `/api/app-meta` |
+| `/releases/<id>/` | One complete release. The id is the version and a hash of the content, for example `1.13.118-0123456789ab`. |
+| `/releases/<id>/root.htaccess` | The root `.htaccess` that activates this release |
+| `/releases/history.json` | When releases became active and when they were replaced |
+| `/releases/legacy/` | `.htaccess` and `package.json` of the layout before 1.13.118, whose files lie directly in the document root |
+| `/api/`, `/docs/` | PHP endpoints and documentation, shared by all releases |
+| `/.usage-data/` | Counters of the [server statistics](server-statistics.md), shared by all releases |
+
+`npm run build:static` writes the same layout into `.deploy-src/`.
+
+Scripts, styles, workers, the import map, translations, and sample files are addressed
+below `/releases/<id>/`. A page therefore never loads a module of another release: a
+page that was opened before a switch keeps loading its own files after it. Pages, app
+routes, `favicon.svg`, `robots.txt`, `sitemap.xml`, `llms.txt`, and `/og/` keep their
+root URL. The HTML and PHP files below `/releases/` answer 404 when they are requested
+directly, so search engines see each page once. There is no service worker.
+
+## Upload and switch
+
+A push to `main` starts the workflow `Deploy to FTP (main)`. `npm run deploy:static`
+then works in this order:
+
+1. Upload the release into its own directory over several FTP connections. An upload
+   that was cancelled continues with the missing files.
+2. List the directory and compare the size of every file. Missing or short files are
+   sent again, up to three times.
+3. Replace the PHP endpoints in `/api/`, each by renaming a finished upload.
+4. Ask the web server for one new module.
+5. Upload the new `.htaccess` under another name and rename it. This is the switch.
+   `package.json` follows.
+6. Ask the site for its release: the start page, a page with and without `.html`, and
+   `/api/app-meta`. If an answer is wrong, the previous release becomes active again
+   and the workflow fails.
+7. Remove old releases. The last three stay, and every release that was active within
+   the last 24 hours, because open pages load the 3D view and workers later.
+
+A failure before step 5 changes nothing for visitors. Every response carries the active
+release in the header `X-App-Release`:
+
+```bash
+curl -sI https://ecadforge.app/ | grep -i x-app-release
+```
+
+## Return to an earlier release
+
+In GitHub Actions, open `Deploy to FTP (main)`, choose `Run workflow`, and run
+`rollback`. Without a release id it returns to the release that was replaced last. A
+release id such as `1.13.118-0123456789ab` selects one of the releases that are still on
+the server. The rollback takes seconds, it only replaces the two root files. The next
+push to `main` publishes the new release as usual.
+
+The endpoints in `/api/` are not part of a release and keep their current version.
+
+## The first release with this layout
+
+The first deployment stores the old root files as release `legacy` and leaves the old
+modules in the document root, so open pages go on working and `rollback` with the id
+`legacy` returns to them. Once this is no longer needed, run `remove-legacy` once. It
+removes the files that the former workflow recorded in `.ftp-deploy-src-state.json` and
+nothing else.
+
+Return to `legacy` before going back to a workflow from before 1.13.118. That workflow
+takes its recorded state for the state of the server and would leave the new `.htaccess`
+in place.
+
+## Settings
+
+| Variable | Meaning |
+| --- | --- |
+| `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD` | Repository secrets. The account ends in the document root. |
+| `FTP_PROTOCOL` | `ftp`, or `ftps` for a connection with TLS. The host name must then match the certificate `*.kasserver.com`. |
+| `FTP_CONNECTIONS` | Parallel connections, 4 by default. If the host allows fewer, the upload uses these. |
+| `SITE_URL` | Address of the checks in steps 4 and 6 |

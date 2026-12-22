@@ -18,14 +18,16 @@ PORT=3100 npm start
 
 ## LIVE works locally but not after deployment
 
-- Run `npm run build:static` and verify `.deploy-src/index.html` contains `/main.mjs?v=<package version>`.
-- Confirm the FTP workflow uploaded `.deploy-src/` to the LIVE document root instead of raw `src/`.
-- Confirm LIVE serves `https://ecadforge.app/main.mjs?v=<package version>` and the response imports local modules with the same `?v=` key.
-- Check one LIVE asset response, such as `/main.mjs?v=<package version>`, for `Cache-Control: no-store, no-cache, must-revalidate, max-age=0`. If this header is missing, verify the generated root `.htaccess` was uploaded.
+- Check the header `X-App-Release` of <https://ecadforge.app/>. It names the active release. If it is an older one, read the log of the FTP workflow: a release that the site did not serve correctly is switched back.
+- Return to the previous release with the workflow action `rollback`, see [deployment](deployment.md).
+- Run `npm run build:static` and verify `.deploy-src/releases/<id>/index.html` loads `/releases/<id>/main.mjs?v=<package version>`.
+- Confirm LIVE serves `/releases/<id>/main.mjs` and the response imports local modules with the same `?v=` key.
+- Check one LIVE asset response, such as `/releases/<id>/main.mjs`, for `Cache-Control: no-store, no-cache, must-revalidate, max-age=0`. If this header is missing, verify the generated root `.htaccess` was uploaded.
 
 ## LIVE 3D tab returns `404` for Three.js or STEP assets
 
 - Confirm the deployed page still contains the `importmap` block from `src/index.html`.
+- The paths below start with `/releases/<id>` on LIVE, `<id>` is the value of the header `X-App-Release`.
 - Confirm LIVE serves `/node_modules/three/build/three.module.js`.
 - Confirm LIVE serves `/node_modules/three/examples/jsm/controls/OrbitControls.js`.
 - Confirm LIVE serves
@@ -41,7 +43,7 @@ PORT=3100 npm start
 
 ## All-Inkl LIVE returns `/api/app-meta` 404
 
-- Confirm the FTP workflow has uploaded the repository `api/` directory to `/api/`.
+- Confirm the FTP workflow has uploaded the PHP files of the repository `api/` directory to `/api/`. It leaves out `api/.htaccess`.
 - Verify the repository root `package.json` is present on LIVE and readable by the PHP runtime.
 - If your host does not honor `api/.htaccess`, the browser will retry `/api/app-meta.php`.
 
