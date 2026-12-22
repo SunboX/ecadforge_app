@@ -178,10 +178,13 @@ function createOutlineRecord(corners) {
  * its designator, a free footprint text, its comment if it has one, and its
  * pads.
  * @param {{ designator: string, footprint: string, comment?: string, side?: 'top' | 'bottom', pads?: { name: string, x: number, y: number }[] }[]} parts Placed parts.
- * @param {{ outline?: { x: number, y: number }[], regions?: { x: number, y: number }[][] }} [options] Corners of the board and of copper areas on its top layer.
+ * @param {{ outline?: { x: number, y: number }[], regions?: { x: number, y: number }[][], records?: Record<string, Uint8Array[]> }} [options] Corners of the board and of copper areas on its top layer, and further records by the name of their storage.
  * @returns {ArrayBuffer}
  */
-export function createNativePcbBuffer(parts, { outline, regions = [] } = {}) {
+export function createNativePcbBuffer(
+    parts,
+    { outline, regions = [], records = {} } = {}
+) {
     const texts = parts.flatMap((part, index) => [
         createTextRecord(index, part.designator, 'designator'),
         ...(part.comment === undefined
@@ -220,7 +223,11 @@ export function createNativePcbBuffer(parts, { outline, regions = [] } = {}) {
                           concatBytes(regions.map(createRegionRecord))
                       ]
                   ]
-                : [])
+                : []),
+            ...Object.entries(records).flatMap(([storage, list]) => [
+                [storage + '/Header', header(list.length)],
+                [storage + '/Data', concatBytes(list)]
+            ])
         ])
     })
 
