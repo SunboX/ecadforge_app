@@ -1,7 +1,5 @@
 import { SvgMarkupScanner } from './SvgMarkupScanner.mjs'
-
-// XML knows no way to write these.
-const CONTROL_CHARACTERS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/gu
+import { SvgXmlWriter } from './SvgXmlWriter.mjs'
 
 /**
  * Turns a drawn PCB view into a picture of its own that covers the board.
@@ -15,7 +13,7 @@ export class PcbBoardArtworkMarkup {
      * @returns {string} SVG markup, empty when the view holds no drawing.
      */
     static compose(markup, frame, options) {
-        const text = String(markup || '').replace(CONTROL_CHARACTERS, '')
+        const text = SvgXmlWriter.withoutForbiddenCharacters(markup)
         const startTag = SvgMarkupScanner.startTag(text, 'svg')
         const end = text.lastIndexOf('</svg>')
         if (!startTag || end < startTag.end) return ''

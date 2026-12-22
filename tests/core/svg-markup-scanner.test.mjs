@@ -54,6 +54,36 @@ test('elements are removed with their content', () => {
     }
 })
 
+test('an element ends behind the elements of its name in it', () => {
+    for (const [element, rest] of [
+        ['<g><g/><g x="1"><g></g></g>a</g>', '<g></g>'],
+        ['<g/>', '<g></g>'],
+        ['<g><b/></g>', '</g>']
+    ]) {
+        const text = element + rest
+        const tag = SvgMarkupScanner.startTag(text, 'g')
+        assert.equal(
+            SvgMarkupScanner.elementEnd(text, 'g', tag),
+            element.length
+        )
+    }
+    for (const markup of ['<g>', '<g><g></g>']) {
+        const tag = SvgMarkupScanner.startTag(markup, 'g')
+        assert.equal(SvgMarkupScanner.elementEnd(markup, 'g', tag), -1)
+    }
+})
+
+test('elements are chosen by their start tag', () => {
+    assert.equal(
+        SvgMarkupScanner.removeElements(
+            '<g class="a"><g class="b"><g>1</g></g><g>2</g></g><g class="b"/>',
+            'g',
+            (tag) => tag.includes('class="b"')
+        ),
+        '<g class="a"><g>2</g></g>'
+    )
+})
+
 test('content and attributes of any size are read', () => {
     const element = `<metadata>${LARGE}</metadata>`
     assert.equal(

@@ -1,4 +1,4 @@
-const XML_ATTRIBUTE_NAME = /^[A-Za-z_][\w.:-]*$/u
+import { SvgXmlWriter } from './SvgXmlWriter.mjs'
 
 /**
  * Draws SVG pictures as PNG in the browser.
@@ -26,10 +26,11 @@ export class PcbBoardArtworkRasterizer {
      * @returns {Promise<string>} PNG data URI.
      */
     static async draw(markup, options) {
+        const svg = SvgXmlWriter.write(markup)
+        if (!svg) throw new Error('No drawing.')
+
         const objectUrl = URL.createObjectURL(
-            new Blob([PcbBoardArtworkRasterizer.#wellFormed(markup)], {
-                type: 'image/svg+xml;charset=utf-8'
-            })
+            new Blob([svg], { type: 'image/svg+xml;charset=utf-8' })
         )
         try {
             const image = await PcbBoardArtworkRasterizer.#load(objectUrl)
@@ -46,30 +47,6 @@ export class PcbBoardArtworkRasterizer {
         } finally {
             URL.revokeObjectURL(objectUrl)
         }
-    }
-
-    /**
-     * Writes a drawing as XML. The page reads the markup of the renderers as
-     * HTML, which forgives doubled attributes and stray quotes. A picture file
-     * has to be well-formed XML.
-     * @param {string} markup SVG markup.
-     * @returns {string}
-     */
-    static #wellFormed(markup) {
-        const svg = new DOMParser()
-            .parseFromString(markup, 'text/html')
-            .querySelector('svg')
-        if (!svg) throw new Error('No drawing.')
-
-        for (const element of [svg, ...svg.querySelectorAll('*')]) {
-            for (const { name } of [...element.attributes]) {
-                if (!XML_ATTRIBUTE_NAME.test(name)) {
-                    element.removeAttribute(name)
-                }
-            }
-        }
-
-        return new XMLSerializer().serializeToString(svg)
     }
 
     /**

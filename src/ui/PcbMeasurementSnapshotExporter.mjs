@@ -1,8 +1,14 @@
 import { EcadDocumentType } from '../core/ecad/EcadDocumentType.mjs'
 import { PcbDrawingFrame } from '../core/PcbDrawingFrame.mjs'
+import { PcbDrawingPageStyles } from '../core/PcbDrawingPageStyles.mjs'
 import { SvgMarkupScanner } from '../core/SvgMarkupScanner.mjs'
+import { SvgXmlWriter } from '../core/SvgXmlWriter.mjs'
 
 const PCB_SVG_CLASS = /\bclass="[^"]*\bpcb-svg\b[^"]*"/u
+
+// The marks and buttons of the measuring tool lie inside the drawing.
+const MEASUREMENT_CLASS =
+    /\bclass="[^"]*\bpcb-measurement-(?:overlay|snap-targets)\b/u
 
 /**
  * Exports clipped snapshots from the currently rendered PCB SVG.
@@ -10,13 +16,14 @@ const PCB_SVG_CLASS = /\bclass="[^"]*\bpcb-svg\b[^"]*"/u
 export class PcbMeasurementSnapshotExporter {
     /**
      * Exports a clipped SVG snapshot.
-     * @param {{ markup: string, bounds: object, fileBase: string, downloadBytes?: ((fileName: string, bytes: Uint8Array, contentType: string) => void) | null }} options Export options.
+     * @param {{ documentRef?: Document | null, drawing?: Element | null, markup: string, bounds: object, fileBase: string, downloadBytes?: ((fileName: string, bytes: Uint8Array, contentType: string) => void) | null }} options Export options.
      * @returns {boolean}
      */
     static exportSvg(options) {
         const svg = PcbMeasurementSnapshotExporter.clippedSvgMarkup(
             options?.markup,
-            options?.bounds
+            options?.bounds,
+            options
         )
         if (!svg || typeof options?.downloadBytes !== 'function') return false
 
@@ -30,13 +37,14 @@ export class PcbMeasurementSnapshotExporter {
 
     /**
      * Exports a clipped PNG snapshot when browser raster APIs are available.
-     * @param {{ documentRef?: Document | null, windowRef?: Window | null, markup: string, bounds: object, fileBase: string, downloadBytes?: ((fileName: string, bytes: Uint8Array, contentType: string) => void) | null }} options Export options.
+     * @param {{ documentRef?: Document | null, windowRef?: Window | null, drawing?: Element | null, markup: string, bounds: object, fileBase: string, downloadBytes?: ((fileName: string, bytes: Uint8Array, contentType: string) => void) | null }} options Export options.
      * @returns {Promise<boolean>}
      */
     static async exportPng(options) {
         const svg = PcbMeasurementSnapshotExporter.clippedSvgMarkup(
             options?.markup,
-            options?.bounds
+            options?.bounds,
+            options
         )
         const documentRef = options?.documentRef || globalThis.document || null
         const windowRef =
@@ -87,12 +95,15 @@ export class PcbMeasurementSnapshotExporter {
     }
 
     /**
-     * Returns clipped SVG markup with a bounds-sized viewBox.
+     * Returns clipped SVG markup with a bounds-sized viewBox. It is a file of
+     * its own: well-formed, without the marks of the measuring tool, and with
+     * the colors of the view.
      * @param {string} markup Source markup containing a PCB SVG.
      * @param {{ minX?: unknown, minY?: unknown, maxX?: unknown, maxY?: unknown }} bounds Clip bounds in board coordinates.
+     * @param {{ documentRef?: Document | null, drawing?: Element | null } | null} [view] Page with the drawing, for its colors.
      * @returns {string}
      */
-    static clippedSvgMarkup(markup, bounds) {
+    static clippedSvgMarkup(markup, bounds, view = null) {
         const normalizedBounds = PcbMeasurementSnapshotExporter.#bounds(bounds)
         if (!normalizedBounds) return ''
 
@@ -120,12 +131,20 @@ export class PcbMeasurementSnapshotExporter {
             ? svg.replace(/\sviewBox="[^"]*"/, ' viewBox="' + viewBox + '"')
             : svg.replace('<svg ', '<svg viewBox="' + viewBox + '" ')
 
-        return withViewBox.includes(' xmlns=')
+        const standalone = withViewBox.includes(' xmlns=')
             ? withViewBox
             : withViewBox.replace(
                   '<svg ',
                   '<svg xmlns="http://www.w3.org/2000/svg" '
               )
+
+        return SvgXmlWriter.write(
+            PcbDrawingPageStyles.embed(
+                standalone,
+                view?.documentRef || globalThis.document,
+                view?.drawing
+            )
+        )
     }
 
     /**
@@ -148,7 +167,8 @@ export class PcbMeasurementSnapshotExporter {
     }
 
     /**
-     * Extracts the first rendered PCB SVG from markup.
+     * Extracts the first rendered PCB SVG from markup, without the marks and
+     * buttons of the measuring tool.
      * @param {string} markup Source markup.
      * @returns {string}
      */
@@ -158,9 +178,15 @@ export class PcbMeasurementSnapshotExporter {
         while (tag && !PCB_SVG_CLASS.test(tag.text)) {
             tag = SvgMarkupScanner.startTag(text, 'svg', tag.end)
         }
-        const end = tag ? text.indexOf('</svg>', tag.end) : -1
+        const end = tag ? SvgMarkupScanner.elementEnd(text, 'svg', tag) : -1
 
-        return end < 0 ? '' : text.slice(tag.start, end + '</svg>'.length)
+        return end < 0
+            ? ''
+            : SvgMarkupScanner.removeElements(
+                  text.slice(tag.start, end),
+                  'g',
+                  (group) => MEASUREMENT_CLASS.test(group)
+              )
     }
 
     /**

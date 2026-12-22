@@ -344,6 +344,10 @@ npm run build:static
 - `tests/ui/pcb-view-board-orientation.test.mjs`: clicks, markers, measurements, and
   exported clippings on the drawing of CircuitJSON boards that count `y` up or down, and
   clippings of very large drawings
+- `tests/ui/pcb-measurement-clipping.test.mjs`, `tests/core/svg-xml-writer.test.mjs`, and
+  `tests/core/pcb-drawing-page-styles.test.mjs`: clippings of made-up boards of every
+  format, read as strictly as an SVG file, without the buttons of the measuring tool and
+  with the colors of the page
 - `tests/ui/schematic-sheet-orientation.test.mjs`: the same made-up sheet in rows that
   count `y` up and down gives one drawing with the same click areas, frames, and nets
 - `tests/ui/schematic-selection-scale.test.mjs`: selection frames leave the neighbors

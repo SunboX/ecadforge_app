@@ -34,6 +34,34 @@ export class SvgMarkupScanner {
     }
 
     /**
+     * Finds the end of an element that may contain others of its name.
+     * @param {string} markup SVG markup.
+     * @param {string} name Element name.
+     * @param {{ end: number, text: string }} tag Start tag of the element.
+     * @returns {number} Index behind the element, or -1 when it is never closed.
+     */
+    static elementEnd(markup, name, tag) {
+        const closing = '</' + name + '>'
+        let depth = SvgMarkupScanner.#isEmpty(tag) ? 0 : 1
+        let position = tag.end
+        let inner = SvgMarkupScanner.startTag(markup, name, position)
+        while (depth > 0) {
+            const close = markup.indexOf(closing, position)
+            if (close < 0) return -1
+            if (inner && inner.start < close) {
+                if (!SvgMarkupScanner.#isEmpty(inner)) depth += 1
+                position = inner.end
+                inner = SvgMarkupScanner.startTag(markup, name, position)
+            } else {
+                depth -= 1
+                position = close + closing.length
+            }
+        }
+
+        return position
+    }
+
+    /**
      * Replaces every start tag of an element.
      * @param {string} markup SVG markup.
      * @param {string} name Element name.
@@ -54,30 +82,38 @@ export class SvgMarkupScanner {
     }
 
     /**
-     * Removes every element of a name with its content. An element that is
+     * Removes elements of a name with their content. An element that is
      * never closed stays, because nothing tells where it ends.
      * @param {string} markup SVG markup.
-     * @param {string} name Name of elements that do not contain each other.
+     * @param {string} name Element name.
+     * @param {(tag: string) => boolean} [matches] Chooses elements by their start tag, all without it.
      * @returns {string}
      */
-    static removeElements(markup, name) {
-        const closing = '</' + name + '>'
+    static removeElements(markup, name, matches = () => true) {
         const parts = []
         let position = 0
         let tag = SvgMarkupScanner.startTag(markup, name)
         while (tag) {
-            let end = tag.end
-            if (!tag.text.endsWith('/>')) {
-                const close = markup.indexOf(closing, tag.end)
-                if (close < 0) break
-                end = close + closing.length
+            let next = tag.end
+            if (matches(tag.text)) {
+                next = SvgMarkupScanner.elementEnd(markup, name, tag)
+                if (next < 0) break
+                parts.push(markup.slice(position, tag.start))
+                position = next
             }
-            parts.push(markup.slice(position, tag.start))
-            position = end
-            tag = SvgMarkupScanner.startTag(markup, name, position)
+            tag = SvgMarkupScanner.startTag(markup, name, next)
         }
 
         return parts.join('') + markup.slice(position)
+    }
+
+    /**
+     * Returns whether a start tag also ends its element.
+     * @param {{ text: string }} tag Start tag.
+     * @returns {boolean}
+     */
+    static #isEmpty(tag) {
+        return tag.text.endsWith('/>')
     }
 
     /**

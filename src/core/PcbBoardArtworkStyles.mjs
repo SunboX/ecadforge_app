@@ -1,4 +1,4 @@
-const DRAWING_SELECTOR = /\.(?:pcb|gerber|board)-/u
+import { PcbDrawingPageStyles } from './PcbDrawingPageStyles.mjs'
 
 // The colors of the exported board, copper and silkscreen as a screen shows
 // them. The picture lies under these parts and continues them.
@@ -26,49 +26,12 @@ export class PcbBoardArtworkStyles {
      */
     static render(page, options = {}) {
         return [
-            ...PcbBoardArtworkStyles.#pageRules(page),
+            ...PcbDrawingPageStyles.rules(page),
             PcbBoardArtworkStyles.#palette(),
             ...(options.showNotes === true
                 ? []
                 : ['.pcb-svg .pcb-note{display:none!important;}'])
         ].join('\n')
-    }
-
-    /**
-     * Lists the rules of the linked stylesheets that style drawings. Style
-     * elements are left out. They hold what the user hides or marks in the
-     * current view.
-     * @param {{ styleSheets?: Iterable<CSSStyleSheet> } | null | undefined} page Document.
-     * @returns {string[]}
-     */
-    static #pageRules(page) {
-        return [...(page?.styleSheets || [])]
-            .filter((sheet) => sheet?.href)
-            .flatMap((sheet) => PcbBoardArtworkStyles.#sheetRules(sheet))
-    }
-
-    /**
-     * Lists the drawing rules of one stylesheet and of those it imports.
-     * @param {CSSStyleSheet | null | undefined} sheet Stylesheet.
-     * @returns {string[]}
-     */
-    static #sheetRules(sheet) {
-        let rules = []
-        try {
-            rules = [...(sheet?.cssRules || [])]
-        } catch {
-            // A stylesheet of another origin cannot be read.
-            return []
-        }
-
-        return rules.flatMap((rule) => {
-            if (rule.styleSheet) {
-                return PcbBoardArtworkStyles.#sheetRules(rule.styleSheet)
-            }
-            return DRAWING_SELECTOR.test(String(rule.selectorText || ''))
-                ? [String(rule.cssText || '')]
-                : []
-        })
     }
 
     /**

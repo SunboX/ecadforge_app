@@ -13,7 +13,7 @@ export class PcbMeasurementActionHandler {
     /**
      * Handles one completed measurement action.
      * @param {{ action?: string, bounds?: object }} change Action change.
-     * @param {{ documentModel?: object, markup?: string, documentRef?: Document | null, side?: string, hiddenLayers?: string[], hiddenObjects?: string[], downloadBytes?: ((fileName: string, bytes: Uint8Array, contentType: string) => void) | null, focusBounds?: ((bounds: { x: number, y: number, width: number, height: number }, options?: { paddingFactor?: number }) => void) | null, emitCandidates?: ((point: object, candidates: object[], selectedCandidate: object | null, source: string) => void) | null, emitComponent?: ((candidate: object | null) => void) | null, emitNet?: ((candidate: object | null) => void) | null }} [options] Action dependencies.
+     * @param {{ documentModel?: object, markup?: string, documentRef?: Document | null, drawing?: Element | null, side?: string, hiddenLayers?: string[], hiddenObjects?: string[], downloadBytes?: ((fileName: string, bytes: Uint8Array, contentType: string) => void) | null, focusBounds?: ((bounds: { x: number, y: number, width: number, height: number }, options?: { paddingFactor?: number }) => void) | null, emitCandidates?: ((point: object, candidates: object[], selectedCandidate: object | null, source: string) => void) | null, emitComponent?: ((candidate: object | null) => void) | null, emitNet?: ((candidate: object | null) => void) | null }} [options] Action dependencies.
      * @returns {boolean}
      */
     static handle(change, options = {}) {
@@ -36,6 +36,8 @@ export class PcbMeasurementActionHandler {
 
         if (action === 'export-svg') {
             return PcbMeasurementSnapshotExporter.exportSvg({
+                documentRef: options.documentRef || null,
+                drawing: options.drawing || null,
                 markup: options.markup || '',
                 bounds,
                 fileBase: PcbMeasurementSnapshotExporter.fileBase(
@@ -48,6 +50,7 @@ export class PcbMeasurementActionHandler {
         if (action === 'export-png') {
             void PcbMeasurementSnapshotExporter.exportPng({
                 documentRef: options.documentRef || null,
+                drawing: options.drawing || null,
                 markup: options.markup || '',
                 bounds,
                 fileBase: PcbMeasurementSnapshotExporter.fileBase(

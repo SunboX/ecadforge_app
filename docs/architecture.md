@@ -282,7 +282,9 @@ File intake and parsing share one overall progress bar, and scene preparation th
    symbol/footprint/net highlights, mounts the 2D PCB interaction controller for
    board selection, view settings, reset/fit, opt-in hover focus,
    visibility-aware hover/bounds candidate previews, persistent diagnostic
-   focus, measurement actions, and clipped bounds exports, and mounts the
+   focus, measurement actions, and clipped bounds exports, which
+   `PcbMeasurementSnapshotExporter` writes as files of their own, without the marks of
+   the tool and with the rules and colors of the page (`PcbDrawingPageStyles`), and mounts the
    interactive 3D controller when needed. A PCB render performs no up-front
    interaction primitive preparation when the toolbar is hidden and neither
    measurement nor diagnostic focus is active. The common resolved-key path
@@ -383,7 +385,8 @@ File intake and parsing share one overall progress bar, and scene preparation th
    `EcadPcbPictureFrame` tells where the board lies in it for each source,
    `PcbBoardArtworkMarkup` cuts it to the area of the board, and
    `PcbBoardArtworkRasterizer` draws it as PNG in the browser, because glTF knows
-   neither SVG nor HTML. `SvgMarkupScanner` finds the elements of a drawing by walking
+   neither SVG nor HTML. The page reads drawings as HTML, so `SvgXmlWriter` writes them as
+   well-formed XML first. `SvgMarkupScanner` finds the elements of a drawing by walking
    forward, because drawings of large boards exceed what a regular expression can hold.
    The colors come from `PcbBoardArtworkStyles`, not from the
    theme of the page. Without a canvas the board stays plain and the export reports

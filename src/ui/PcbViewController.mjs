@@ -442,6 +442,7 @@ export class PcbViewController {
             documentModel: this.#documentModel,
             markup: this.#contentNode.innerHTML,
             documentRef: this.#contentNode.ownerDocument || null,
+            drawing: this.#contentNode.querySelector?.('.pcb-svg') || null,
             side: this.#side,
             hiddenLayers: this.#hiddenLayers,
             hiddenObjects: this.#hiddenObjects,
