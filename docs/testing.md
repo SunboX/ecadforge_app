@@ -196,6 +196,8 @@ npm run build:static
   draws every copper area, also behind an outline with 256 or 512 corners
 - `tests/core/altium-pcb-older-records.test.mjs`: a generated native Altium board
   draws its vias and fills in the record lengths of earlier and current versions
+- `tests/core/altium-pcb-keepout-tracks.test.mjs`: tracks of a generated native Altium
+  board that are keepouts do not count as tracks in the overview
 - `tests/core/selected-part-pad-layers.test.mjs`: exported Altium and KiCad footprints
   keep the copper layers and oval shapes of pads without a hole, and a pad on all
   layers counts once

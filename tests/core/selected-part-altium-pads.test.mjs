@@ -154,7 +154,40 @@ test('pads without a name are reported and get no name', async () => {
         result.text(result.paths.find((path) => path.endsWith('.circuit.json')))
     ).filter((row) => row.type === 'pcb_smtpad')
     assert.equal(placed.length, 2)
-    assert.ok(placed.every((pad) => !pad.port_hints && !pad.number))
+    for (const pad of placed) {
+        assert.deepEqual(pad.port_hints, [])
+        assert.ok(!pad.number)
+    }
+})
+
+test('pads without a name give the symbol of a board no made-up pins', async () => {
+    const documents = await FakePartDocuments.open({
+        'made/part.PcbDoc': new Uint8Array(
+            createNativePcbBuffer([
+                {
+                    designator: 'U2',
+                    footprint: 'LAND',
+                    pads: pads(['1', '', ''])
+                }
+            ])
+        )
+    })
+    const result = await FakePartDocuments.export('kicad', documents, {
+        part: 'U2'
+    })
+    const numbers = (ending, pattern) =>
+        [
+            ...result
+                .text(result.paths.find((path) => path.endsWith(ending)))
+                .matchAll(pattern)
+        ].map(([, number]) => number)
+
+    assert.deepEqual(numbers('.kicad_mod', /\(pad\s+"([^"]*)"/gu), [
+        '1',
+        '',
+        ''
+    ])
+    assert.deepEqual(numbers('.kicad_sym', /\(number\s+"([^"]*)"/gu), ['1'])
 })
 
 test('pads whose numbers no pin has are no pads without a number', async () => {
