@@ -314,6 +314,10 @@ export class SelectedPartKicadExportAdapter {
         return [
             'footprint',
             footprintName,
+            // KiCad opens arcs with a point in their middle only in files that
+            // state their version.
+            ['version', 20240108],
+            ['generator', 'ecad_forge'],
             ['layer', 'F.Cu'],
             [
                 'property',
@@ -574,6 +578,7 @@ export class SelectedPartKicadExportAdapter {
     static #footprintPolygonNode(primitive, component) {
         const points = SelectedPartKicadExportAdapter.#points(primitive)
         if (points.length < 3) return null
+        const isFilled = primitive.isSolid !== false
 
         return [
             'fp_poly',
@@ -595,12 +600,13 @@ export class SelectedPartKicadExportAdapter {
                     'width',
                     SelectedPartKicadExportAdapter.#pcbLength(
                         primitive.width || primitive.lineWidth,
-                        0.15
+                        // A filled area ends at its corners.
+                        isFilled ? 0 : 0.15
                     )
                 ],
                 ['type', 'solid']
             ],
-            ['fill', primitive.isSolid === false ? 'none' : 'solid'],
+            ['fill', isFilled ? 'solid' : 'none'],
             [
                 'layer',
                 SelectedPartKicadExportAdapter.#footprintLayerName(
@@ -856,10 +862,10 @@ export class SelectedPartKicadExportAdapter {
         if (layerId === 32) return 'B.Cu'
         if (layerId === 33) return 'F.SilkS'
         if (layerId === 34) return 'B.SilkS'
-        if (layerId === 35) return 'F.Mask'
-        if (layerId === 36) return 'B.Mask'
-        if (layerId === 37) return 'F.Paste'
-        if (layerId === 38) return 'B.Paste'
+        if (layerId === 35) return 'F.Paste'
+        if (layerId === 36) return 'B.Paste'
+        if (layerId === 37) return 'F.Mask'
+        if (layerId === 38) return 'B.Mask'
         if (layerId === 71) return 'F.Fab'
         if (layerId === 72) return 'B.Fab'
 
@@ -867,14 +873,25 @@ export class SelectedPartKicadExportAdapter {
     }
 
     /**
-     * Extracts point arrays from polygon-like primitives.
+     * Extracts point arrays from polygon-like primitives. Rectangles that
+     * follow the axes state two opposite corners only.
      * @param {object} primitive Primitive candidate.
      * @returns {object[]}
      */
     static #points(primitive) {
-        return SelectedPartKicadExportAdapter.#array(
+        const points = SelectedPartKicadExportAdapter.#array(
             primitive?.points || primitive?.vertices || primitive?.polygon
         )
+        const { x1, y1, x2, y2 } = primitive || {}
+        if (points.length || ![x1, y1, x2, y2].every(Number.isFinite)) {
+            return points
+        }
+        return [
+            { x: x1, y: y1 },
+            { x: x2, y: y1 },
+            { x: x2, y: y2 },
+            { x: x1, y: y2 }
+        ]
     }
 
     /**

@@ -37,14 +37,16 @@ function concatBytes(chunks) {
 
 /**
  * Encodes one placed component as a length-prefixed native record.
- * @param {{ designator: string, footprint: string, side?: 'top' | 'bottom' }} part Placed part.
+ * @param {{ designator: string, footprint: string, side?: 'top' | 'bottom', rotation?: number }} part Placed part.
  * @returns {Uint8Array}
  */
 function createComponentRecord(part) {
     const payload = new TextEncoder().encode(
         '|SELECTION=FALSE|LAYER=' +
             (part.side || 'top').toUpperCase() +
-            '|X=100mil|Y=100mil|ROTATION=0|PATTERN=' +
+            '|X=100mil|Y=100mil|ROTATION=' +
+            (part.rotation || 0) +
+            '|PATTERN=' +
             part.footprint +
             '|SOURCELIBREFERENCE=GENERIC_PART' +
             '|SOURCEDESCRIPTION=Generic part|SOURCEDESIGNATOR=' +
@@ -195,7 +197,7 @@ function createOutlineRecord(corners) {
  * Creates a generated native board file with placed parts. Every part owns
  * its designator, a free footprint text, its comment if it has one, and its
  * pads.
- * @param {{ designator: string, footprint: string, comment?: string, side?: 'top' | 'bottom', pads?: { name: string, x: number, y: number, layer?: number, sizes?: (number | [number, number])[], isRound?: boolean, rotation?: number }[] }[]} parts Placed parts.
+ * @param {{ designator: string, footprint: string, comment?: string, side?: 'top' | 'bottom', rotation?: number, pads?: { name: string, x: number, y: number, layer?: number, sizes?: (number | [number, number])[], isRound?: boolean, rotation?: number }[] }[]} parts Placed parts.
  * @param {{ outline?: { x: number, y: number }[], regions?: { x: number, y: number }[][], records?: Record<string, Uint8Array[]> }} [options] Corners of the board and of copper areas on its top layer, and further records by the name of their storage.
  * @returns {ArrayBuffer}
  */

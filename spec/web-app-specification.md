@@ -320,6 +320,8 @@ remains accessible when JavaScript or WebMCP is unavailable.
   board, and so do its designator and value. Unplated holes stay holes and are no
   pins. Pads without a number stay without one, and openings of the paste mask are
   no copper. Keepouts of the footprint come with it to KiCad.
+- The drawing of the footprint comes with it: lines, arcs, circles, and filled areas
+  on silkscreen, mask, paste, and mechanical layers, also from Altium boards.
 - A part that shares its reference with others is exported with its own pads and 3D
   models only. The files carry its reference.
 - A part of an Altium board is exported with the 3D model that the board file

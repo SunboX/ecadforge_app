@@ -18,6 +18,19 @@ const DRAWING_LAYERS = Object.freeze({
     pcb_courtyard_: { top: 71, bottom: 72 }
 })
 
+/** Layers by the name that the rows of all toolkits give the layer of their file. */
+const SOURCE_LAYERS = Object.freeze({
+    'F.SilkS': 33,
+    'B.SilkS': 34,
+    'F.Paste': 35,
+    'B.Paste': 36,
+    'F.Mask': 37,
+    'B.Mask': 38
+})
+
+/** Number before the first mechanical layer, and how many of them there are. */
+const MECHANICAL = Object.freeze({ before: 56, count: 16 })
+
 /** Shapes of pads with round ends. */
 const ROUND_PADS = new Set(['circle', 'oval', 'pill', 'rotated_pill'])
 
@@ -62,7 +75,7 @@ export class SelectedPartAltiumRowsExporter {
     /**
      * Converts the footprint into mil.
      * @param {object[]} rows Rows laid out as a library stores them.
-     * @returns {{ pads: object[], tracks: object[], arcs: object[], fills: object[], texts: object[] }}
+     * @returns {{ pads: object[], tracks: object[], arcs: object[], fills: object[], regions: object[], texts: object[] }}
      */
     static #footprint(rows) {
         const footprint = {
@@ -70,6 +83,7 @@ export class SelectedPartAltiumRowsExporter {
             tracks: [],
             arcs: [],
             fills: [],
+            regions: [],
             texts: []
         }
         for (const row of rows) {
@@ -86,7 +100,9 @@ export class SelectedPartAltiumRowsExporter {
             SelectedPartAltiumRowsExporter.#draw(
                 footprint,
                 row,
-                layers[row.layer?.name || row.layer] ?? layers.top
+                SelectedPartAltiumRowsExporter.#sourceLayer(row) ??
+                    layers[row.layer?.name || row.layer] ??
+                    layers.top
             )
         }
         return footprint
@@ -174,8 +190,22 @@ export class SelectedPartAltiumRowsExporter {
     }
 
     /**
+     * Returns the layer that a drawing names as its source. Types of rows know
+     * silkscreen, fabrication, and courtyard only.
+     * @param {object} row Drawing row.
+     * @returns {number | undefined} Number in Altium Designer, or nothing for layers that have none of their own there.
+     */
+    static #sourceLayer(row) {
+        const name = String(row.source_layer ?? '')
+        const mechanical = Number(/^User\.(\d+)$/u.exec(name)?.[1])
+        return mechanical >= 1 && mechanical <= MECHANICAL.count
+            ? MECHANICAL.before + mechanical
+            : SOURCE_LAYERS[name]
+    }
+
+    /**
      * Adds a drawing to the footprint.
-     * @param {{ tracks: object[], arcs: object[], fills: object[], texts: object[] }} footprint Footprint, which gets the drawing.
+     * @param {{ tracks: object[], arcs: object[], fills: object[], regions: object[], texts: object[] }} footprint Footprint, which gets the drawing.
      * @param {object} row Drawing row.
      * @param {number} layerId Layer of the drawing.
      * @returns {void}
@@ -195,6 +225,12 @@ export class SelectedPartAltiumRowsExporter {
                 })
             }
         }
+        const fillArea = (points) => {
+            footprint.regions.push({
+                points: points.map(({ x, y }) => ({ x: mil(x), y: mil(y) })),
+                layerId
+            })
+        }
 
         if (row.type.endsWith('_text')) {
             footprint.texts.push({
@@ -209,38 +245,49 @@ export class SelectedPartAltiumRowsExporter {
                 anchor: SelectedPartAltiumTextAnchor.of(row.anchor_alignment),
                 layerId
             })
-        } else if (row.type.endsWith('_circle')) {
+        } else if (row.type.endsWith('_circle') || row.shape === 'circle') {
+            // Altium Designer has no filled circles. A stroke as wide as the
+            // radius covers the whole circle.
+            const isFilled = SelectedPartAltiumRowsExporter.#isFilled(row)
             footprint.arcs.push({
                 x: mil(row.center.x),
                 y: mil(row.center.y),
-                radius: mil(row.radius),
+                radius: mil(isFilled ? row.radius / 2 : row.radius),
                 startAngle: 0,
                 endAngle: 360,
+                width: isFilled ? mil(row.radius) : width,
+                layerId
+            })
+        } else if (row.shape === 'arc' && row.start && row.mid && row.end) {
+            const arc = SelectedPartAltiumRowsExporter.#arc(row)
+            if (!arc) {
+                trace([row.start, row.end])
+                return
+            }
+            footprint.arcs.push({
+                x: mil(arc.x),
+                y: mil(arc.y),
+                radius: mil(arc.radius),
+                startAngle: arc.startAngle,
+                endAngle: arc.endAngle,
                 width,
                 layerId
             })
         } else if (row.type.endsWith('_rect')) {
-            const left = row.center.x - row.width / 2
-            const bottom = row.center.y - row.height / 2
-            const right = left + row.width
-            const top = bottom + row.height
-            if (row.is_filled) {
+            const corners = SelectedPartAltiumRowsExporter.#corners(row)
+            if (!SelectedPartAltiumRowsExporter.#isFilled(row)) {
+                trace([...corners, corners[0]])
+            } else if (row.ccw_rotation) {
+                fillArea(corners)
+            } else {
                 footprint.fills.push({
-                    x1: mil(left),
-                    y1: mil(bottom),
-                    x2: mil(right),
-                    y2: mil(top),
+                    x1: mil(corners[0].x),
+                    y1: mil(corners[0].y),
+                    x2: mil(corners[2].x),
+                    y2: mil(corners[2].y),
                     layerId
                 })
-                return
             }
-            trace([
-                { x: left, y: bottom },
-                { x: right, y: bottom },
-                { x: right, y: top },
-                { x: left, y: top },
-                { x: left, y: bottom }
-            ])
         } else if (row.type.endsWith('_line')) {
             trace([
                 { x: row.x1, y: row.y1 },
@@ -248,8 +295,81 @@ export class SelectedPartAltiumRowsExporter {
             ])
         } else {
             const points = row.route || row.outline || row.points || []
+            if (
+                SelectedPartAltiumRowsExporter.#isFilled(row) &&
+                points.length > 2
+            ) {
+                fillArea(points)
+                if (!width) return
+            }
             const isOutline = !row.route && points.length > 2
             trace(isOutline ? [...points, points[0]] : points)
+        }
+    }
+
+    /**
+     * Tells whether a drawing is a filled area. The toolkits state it as
+     * `fill`, also on types for which CircuitJSON knows no filled areas.
+     * @param {object} row Drawing row.
+     * @returns {boolean}
+     */
+    static #isFilled(row) {
+        return row.is_filled === true || row.fill === true
+    }
+
+    /**
+     * Returns the corners of a rectangle, which may be turned.
+     * @param {{ center: { x: number, y: number }, width: number, height: number, ccw_rotation?: number }} row Rectangle row with `y` counting up.
+     * @returns {{ x: number, y: number }[]} Corners from the bottom left one, counter-clockwise.
+     */
+    static #corners({ center, width, height, ccw_rotation: turn }) {
+        const radians = ((Number(turn) || 0) * Math.PI) / 180
+        const [cos, sin] = [Math.cos(radians), Math.sin(radians)]
+        return [
+            [-1, -1],
+            [1, -1],
+            [1, 1],
+            [-1, 1]
+        ].map(([right, up]) => {
+            const x = (right * width) / 2
+            const y = (up * height) / 2
+            return {
+                x: center.x + x * cos - y * sin,
+                y: center.y + x * sin + y * cos
+            }
+        })
+    }
+
+    /**
+     * Finds the circle through three points of an arc. Altium Designer draws
+     * arcs counter-clockwise.
+     * @param {{ start: { x: number, y: number }, mid: { x: number, y: number }, end: { x: number, y: number } }} row Arc row with `y` counting up.
+     * @returns {{ x: number, y: number, radius: number, startAngle: number, endAngle: number } | null} Arc in millimeters and degrees, or null for points on a line.
+     */
+    static #arc({ start, mid, end }) {
+        const [midX, midY] = [mid.x - start.x, mid.y - start.y]
+        const [endX, endY] = [end.x - start.x, end.y - start.y]
+        const cross = midX * endY - midY * endX
+        const reach = Math.hypot(endX, endY)
+        // Closer to a line than the nanometer that places are rounded to.
+        if (Math.abs(cross) <= reach * 1e-6) return null
+        const midSquare = midX ** 2 + midY ** 2
+        const endSquare = endX ** 2 + endY ** 2
+        const x = (midSquare * endY - endSquare * midY) / (2 * cross)
+        const y = (endSquare * midX - midSquare * endX) / (2 * cross)
+        const center = { x: start.x + x, y: start.y + y }
+        const angle = (point) => {
+            const degrees =
+                (Math.atan2(point.y - center.y, point.x - center.x) * 180) /
+                Math.PI
+            return (degrees + 360) % 360
+        }
+        const [first, last] = cross > 0 ? [start, end] : [end, start]
+        return {
+            ...center,
+            radius: Math.hypot(x, y),
+            startAngle: angle(first),
+            endAngle: angle(last)
         }
     }
 

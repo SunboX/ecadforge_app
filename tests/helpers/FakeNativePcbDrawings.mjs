@@ -1,0 +1,122 @@
+// Number of steps in one mil.
+const UNITS_PER_MIL = 10000
+
+// Net or polygon index of a drawing that belongs to none.
+const NO_INDEX = 0xffff
+
+/**
+ * Encodes the lines, arcs, fills, and areas of parts as native records of a
+ * board. All places are in mil, with `y` counting up.
+ */
+export class FakeNativePcbDrawings {
+    /**
+     * Encodes a line.
+     * @param {{ layer: number, owner?: number, width?: number }} drawing Layer number, index of the part, and width.
+     * @param {[number, number][]} ends Places of both ends.
+     * @returns {Uint8Array}
+     */
+    static track({ layer, owner = 0, width = 10 }, ends) {
+        const bytes = FakeNativePcbDrawings.#head(4, 33, layer, owner)
+        FakeNativePcbDrawings.#lengths(bytes, 13, [...ends.flat(), width])
+        return bytes
+    }
+
+    /**
+     * Encodes an arc, which runs counter-clockwise.
+     * @param {{ layer: number, owner?: number, width?: number }} drawing Layer number, index of the part, and width.
+     * @param {[number, number]} center Center.
+     * @param {number} radius Radius.
+     * @param {[number, number]} angles First and last angle in degrees.
+     * @returns {Uint8Array}
+     */
+    static arc({ layer, owner = 0, width = 10 }, center, radius, angles) {
+        const bytes = FakeNativePcbDrawings.#head(1, 45, layer, owner)
+        const view = new DataView(bytes.buffer)
+        FakeNativePcbDrawings.#lengths(bytes, 13, [...center, radius])
+        view.setFloat64(5 + 25, angles[0], true)
+        view.setFloat64(5 + 33, angles[1], true)
+        FakeNativePcbDrawings.#lengths(bytes, 41, [width])
+        return bytes
+    }
+
+    /**
+     * Encodes a fill, which turns around its center.
+     * @param {{ layer: number, owner?: number }} drawing Layer number and index of the part.
+     * @param {[number, number][]} corners Two opposite corners before the turn.
+     * @param {number} rotation Angle in degrees.
+     * @returns {Uint8Array}
+     */
+    static fill({ layer, owner = 0 }, corners, rotation) {
+        const bytes = FakeNativePcbDrawings.#head(6, 50, layer, owner)
+        FakeNativePcbDrawings.#lengths(bytes, 13, corners.flat())
+        new DataView(bytes.buffer).setFloat64(5 + 29, rotation, true)
+        return bytes
+    }
+
+    /**
+     * Encodes an area with straight sides.
+     * @param {{ layer: number, owner?: number }} drawing Layer number and index of the part.
+     * @param {[number, number][]} corners Corners.
+     * @returns {Uint8Array}
+     */
+    static region({ layer, owner = 0 }, corners) {
+        const facts = new TextEncoder().encode('KIND=0\0')
+        const places = 22 + facts.length
+        const bytes = FakeNativePcbDrawings.#head(
+            11,
+            places + 4 + corners.length * 16,
+            layer,
+            owner
+        )
+        const view = new DataView(bytes.buffer, 5)
+        bytes.fill(0, 5 + 13, 5 + 22)
+        view.setUint16(14, 0, true)
+        view.setUint32(18, facts.length, true)
+        bytes.set(facts, 5 + 22)
+        view.setUint32(places, corners.length, true)
+        for (const [index, [x, y]] of corners.entries()) {
+            const offset = places + 4 + index * 16
+            view.setFloat64(offset, x * UNITS_PER_MIL, true)
+            view.setFloat64(offset + 8, y * UNITS_PER_MIL, true)
+        }
+        return bytes
+    }
+
+    /**
+     * Starts a record.
+     * @param {number} kind Number of the kind of record.
+     * @param {number} size Bytes after the head.
+     * @param {number} layer Layer number.
+     * @param {number} owner Index of the part.
+     * @returns {Uint8Array}
+     */
+    static #head(kind, size, layer, owner) {
+        const bytes = new Uint8Array(5 + size)
+        const view = new DataView(bytes.buffer)
+        bytes[0] = kind
+        view.setUint32(1, size, true)
+        bytes[5] = layer
+        view.setUint16(5 + 3, NO_INDEX, true)
+        view.setUint16(5 + 5, NO_INDEX, true)
+        view.setUint16(5 + 7, owner, true)
+        return bytes
+    }
+
+    /**
+     * Writes lengths one after the other.
+     * @param {Uint8Array} bytes Record, which gets the lengths.
+     * @param {number} start Place of the first one after the head.
+     * @param {number[]} lengths Lengths in mil.
+     * @returns {void}
+     */
+    static #lengths(bytes, start, lengths) {
+        const view = new DataView(bytes.buffer)
+        for (const [index, length] of lengths.entries()) {
+            view.setInt32(
+                5 + start + index * 4,
+                Math.round(length * UNITS_PER_MIL),
+                true
+            )
+        }
+    }
+}

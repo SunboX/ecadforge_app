@@ -206,6 +206,9 @@ npm run build:static
 - `tests/core/selected-part-altium-pads.test.mjs`: a part of a generated native
   Altium board and sheet has the same numbers on pins and pads, such as `1` and
   `A1`, on both sides of the board, and pads without a name are reported
+- `tests/core/selected-part-drawings.test.mjs`: lines, arcs, circles, fills, and areas
+  of a part of a generated native Altium board keep their place, layer, and shape in
+  the exported KiCad and Altium footprint, on both sides of the board and at every angle
 - `tests/core/embedded-model-assets.test.mjs`: a part of an Altium board is
   exported with the 3D model that the board file carries, which lies on its pads on
   both sides, a missing model is still reported, and the online search leaves out

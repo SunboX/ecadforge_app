@@ -7,6 +7,7 @@ import {
     PcbLibModelParser,
     PcbLibStreamExtractor
 } from 'altium-toolkit/extensions'
+import { SExpressionParser, SExpressionTree } from 'kicad-toolkit/extensions'
 import { SelectedPartExportService } from '../../src/core/SelectedPartExportService.mjs'
 import { SelectedPartResolver } from '../../src/core/SelectedPartResolver.mjs'
 import { AltiumLibraryProbe } from '../helpers/AltiumLibraryProbe.mjs'
@@ -242,6 +243,15 @@ function createOwnerLinkedSelectedPartDocuments() {
                                 endAngle: 90,
                                 width: 3,
                                 layerId: 21
+                            }
+                        ],
+                        fills: [
+                            {
+                                x1: 980,
+                                y1: 1990,
+                                x2: 1020,
+                                y2: 2010,
+                                layerId: 35
                             }
                         ],
                         texts: [
@@ -508,6 +518,22 @@ test('SelectedPartExportService exports owner-linked KiCad symbol and footprint 
     assert.match(footprintText, /\(pad "2" smd rect/)
     assert.match(footprintText, /\(fp_line/)
     assert.match(footprintText, /\(fp_arc/)
+    // KiCad does not open such an arc in a file without a version.
+    assert.match(footprintText, /^\(footprint "[^"]+"\s+\(version \d+\)/)
+    // A fill that follows the axes states two corners only.
+    const [fill] = SExpressionTree.children(
+        SExpressionParser.parse(footprintText),
+        'fp_poly'
+    )
+    assert.equal(SExpressionTree.child(fill, 'pts').length, 5)
+    assert.equal(SExpressionTree.child(fill, 'layer')[1], 'F.Paste')
+    assert.equal(
+        SExpressionTree.child(
+            SExpressionTree.child(fill, 'stroke'),
+            'width'
+        )[1],
+        0
+    )
     assert.match(footprintText, /\(fp_text user "XK1"/)
 })
 
