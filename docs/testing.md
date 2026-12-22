@@ -203,6 +203,8 @@ npm run build:static
   board that are keepouts do not count as tracks in the overview
 - `tests/core/altium-pcb-arc-ways.test.mjs`: short, half, and long arcs of a generated
   native Altium board follow their stored way in the board view from both sides
+- `tests/core/altium-pcb-outline-size.test.mjs`: the overview and the 3D view of generated
+  round and half round Altium boards use the size with the arcs of the outline
 - `tests/core/selected-part-names.test.mjs`: exported library symbols keep their own
   names, parts without a footprint take their reference, and file names suit every
   system
