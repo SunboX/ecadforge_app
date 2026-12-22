@@ -80,7 +80,8 @@ npm test
    component meshes, fallback bodies, material/vertex colors, and alpha;
    GLTF/GLB downloads can also include rendered board-face artwork textures and
    default camera/light metadata. Mesh-derived exports preserve tessellated
-   surfaces, not recovered analytic CAD surfaces.
+   surfaces, not recovered analytic CAD surfaces. STEP and WRL files count in
+   millimeters, GLTF and GLB files in meters.
 9. When a board view is available, use the PCB Styler crosslink to continue with board styling in the companion app.
 
 ## Sample Corpus

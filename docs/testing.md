@@ -279,6 +279,9 @@ npm run build:static
 - `tests/core/ecad-scene3d-vrml-units.test.mjs`: size of a WRL model of a KiCad
   board in the 3D view and in the exported assembly, and of WRL and OBJ files of the
   same body beside an Altium board
+- `tests/core/pcb-assembly-export-orientation.test.mjs`: place, turn, and size of parts
+  and copper in the exported GLB file of a KiCad, an Altium, a Gerber, and another
+  CircuitJSON board, read with the loader of Three.js
 - Viewer-owned package tests cover all live model formats, safe companion
   resources, opt-in URL policy, exact cache identities, retry eviction, and raw
   ZIP format/payload parity; app integration tests verify the direct canonical
@@ -339,6 +342,10 @@ After changes to 3D models, open a made-up KiCad board that places the same body
 WRL and as STEP, also turned, on the bottom, and with a scale of its own. Compare it
 with `kicad-cli pcb render`. Both bodies must have the same size in the 3D view and in
 the exported assembly.
+
+After changes to the export of whole boards, export a made-up KiCad board with an uneven
+outline and parts on both sides as STEP, WRL, and GLB. Compare the files with
+`kicad-cli pcb export glb`: neither the board nor its parts may be mirrored.
 
 After changes to the 3D view, hide its sidebar with the button at the right end
 of the toolbar. The board has to keep its shape and use the whole width. Reload

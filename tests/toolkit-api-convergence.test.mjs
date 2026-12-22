@@ -8,7 +8,7 @@ const TARGET_DEPENDENCIES = {
     'circuitjson-toolkit': '1.4.12',
     'gerber-toolkit': '^0.4.8',
     'kicad-toolkit': '^1.3.24',
-    'pcb-scene3d-viewer': '^1.3.19'
+    'pcb-scene3d-viewer': '^1.3.20'
 }
 
 /**
