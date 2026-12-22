@@ -23,8 +23,8 @@ const PLACEMENTS = ['top', 'bottom'].flatMap((side) =>
 
 /** Layers of a native board by the side of the part they are on. */
 const ALTIUM_LAYERS = {
-    top: { own: 33, opposite: 34 },
-    bottom: { own: 34, opposite: 33 }
+    top: { own: 33, opposite: 34, copper: 1, oppositeCopper: 32 },
+    bottom: { own: 34, opposite: 33, copper: 32, oppositeCopper: 1 }
 }
 
 /** Layers of KiCad that only notes are on, with their numbers in Altium Designer. */
@@ -256,7 +256,7 @@ for (const placement of PLACEMENTS) {
     })
 
     test(`texts of an Altium part read as in its library, ${name}`, async () => {
-        const texts = libraryTexts(['own', 'opposite'])
+        const texts = libraryTexts(Object.keys(ALTIUM_LAYERS.top))
         const documents = await openAltiumBoard(texts, placement)
         const kicad = await FakePartDocuments.export('kicad', documents)
         const altium = await FakePartDocuments.export('altium', documents)
@@ -265,7 +265,12 @@ for (const placement of PLACEMENTS) {
 
         assert.deepEqual(
             sorted(kicadTexts(kicad)),
-            on({ own: 'F.SilkS', opposite: 'B.SilkS' })
+            on({
+                own: 'F.SilkS',
+                opposite: 'B.SilkS',
+                copper: 'F.Cu',
+                oppositeCopper: 'B.Cu'
+            })
         )
         assert.deepEqual(sorted(altiumTexts(altium)), on(ALTIUM_LAYERS.top))
     })
@@ -372,7 +377,7 @@ test('hidden texts do not appear in Altium libraries', async () => {
     )
 })
 
-test('notes and copper texts of CircuitJSON reach Altium', async () => {
+test('notes and copper texts of CircuitJSON reach both exports', async () => {
     const place = { x: 40, y: 30 }
     const owned = { pcb_component_id: 'pcb_u1' }
     const copper = (index, layer) => ({
@@ -383,7 +388,8 @@ test('notes and copper texts of CircuitJSON reach Altium', async () => {
         layer,
         font: 'tscircuit2024',
         font_size: 1,
-        is_knockout: false,
+        // Holes in a filled frame.
+        is_knockout: layer === 'inner1',
         anchor_position: place,
         anchor_alignment: 'center'
     })
@@ -421,8 +427,24 @@ test('notes and copper texts of CircuitJSON reach Altium', async () => {
             }
         ])
     })
+    const kicad = await FakePartDocuments.export('kicad', documents)
     const result = await FakePartDocuments.export('altium', documents)
 
+    assert.deepEqual(
+        sorted(kicadTexts(kicad)).map((text) => [text.layer, text.isMirrored]),
+        [
+            ['F.Cu', false],
+            ['B.Cu', true],
+            ['In1.Cu', false],
+            ['F.Fab', false]
+        ]
+    )
+    assert.deepEqual(
+        children(kicad.tree('kicad/LAND.kicad_mod'), 'fp_text')
+            .filter((node) => child(node, 'layer').includes('knockout'))
+            .map((node) => node[2]),
+        ['R2']
+    )
     assert.deepEqual(
         sorted(altiumTexts(result)).map((text) => [
             text.layer,
