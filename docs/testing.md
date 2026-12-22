@@ -274,6 +274,8 @@ npm run build:static
 - `tests/core/ecad-native-fidelity-routing.test.mjs`: native-first Altium/KiCad
   schematic routing, native KiCad PCB/hit/layer routing, canonical fallback,
   and canonical BOM behavior
+- `tests/core/ecad-scene3d-vrml-units.test.mjs`: size of a WRL model of a KiCad
+  board in the 3D view and in the exported assembly
 - Viewer-owned package tests cover all live model formats, safe companion
   resources, opt-in URL policy, exact cache identities, retry eviction, and raw
   ZIP format/payload parity; app integration tests verify the direct canonical
@@ -329,6 +331,11 @@ be marked, framed, and highlighted, and the list and the inspector have to show
 the reference. Export it, and look for its own pads in the footprint. Open the
 address of the page again, and once more with `component=REF**`, which selects the
 first of the parts.
+
+After changes to 3D models, open a made-up KiCad board that places the same body as
+WRL and as STEP, also turned, on the bottom, and with a scale of its own. Compare it
+with `kicad-cli pcb render`. Both bodies must have the same size in the 3D view and in
+the exported assembly.
 
 After changes to the 3D view, hide its sidebar with the button at the right end
 of the toolbar. The board has to keep its shape and use the whole width. Reload
