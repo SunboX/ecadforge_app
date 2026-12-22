@@ -47,3 +47,19 @@ test('the colors of a board win without a page', () => {
         /\.pcb-copper--subsurface,[^{]*\{display:none!important;\}/u
     )
 })
+
+test('pictures of KiCad boards hide the copper of the other side and of inner layers', () => {
+    const css = PcbBoardArtworkStyles.render(null)
+
+    for (const [side, other] of [
+        ['top', 'B.Cu'],
+        ['bottom', 'F.Cu']
+    ]) {
+        const view = `.pcb-svg--kicad.pcb-svg--${side}`
+        assert.ok(css.includes(`${view} [data-layer='${other}']`), side)
+        assert.ok(
+            css.includes(`${view} [data-layer^='In'][data-layer$='.Cu']`),
+            side
+        )
+    }
+})

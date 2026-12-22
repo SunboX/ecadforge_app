@@ -139,7 +139,7 @@ export class PcbBoardArtworkStyles {
                 'font-family:sans-serif;}',
             hidden.map((selector) => `.pcb-svg ${selector}`).join(',') +
                 '{display:none!important;}',
-            PcbBoardArtworkStyles.#oppositeKicadCopper() +
+            PcbBoardArtworkStyles.#hiddenKicadCopper() +
                 '{display:none!important;}',
             // The view draws these lines in pixels, a board has them in
             // millimeters.
@@ -156,11 +156,11 @@ export class PcbBoardArtworkStyles {
     }
 
     /**
-     * Selects the copper of the other side in KiCad drawings, which mark it on
-     * every shape.
+     * Selects the copper of the other side and of the inner layers in KiCad
+     * drawings, which mark the layer on every shape.
      * @returns {string}
      */
-    static #oppositeKicadCopper() {
+    static #hiddenKicadCopper() {
         return [
             ['top', 'B.Cu', '31'],
             ['bottom', 'F.Cu', '0']
@@ -169,6 +169,7 @@ export class PcbBoardArtworkStyles {
                 const view = `.pcb-svg--kicad.pcb-svg--${side}`
                 return [
                     `${view} [data-layer='${layer}']:not(.pcb-pad)`,
+                    `${view} [data-layer^='In'][data-layer$='.Cu']`,
                     `${view} .pcb-pad[data-pad-type='smd'][data-layer-id='${layerId}']`
                 ]
             })

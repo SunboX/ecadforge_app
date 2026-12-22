@@ -297,6 +297,9 @@ npm run build:static
   and copper in the exported GLB file of a KiCad, an Altium, a Gerber, and another
   CircuitJSON board, read with the loader of Three.js, of 3MF models beside WRL models, and
   colors of WRL and OBJ models, and of pictures of 3MF models in the GLTF file
+- `tests/core/pcb-copper-sides.test.mjs`: side and angle of copper on the top, on the
+  bottom, and on inner layers in the exported GLB file of a KiCad board, and angles of
+  pads in the scene of an Altium board
 - `tests/core/pcb-assembly-board-texture-renderer.test.mjs` and
   `tests/core/pcb-board-artwork-styles.test.mjs`: place of the pads in the pictures of
   both faces of a KiCad, an Altium, a Gerber, and a CircuitJSON board away from the
