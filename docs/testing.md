@@ -363,7 +363,8 @@ npm run build:static
   format and side, fixed size and place of the marks and buttons at any zoom, clicks that
   snap to a pad on both sides, and the message when a clipping cannot be saved
 - `tests/ui/pcb-board-side-clicks.test.mjs`: clicks on both sides of opened KiCad, Altium,
-  and Gerber boards meet what is drawn there, also in a zoomed section
+  and Gerber boards meet what is drawn there, also in a zoomed section and with two
+  Altium parts on top of each other
 - `tests/ui/schematic-sheet-orientation.test.mjs`: the same made-up sheet in rows that
   count `y` up and down gives one drawing with the same click areas, frames, and nets
 - `tests/ui/schematic-selection-scale.test.mjs`: selection frames leave the neighbors

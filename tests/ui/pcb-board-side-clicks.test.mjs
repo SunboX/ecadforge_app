@@ -173,6 +173,39 @@ test('clicks select the drawn Altium part on both sides', () => {
     }
 })
 
+test('clicks select the drawn one of two Altium parts on top of each other', () => {
+    // The layers of this board have no names that tell their side.
+    const part = (designator, side) => ({
+        designator,
+        footprint: 'BOX',
+        side,
+        pads: [{ name: '1', x: 400, y: 300 }]
+    })
+    const board = EcadParserService.parseArrayBuffer(
+        'made/board.PcbDoc',
+        createNativePcbBuffer([part('U1', 'top'), part('U2', 'bottom')], {
+            outline: [
+                { x: 0, y: 0 },
+                { x: 2000, y: 0 },
+                { x: 2000, y: 1000 },
+                { x: 0, y: 1000 }
+            ]
+        })
+    )
+    const [pad] = board.model.filter((row) => row.type === 'pcb_smtpad')
+    const milPerMm = 1000 / 25.4
+    const x = pad.x * milPerMm
+    const y = pad.y * milPerMm
+
+    for (const [side, drawnX, reference] of [
+        ['top', x, 'U1'],
+        ['bottom', 2000 - x, 'U2']
+    ]) {
+        const { parts } = clickDrawnPoint(board, side, { x: drawnX, y }, 200)
+        assert.deepEqual(parts, [reference], side)
+    }
+})
+
 test('clicks hit the drawn Gerber pad on both sides', async () => {
     const { documents } = await EcadParserService.parseEntries(
         [
