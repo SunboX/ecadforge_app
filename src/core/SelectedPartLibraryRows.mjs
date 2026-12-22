@@ -116,9 +116,10 @@ export class SelectedPartLibraryRows {
             turn: conventions.partTurn * rotation,
             isBottom,
             surface: isBottom ? -halfBoard : halfBoard,
-            swappedInnerLayers: conventions.swapsInnerLayers
-                ? Math.max((Number(board?.num_layers) || 0) - 2, 0)
-                : 0,
+            swappedInnerLayers:
+                conventions.swapsInnerLayers || frame.swapsInnerLayers
+                    ? Math.max((Number(board?.num_layers) || 0) - 2, 0)
+                    : 0,
             conventions,
             frame
         }

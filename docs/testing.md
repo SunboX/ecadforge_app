@@ -222,6 +222,9 @@ npm run build:static
 - `tests/core/selected-part-pad-layers.test.mjs`: exported Altium and KiCad footprints
   keep the copper layers and oval shapes of pads without a hole, and a pad on all
   layers counts once
+- `tests/core/selected-part-inner-layers.test.mjs`: KiCad puts texts, lines, and pads on
+  inner layers of Altium and CircuitJSON parts back on their layer, on both sides of
+  boards with four and six layers
 - `tests/core/selected-part-altium-pads.test.mjs`: a part of a generated native
   Altium board and sheet has the same numbers on pins and pads, such as `1` and
   `A1`, on both sides of the board, and pads without a name are reported

@@ -23,7 +23,12 @@ export class SelectedPartKicadRowsExporter {
     static export(part, model, models, partName) {
         const board = part.board?.elements || []
         // The exporter reads boards as the software of the document writes them.
-        const frame = SelectedPartRowConventions.of(model)
+        // KiCad reverses the inner layers of every footprint that it puts on the
+        // bottom, so the library holds them the other way round.
+        const frame = {
+            ...SelectedPartRowConventions.of(model),
+            swapsInnerLayers: true
+        }
         const placed = SelectedPartModelRows.build(
             SelectedPartLibraryRows.build(model, board, frame),
             models,
