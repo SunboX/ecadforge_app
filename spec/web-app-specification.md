@@ -343,6 +343,8 @@ remains accessible when JavaScript or WebMCP is unavailable.
   and the text are on.
 - Notes and texts on copper keep their layer in Altium footprints, and hidden texts are
   left out there. Inner layers count as in the library for parts on both sides.
+- Lines and areas on the layers for notes, masks, paste, and glue of KiCad parts stay on
+  their layer in both exports. Curves run as in KiCad, and filled circles keep their size.
 - KiCad opens every exported footprint, also one that has holes without copper.
 - The files carry the name of the footprint. Without one, a symbol of a library keeps
   its own name and a part of a sheet its reference. The kind of a part, such as

@@ -466,14 +466,15 @@ export class SelectedPartAltiumRowsExporter {
         }
         const circle = (center, radius, isFilled) => {
             // Altium Designer has no filled circles. A stroke as wide as the
-            // radius covers the whole circle.
+            // radius covers the whole circle, with its own stroke around it.
+            const reach = mil(radius) + width / 2
             footprint.arcs.push({
                 x: mil(center.x),
                 y: mil(center.y),
-                radius: mil(isFilled ? radius / 2 : radius),
+                radius: isFilled ? reach / 2 : mil(radius),
                 startAngle: 0,
                 endAngle: 360,
-                width: isFilled ? mil(radius) : width,
+                width: isFilled ? reach : width,
                 layerId
             })
         }
