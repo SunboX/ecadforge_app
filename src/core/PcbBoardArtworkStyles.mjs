@@ -141,6 +141,8 @@ export class PcbBoardArtworkStyles {
                 '{display:none!important;}',
             PcbBoardArtworkStyles.#hiddenKicadCopper() +
                 '{display:none!important;}',
+            ".pcb-svg--kicad .pcb-label[data-layer$='.Cu']{" +
+                `stroke:${COPPER_COLOR}!important;}`,
             // The view draws these lines in pixels, a board has them in
             // millimeters.
             '.pcb-svg--circuitjson .pcb-silkscreen{' +

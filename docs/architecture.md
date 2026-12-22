@@ -370,6 +370,8 @@ File intake and parsing share one overall progress bar, and scene preparation th
    and bottom of the board as board-face textures.
    Copper of both outer sides has bodies. The board is one solid body, so copper of inner
    layers is left out, and the pictures of the board hide it as well.
+   Texts have the strokes of the 3D view as bodies. GLTF and GLB exports leave them out on
+   sides with a picture, which shows them already.
    Assembly meshes hold linear colors, whatever their source states, and the WRL and
    STEP writers turn them into display colors.
    `PcbAssemblyBoardTextureRenderer` takes the drawing of the PCB view,

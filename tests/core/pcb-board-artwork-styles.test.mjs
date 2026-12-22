@@ -63,3 +63,10 @@ test('pictures of KiCad boards hide the copper of the other side and of inner la
         )
     }
 })
+
+test('pictures of KiCad boards show texts on copper in the color of copper', () => {
+    assert.match(
+        PcbBoardArtworkStyles.render(null),
+        /\.pcb-svg--kicad \.pcb-label\[data-layer\$='\.Cu'\]\{stroke:#edcf62!important;\}/u
+    )
+})

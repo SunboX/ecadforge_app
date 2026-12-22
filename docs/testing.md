@@ -306,6 +306,8 @@ npm run build:static
 - `tests/core/pcb-copper-sides.test.mjs`: side and angle of copper on the top, on the
   bottom, and on inner layers in the exported GLB file of a KiCad board, and angles of
   pads in the scene of an Altium board
+- `tests/core/pcb-export-texts.test.mjs`: place, size, and side of the letters in exported
+  boards, exports with pictures of the board, and wide letters in the board view
 - `tests/core/pcb-assembly-board-texture-renderer.test.mjs` and
   `tests/core/pcb-board-artwork-styles.test.mjs`: place of the pads and texts in the pictures of
   both faces of a KiCad, an Altium, a Gerber, and a CircuitJSON board away from the
