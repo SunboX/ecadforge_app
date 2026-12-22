@@ -203,6 +203,9 @@ npm run build:static
   board that are keepouts do not count as tracks in the overview
 - `tests/core/altium-pcb-arc-ways.test.mjs`: short, half, and long arcs of a generated
   native Altium board follow their stored way in the board view from both sides
+- `tests/core/selected-part-names.test.mjs`: exported library symbols keep their own
+  names, parts without a footprint take their reference, and file names suit every
+  system
 - `tests/core/selected-part-pad-layers.test.mjs`: exported Altium and KiCad footprints
   keep the copper layers and oval shapes of pads without a hole, and a pad on all
   layers counts once

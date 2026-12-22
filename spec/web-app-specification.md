@@ -335,6 +335,10 @@ remains accessible when JavaScript or WebMCP is unavailable.
   no copper. Keepouts of the footprint come with it to KiCad.
 - The drawing of the footprint comes with it: lines, arcs, circles, and filled areas
   on silkscreen, mask, paste, and mechanical layers, also from Altium boards.
+- The files carry the name of the footprint. Without one, a symbol of a library keeps
+  its own name and a part of a sheet its reference. The kind of a part, such as
+  `simple_chip`, is never a name. Characters that a system refuses in file names
+  become `_`.
 - A part that shares its reference with others is exported with its own pads and 3D
   models only. The files carry its reference.
 - A part of an Altium board is exported with the 3D model that the board file

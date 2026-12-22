@@ -387,6 +387,9 @@ and the sheets hold the symbol.
   have the same library name and bring pins of their own.
   A key can also be the id of a row. Of several footprints with one reference, the
   reference names the first and the id any of them.
+- `SelectedPartCanonicalResolver` names the part. The files are called after the
+  footprint, or else after the symbol: its entry in a library, its reference on a
+  sheet. `ftype` states a kind that many parts share, so it names no file.
 - `SelectedPartCircuitJson` joins the rows of footprint and symbol into one valid
   CircuitJSON document and connects pins and pads by their number.
   `SelectedPartBoardRows` prepares the footprint for that: unplated holes are no

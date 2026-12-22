@@ -43,10 +43,7 @@ export class SelectedPartCanonicalResolver {
         return {
             designator,
             symbol: SelectedPartCanonicalResolver.#symbol(rows, designator),
-            footprint: SelectedPartCanonicalResolver.#footprint(
-                rows,
-                designator
-            ),
+            footprint: SelectedPartCanonicalResolver.#footprint(rows),
             diagnostics,
             rows
         }
@@ -91,12 +88,12 @@ export class SelectedPartCanonicalResolver {
     }
 
     /**
-     * Names the footprint, its pads, and its 3D models.
+     * Names the footprint, its pads, and its 3D models. The name stays empty
+     * when no document states a footprint, as the kind of a part names none.
      * @param {{ source: object | null, board: { elements: object[], component: object } | null }} rows Rows found in the open documents.
-     * @param {string} designator Reference of the part.
      * @returns {{ name: string, component: object, pads: object[], models: object[] }}
      */
-    static #footprint(rows, designator) {
+    static #footprint(rows) {
         const source = rows.source || {}
         const component = rows.board?.component || {}
         const owned = (rows.board?.elements || []).filter(
@@ -109,9 +106,7 @@ export class SelectedPartCanonicalResolver {
                 component.metadata?.kicad_footprint?.footprintName ||
                     source.footprint ||
                     source.footprint_name ||
-                    source.ftype ||
-                    designator ||
-                    'Component'
+                    ''
             ),
             component: {
                 x: Number(component.center?.x) || 0,

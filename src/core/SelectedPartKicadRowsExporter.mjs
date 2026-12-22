@@ -38,24 +38,19 @@ export class SelectedPartKicadRowsExporter {
             (row) => hasPins || row.type !== 'source_port'
         )
         const rows = shown.map((row) => {
-            if (row.type === 'source_component') {
-                return SelectedPartKicadRowsExporter.#named(
-                    row,
-                    'kicad_symbol',
-                    {
-                        symbolName: SelectedPartCircuitJson.symbolName(
-                            part,
-                            partName
-                        )
-                    }
-                )
-            }
-            if (row.type !== 'pcb_component') return row
-            return SelectedPartKicadRowsExporter.#named(
-                row,
-                'kicad_footprint',
-                { footprintName: partName }
+            // The part names its footprint too: without a board there is no
+            // other row, and the exporter would take the reference as it is.
+            const named = ['source_component', 'pcb_component'].includes(
+                row.type
             )
+                ? SelectedPartKicadRowsExporter.#named(row, 'kicad_footprint', {
+                      footprintName: partName
+                  })
+                : row
+            if (row.type !== 'source_component') return named
+            return SelectedPartKicadRowsExporter.#named(named, 'kicad_symbol', {
+                symbolName: SelectedPartCircuitJson.symbolName(part, partName)
+            })
         })
         const options = {
             projectName: partName,

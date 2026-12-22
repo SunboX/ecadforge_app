@@ -807,13 +807,14 @@ export class SelectedPartExportService {
     }
 
     /**
-     * Creates a safe file name.
+     * Creates a file name that every system accepts. Windows refuses some
+     * characters of open references such as `U?`.
      * @param {unknown} value Raw value.
      * @returns {string}
      */
     static #safeFileName(value) {
         return String(value || 'selected-part').replace(
-            /[\\/:\u0000-\u001f]/gu,
+            /[\\/:*?"<>|\u0000-\u001f]/gu,
             '_'
         )
     }
