@@ -207,7 +207,8 @@ npm run build:static
 - `tests/core/altium-pcb-arc-ways.test.mjs`: short, half, and long arcs of a generated
   native Altium board follow their stored way in the board view from both sides
 - `tests/core/altium-pcb-outline-size.test.mjs`: the overview and the 3D view of generated
-  round and half round Altium boards use the size with the arcs of the outline
+  round and half round Altium boards use the size with the arcs of the outline; boards
+  keep the narrow slots of their stored outline, and an arc counts as one segment
 - `tests/core/selected-part-keepouts.test.mjs`: exported Altium and KiCad footprints keep
   the keepouts of a part of a generated native Altium board from both sides, with their
   area, layers, and what they keep away; Altium footprints keep round and turned ones and

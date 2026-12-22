@@ -49,8 +49,10 @@ export class EcadDocumentSummary {
                         ...(byType.get('pcb_port') || []),
                         ...(byType.get('pcb_smtpad') || [])
                     ]).length + (byType.get('pcb_plated_hole') || []).length,
-                outlineSegmentCount:
-                    EcadDocumentSummary.#outlineSegmentCount(board),
+                outlineSegmentCount: EcadDocumentSummary.#outlineSegmentCount(
+                    documentModel,
+                    board
+                ),
                 lineSegmentCount:
                     (byType.get('schematic_line') || []).length +
                     (byType.get('schematic_trace') || []).length,
@@ -158,11 +160,21 @@ export class EcadDocumentSummary {
     }
 
     /**
-     * Counts explicit or rectangular board outline segments.
+     * Counts explicit or rectangular board outline segments. The outline of a
+     * row holds many points for one arc, so the native outline goes first.
+     * @param {any} documentModel Loaded document.
      * @param {object | null} board Board element.
      * @returns {number} Segment count.
      */
-    static #outlineSegmentCount(board) {
+    static #outlineSegmentCount(documentModel, board) {
+        for (const extension of Object.values(
+            documentModel?.extensions || {}
+        )) {
+            const segments = extension?.native?.pcb?.boardOutline?.segments
+            if (Array.isArray(segments) && segments.length) {
+                return segments.length
+            }
+        }
         if (Array.isArray(board?.outline) && board.outline.length > 1) {
             return board.outline.length
         }
