@@ -12,7 +12,7 @@ function createDocument(payload) {
     return {
         schema: 'ecad-toolkit.document.v1',
         id: 'document-context-provenance',
-        modelSchema: { name: 'circuit-json', version: '0.0.446' },
+        modelSchema: { name: 'circuit-json', version: '0.0.575' },
         model: [],
         source: {
             format: 'altium',

@@ -152,6 +152,9 @@ npm run build:static
 - `tests/core/selected-part-repeated-reference.test.mjs`: a part that shares its
   reference with others is exported with its own pads, and the keepout of a
   footprint is exported with it
+- `tests/core/circuitjson-rows-without-part.test.mjs`: texts, notes, and 3D models of a
+  board that name no part are drawn, exported, and kept out of the parts list and of
+  the parts around them
 - `tests/ui/viewer-sidebar-component-canonical.test.mjs`: footprints of canonical
   documents in the sidebar and their selection, own values for parts that share a
   reference, and symbols instead of kinds on sheets

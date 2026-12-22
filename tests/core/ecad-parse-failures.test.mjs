@@ -41,7 +41,7 @@ function createDocument(fileName) {
     return {
         schema: 'ecad-toolkit.document.v1',
         id: 'document-' + fileName,
-        modelSchema: { name: 'circuit-json', version: '0.0.446' },
+        modelSchema: { name: 'circuit-json', version: '0.0.575' },
         model: [],
         source: { format: 'kicad', fileName, fileType: 'test' },
         extensions: {},

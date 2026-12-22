@@ -101,7 +101,7 @@ function createCircuitJsonDocument(fileName) {
     return {
         schema: 'ecad-toolkit.document.v1',
         id: 'fake-worker-document',
-        modelSchema: { name: 'circuit-json', version: '0.0.446' },
+        modelSchema: { name: 'circuit-json', version: '0.0.575' },
         model: [],
         source: { format: 'altium', fileName, fileType: 'pcbdoc' },
         extensions: {

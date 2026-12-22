@@ -17,7 +17,9 @@ export class SelectedPartBoardRows {
             (element) =>
                 element === component ||
                 (element?.type !== 'pcb_component' &&
-                    element?.pcb_component_id === component.pcb_component_id) ||
+                    // Rows of the board itself name no component.
+                    element?.pcb_component_id &&
+                    element.pcb_component_id === component.pcb_component_id) ||
                 (element?.type === 'source_port' &&
                     element.source_component_id ===
                         component.source_component_id)

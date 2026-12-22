@@ -15,7 +15,7 @@ function createDocument(id) {
         id,
         modelSchema: Object.freeze({
             name: 'circuit-json',
-            version: '0.0.446'
+            version: '0.0.575'
         }),
         model: Object.freeze([]),
         source: Object.freeze({
