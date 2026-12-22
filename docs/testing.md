@@ -234,8 +234,8 @@ npm run build:static
 - `tests/core/selected-part-texts.test.mjs`: texts of a part on both sides of the board,
   readable and mirrored, keep their side, angle, and direction in the exported KiCad and
   Altium footprint, for parts of generated KiCad, native Altium, and CircuitJSON boards;
-  notes and texts on copper keep their layer in both, inverted texts keep their frame in
-  KiCad, and hidden texts stay out of Altium files
+  notes and texts on copper keep their layer in both, inverted texts keep their filled
+  area with its size and alignment, and hidden texts stay out of Altium files
 - `tests/core/selected-part-note-drawings.test.mjs`: lines, circles, and areas on layers
   for notes, masks, and paste of a generated KiCad part keep their layer, place, and
   filling in the exported KiCad and Altium footprint, for both sides of the board

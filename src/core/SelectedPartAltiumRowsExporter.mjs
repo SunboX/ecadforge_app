@@ -2,6 +2,7 @@ import { SelectedPartAltiumExportAdapter } from 'altium-toolkit/extensions'
 import { PcbPadLayers } from './PcbPadLayers.mjs'
 import { SelectedPartAltiumModels } from './SelectedPartAltiumModels.mjs'
 import { SelectedPartAltiumSymbol } from './SelectedPartAltiumSymbol.mjs'
+import { SelectedPartAltiumInvertedText } from './SelectedPartAltiumInvertedText.mjs'
 import { SelectedPartAltiumTextAnchor } from './SelectedPartAltiumTextAnchor.mjs'
 import { SelectedPartLibraryRows } from './SelectedPartLibraryRows.mjs'
 import { SelectedPartRoundedRect } from './SelectedPartRoundedRect.mjs'
@@ -512,6 +513,7 @@ export class SelectedPartAltiumRowsExporter {
                 anchor: SelectedPartAltiumTextAnchor.of(
                     row.source_anchor_alignment || row.anchor_alignment
                 ),
+                ...SelectedPartAltiumInvertedText.of(row, mil),
                 layerId
             })
         } else if (

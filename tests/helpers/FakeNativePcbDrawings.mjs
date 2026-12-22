@@ -112,14 +112,24 @@ export class FakeNativePcbDrawings {
 
     /**
      * Encodes a text in the stroke font, which starts at its place. A mirrored
-     * text runs the other way before it turns around its place.
-     * @param {{ layer: number, owner?: number, height?: number, rotation?: number, isMirrored?: boolean }} drawing Layer number, index of the part, height, angle in degrees, and whether it is mirrored.
+     * text runs the other way before it turns around its place. An inverted
+     * text has a TrueType font and a filled area, which either reaches around
+     * the letters or has a size and holds the text at one of nine points.
+     * @param {{ layer: number, owner?: number, height?: number, rotation?: number, isMirrored?: boolean, margin?: number, frame?: { width: number, height: number, point: number } }} drawing Layer number, index of the part, height, angle in degrees, whether it is mirrored, and the filled area of an inverted text.
      * @param {[number, number]} place Place.
      * @param {string} text Shown characters.
      * @returns {Uint8Array}
      */
     static text(
-        { layer, owner = 0, height = 40, rotation = 0, isMirrored = false },
+        {
+            layer,
+            owner = 0,
+            height = 40,
+            rotation = 0,
+            isMirrored = false,
+            margin,
+            frame
+        },
         place,
         text
     ) {
@@ -131,6 +141,19 @@ export class FakeNativePcbDrawings {
         view.setFloat64(27, rotation, true)
         view.setUint8(35, isMirrored ? 1 : 0)
         FakeNativePcbDrawings.#lengths(head, 36, [6])
+        if (frame || margin >= 0) {
+            view.setUint8(43, 1)
+            view.setUint8(110, 1)
+            FakeNativePcbDrawings.#lengths(head, 111, [margin ?? 0])
+        }
+        if (frame) {
+            view.setUint8(123, 1)
+            FakeNativePcbDrawings.#lengths(head, 124, [
+                frame.width,
+                frame.height
+            ])
+            view.setUint8(132, frame.point)
+        }
         view.setUint32(115, NO_WIDE_STRING, true)
         const bytes = new Uint8Array(head.length + 5 + label.length)
         bytes.set(head)

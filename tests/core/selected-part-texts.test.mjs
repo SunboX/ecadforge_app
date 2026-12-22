@@ -197,7 +197,9 @@ function openAltiumBoard(texts, { side, turn }) {
                                         (isBottom ? -text.angle : text.angle) +
                                             turn
                                     ),
-                                    isMirrored: text.isMirrored !== isBottom
+                                    isMirrored: text.isMirrored !== isBottom,
+                                    margin: text.margin,
+                                    frame: text.frame
                                 },
                                 at(text.x, text.y),
                                 text.text
@@ -218,12 +220,34 @@ function openAltiumBoard(texts, { side, turn }) {
 function altiumTexts(result) {
     return AltiumLibraryProbe.footprint(result.bytes('altium/LAND.PcbLib'))
         .texts.filter(({ text }) => /^R\d+$/u.test(text))
-        .map(({ rotation, x, y, ...text }) => ({
-            ...text,
+        .map(({ text, layer, rotation, x, y, isMirrored }) => ({
+            text,
+            layer,
+            isMirrored,
             x: Number((x * MILLIMETERS).toFixed(3)) + 0,
             y: Number((y * MILLIMETERS).toFixed(3)) + 0,
             angle: fullTurn(rotation)
         }))
+}
+
+/**
+ * Reads the filled areas of the free texts of an exported Altium footprint.
+ * @param {object} result Export result.
+ * @returns {{ text: string, height: number, isInverted: boolean, margin: number, frame: object | null }[]} Lengths in mil.
+ */
+function altiumAreas(result) {
+    const { texts } = AltiumLibraryProbe.footprint(
+        result.bytes('altium/LAND.PcbLib')
+    )
+    return sorted(texts.filter(({ text }) => /^R\d+$/u.test(text))).map(
+        ({ text, height, isInverted, margin, frame }) => ({
+            text,
+            height,
+            isInverted,
+            margin,
+            frame
+        })
+    )
 }
 
 for (const placement of PLACEMENTS) {
@@ -478,4 +502,96 @@ test('notes in Altium libraries keep the alignment of their source file', async 
 
     assert.equal(places[0], 0)
     assert.ok(places[1] < 0)
+})
+
+/**
+ * Lists inverted texts of a footprint: filled areas with a size of their own
+ * that hold the text at each of nine points, and areas around the letters.
+ * @returns {object[]} Texts like those of a library.
+ */
+function invertedTexts() {
+    return ['own', 'copper'].flatMap((layer, side) =>
+        Array.from({ length: 11 }, (_, index) => ({
+            text: 'R' + (side * 11 + index),
+            layer,
+            x: (index % 4) - 2,
+            y: Math.floor(index / 4) - 1,
+            angle: ANGLES[index % 4],
+            isMirrored: index % 2 === 1,
+            ...(index < 9
+                ? { frame: { width: 120, height: 60, point: index + 1 } }
+                : { margin: (index - 9) * 12 })
+        }))
+    )
+}
+
+for (const placement of PLACEMENTS) {
+    const name = placement.side + ' at ' + placement.turn
+
+    test(`inverted texts of an Altium part stay as they are, ${name}`, async () => {
+        const texts = invertedTexts()
+        const documents = await openAltiumBoard(texts, placement)
+        const result = await FakePartDocuments.export('altium', documents)
+
+        assert.deepEqual(
+            sorted(altiumTexts(result)),
+            texts.map(({ layer, margin, frame, ...text }) => ({
+                ...text,
+                layer: ALTIUM_LAYERS.top[layer]
+            }))
+        )
+        assert.deepEqual(
+            altiumAreas(result),
+            texts.map(({ text, margin = 0, frame = null }) => ({
+                text,
+                height: 40,
+                isInverted: true,
+                margin,
+                frame
+            }))
+        )
+    })
+}
+
+test('inverted texts of a KiCad part stay inverted in both exports', async () => {
+    const at = (text, layer, more) =>
+        `(fp_text user "${text}" (at 0 0 0) (layer "${layer}"${more})
+            (effects (font (size 1 1) (thickness 0.18))))`
+    const documents = await FakePartDocuments.open({
+        'made/part.kicad_pcb': FakePartDocuments.board([
+            FakePartDocuments.footprint({
+                more: ['F.Cu', 'F.SilkS']
+                    .flatMap((layer, index) => [
+                        at('R' + index * 2, layer, ' knockout'),
+                        at('R' + (index * 2 + 1), layer, '')
+                    ])
+                    .join(' ')
+            })
+        ])
+    })
+    const kicad = await FakePartDocuments.export('kicad', documents)
+    const result = await FakePartDocuments.export('altium', documents)
+    const areas = altiumAreas(result)
+
+    assert.deepEqual(
+        children(kicad.tree('kicad/LAND.kicad_mod'), 'fp_text')
+            .filter((node) => child(node, 'layer').includes('knockout'))
+            .map((node) => node[2]),
+        ['R0', 'R2']
+    )
+    assert.deepEqual(
+        areas.map(({ text, isInverted }) => [text, isInverted]),
+        [
+            ['R0', true],
+            ['R1', false],
+            ['R2', true],
+            ['R3', false]
+        ]
+    )
+    // Letters of Arial take 64 percent of their height, those of KiCad all.
+    const [inverted, plain] = areas
+    assert.ok(Math.abs(plain.height * MILLIMETERS - 1) < 0.001)
+    assert.ok(Math.abs(inverted.height * MILLIMETERS - 1.56) < 0.001)
+    // KiCad fills a ninth of the height around the drawn letters.
+    assert.ok(Math.abs(inverted.margin * MILLIMETERS - (1 / 9 + 0.09)) < 0.001)
 })

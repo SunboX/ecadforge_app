@@ -4,10 +4,10 @@ import test from 'node:test'
 
 const root = new URL('../', import.meta.url)
 const TARGET_DEPENDENCIES = {
-    'altium-toolkit': '^1.4.83',
+    'altium-toolkit': '^1.4.84',
     'circuitjson-toolkit': '1.4.18',
     'gerber-toolkit': '^0.4.8',
-    'kicad-toolkit': '^1.3.35',
+    'kicad-toolkit': '^1.3.37',
     'pcb-scene3d-viewer': '^1.3.36'
 }
 

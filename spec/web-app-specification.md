@@ -350,8 +350,9 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - Texts of the footprint read as in its library, whichever side of the board the part
   and the text are on.
 - Notes and texts on copper keep their layer in KiCad and in Altium footprints, and hidden
-  texts are left out of Altium footprints. KiCad footprints keep the filled frame of
-  inverted texts. Inner layers count as in the library for parts on both sides.
+  texts are left out of Altium footprints. Both keep inverted texts, whose letters are
+  holes in a filled area; Altium footprints also keep the size of the area and the place
+  of the text in it. Inner layers count as in the library for parts on both sides.
 - Lines and areas on the layers for notes, masks, paste, and glue of KiCad parts stay on
   their layer in both exports. Curves run as in KiCad, and filled circles keep their size.
 - Lines, arcs, circles, and areas that a KiCad or Altium part draws on copper stay on their

@@ -33,7 +33,7 @@ export class AltiumLibraryProbe {
     /**
      * Reads pads, texts, and 3D bodies of the only footprint of a library.
      * @param {Uint8Array} bytes `.PcbLib` file.
-     * @returns {{ pads: { number: string, layer: number, width: number, height: number, isRound: boolean, holeLength: number, holeRotation: number, rotation: number, corner: number }[], texts: { text: string, layer: number, x: number, y: number, rotation: number, isMirrored: boolean }[], bodies: Record<string, string>[] }} Places in mil, corners in percent.
+     * @returns {{ pads: { number: string, layer: number, width: number, height: number, isRound: boolean, holeLength: number, holeRotation: number, rotation: number, corner: number }[], texts: { text: string, layer: number, x: number, y: number, rotation: number, isMirrored: boolean, height: number, isInverted: boolean, margin: number, frame: { width: number, height: number, point: number } | null }[], bodies: Record<string, string>[] }} Places in mil, corners in percent.
      */
     static footprint(bytes) {
         const data = AltiumLibraryProbe.#data(bytes)
@@ -63,7 +63,22 @@ export class AltiumLibraryProbe {
                     x: place.getInt32(13, true) / STEPS_PER_MIL,
                     y: place.getInt32(17, true) / STEPS_PER_MIL,
                     rotation: place.getFloat64(27, true),
-                    isMirrored: place.getUint8(35) === 1
+                    isMirrored: place.getUint8(35) === 1,
+                    height: place.getInt32(21, true) / STEPS_PER_MIL,
+                    // Altium Designer inverts the letters of TrueType fonts only.
+                    isInverted:
+                        place.getUint8(43) === 1 && place.getUint8(110) === 1,
+                    margin: place.getInt32(111, true) / STEPS_PER_MIL,
+                    frame:
+                        place.getUint8(123) === 1
+                            ? {
+                                  width:
+                                      place.getInt32(124, true) / STEPS_PER_MIL,
+                                  height:
+                                      place.getInt32(128, true) / STEPS_PER_MIL,
+                                  point: place.getUint8(132)
+                              }
+                            : null
                 })
             }
             if (kind === BODY) {
