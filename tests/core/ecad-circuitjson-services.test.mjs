@@ -498,7 +498,7 @@ test('EcadParserService derives CircuitJSON BOM rows from source components', ()
                 designators: ['R1', 'R2'],
                 quantity: 2,
                 value: '10k',
-                pattern: 'simple_resistor',
+                pattern: '',
                 source: 'RC0402-10K',
                 supplierPartNumber: 'DIST-10K',
                 supplierPartNumbers: { supplier: 'DIST-10K' },
@@ -532,6 +532,7 @@ test('shared CircuitJSON services expose coverage and manufacturing outputs', ()
                 source_component_id: 'source_u1',
                 name: 'U1',
                 ftype: 'simple_chip',
+                display_value: 'UNEVEN',
                 manufacturer_part_number: 'MCU-1'
             },
             {
@@ -586,8 +587,8 @@ test('shared CircuitJSON services expose coverage and manufacturing outputs', ()
             rotation: 45,
             layer: 'top',
             side: 'top',
-            value: '',
-            package: 'simple_chip',
+            value: 'UNEVEN',
+            package: '',
             manufacturerPartNumber: 'MCU-1'
         }
     ])

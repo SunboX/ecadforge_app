@@ -230,7 +230,7 @@ test('shared renderer services preserve app-localizable canonical BOM rows', () 
                 designators: ['R1'],
                 quantity: 1,
                 value: '10k',
-                pattern: 'simple_resistor'
+                pattern: ''
             }
         ]
     )

@@ -35,7 +35,7 @@ const ROWS_BY_VALUE = [
 /**
  * Creates a generated native schematic that places the given parts. No wire
  * is drawn, so the pins of the parts are on no net.
- * @param {{ designator: string, comment: string, pins?: number }[]} parts Placed parts.
+ * @param {{ designator: string, comment: string, pins?: number, symbol?: string }[]} parts Placed parts.
  * @returns {ArrayBuffer}
  */
 function createSchematicBuffer(parts) {
@@ -49,7 +49,9 @@ function createSchematicBuffer(parts) {
         const owned = '|OwnerIndex=' + owner + '|IndexInSheet=-1|OwnerPartId=-1'
 
         records.push(
-            '|RECORD=1|LibReference=GENERIC_PART|PartCount=2' +
+            '|RECORD=1|LibReference=' +
+                (part.symbol ?? 'GENERIC_PART') +
+                '|PartCount=2' +
                 '|DisplayModeCount=1|OwnerPartId=-1|CurrentPartId=1' +
                 '|Location.X=' +
                 x +
@@ -138,6 +140,25 @@ test('Altium schematic parts off every net add no BOM rows of their pins', async
         ['10k', ['R1', 'R2']],
         ['PUSH-A', ['S1']]
     ])
+})
+
+test('Altium schematic BOM rows name the symbols of their parts', async () => {
+    const rows = await loadBomRows(
+        'neutral_sheet.SchDoc',
+        createSchematicBuffer([
+            { designator: 'U1', comment: 'LOGIC-A', symbol: 'EVEN GATE' },
+            { designator: 'U2', comment: 'LOGIC-A', symbol: 'ODD_GATE' },
+            { designator: 'U3', comment: 'LOGIC-A', symbol: 'EVEN GATE' }
+        ])
+    )
+
+    assert.deepEqual(
+        rows.map((row) => [row.designators, row.pattern, row.source]),
+        [
+            [['U1', 'U3'], '', 'EVEN GATE'],
+            [['U2'], '', 'ODD_GATE']
+        ]
+    )
 })
 
 test('Altium board BOM rows carry values and split by value', async () => {

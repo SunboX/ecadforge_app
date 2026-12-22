@@ -36,6 +36,7 @@ export class EcadDocumentComponents {
                     (component) => [component.source_component_id, component]
                 )
             )
+            const symbolNames = EcadDocumentComponents.#symbolNames(index)
             if (index.elementsByType.has('pcb_component')) {
                 const components =
                     index.elementsByType.get('pcb_component') || []
@@ -48,11 +49,16 @@ export class EcadDocumentComponents {
                     EcadDocumentComponents.#pcbRow(
                         component,
                         sourceById.get(component.source_component_id),
-                        names[position]
+                        names[position],
+                        symbolNames.get(component.source_component_id)
                     )
                 )
             }
-            return EcadDocumentComponents.#sourceRows(index, sourceById)
+            return EcadDocumentComponents.#sourceRows(
+                index,
+                sourceById,
+                symbolNames
+            )
         })
     }
 
@@ -98,13 +104,32 @@ export class EcadDocumentComponents {
     }
 
     /**
+     * Collects the names of the symbols that draw the parts on sheets.
+     * @param {object} index Prepared element index.
+     * @returns {Map<string, string>} Symbol names by source component id.
+     */
+    static #symbolNames(index) {
+        const names = new Map()
+        for (const component of index.elementsByType.get(
+            'schematic_component'
+        ) || []) {
+            const id = component?.source_component_id
+            const name = String(component?.symbol_name ?? '').trim()
+            // The units of one part are drawn from the same symbol.
+            if (id && name && !names.has(id)) names.set(id, name)
+        }
+        return names
+    }
+
+    /**
      * Builds one PCB placement row with source metadata.
      * @param {object} component PCB component element.
      * @param {object | undefined} source Source component element.
      * @param {{ key: string, reference: string }} names Key and reference of the part.
+     * @param {string | undefined} symbolName Name of its symbol, if known.
      * @returns {object} Projected component row.
      */
-    static #pcbRow(component, source, names) {
+    static #pcbRow(component, source, names, symbolName) {
         const designator = names.reference
         const layer = EcadDocumentComponents.#layerName(component?.layer)
         return {
@@ -121,7 +146,7 @@ export class EcadDocumentComponents {
             mountSide: layer,
             pattern: EcadDocumentComponents.#pattern(component, source),
             footprint: EcadDocumentComponents.#pattern(component, source),
-            source: EcadDocumentComponents.#sourceLabel(source),
+            source: EcadDocumentComponents.#sourceLabel(source, symbolName),
             value: EcadDocumentComponents.#value(source),
             mpn: String(source?.manufacturer_part_number || ''),
             description: String(source?.description || '')
@@ -132,9 +157,10 @@ export class EcadDocumentComponents {
      * Builds source rows used by schematic and BOM views.
      * @param {object} index Prepared element index.
      * @param {Map<string, object>} sourceById Source components by id.
+     * @param {Map<string, string>} symbolNames Symbol names by source id.
      * @returns {object[]} Projected source rows.
      */
-    static #sourceRows(index, sourceById) {
+    static #sourceRows(index, sourceById, symbolNames) {
         const schematicSourceIds = new Set(
             [
                 ...(index.elementsByType.get('schematic_component') || []),
@@ -152,7 +178,10 @@ export class EcadDocumentComponents {
             const designator = String(
                 source?.name || source?.source_component_id || ''
             )
+            const symbolName = symbolNames.get(source?.source_component_id)
             return {
+                // Rows of a sheet name the library entry of their symbol.
+                ...(symbolName ? { libReference: symbolName } : {}),
                 designator,
                 reference: designator,
                 refdes: designator,
@@ -160,7 +189,7 @@ export class EcadDocumentComponents {
                 sourceComponentId: String(source?.source_component_id || ''),
                 pattern: EcadDocumentComponents.#pattern(null, source),
                 footprint: EcadDocumentComponents.#pattern(null, source),
-                source: EcadDocumentComponents.#sourceLabel(source),
+                source: EcadDocumentComponents.#sourceLabel(source, symbolName),
                 value: EcadDocumentComponents.#value(source),
                 mpn: String(source?.manufacturer_part_number || ''),
                 description: String(source?.description || '')
@@ -180,7 +209,8 @@ export class EcadDocumentComponents {
     }
 
     /**
-     * Resolves package or footprint text.
+     * Resolves package or footprint text. It stays empty for a part without a
+     * footprint: its kind (`ftype`) is shared by many parts and names none.
      * @param {object | null} component PCB component element.
      * @param {object | undefined} source Source component element.
      * @returns {string} Package text.
@@ -190,21 +220,21 @@ export class EcadDocumentComponents {
             component?.metadata?.kicad_footprint?.footprintName ||
                 source?.footprint ||
                 source?.footprint_name ||
-                source?.ftype ||
                 ''
         )
     }
 
     /**
-     * Resolves manufacturer or source text.
+     * Resolves manufacturer or source text, or else the name of the symbol.
      * @param {object | undefined} source Source component element.
+     * @param {string | undefined} symbolName Name of its symbol, if known.
      * @returns {string} Source label.
      */
-    static #sourceLabel(source) {
+    static #sourceLabel(source, symbolName) {
         return String(
             source?.manufacturer_part_number ||
                 source?.supplier_part_number ||
-                source?.ftype ||
+                symbolName ||
                 ''
         )
     }

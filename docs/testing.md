@@ -153,8 +153,8 @@ npm run build:static
   reference with others is exported with its own pads, and the keepout of a
   footprint is exported with it
 - `tests/ui/viewer-sidebar-component-canonical.test.mjs`: footprints of canonical
-  documents in the sidebar and their selection, and own values for parts that
-  share a reference
+  documents in the sidebar and their selection, own values for parts that share a
+  reference, and symbols instead of kinds on sheets
 - `tests/ui/pcb-net-highlight-css-renderer.test.mjs`: pads and vias of a
   highlighted net take the color of its tracks, also as grouped shapes, and drill
   holes keep theirs

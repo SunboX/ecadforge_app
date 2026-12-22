@@ -99,3 +99,46 @@ test('board parts that share a reference show their own values', () => {
         ['1k', '22k', '47k']
     )
 })
+
+test('the list of a sheet shows the symbols of its parts, not their kind', () => {
+    const documentModel = Parser.parse({
+        fileName: 'sheet.json',
+        data: JSON.stringify(
+            [
+                ['U1', { symbol_name: 'EVEN_GATE' }],
+                ['U2', {}]
+            ].flatMap(([name, drawn]) => [
+                {
+                    type: 'source_component',
+                    source_component_id: 'source_' + name,
+                    name,
+                    ftype: 'simple_chip'
+                },
+                {
+                    type: 'schematic_component',
+                    schematic_component_id: 'schematic_' + name,
+                    source_component_id: 'source_' + name,
+                    center: { x: 1, y: 2 },
+                    size: { width: 4, height: 3 },
+                    ...drawn
+                }
+            ])
+        )
+    })
+    const html = ViewerSidebarComponentRenderer.render(
+        {
+            activeDocumentId: 'doc-1',
+            documentModel,
+            documents: [{ id: 'doc-1', documentModel }]
+        },
+        (key) => key
+    )
+
+    assert.deepEqual(
+        [...html.matchAll(/viewer-sidebar__component-detail">([^<]*)</gu)].map(
+            (match) => match[1]
+        ),
+        ['EVEN_GATE', '-']
+    )
+    assert.doesNotMatch(html, />simple_chip</)
+})

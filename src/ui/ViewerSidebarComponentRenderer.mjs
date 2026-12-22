@@ -205,6 +205,7 @@ export class ViewerSidebarComponentRenderer {
 
     /**
      * Resolves the package/source row detail with PCB and schematic-specific priority.
+     * The value of a board part has a place of its own in the row.
      * @param {any} component Component metadata.
      * @param {boolean} isPcb Whether the component belongs to a PCB.
      * @returns {string}
@@ -219,11 +220,16 @@ export class ViewerSidebarComponentRenderer {
                   'package',
                   'libReference',
                   'libraryReference',
-                  'description',
-                  'comment',
-                  'value'
+                  'description'
               ]
-            : ['libReference', 'value', 'comment', 'footprint', 'pattern']
+            : [
+                  'libReference',
+                  'value',
+                  'comment',
+                  'footprint',
+                  'pattern',
+                  'source'
+              ]
         return (
             ViewerSidebarComponentRenderer.#firstValue(component, keys) || '-'
         )

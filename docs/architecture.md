@@ -120,9 +120,13 @@ The current parser is intentionally pragmatic:
    leaves no row, the terms count anywhere, so `104` still finds a part number.
    The row value is resolved in `circuitjson-toolkit`: a typed electrical field
    first, then the display value, which holds the comment of an Altium part.
-   The BOM and the component list hold parts only. Altium sheet symbols and
-   KiCad power symbols stand for another sheet or for a net, and the toolkits
-   do not list them as components.
+   The BOM and the component list name a part by what the document states: its
+   footprint, its part number, or else the library entry of its symbol
+   (`symbol_name` of the `schematic_component`). The kind of a part (`ftype`) is
+   shared by many parts and fills none of these columns, neither here nor in
+   placement files. Both hold parts only. Altium sheet symbols and KiCad power
+   symbols stand for another sheet or for a net, and the toolkits do not list them
+   as components.
    Parts of a board that share a reference are found in the BOM by the id of
    their source component (`EcadDocumentBom.componentValue`).
    `ViewerSidebarNetRenderer` shows how many pins a schematic net connects. It
