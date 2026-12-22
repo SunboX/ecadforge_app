@@ -25,8 +25,9 @@ page that was opened before a switch keeps loading its own files after it. The p
 notices the switch within 15 seconds: without an open file it loads the new release, and
 with open files it stays on its own release and offers the new one in the footer. Pages,
 app routes, `favicon.svg`, `robots.txt`, `sitemap.xml`, `llms.txt`, and `/og/` keep
-their root URL. The HTML and PHP files below `/releases/` answer 404 when they are
-requested directly, so search engines see each page once. There is no service worker.
+their root URL. The HTML and PHP files below `/releases/` and the stored
+`root.htaccess` answer 404 when they are requested directly, so search engines see each
+page once and server files have no public address. There is no service worker.
 
 ## Few files, kept by the browser
 

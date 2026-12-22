@@ -261,7 +261,9 @@ test('Apache hides release pages only when they are requested directly', async (
         releaseId: '1.0.0-test',
         documents: ['page.html']
     }).split('\n')
-    const hidden = lines.findIndex((line) => line.includes('(?:html|php)$ -'))
+    const hidden = lines.findIndex((line) =>
+        line.includes('^releases/[^/]+/[^/]+\\.(?:html|php)')
+    )
 
     assert.match(lines[hidden], /\[R=404,END\]/)
     assert.equal(

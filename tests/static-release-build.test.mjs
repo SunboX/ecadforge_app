@@ -193,6 +193,54 @@ test('public addresses keep their root path', async () => {
     }
 })
 
+/**
+ * Applies the rules for release addresses to a direct request, as Apache does:
+ * the first rule that matches ends the search.
+ * @param {string} policy
+ * @param {string} address
+ * @returns {string} The flags of that rule.
+ */
+function answerDirectRequest(policy, address) {
+    const lines = policy.split('\n').map((line) => line.trim())
+    for (const [index, line] of lines.entries()) {
+        const [, pattern, flags] =
+            line.match(/^RewriteRule (\S+) - \[(.+)\]$/) || []
+        if (!pattern || !new RegExp(pattern).test(address)) continue
+        // Every address of this test names an existing file.
+        if (lines[index - 1].endsWith('%{REQUEST_FILENAME} !-f')) continue
+        return flags
+    }
+    return ''
+}
+
+test('server files and pages of a release have no address below /releases/', async () => {
+    const policy = await readFile(path.join(outputRoot, '.htaccess'), 'utf8')
+    const closed = files.filter(
+        (file) =>
+            answerDirectRequest(policy, base.slice(1) + file) === 'R=404,END'
+    )
+
+    assert.deepEqual(
+        closed.sort(),
+        files
+            .filter(
+                (file) =>
+                    /\.(?:html|php)$/.test(file) ||
+                    file === StaticDeployBuilder.activationFile
+            )
+            .sort()
+    )
+    assert.ok(closed.some((file) => file.startsWith('server/')))
+    assert.ok(closed.includes(StaticDeployBuilder.activationFile))
+    for (const file of closed) {
+        assert.equal(
+            answerDirectRequest(policy, base.slice(1) + file + '/more'),
+            'R=404,END',
+            file
+        )
+    }
+})
+
 test('only release assets move, routes and foreign addresses stay', () => {
     const assets = StaticReleaseRewriter.indexAssets([
         'index.html',
