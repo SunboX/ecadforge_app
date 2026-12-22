@@ -5,6 +5,7 @@ import { EcadRendererService } from '../../src/core/ecad/EcadRendererService.mjs
 import { PcbMeasurementActionHandler } from '../../src/ui/PcbMeasurementActionHandler.mjs'
 import { PcbMeasurementInteractionController } from '../../src/ui/PcbMeasurementInteractionController.mjs'
 import { PcbMeasurementRenderer } from '../../src/ui/PcbMeasurementRenderer.mjs'
+import { FakePcbDrawing } from '../helpers/FakePcbDrawing.mjs'
 import { createNativePcbBuffer } from '../helpers/FakeNativePcbBuffers.mjs'
 
 const KICAD = `(kicad_pcb (version 20221018) (generator pcbnew)
@@ -37,32 +38,6 @@ const DOCUMENTS = {
     'made/board.kicad_pcb': () => new TextEncoder().encode(KICAD).buffer
 }
 
-/**
- * Presents rendered markup as the drawing of the page.
- * @param {string} markup SVG markup.
- * @returns {object}
- */
-function svgNode(markup) {
-    const root = markup.match(/<svg\b[^>]*\bpcb-svg\b[^>]*>/)[0]
-    return {
-        getAttribute: (name) =>
-            root.match(new RegExp('\\s' + name + '="([^"]*)"'))?.[1] ?? null,
-        querySelector: (selector) => {
-            const tag = markup.match(
-                new RegExp('<g\\b[^>]*class="' + selector.slice(2) + '"[^>]*>')
-            )?.[0]
-            return tag
-                ? {
-                      getAttribute: (name) =>
-                          tag.match(
-                              new RegExp('\\s' + name + '="([^"]*)"')
-                          )?.[1] ?? null
-                  }
-                : null
-        }
-    }
-}
-
 for (const [fileName, create] of Object.entries(DOCUMENTS)) {
     for (const side of ['top', 'bottom']) {
         test(`a click beside a pad snaps to it on the ${side} of ${fileName}`, () => {
@@ -93,7 +68,7 @@ for (const [fileName, create] of Object.entries(DOCUMENTS)) {
                 )[1]
                 .split(' ')
                 .map(Number)
-            const node = svgNode(markup)
+            const node = FakePcbDrawing.node(markup)
             const [, , width, height] = node
                 .getAttribute('viewBox')
                 .split(' ')

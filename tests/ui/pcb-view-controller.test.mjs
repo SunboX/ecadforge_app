@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PcbViewController } from '../../src/ui/PcbViewController.mjs'
+import { FakePcbDrawing } from '../helpers/FakePcbDrawing.mjs'
 
 /**
  * Minimal classList implementation for viewport controller tests.
@@ -225,7 +226,10 @@ class FakeContentNode extends FakeEventTarget {
             /<svg[^>]*class="[^"]*\bpcb-svg\b[^"]*"[^>]*viewBox="([^"]+)"/
         )
         if (svgMatch) {
-            this.#svg = new FakeSvgElement(this.#ownerDocument, svgMatch[1])
+            this.#svg = FakePcbDrawing.connect(
+                new FakeSvgElement(this.#ownerDocument, svgMatch[1]),
+                this._innerHTML
+            )
         }
 
         for (const match of this._innerHTML.matchAll(

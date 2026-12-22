@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { EcadRendererService } from '../../src/core/ecad/EcadRendererService.mjs'
+import { PcbBoardFrame } from '../../src/core/PcbBoardFrame.mjs'
 import { PcbDrawingFrame } from '../../src/core/PcbDrawingFrame.mjs'
-import { PcbHitTestPointResolver } from '../../src/ui/PcbHitTestPointResolver.mjs'
 import { PcbMeasurementActionHandler } from '../../src/ui/PcbMeasurementActionHandler.mjs'
 import { PcbMeasurementRenderer } from '../../src/ui/PcbMeasurementRenderer.mjs'
 import { PcbMeasurementSnapshotExporter } from '../../src/ui/PcbMeasurementSnapshotExporter.mjs'
@@ -98,11 +98,10 @@ test('a click on a drawn part hits this part in both directions of y', () => {
         const markup = PcbViewRenderer.render(board, 'top')
 
         for (const reference of ['U1', 'U2']) {
-            const point = PcbHitTestPointResolver.resolve(
-                board,
+            const point = PcbBoardFrame.resolve(
                 svgNode(markup),
-                { x: 5, y: drawnY[reference] }
-            )
+                board
+            ).toBoardUnits({ x: 5, y: drawnY[reference] })
             const [hit] = EcadRendererService.hitTestPcb(board, point, {
                 side: 'top'
             })

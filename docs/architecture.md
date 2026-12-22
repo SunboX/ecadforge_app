@@ -464,7 +464,9 @@ and the sheets hold the symbol.
   `PcbBoardFrame` says where they lie in the drawing: CircuitJSON drawings turn `y`
   over, Gerber and the bottom of KiCad boards turn a group of the drawing over, and
   native Altium drawings count in mils and mirror the bottom around the outline. The
-  marks, snap points, zoom targets, and clippings of the measuring tool go through it.
+  marks, snap points, zoom targets, and clippings of the measuring tool go through it,
+  and so do clicks, taps, and hovering. Hit tests expect board points in the unit of the
+  drawing, which `toBoardUnits` returns.
 - The drawing of a schematic that counts `y` up states `data-schematic-y-sum` in the
   same way. `SchematicDrawingFrame` hands the click areas, the selection frame, and the
   nets the rows at their drawn places, which `circuitjson-toolkit` computes with the

@@ -6,6 +6,7 @@ const MIL_PER_MM = 1000 / 25.4
 
 // Renderers that turn a whole drawing over do it with one of these groups.
 const SCENE_GROUPS = ['gerber-coordinate-space', 'pcb-scene']
+const SCENE_GROUP_SELECTOR = SCENE_GROUPS.map((name) => 'g.' + name).join(', ')
 
 /**
  * Relates a PCB drawing to the board model that all formats share. The model
@@ -44,11 +45,13 @@ export class PcbBoardFrame {
 
         // Native Altium models are drawn in mils. The bottom is mirrored in
         // the coordinates of the shapes, so the drawing does not tell.
-        const isBottom = classes.includes('pcb-svg--bottom')
+        const mirrorSum = classes.includes('pcb-svg--bottom')
+            ? PcbBoardFrame.#mirrorSum(documentModel)
+            : null
         return new PcbBoardFrame({
-            scaleX: isBottom ? -MIL_PER_MM : MIL_PER_MM,
+            scaleX: mirrorSum === null ? MIL_PER_MM : -MIL_PER_MM,
             scaleY: MIL_PER_MM,
-            x: isBottom ? PcbBoardFrame.#mirrorSum(documentModel) : 0,
+            x: mirrorSum ?? 0,
             y: 0
         })
     }
@@ -82,6 +85,18 @@ export class PcbBoardFrame {
     }
 
     /**
+     * Converts a drawn point to the board, in the unit of the drawing. The
+     * selectable objects of a board are listed in this unit.
+     * @param {{ x: number, y: number }} point Point of the drawing.
+     * @returns {{ x: number, y: number }} Board point.
+     */
+    toBoardUnits(point) {
+        const { x, y } = this.toBoard(point)
+
+        return { x: x * this.unitsPerMm, y: y * this.unitsPerMm }
+    }
+
+    /**
      * Converts board bounds to the drawing.
      * @param {{ minX: number, minY: number, maxX: number, maxY: number }} bounds Board bounds in millimeters.
      * @returns {{ x: number, y: number, width: number, height: number }} Drawn bounds with their lowest corner.
@@ -104,16 +119,20 @@ export class PcbBoardFrame {
      * @returns {import('./SvgTransformMatrix.mjs').Matrix} Matrix, or the identity for a drawing in board coordinates.
      */
     static #sceneTransform(drawing) {
+        if (typeof drawing !== 'string') {
+            // One query for all groups ends at the first shapes of a drawing.
+            // A query that finds nothing would walk through all of them, with
+            // every move of the pointer.
+            return SvgTransformMatrix.parse(
+                drawing
+                    ?.querySelector?.(SCENE_GROUP_SELECTOR)
+                    ?.getAttribute('transform')
+            )
+        }
+
         for (const className of SCENE_GROUPS) {
-            if (typeof drawing === 'string') {
-                const matrix = SvgTransformMatrix.ofGroup(drawing, className)
-                if (matrix) return matrix
-                continue
-            }
-            const group = drawing?.querySelector?.('g.' + className)
-            if (group) {
-                return SvgTransformMatrix.parse(group.getAttribute('transform'))
-            }
+            const matrix = SvgTransformMatrix.ofGroup(drawing, className)
+            if (matrix) return matrix
         }
 
         return SvgTransformMatrix.IDENTITY
@@ -137,13 +156,15 @@ export class PcbBoardFrame {
      * Resolves the sum of an `x` in mils and its mirror image on the bottom of
      * a native Altium drawing, which is turned over around its outline.
      * @param {object | object[] | null} documentModel Document model.
-     * @returns {number}
+     * @returns {number | null} Sum, or `null` for a board without an outline, which is not turned over.
      */
     static #mirrorSum(documentModel) {
         const outline =
             EcadRendererService.resolvePcbNativeModel(documentModel)?.pcb
                 ?.boardOutline
 
-        return Number(outline?.minX || 0) * 2 + Number(outline?.widthMil || 0)
+        return outline
+            ? Number(outline.minX || 0) * 2 + Number(outline.widthMil || 0)
+            : null
     }
 }

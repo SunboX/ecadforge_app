@@ -7,8 +7,8 @@ import {
 import { PcbBoardClickGuard } from './PcbBoardClickGuard.mjs'
 import { PcbDiagnosticNavigationController } from './PcbDiagnosticNavigationController.mjs'
 import { PcbGerberRenderSelectionModel } from './PcbGerberRenderSelectionModel.mjs'
+import { PcbBoardFrame } from '../core/PcbBoardFrame.mjs'
 import { PcbDrawingFrame } from '../core/PcbDrawingFrame.mjs'
-import { PcbHitTestPointResolver } from './PcbHitTestPointResolver.mjs'
 import { PcbHoveredNetHighlighter } from './PcbHoveredNetHighlighter.mjs'
 import { PcbInteractionCandidatePolicy } from './PcbInteractionCandidatePolicy.mjs'
 import { PcbMeasurementActionHandler } from './PcbMeasurementActionHandler.mjs'
@@ -602,7 +602,10 @@ export class PcbViewController {
 
         const point = this.#resolveSvgPoint(svgNode, event)
         if (!point) return null
-        const hitPoint = this.#resolveHitTestPoint(svgNode, point)
+        const hitPoint = PcbBoardFrame.resolve(
+            svgNode,
+            this.#documentModel
+        ).toBoardUnits(point)
         const candidates = PcbInteractionCandidatePolicy.filter(
             EcadRendererService.hitTestPcb(this.#documentModel, hitPoint, {
                 side: this.#side,
@@ -618,20 +621,6 @@ export class PcbViewController {
             point: hitPoint,
             candidates
         }
-    }
-    /**
-     * Converts rendered SVG coordinates to the document's hit-test space.
-     * @param {SVGSVGElement | HTMLElement} svgNode SVG node.
-     * @param {{ x: number, y: number }} point SVG root coordinate.
-     * @returns {{ x: number, y: number }}
-     */
-    #resolveHitTestPoint(svgNode, point) {
-        return PcbHitTestPointResolver.resolve(
-            this.#documentModel,
-            svgNode,
-            point,
-            this.#side
-        )
     }
     /**
      * Sets the clickable cursor on the active PCB SVG.

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PcbViewController } from '../../src/ui/PcbViewController.mjs'
+import { FakePcbDrawing } from '../helpers/FakePcbDrawing.mjs'
 
 /**
  * Minimal event target for controller tests.
@@ -144,7 +145,10 @@ class FakeContentNode extends FakeEventTarget {
             /<svg[^>]*class="[^"]*\bpcb-svg\b[^"]*"[^>]*viewBox="([^"]+)"/
         )
         this.#svg = svgMatch
-            ? new FakeSvgElement(this.#ownerDocument, svgMatch[1])
+            ? FakePcbDrawing.connect(
+                  new FakeSvgElement(this.#ownerDocument, svgMatch[1]),
+                  this._innerHTML
+              )
             : null
     }
 
@@ -337,4 +341,38 @@ test('PcbViewController maps mirrored Gerber bottom hits to fabrication coordina
     assert.equal(candidateChanges[0].selectedCandidate.role, 'bottom-copper')
 
     controller.dispose()
+})
+
+/**
+ * Verifies that the shown section of a drawing does not move the clicks.
+ */
+test('PcbViewController maps Gerber hits of a zoomed drawing on both sides', () => {
+    for (const side of ['top', 'bottom']) {
+        const content = new FakeContentNode(new FakeDocument())
+        const points = []
+        const controller = new PcbViewController(
+            content,
+            createGerberDocument(),
+            {
+                side,
+                onInteractionCandidatesChange: ({ point }) => points.push(point)
+            }
+        )
+        const svg = content.querySelector('.pcb-svg')
+        const board = parseViewBox(svg.getAttribute('viewBox'))
+        const drawn = {
+            x: side === 'bottom' ? 2 * board.minX + board.width - 6 : 6,
+            y: 2 * board.minY + board.height - 2
+        }
+
+        // The point lies at a quarter of the width and half of the height.
+        svg.setAttribute('viewBox', `${drawn.x - 1} ${drawn.y - 1} 4 2`)
+        content.clickPcbBoard(100, 100)
+
+        assert.equal(points.length, 1, side)
+        assert.ok(Math.abs(points[0].x - 6) < 1e-6, side)
+        assert.ok(Math.abs(points[0].y - 2) < 1e-6, side)
+
+        controller.dispose()
+    }
 })

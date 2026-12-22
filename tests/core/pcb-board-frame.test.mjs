@@ -4,6 +4,7 @@ import { EcadParserService } from '../../src/core/ecad/EcadParserService.mjs'
 import { EcadRendererService } from '../../src/core/ecad/EcadRendererService.mjs'
 import { PcbBoardFrame } from '../../src/core/PcbBoardFrame.mjs'
 import { SvgTransformMatrix } from '../../src/core/SvgTransformMatrix.mjs'
+import { FakePcbDrawing } from '../helpers/FakePcbDrawing.mjs'
 import { createNativePcbBuffer } from '../helpers/FakeNativePcbBuffers.mjs'
 
 const MIL_PER_MM = 1000 / 25.4
@@ -58,13 +59,7 @@ test('drawings that are turned over by a group are followed', () => {
     ]) {
         const markup = `<svg class="pcb-svg"><g class="${group}" transform="${transform}"></g></svg>`
         // The page hands over the shown node instead of the markup.
-        const node = {
-            getAttribute: (name) => (name === 'class' ? 'pcb-svg' : null),
-            querySelector: (selector) =>
-                selector === 'g.' + group
-                    ? { getAttribute: () => transform }
-                    : null
-        }
+        const node = FakePcbDrawing.node(markup)
 
         for (const drawing of [markup, node]) {
             const frame = PcbBoardFrame.resolve(drawing)
@@ -110,6 +105,17 @@ test('native Altium drawings count in mils and mirror the bottom', () => {
         width: 4 * MIL_PER_MM,
         height: 2 * MIL_PER_MM
     })
+})
+
+test('a native Altium drawing without an outline is not mirrored', () => {
+    const documentModel = { kind: 'pcb', pcb: { components: [], pads: [] } }
+    const bottom = PcbBoardFrame.resolve(
+        '<svg class="pcb-svg pcb-svg--altium pcb-svg--bottom"></svg>',
+        documentModel
+    )
+
+    assertClose(bottom.toDrawing({ x: 2.54, y: 5.08 }), { x: 100, y: 200 })
+    assertClose(bottom.toBoardUnits({ x: 100, y: 200 }), { x: 100, y: 200 })
 })
 
 test('transform lists are read in their order', () => {

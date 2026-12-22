@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { EcadRendererService } from '../../src/core/ecad/EcadRendererService.mjs'
 import { PcbViewController } from '../../src/ui/PcbViewController.mjs'
+import { FakePcbDrawing } from '../helpers/FakePcbDrawing.mjs'
 
 /**
  * Minimal classList implementation for viewport controller tests.
@@ -146,7 +147,10 @@ class FakeContentNode extends FakeEventTarget {
             /<svg[^>]*class="[^"]*\bpcb-svg\b[^"]*"[^>]*viewBox="([^"]+)"/
         )
         this.#svg = svgMatch
-            ? new FakeSvgElement(this.#ownerDocument, svgMatch[1])
+            ? FakePcbDrawing.connect(
+                  new FakeSvgElement(this.#ownerDocument, svgMatch[1]),
+                  this._innerHTML
+              )
             : null
     }
 
