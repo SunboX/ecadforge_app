@@ -109,10 +109,11 @@ test('Altium libraries leave designator and value to the placed part', async () 
     assert.equal(texts('34').length, 1)
     assert.equal(texts('34')[0].Text, 'U?')
     assert.ok(texts('4').every(({ Text }) => !['U1', 'UNEVEN'].includes(Text)))
-    // The text is centered on its place, 5 mm below the part.
+    // The text is centered on its place, 5 mm below the part. KiCad centers the
+    // whole line, so its feet are less than half a letter below the place.
     const note = footprint.texts.find(({ text }) => text === 'NOTE')
     assert.ok(note.x < 0)
-    assert.ok(Math.abs(note.y + 5.5 / 0.0254) < 0.01)
+    assert.ok(Math.abs(note.y + 5.456 / 0.0254) < 0.1)
 })
 
 test('alignments of texts name a point between their corners', () => {

@@ -7,7 +7,22 @@
  * @property {'x' | 'y'} flippedAxis Axis that turns over when a footprint moves to the bottom side.
  * @property {boolean} mirrorsSidelessTexts Whether a footprint on the bottom side has its texts mirrored on layers that belong to no side too.
  * @property {boolean} swapsInnerLayers Whether a footprint on the bottom side has the inner layers of its library in reverse order.
+ * @property {{ line: number, strokeDrop: number, penLift: number }} textRise How texts of a board stand at their place: the height of a line, how far letters of the stroke font reach below the base line, both as parts of the text size, and how far their pen lifts them, as a part of its width.
  */
+
+/** Texts whose place is a corner or the middle of their capital letters. */
+const PLAIN_RISE = Object.freeze({ line: 1, strokeDrop: 0, penLift: 0 })
+
+/**
+ * KiCad aligns lines, which are higher than their letters. The room above the
+ * letters belongs to the line, but not to a text that hangs from its top. The
+ * stroke font counts in steps of 1/21 and begins one step too low.
+ */
+const KICAD_RISE = Object.freeze({
+    line: 1.17,
+    strokeDrop: 1 / 21,
+    penLift: 0.052
+})
 
 /** @type {RowConventions} */
 const UPSTREAM = Object.freeze({
@@ -19,7 +34,8 @@ const UPSTREAM = Object.freeze({
     itemTurn: Object.freeze({ top: 1, bottom: 1 }),
     flippedAxis: 'x',
     mirrorsSidelessTexts: true,
-    swapsInnerLayers: false
+    swapsInnerLayers: false,
+    textRise: PLAIN_RISE
 })
 
 /** @type {RowConventions} */
@@ -31,7 +47,8 @@ const KICAD = Object.freeze({
     flippedAxis: 'y',
     // KiCad mirrors texts on layers of a side and on copper only.
     mirrorsSidelessTexts: false,
-    swapsInnerLayers: true
+    swapsInnerLayers: true,
+    textRise: KICAD_RISE
 })
 
 /** @type {RowConventions} */
@@ -43,7 +60,8 @@ const ALTIUM = Object.freeze({
     itemTurn: Object.freeze({ top: -1, bottom: -1 }),
     flippedAxis: 'x',
     mirrorsSidelessTexts: true,
-    swapsInnerLayers: false
+    swapsInnerLayers: false,
+    textRise: PLAIN_RISE
 })
 
 /**

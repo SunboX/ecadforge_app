@@ -364,6 +364,8 @@ remains accessible when JavaScript or WebMCP is unavailable.
   of the text in it. Inner layers count as in the library for parts on both sides. KiCad
   reverses them for parts on the bottom, so KiCad footprints of such parts hold pads, texts,
   and drawings on inner layers in the reverse order, whatever the board is made with.
+- Texts of KiCad parts stand in Altium footprints at the height at which KiCad draws them,
+  for every alignment and for the stroke font as well as for others.
 - Lines and areas on the layers for notes, masks, paste, and glue of KiCad parts stay on
   their layer in both exports. Curves run as in KiCad, and filled circles keep their size.
 - Lines, arcs, circles, and areas that a KiCad or Altium part draws on copper stay on their

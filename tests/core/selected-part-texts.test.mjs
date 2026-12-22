@@ -8,6 +8,12 @@ import { FakePartDocuments } from '../helpers/FakePartDocuments.mjs'
 
 const { child, children } = SExpressionTree
 const MILLIMETERS = 0.0254
+
+/**
+ * Height of the feet of the letters above the place of a KiCad text that is
+ * aligned at its bottom, for a size of 1 mm and a pen of 0.15 mm.
+ */
+const KICAD_FEET = 0.17 - 1 / 21 + 0.0078
 const ANGLES = [0, 30, 90, 200]
 
 /** Number of inner copper layers of the fake KiCad board. */
@@ -275,7 +281,15 @@ for (const placement of PLACEMENTS) {
 
         assert.deepEqual(
             sorted(altiumTexts(result)),
-            texts.map((text) => ({ ...text, layer: NOTE_LAYERS[text.layer] }))
+            texts.map((text) => {
+                const [x, y] = turned(0, KICAD_FEET, text.angle)
+                return {
+                    ...text,
+                    layer: NOTE_LAYERS[text.layer],
+                    x: Number((text.x + x).toFixed(3)) + 0,
+                    y: Number((text.y + y).toFixed(3)) + 0
+                }
+            })
         )
     })
 
