@@ -116,6 +116,11 @@ again; an existing scene retains its earlier prepared data.
 - Try the explicit file picker in the header.
 - Check the browser console for worker or module-loading errors.
 
+## Design files are greyed out on an iPad or iPhone
+
+- Before version 1.13.176, Safari on iOS locked every file whose ending iOS does not know, for example `.PcbDoc`, `.kicad_pcb`, and Gerber files. Load the page again to get a newer version.
+- ZIP archives and `.json` files could always be chosen.
+
 ## "Open folder" reports that no supported design file was found
 
 - ECAD Forge searches the chosen folder and all of its subfolders for Altium, KiCad, Gerber/Excellon, and CircuitJSON files and their companion libraries and 3D models. Other files are ignored.

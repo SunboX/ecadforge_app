@@ -286,6 +286,10 @@ npm run build:static
   picker, a folder without supported files, and a folder that cannot be read
   apart, reads only supported files, and reports through the binder; the file
   input of browsers without directory handles opens and reports the same way
+- `tests/ui/local-file-picker.test.mjs`: the file dialog names the design files by
+  their endings and offers files whose endings the system does not know. How iOS shows
+  them can only be seen in Safari on a device or in the iOS Simulator, with files copied
+  to "On My iPad"
 - `tests/ui/viewer-status-layout.test.mjs`: the message box over the document is
   a live region that exists before its first message, has a labelled close
   button, fits on narrow screens, stays above the viewer and clear of the

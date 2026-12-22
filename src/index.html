@@ -139,7 +139,7 @@
                             "price": 0,
                             "priceCurrency": "EUR"
                         },
-                        "softwareVersion": "1.13.175",
+                        "softwareVersion": "1.13.176",
                         "mainEntityOfPage": {
                             "@id": "https://ecadforge.app/#webpage"
                         }
@@ -251,12 +251,15 @@
                         </svg>
                         <span data-i18n="app.open">Open local files</span>
                     </label>
+                    <!-- iOS greys out files whose endings it does not know,
+                         which are most design formats. The general type at
+                         the end of the list makes them selectable. -->
                     <input
                         id="fileInput"
                         class="sr-only"
                         type="file"
                         multiple
-                        accept=".SchDoc,.PcbDoc,.PrjPcb,.json,.kicad_pro,.kicad_sch,.kicad_pcb,.kicad_sym,.kicad_mod,.gbr,.gtl,.gbl,.gto,.gbo,.gts,.gbs,.gtp,.gbp,.gko,.gm1,.drl,.xln,.zip,.step,.stp,.wrl,.vrml,.glb,.gltf,.stl,.obj,.mtl,.3mf"
+                        accept=".SchDoc,.PcbDoc,.PrjPcb,.json,.kicad_pro,.kicad_sch,.kicad_pcb,.kicad_sym,.kicad_mod,.gbr,.gtl,.gbl,.gto,.gbo,.gts,.gbs,.gtp,.gbp,.gko,.gm1,.drl,.xln,.zip,.step,.stp,.wrl,.vrml,.glb,.gltf,.stl,.obj,.mtl,.3mf,application/octet-stream"
                     />
                     <label
                         class="file-pill file-pill--secondary"
