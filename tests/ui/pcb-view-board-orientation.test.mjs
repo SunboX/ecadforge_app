@@ -151,6 +151,21 @@ test('measured bounds lie on the drawn part and keep the values of the board', (
     )
 })
 
+test('a clipping is taken from a drawing of any size', () => {
+    // A character outside of Latin-1 takes another path in the engine.
+    const drawing = `<metadata>\u03a9${'{"net":"NEUTRAL"},'.repeat(700_000)}</metadata>`
+    const clipped = PcbMeasurementSnapshotExporter.clippedSvgMarkup(
+        `<section><svg class="icon"></svg><svg class="view pcb-svg" viewBox="0 0 9 9">${drawing}</svg></section>`,
+        { minX: 2, minY: 3, maxX: 8, maxY: 7 }
+    )
+
+    // Compared as a whole, a difference would print megabytes.
+    assert.ok(
+        clipped ===
+            `<svg xmlns="http://www.w3.org/2000/svg" class="view pcb-svg" viewBox="2 3 6 4">${drawing}</svg>`
+    )
+})
+
 test('distances and snap targets follow the drawing', () => {
     const board = createBoard()
     const markup = PcbMeasurementRenderer.injectOverlay(

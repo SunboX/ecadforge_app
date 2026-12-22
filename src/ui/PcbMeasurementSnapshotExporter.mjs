@@ -1,5 +1,8 @@
 import { EcadDocumentType } from '../core/ecad/EcadDocumentType.mjs'
 import { PcbDrawingFrame } from '../core/PcbDrawingFrame.mjs'
+import { SvgMarkupScanner } from '../core/SvgMarkupScanner.mjs'
+
+const PCB_SVG_CLASS = /\bclass="[^"]*\bpcb-svg\b[^"]*"/u
 
 /**
  * Exports clipped snapshots from the currently rendered PCB SVG.
@@ -150,10 +153,14 @@ export class PcbMeasurementSnapshotExporter {
      * @returns {string}
      */
     static #extractSvg(markup) {
-        const match = String(markup || '').match(
-            /<svg\b(?=[^>]*\bclass="[^"]*\bpcb-svg\b[^"]*")[\s\S]*?<\/svg>/u
-        )
-        return match ? match[0] : ''
+        const text = String(markup || '')
+        let tag = SvgMarkupScanner.startTag(text, 'svg')
+        while (tag && !PCB_SVG_CLASS.test(tag.text)) {
+            tag = SvgMarkupScanner.startTag(text, 'svg', tag.end)
+        }
+        const end = tag ? text.indexOf('</svg>', tag.end) : -1
+
+        return end < 0 ? '' : text.slice(tag.start, end + '</svg>'.length)
     }
 
     /**

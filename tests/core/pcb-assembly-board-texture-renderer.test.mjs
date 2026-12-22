@@ -328,6 +328,29 @@ test('markup that is wrapped in HTML or not well-formed is still a picture', asy
     )
 })
 
+test('metadata of any size changes nothing in the pictures', async () => {
+    // Descriptions of large boards take tens of megabytes. A character outside
+    // of Latin-1 anywhere in the drawing takes another path in the engine.
+    const description = '\u03a9' + '{"net":"NEUTRAL"},'.repeat(700_000)
+    const render = async (metadata) => {
+        const { pictures, drawn } = await renderPictures(circuitJsonBoard(), {
+            renderer: {
+                renderPcb: (_documentModel, { side }) =>
+                    `<svg class="pcb-svg pcb-svg--circuitjson pcb-svg--${side}">${metadata}<text x="1" y="2">\u03a9</text></svg>`
+            }
+        })
+        assert.deepEqual(Object.keys(pictures), ['top', 'bottom'])
+        return [drawn.top.markup, drawn.bottom.markup]
+    }
+
+    const plain = await render('')
+    const described = await render(`<metadata>${description}</metadata>`)
+
+    assert.match(plain[1], /<text transform="[^"]+" x="1" y="2">\u03a9</u)
+    // Compared as a whole, a difference would print megabytes.
+    assert.ok(described[0] === plain[0] && described[1] === plain[1])
+})
+
 test('the resolution is the longer edge of a picture', async () => {
     for (const [resolution, width] of [
         [600, 600],

@@ -331,9 +331,12 @@ npm run build:static
 - `tests/core/pcb-assembly-board-texture-renderer.test.mjs` and
   `tests/core/pcb-board-artwork-styles.test.mjs`: place of the pads and texts in the pictures of
   both faces of a KiCad, an Altium, a Gerber, and a CircuitJSON board away from the
-  origin, direction of texts, size, and colors
+  origin, direction of texts, size, and colors, and pictures of drawings with
+  megabytes of metadata
+- `tests/core/svg-markup-scanner.test.mjs`: tags and elements in SVG markup of any size
 - `tests/ui/pcb-view-board-orientation.test.mjs`: clicks, markers, measurements, and
-  exported clippings on the drawing of CircuitJSON boards that count `y` up or down
+  exported clippings on the drawing of CircuitJSON boards that count `y` up or down, and
+  clippings of very large drawings
 - `tests/ui/schematic-sheet-orientation.test.mjs`: the same made-up sheet in rows that
   count `y` up and down gives one drawing with the same click areas, frames, and nets
 - `tests/ui/schematic-selection-scale.test.mjs`: selection frames leave the neighbors

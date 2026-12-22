@@ -1,6 +1,5 @@
-// Attribute values are skipped as a whole, stray quotes one by one.
-const SVG_START_TAG = /<svg\b(?:=\s*"[^"]*"|=\s*'[^']*'|[^>])*?>/u
-const TEXT_START_TAG = /<text\b(?:=\s*"[^"]*"|=\s*'[^']*'|[^>])*?>/gu
+import { SvgMarkupScanner } from './SvgMarkupScanner.mjs'
+
 // XML knows no way to write these.
 const CONTROL_CHARACTERS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/gu
 
@@ -17,16 +16,17 @@ export class PcbBoardArtworkMarkup {
      */
     static compose(markup, frame, options) {
         const text = String(markup || '').replace(CONTROL_CHARACTERS, '')
-        const startTag = SVG_START_TAG.exec(text)
+        const startTag = SvgMarkupScanner.startTag(text, 'svg')
         const end = text.lastIndexOf('</svg>')
-        if (!startTag || end < startTag.index) return ''
+        if (!startTag || end < startTag.end) return ''
 
         const className =
-            /\sclass="([^"]*)"/u.exec(startTag[0])?.[1] || 'pcb-svg'
+            /\sclass="([^"]*)"/u.exec(startTag.text)?.[1] || 'pcb-svg'
         const content = PcbBoardArtworkMarkup.#flipTexts(
-            text
-                .slice(startTag.index + startTag[0].length, end)
-                .replace(/<metadata\b[\s\S]*?<\/metadata>/gu, ''),
+            SvgMarkupScanner.removeElements(
+                text.slice(startTag.end, end),
+                'metadata'
+            ),
             frame.textFlip
         )
 
@@ -65,7 +65,7 @@ export class PcbBoardArtworkMarkup {
     static #flipTexts(content, flip) {
         if (flip[0] === 1 && flip[1] === 1) return content
 
-        return content.replace(TEXT_START_TAG, (tag) => {
+        return SvgMarkupScanner.replaceStartTags(content, 'text', (tag) => {
             const x = Number(/\sx="([^"]*)"/u.exec(tag)?.[1]) || 0
             const y = Number(/\sy="([^"]*)"/u.exec(tag)?.[1]) || 0
             const transform = /\stransform="([^"]*)"/u.exec(tag)?.[1] || ''
