@@ -233,6 +233,83 @@ test('exported boards show models in the colors of their files', async () => {
     }
 })
 
+test('exported boards show the pictures of 3MF models', async () => {
+    // The first bytes of a PNG file are enough, the export copies them.
+    const picture = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])
+    const model =
+        '<model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"' +
+        ' xmlns:m="http://schemas.microsoft.com/3dmanufacturing/material/2015/02"><resources>' +
+        '<m:texture2d id="1" path="/3D/Textures/mark.png" contenttype="image/png"/>' +
+        '<m:texture2dgroup id="2" texid="1"><m:tex2coord u="0" v="0"/>' +
+        '<m:tex2coord u="1" v="0"/><m:tex2coord u="0" v="1"/></m:texture2dgroup>' +
+        '<object id="3"><mesh><vertices><vertex x="0" y="0" z="3"/>' +
+        '<vertex x="6" y="0" z="3"/><vertex x="0" y="2" z="3"/></vertices><triangles>' +
+        '<triangle v1="0" v2="1" v3="2" pid="2" p1="0" p2="1" p3="2"/>' +
+        '</triangles></mesh></object></resources><build><item objectid="3"/></build></model>'
+    const { bytes } = await new PcbAssemblyExportService({
+        boardTextureRenderer: null
+    }).export({
+        format: 'gltf',
+        documentModel: EcadParserService.parseArrayBuffer(
+            'made.kicad_pcb',
+            ENCODER.encode(
+                '(kicad_pcb (version 20240108) (general (thickness 1.6))' +
+                    ' (layers (0 "F.Cu" signal) (31 "B.Cu" signal) (44 "Edge.Cuts" user))' +
+                    ' (gr_rect (start 100 50) (end 140 75) (layer "Edge.Cuts"))' +
+                    ' (footprint "Made:U1" (layer "F.Cu") (at 110 60)' +
+                    ' (property "Reference" "U1" (at 0 0) (layer "F.SilkS"))' +
+                    ' (model "${KIPRJMOD}/sign.3mf" (offset (xyz 0 0 0))' +
+                    ' (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))))'
+            ).buffer
+        ),
+        sessionAssets: [
+            {
+                name: 'sign.3mf',
+                relativePath: 'sign.3mf',
+                format: '3mf',
+                payloadBytes: zipSync({
+                    '3D/3dmodel.model': strToU8(model),
+                    '3D/Textures/mark.png': picture
+                })
+            }
+        ]
+    })
+    const gltf = JSON.parse(new TextDecoder().decode(bytes))
+    const buffer = Buffer.from(gltf.buffers[0].uri.split(',')[1], 'base64')
+    const [primitive] = gltf.meshes.find(({ name }) =>
+        name.startsWith('component-U1')
+    ).primitives
+    const read = (name, size) => {
+        const accessor = gltf.accessors[primitive.attributes[name]]
+        const { byteOffset } = gltf.bufferViews[accessor.bufferView]
+        return Array.from({ length: accessor.count }, (_, row) =>
+            Array.from({ length: size }, (_, column) =>
+                buffer.readFloatLE(byteOffset + (row * size + column) * 4)
+            )
+        )
+    }
+    const positions = read('POSITION', 3)
+    const west = Math.min(...positions.map(([x]) => x))
+    const south = Math.max(...positions.map(([, , z]) => z))
+
+    assert.equal(gltf.images.length, 1)
+    assert.deepEqual(
+        Buffer.from(gltf.images[0].uri.split(',')[1], 'base64'),
+        Buffer.from(picture)
+    )
+    assert.ok(
+        gltf.materials[primitive.material].pbrMetallicRoughness.baseColorTexture
+    )
+    // The picture has its left edge in the west and its lower edge in the south.
+    assert.deepEqual(
+        read('TEXCOORD_0', 2),
+        positions.map(([x, , z]) => [
+            x - west > 0.001 ? 1 : 0,
+            south - z > 0.001 ? 0 : 1
+        ])
+    )
+})
+
 test('exported Altium boards hold the models that lie beside them', async () => {
     const name = 'WEDGE.wrl'
     const boxes = await exportedBoxes(

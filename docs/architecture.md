@@ -359,7 +359,7 @@ File intake and parsing share one overall progress bar, and scene preparation th
    B-rep, WRL, GLTF, or GLB geometry for the board substrate, copper,
    silkscreen, pads, vias, resolved component models, bodies that the board file
    describes itself, and fallback bodies for unresolved models; mesh imports preserve translucent material alpha, vertex
-   colors, colors and units of 3MF files, and OBJ sidecar materials, and GLTF/GLB exports attach pictures of the top
+   colors, colors, pictures, and units of 3MF files, and OBJ sidecar materials, and GLTF/GLB exports attach pictures of the top
    and bottom of the board as board-face textures.
    Assembly meshes hold linear colors, whatever their source states, and the WRL and
    STEP writers turn them into display colors.

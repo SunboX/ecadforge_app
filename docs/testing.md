@@ -293,7 +293,7 @@ npm run build:static
 - `tests/core/pcb-assembly-export-orientation.test.mjs`: place, turn, and size of parts
   and copper in the exported GLB file of a KiCad, an Altium, a Gerber, and another
   CircuitJSON board, read with the loader of Three.js, of 3MF models beside WRL models, and
-  colors of WRL and OBJ models
+  colors of WRL and OBJ models, and of pictures of 3MF models in the GLTF file
 - `tests/core/pcb-assembly-board-texture-renderer.test.mjs` and
   `tests/core/pcb-board-artwork-styles.test.mjs`: place of the pads in the pictures of
   both faces of a KiCad, an Altium, a Gerber, and a CircuitJSON board away from the
