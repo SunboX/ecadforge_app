@@ -107,7 +107,11 @@
 }
 
 .pcb-svg--kicad.pcb-svg--top .pcb-zone[data-layer='B.Cu'],
-.pcb-svg--kicad.pcb-svg--bottom .pcb-zone[data-layer='F.Cu'] {
+.pcb-svg--kicad.pcb-svg--bottom .pcb-zone[data-layer='F.Cu'],
+.pcb-svg--kicad.pcb-svg--top
+    .pcb-drawing--copper[data-layer='B.Cu']:not([fill='none']),
+.pcb-svg--kicad.pcb-svg--bottom
+    .pcb-drawing--copper[data-layer='F.Cu']:not([fill='none']) {
     fill: var(--pcb-subsurface-fill);
 }
 
@@ -144,8 +148,12 @@
 }
 
 .pcb-svg--kicad .pcb-drawing--copper {
-    fill: var(--pcb-surface-fill);
     stroke: var(--pcb-surface-track-color);
+}
+
+/* Lines, arcs, and empty frames state that they have no filling. */
+.pcb-svg--kicad .pcb-drawing--copper:not([fill='none']) {
+    fill: var(--pcb-surface-fill);
 }
 
 .pcb-svg--kicad .pcb-drawing--silk {

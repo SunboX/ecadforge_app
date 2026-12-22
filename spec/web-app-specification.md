@@ -307,6 +307,14 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - A keepout of a KiCad board disappears when all of its layers are hidden.
 - Keepouts count as no copper, belong to no net, and take no clicks.
 
+## Shapes on copper
+
+- Lines, arcs, curves, rectangles, circles, and polygons that a KiCad board or its parts
+  draw on `F.Cu` or `B.Cu` are copper: the board view, the 3D view, and exported boards
+  (STEP, WRL, GLTF, GLB) show them on their side, in their place, and in their size.
+- Shapes without a filling show their line only, in the width the board states.
+- Shapes and copper areas on inner layers are not visible in 3D or in exported boards.
+
 ## Sidebar of the 3D view
 
 - A button at the right end of the 3D toolbar hides the sidebar with the detail

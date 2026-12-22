@@ -330,6 +330,12 @@ npm run build:static
 - `tests/core/pcb-copper-sides.test.mjs`: side and angle of copper on the top, on the
   bottom, and on inner layers in the exported GLB file of a KiCad board, and angles of
   pads in the scene of an Altium board
+- `tests/core/kicad-board-copper-drawings.test.mjs`: place, size, and filling of the lines,
+  arcs, curves, rectangles, circles, and polygons that a made-up KiCad board and its parts
+  draw on copper, on both faces of exported GLB, GLTF, WRL, and STEP files, without those
+  of inner layers
+- `tests/ui/pcb-footprint-region-style.test.mjs`: shapes on the silkscreen of the board
+  view keep their colors, and drawings on copper are filled only where the board fills them
 - `tests/core/pcb-export-notched-areas.test.mjs`: area of boards and copper with notches in exported
   WRL, GLB, and STEP files, and pictures of the board on both of its sides
 - `tests/core/pcb-export-texts.test.mjs`: place, size, and side of the letters in exported

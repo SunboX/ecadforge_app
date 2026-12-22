@@ -41,3 +41,33 @@ test('KiCad silkscreen drawings use the active footprint palette', async () => {
     assert.match(rules, /fill:\s*var\(--pcb-footprint-fill\)/)
     assert.match(rules, /stroke:\s*var\(--pcb-footprint-track-color\)/)
 })
+
+/** Ensures the board view fills copper drawings only where the board fills them. */
+test('KiCad copper drawings without a filling stay empty', async () => {
+    const css = await readFile(
+        new URL('../../src/styles/25-kicad-pcb.css', import.meta.url),
+        'utf8'
+    )
+    const fills = [...css.matchAll(/([^{}]+)\{([^{}]+)\}/gu)]
+        .filter(
+            ([, selector, rules]) =>
+                selector.includes('.pcb-drawing--copper') &&
+                /(?:^|[\s;])fill:/u.test(rules)
+        )
+        .flatMap(([, selector, rules]) =>
+            selector
+                .split(',')
+                .filter((part) => part.includes('.pcb-drawing--copper'))
+                .map((part) => [
+                    part.includes(":not([fill='none'])"),
+                    rules.match(/fill:\s*var\((--[a-z-]+)\)/u)?.[1]
+                ])
+        )
+
+    // Copper of the other side has the colors of its areas.
+    assert.deepEqual(fills, [
+        [true, '--pcb-subsurface-fill'],
+        [true, '--pcb-subsurface-fill'],
+        [true, '--pcb-surface-fill']
+    ])
+})
