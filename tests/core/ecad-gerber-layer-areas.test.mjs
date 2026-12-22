@@ -27,6 +27,28 @@ function layer(name, width, points) {
 }
 
 /**
+ * Flashes one macro of 2 by 1 mm on a fake layer that has to be composed.
+ * @param {string} name File name.
+ * @param {number[][]} flashes Centers in millionths of a millimeter.
+ * @returns {{ name: string, buffer: ArrayBuffer }}
+ */
+function macroLayer(name, flashes) {
+    const text = [
+        '%FSLAX46Y46*%',
+        '%MOMM*%',
+        '%AMBLOCK*21,1,2,1,0,0,0*%',
+        '%ADD10BLOCK*%',
+        'D10*',
+        '%LPC*%',
+        'X30000000Y30000000D03*',
+        '%LPD*%',
+        ...flashes.map(([x, y]) => `X${x}Y${y}D03*`),
+        'M02*'
+    ].join('\n')
+    return { name, buffer: new TextEncoder().encode(text).buffer }
+}
+
+/**
  * Measures the area inside a closed outline.
  * @param {{ x: number, y: number }[]} corners Corners in order.
  * @returns {number} Area in square millimeters.
@@ -89,4 +111,44 @@ test('A stroke of a composed layer covers the round ends of its pen', async () =
     const columns = corners.map(({ x }) => x)
     assert.deepEqual([Math.min(...columns), Math.max(...columns)], [4, 16])
     assert.ok(Math.abs(area(corners) - (20 + Math.PI)) < 0.05)
+})
+
+test('Equal macros and equal layers keep their own places and sides', async () => {
+    const flashes = [
+        [2000000, 3000000],
+        [9000000, 3000000],
+        [9000000, 8000000]
+    ]
+    const { documents, diagnostics } = await EcadParserService.parseEntries(
+        [
+            macroLayer('Fake-F_Cu.gtl', flashes),
+            macroLayer('Fake-B_Cu.gbl', flashes)
+        ],
+        { worker: false }
+    )
+    const areas = documents
+        .flatMap((document) => document.model)
+        .filter((row) => row.type === 'pcb_copper_pour')
+        .map((row) => {
+            const corners = row.brep_shape.outer_ring.vertices
+            const columns = corners.map(({ x }) => x)
+            const lines = corners.map(({ y }) => y)
+            assert.ok(Math.abs(area(corners) - 2) < 0.001)
+            return [
+                row.layer,
+                (Math.min(...columns) + Math.max(...columns)) / 2,
+                (Math.min(...lines) + Math.max(...lines)) / 2
+            ].join(' ')
+        })
+        .sort()
+
+    assert.deepEqual(diagnostics, [])
+    assert.deepEqual(areas, [
+        'bottom 2 3',
+        'bottom 9 3',
+        'bottom 9 8',
+        'top 2 3',
+        'top 9 3',
+        'top 9 8'
+    ])
 })

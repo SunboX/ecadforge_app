@@ -193,8 +193,9 @@ npm run build:static
   areas as a closed dashed frame, keep open polylines open, and hatch a shape
   instead of filling it
 - `tests/core/ecad-gerber-layer-areas.test.mjs`: a generated fabrication package
-  opens with all layers although the edges of one area almost meet, and a stroke
-  of a composed layer covers the round ends of its pen
+  opens with all layers although the edges of one area almost meet, a stroke
+  of a composed layer covers the round ends of its pen, and equal macros and
+  equal layers keep their own places and sides
 - `tests/ui/viewer-sidebar-net-canonical.test.mjs` and
   `tests/ui/viewer-sidebar-net-metadata.test.mjs`: pin counts of schematic nets
   in the sidebar, pins counted once for nets of one name, no number without
