@@ -228,6 +228,9 @@ npm run build:static
 - `tests/core/selected-part-text-heights.test.mjs`: texts of KiCad parts stand in Altium
   footprints where KiCad 10 draws them, in both fonts, every vertical alignment, and
   several sizes, pens, and angles, plain and inverted, on both sides
+- `tests/core/selected-part-text-sides.test.mjs`: left-aligned, centered, and right-aligned
+  texts of KiCad parts stand in Altium footprints sideways where KiCad 10 draws them, with
+  the widths that Altium Designer draws, mirrored, inverted, and on both sides
 - `tests/core/selected-part-altium-pads.test.mjs`: a part of a generated native
   Altium board and sheet has the same numbers on pins and pads, such as `1` and
   `A1`, on both sides of the board, and pads without a name are reported

@@ -100,7 +100,7 @@ export class SelectedPartAltiumRowsExporter {
                         rows,
                         elements.find((row) => row?.type === 'pcb_board')
                             ?.num_layers,
-                        SelectedPartRowConventions.of(model).textRise
+                        SelectedPartRowConventions.of(model).textPlace
                     )
                 },
                 // The rows keep what the libraries have no record for.
@@ -120,10 +120,10 @@ export class SelectedPartAltiumRowsExporter {
      * Converts the footprint into mil.
      * @param {object[]} rows Rows laid out as a library stores them.
      * @param {number | undefined} layerCount Number of copper layers of the board.
-     * @param {import('./SelectedPartRowConventions.mjs').RowConventions['textRise']} textRise How the texts of the document stand at their place.
+     * @param {import('./SelectedPartRowConventions.mjs').TextPlace} textPlace How the texts of the document stand at their place.
      * @returns {{ pads: object[], tracks: object[], arcs: object[], fills: object[], regions: object[], texts: object[] }}
      */
-    static #footprint(rows, layerCount, textRise) {
+    static #footprint(rows, layerCount, textPlace) {
         const footprint = {
             pads: [],
             tracks: [],
@@ -148,7 +148,7 @@ export class SelectedPartAltiumRowsExporter {
                         SelectedPartAltiumRowsExporter.#copperLayer(
                             row.route?.[0] ?? row
                         ),
-                        textRise
+                        textPlace
                     )
                 } else {
                     SelectedPartAltiumRowsExporter.#trace(footprint, row)
@@ -181,7 +181,7 @@ export class SelectedPartAltiumRowsExporter {
                     SelectedPartAltiumRowsExporter.#innerLayer(row) ??
                     layers[row.layer?.name || row.layer] ??
                     layers.top,
-                textRise
+                textPlace
             )
         }
         return footprint
@@ -465,10 +465,10 @@ export class SelectedPartAltiumRowsExporter {
      * @param {{ tracks: object[], arcs: object[], fills: object[], regions: object[], texts: object[] }} footprint Footprint, which gets the drawing.
      * @param {object} row Drawing row.
      * @param {number} layerId Layer of the drawing.
-     * @param {import('./SelectedPartRowConventions.mjs').RowConventions['textRise']} textRise How the texts of the document stand at their place.
+     * @param {import('./SelectedPartRowConventions.mjs').TextPlace} textPlace How the texts of the document stand at their place.
      * @returns {void}
      */
-    static #draw(footprint, row, layerId, textRise) {
+    static #draw(footprint, row, layerId, textPlace) {
         const mil = SelectedPartAltiumRowsExporter.#mil
         const width = mil(row.stroke_width || 0)
         const trace = (points, lineWidth = width) => {
@@ -508,17 +508,18 @@ export class SelectedPartAltiumRowsExporter {
         }
 
         if (row.type.endsWith('_text')) {
+            const place = SelectedPartAltiumTextAnchor.onBoard(row, textPlace)
             footprint.texts.push({
                 text: String(row.text ?? ''),
-                x: mil(row.anchor_position?.x || 0),
-                y: mil(row.anchor_position?.y || 0),
+                x: mil(place.x),
+                y: mil(place.y),
                 height: mil(row.font_size || 1),
                 ...(row.stroke_width > 0
                     ? { strokeWidth: mil(row.stroke_width) }
                     : {}),
                 rotation: row.ccw_rotation || 0,
                 isMirrored: row.is_mirrored === true,
-                anchor: SelectedPartAltiumTextAnchor.onBoard(row, textRise),
+                anchor: place.anchor,
                 ...SelectedPartAltiumInvertedText.of(row, mil),
                 layerId
             })

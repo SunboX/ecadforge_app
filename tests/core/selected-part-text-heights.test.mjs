@@ -94,9 +94,10 @@ for (const [side, turn] of [
             const found = texts.find((item) => item.text === text.text)
             const radians = (text.angle * Math.PI) / 180
             const rise = text.feet * text.size
-            const off = Math.hypot(
-                found.x * MILLIMETERS - (text.x - Math.sin(radians) * rise),
-                found.y * MILLIMETERS - (text.y + Math.cos(radians) * rise)
+            const right = found.x * MILLIMETERS - text.x
+            const up = found.y * MILLIMETERS - text.y
+            const off = Math.abs(
+                up * Math.cos(radians) - right * Math.sin(radians) - rise
             )
             assert.ok(
                 off < 0.002 * text.size,

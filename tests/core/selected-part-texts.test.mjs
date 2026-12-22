@@ -14,6 +14,9 @@ const MILLIMETERS = 0.0254
  * aligned at its bottom, for a size of 1 mm and a pen of 0.15 mm.
  */
 const KICAD_FEET = 0.17 - 1 / 21 + 0.0078
+
+/** Room between the place of such a text and its first or last letter. */
+const KICAD_ROOM = 4 / 21 + 0.099
 const ANGLES = [0, 30, 90, 200]
 
 /** Number of inner copper layers of the fake KiCad board. */
@@ -282,7 +285,11 @@ for (const placement of PLACEMENTS) {
         assert.deepEqual(
             sorted(altiumTexts(result)),
             texts.map((text) => {
-                const [x, y] = turned(0, KICAD_FEET, text.angle)
+                const [x, y] = turned(
+                    text.isMirrored ? -KICAD_ROOM : KICAD_ROOM,
+                    KICAD_FEET,
+                    text.angle
+                )
                 return {
                     ...text,
                     layer: NOTE_LAYERS[text.layer],
@@ -511,11 +518,12 @@ test('notes in Altium libraries keep the alignment of their source file', async 
         const { texts } = AltiumLibraryProbe.footprint(
             result.bytes('altium/LAND.PcbLib')
         )
-        places.push(texts.find(({ text }) => text === 'NOTE').x)
+        places.push(texts.find(({ text }) => text === 'NOTE').x * MILLIMETERS)
     }
 
-    assert.equal(places[0], 0)
-    assert.ok(places[1] < 0)
+    // Four letters of Altium Designer are 22 sixths of their height wide.
+    assert.ok(Math.abs(places[0] - KICAD_ROOM) < 0.001)
+    assert.ok(Math.abs(places[1] + KICAD_ROOM + 22 / 6) < 0.001)
 })
 
 /**

@@ -7,21 +7,47 @@
  * @property {'x' | 'y'} flippedAxis Axis that turns over when a footprint moves to the bottom side.
  * @property {boolean} mirrorsSidelessTexts Whether a footprint on the bottom side has its texts mirrored on layers that belong to no side too.
  * @property {boolean} swapsInnerLayers Whether a footprint on the bottom side has the inner layers of its library in reverse order.
- * @property {{ line: number, strokeDrop: number, penLift: number }} textRise How texts of a board stand at their place: the height of a line, how far letters of the stroke font reach below the base line, both as parts of the text size, and how far their pen lifts them, as a part of its width.
+ * @property {TextPlace} textPlace How texts of a board stand at their place.
  */
 
-/** Texts whose place is a corner or the middle of their capital letters. */
-const PLAIN_RISE = Object.freeze({ line: 1, strokeDrop: 0, penLift: 0 })
+/**
+ * Lengths are parts of the text size, unless they belong to the pen.
+ * @typedef {object} TextPlace
+ * @property {number} line Height of a line.
+ * @property {number} strokeDrop How far letters of the stroke font reach below the base line.
+ * @property {number} penLift How far their pen lifts them, as a part of its width.
+ * @property {number} strokeInset Room between the place and the first or last letter of the stroke font.
+ * @property {number} penInset Room that their pen adds to it, as a part of its width.
+ * @property {number} fontInset Usual room between the place and the first or last letter of any other font.
+ */
+
+/**
+ * Texts whose place is a corner or the middle of their capital letters.
+ * @type {TextPlace}
+ */
+const PLAIN_PLACE = Object.freeze({
+    line: 1,
+    strokeDrop: 0,
+    penLift: 0,
+    strokeInset: 0,
+    penInset: 0,
+    fontInset: 0
+})
 
 /**
  * KiCad aligns lines, which are higher than their letters. The room above the
  * letters belongs to the line, but not to a text that hangs from its top. The
- * stroke font counts in steps of 1/21 and begins one step too low.
+ * stroke font counts in steps of 1/21. It begins one step too low, and most of
+ * its letters have four steps of room on both sides.
+ * @type {TextPlace}
  */
-const KICAD_RISE = Object.freeze({
+const KICAD_PLACE = Object.freeze({
     line: 1.17,
     strokeDrop: 1 / 21,
-    penLift: 0.052
+    penLift: 0.052,
+    strokeInset: 4 / 21,
+    penInset: 0.66,
+    fontInset: 0.06
 })
 
 /** @type {RowConventions} */
@@ -35,7 +61,7 @@ const UPSTREAM = Object.freeze({
     flippedAxis: 'x',
     mirrorsSidelessTexts: true,
     swapsInnerLayers: false,
-    textRise: PLAIN_RISE
+    textPlace: PLAIN_PLACE
 })
 
 /** @type {RowConventions} */
@@ -48,7 +74,7 @@ const KICAD = Object.freeze({
     // KiCad mirrors texts on layers of a side and on copper only.
     mirrorsSidelessTexts: false,
     swapsInnerLayers: true,
-    textRise: KICAD_RISE
+    textPlace: KICAD_PLACE
 })
 
 /** @type {RowConventions} */
@@ -61,7 +87,7 @@ const ALTIUM = Object.freeze({
     flippedAxis: 'x',
     mirrorsSidelessTexts: true,
     swapsInnerLayers: false,
-    textRise: PLAIN_RISE
+    textPlace: PLAIN_PLACE
 })
 
 /**
