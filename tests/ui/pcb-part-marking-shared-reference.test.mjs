@@ -4,6 +4,7 @@ import { Parser } from 'circuitjson-toolkit/parser'
 import { EcadDocumentComponents } from '../../src/core/ecad/EcadDocumentComponents.mjs'
 import { EcadPcbInspectionModel } from '../../src/core/ecad/EcadPcbInspectionModel.mjs'
 import { PcbComponentSelectionModel } from '../../src/core/PcbComponentSelectionModel.mjs'
+import { PcbDrawingFrame } from '../../src/core/PcbDrawingFrame.mjs'
 import { PcbSelectionMarkerBoundsResolver } from '../../src/ui/PcbSelectionMarkerBoundsResolver.mjs'
 import { PcbViewRenderer } from '../../src/ui/PcbViewRenderer.mjs'
 import { ViewerSidebarComponentRenderer } from '../../src/ui/ViewerSidebarComponentRenderer.mjs'
@@ -57,14 +58,18 @@ test('the marker lies on the selected part only', async () => {
     ]
     for (const [form, documentModel, scale, limit] of boards) {
         PLACES.forEach((place, index) => {
-            const { marker } = select(documentModel, index)
+            const { html, marker } = select(documentModel, index)
+            // CircuitJSON counts y up, so its board is drawn turned over.
+            const placeY = PcbDrawingFrame.point(
+                { x: place.x, y: place.y * scale },
+                PcbDrawingFrame.ySum(html)
+            ).y
 
             assert.ok(marker, form)
             assert.ok(marker.width < limit, form + ' ' + marker.width)
             // The bottom view may mirror the board, its rows stay in place.
             assert.ok(
-                Math.abs(marker.y + marker.height / 2 - place.y * scale) <
-                    1.5 * scale,
+                Math.abs(marker.y + marker.height / 2 - placeY) < 1.5 * scale,
                 form
             )
             if (place.isBottom) return

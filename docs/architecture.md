@@ -411,6 +411,12 @@ and the sheets hold the symbol.
   angles of their files instead, where `y` counts down, and name the source in
   `software_used_string`. Rows of any other software are read the way CircuitJSON
   defines them.
+- The drawing of a board that counts `y` up is turned over, and states in
+  `data-pcb-y-sum` how to get back to the board. `PcbDrawingFrame` converts points and
+  areas. Hits, measurements, and net data stay in board coordinates; clicks, the
+  measurement overlay, zoom targets, exported clippings, and the pictures of
+  `EcadPcbPictureFrame` go through it. The 3D view and the assembly export take the
+  direction from the same frame of `pcb-scene3d-viewer`.
 - `EcadEmbeddedModelAssets` lists the STEP files that an Altium board carries,
   under the names that the 3D model rows of `altium-toolkit` state. They come
   before the companion files of the session, and `EcadMissingModelSearchService`

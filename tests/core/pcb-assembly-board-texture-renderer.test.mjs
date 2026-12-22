@@ -59,6 +59,34 @@ function circuitJsonBoard() {
 }
 
 /**
+ * Builds the same CircuitJSON board as a toolkit that counts `y` down writes it.
+ * @returns {object[]}
+ */
+function circuitJsonBoardOfKicad() {
+    const model = circuitJsonBoard().map((row) => ({
+        ...row,
+        ...(row.y === undefined ? {} : { y: -row.y }),
+        ...(row.anchor_position
+            ? {
+                  anchor_position: {
+                      ...row.anchor_position,
+                      y: -row.anchor_position.y
+                  }
+              }
+            : {})
+    }))
+    model.unshift({
+        type: 'source_project_metadata',
+        software_used_string: 'KiCad'
+    })
+    return Object.assign(model, {
+        fileName: 'neutral.circuit.json',
+        kind: 'pcb',
+        sourceFormat: 'circuitjson'
+    })
+}
+
+/**
  * Builds a KiCad board away from the origin of its sheet.
  * @returns {Promise<object>}
  */
@@ -151,6 +179,7 @@ async function gerberBoard() {
 
 const BOARDS = {
     CircuitJSON: circuitJsonBoard,
+    'CircuitJSON by KiCad': circuitJsonBoardOfKicad,
     KiCad: kicadBoard,
     Altium: altiumBoard,
     Gerber: gerberBoard

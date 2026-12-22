@@ -1,4 +1,5 @@
 import { EcadFormatRegistry } from '../core/ecad/EcadFormatRegistry.mjs'
+import { PcbDrawingFrame } from '../core/PcbDrawingFrame.mjs'
 import { SvgViewBoxParser } from './SvgViewBoxParser.mjs'
 
 /**
@@ -15,7 +16,7 @@ export class PcbHitTestPointResolver {
      */
     static resolve(documentModel, svgNode, point, side = 'top') {
         if (EcadFormatRegistry.isCircuitJsonDocument(documentModel)) {
-            return point
+            return PcbDrawingFrame.point(point, PcbDrawingFrame.ySum(svgNode))
         }
 
         const sourceFormat =

@@ -240,7 +240,7 @@ test('PcbViewRenderer renders rich CircuitJSON PCB primitive families', () => {
     const html = PcbViewRenderer.render(documentModel, 'top')
 
     assert.match(html, /class="[^"]*\bpcb-pad--rotated_pill\b/)
-    assert.match(html, /transform="rotate\(45 2 1\)"/)
+    assert.match(html, /transform="rotate\(-45 2 -1\)"/)
     assert.match(html, /class="[^"]*\bpcb-silkscreen-text\b/)
     assert.match(html, /class="[^"]*\bpcb-cutout\b/)
 })

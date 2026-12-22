@@ -1,4 +1,5 @@
 import { PcbInteractionPrimitiveModel } from 'circuitjson-toolkit/extensions'
+import { PcbDrawingFrame } from '../core/PcbDrawingFrame.mjs'
 import { UiText } from './UiText.mjs'
 
 /**
@@ -52,12 +53,15 @@ export class PcbMeasurementRenderer {
         translate = null,
         interactionModel = null
     ) {
+        const ySum = PcbDrawingFrame.ySum(markup)
         const overlay =
             PcbMeasurementRenderer.#snapTargetsOverlay(
                 measurement,
                 documentModel,
-                interactionModel
-            ) + PcbMeasurementRenderer.#renderOverlay(measurement, translate)
+                interactionModel,
+                ySum
+            ) +
+            PcbMeasurementRenderer.#renderOverlay(measurement, translate, ySum)
         return overlay
             ? String(markup).replace(/<\/svg>/, overlay + '</svg>')
             : markup
@@ -129,18 +133,28 @@ export class PcbMeasurementRenderer {
      * Renders measurement overlay markup.
      * @param {{ tool: string, start: object | null, end: object | null }} measurement Measurement state.
      * @param {((key: string) => string) | null} translate Translation lookup.
+     * @param {number | null} ySum Frame of the drawing.
      * @returns {string}
      */
-    static #renderOverlay(measurement, translate) {
+    static #renderOverlay(measurement, translate, ySum) {
         const tool = String(measurement?.tool || '').trim()
         const start = PcbMeasurementRenderer.#point(measurement?.start)
         const end = PcbMeasurementRenderer.#point(measurement?.end)
         if (!tool || !start) return ''
-        if (!end) return PcbMeasurementRenderer.#pointOverlay(start)
+        const drawnStart = PcbDrawingFrame.point(start, ySum)
+        if (!end) return PcbMeasurementRenderer.#pointOverlay(drawnStart)
         if (tool === 'bounds') {
-            return PcbMeasurementRenderer.#boundsOverlay(start, end, translate)
+            return PcbMeasurementRenderer.#boundsOverlay(
+                start,
+                end,
+                translate,
+                ySum
+            )
         }
-        return PcbMeasurementRenderer.#distanceOverlay(start, end)
+        return PcbMeasurementRenderer.#distanceOverlay(
+            drawnStart,
+            PcbDrawingFrame.point(end, ySum)
+        )
     }
 
     /**
@@ -148,9 +162,15 @@ export class PcbMeasurementRenderer {
      * @param {{ mode: string }} measurement Measurement state.
      * @param {object | object[] | null} documentModel Active document model.
      * @param {object | null} interactionModel Prepared interaction model.
+     * @param {number | null} ySum Frame of the drawing.
      * @returns {string}
      */
-    static #snapTargetsOverlay(measurement, documentModel, interactionModel) {
+    static #snapTargetsOverlay(
+        measurement,
+        documentModel,
+        interactionModel,
+        ySum
+    ) {
         if (
             !String(measurement?.mode || '').trim() ||
             (!documentModel && !interactionModel)
@@ -169,12 +189,13 @@ export class PcbMeasurementRenderer {
         return (
             '<g class="pcb-measurement-snap-targets" aria-hidden="true">' +
             anchors
+                .map((anchor) => PcbDrawingFrame.point(anchor.point, ySum))
                 .map(
-                    (anchor) =>
+                    (point) =>
                         '<circle class="pcb-measurement-snap-target" cx="' +
-                        PcbMeasurementRenderer.#svgNumber(anchor.point.x) +
+                        PcbMeasurementRenderer.#svgNumber(point.x) +
                         '" cy="' +
-                        PcbMeasurementRenderer.#svgNumber(anchor.point.y) +
+                        PcbMeasurementRenderer.#svgNumber(point.y) +
                         '" r="0.055"></circle>'
                 )
                 .join('') +
@@ -206,7 +227,7 @@ export class PcbMeasurementRenderer {
 
     /**
      * Renders a pending measurement point.
-     * @param {{ x: number, y: number }} point Start point.
+     * @param {{ x: number, y: number }} point Drawn start point.
      * @returns {string}
      */
     static #pointOverlay(point) {
@@ -219,8 +240,8 @@ export class PcbMeasurementRenderer {
 
     /**
      * Renders a distance measurement overlay.
-     * @param {{ x: number, y: number }} start Start point.
-     * @param {{ x: number, y: number }} end End point.
+     * @param {{ x: number, y: number }} start Drawn start point.
+     * @param {{ x: number, y: number }} end Drawn end point.
      * @returns {string}
      */
     static #distanceOverlay(start, end) {
@@ -247,60 +268,58 @@ export class PcbMeasurementRenderer {
     }
 
     /**
-     * Renders a bounds measurement overlay.
-     * @param {{ x: number, y: number }} start Start point.
-     * @param {{ x: number, y: number }} end End point.
+     * Renders a bounds measurement overlay. The drawing shows the bounds where
+     * they lie on the picture. The buttons keep the values of the board.
+     * @param {{ x: number, y: number }} start Start point on the board.
+     * @param {{ x: number, y: number }} end End point on the board.
      * @param {((key: string) => string) | null} translate Translation lookup.
+     * @param {number | null} ySum Frame of the drawing.
      * @returns {string}
      */
-    static #boundsOverlay(start, end, translate) {
-        const x = Math.min(start.x, end.x)
-        const y = Math.min(start.y, end.y)
-        const width = Math.abs(end.x - start.x)
-        const height = Math.abs(end.y - start.y)
+    static #boundsOverlay(start, end, translate, ySum) {
+        const bounds = {
+            minX: Math.min(start.x, end.x),
+            minY: Math.min(start.y, end.y),
+            maxX: Math.max(start.x, end.x),
+            maxY: Math.max(start.y, end.y)
+        }
+        const width = bounds.maxX - bounds.minX
+        const height = bounds.maxY - bounds.minY
+        const drawn = PcbDrawingFrame.bounds(
+            { x: bounds.minX, y: bounds.minY, width, height },
+            ySum
+        )
+        const center = { x: drawn.x + width / 2, y: drawn.y + height / 2 }
         return (
             '<g class="pcb-measurement-overlay" data-pcb-measurement-width="' +
             PcbMeasurementRenderer.#dataNumber(width) +
             '" data-pcb-measurement-height="' +
             PcbMeasurementRenderer.#dataNumber(height) +
             '"><rect class="pcb-measurement-overlay__bounds" x="' +
-            PcbMeasurementRenderer.#svgNumber(x) +
+            PcbMeasurementRenderer.#svgNumber(drawn.x) +
             '" y="' +
-            PcbMeasurementRenderer.#svgNumber(y) +
+            PcbMeasurementRenderer.#svgNumber(drawn.y) +
             '" width="' +
             PcbMeasurementRenderer.#svgNumber(width) +
             '" height="' +
             PcbMeasurementRenderer.#svgNumber(height) +
             '"></rect>' +
-            PcbMeasurementRenderer.#handle(start) +
-            PcbMeasurementRenderer.#handle(end) +
-            PcbMeasurementRenderer.#text(
-                x + width / 2,
-                y + height / 2,
-                width,
-                height
-            ) +
+            PcbMeasurementRenderer.#handle(PcbDrawingFrame.point(start, ySum)) +
+            PcbMeasurementRenderer.#handle(PcbDrawingFrame.point(end, ySum)) +
+            PcbMeasurementRenderer.#text(center.x, center.y, width, height) +
             PcbMeasurementRenderer.#copyButton(
-                x,
-                y,
-                x + width,
-                y + height,
+                center,
+                bounds,
                 UiText.translate(translate, 'pcbView.copyMeasurementBounds')
             ) +
-            PcbMeasurementRenderer.#actionButtons(
-                x,
-                y,
-                x + width,
-                y + height,
-                translate
-            ) +
+            PcbMeasurementRenderer.#actionButtons(center, bounds, translate) +
             '</g>'
         )
     }
 
     /**
      * Renders one endpoint handle.
-     * @param {{ x: number, y: number }} point Endpoint.
+     * @param {{ x: number, y: number }} point Drawn endpoint.
      * @returns {string}
      */
     static #handle(point) {
@@ -341,28 +360,26 @@ export class PcbMeasurementRenderer {
 
     /**
      * Renders a copy button for completed bounds measurements.
-     * @param {number} minX Minimum x.
-     * @param {number} minY Minimum y.
-     * @param {number} maxX Maximum x.
-     * @param {number} maxY Maximum y.
+     * @param {{ x: number, y: number }} center Drawn center of the bounds.
+     * @param {{ minX: number, minY: number, maxX: number, maxY: number }} bounds Bounds on the board.
      * @param {string} label Accessible label.
      * @returns {string}
      */
-    static #copyButton(minX, minY, maxX, maxY, label) {
+    static #copyButton(center, bounds, label) {
         const value =
             'minX: ' +
-            PcbMeasurementRenderer.#labelNumber(minX) +
+            PcbMeasurementRenderer.#labelNumber(bounds.minX) +
             ', minY: ' +
-            PcbMeasurementRenderer.#labelNumber(minY) +
+            PcbMeasurementRenderer.#labelNumber(bounds.minY) +
             ', maxX: ' +
-            PcbMeasurementRenderer.#labelNumber(maxX) +
+            PcbMeasurementRenderer.#labelNumber(bounds.maxX) +
             ', maxY: ' +
-            PcbMeasurementRenderer.#labelNumber(maxY)
+            PcbMeasurementRenderer.#labelNumber(bounds.maxY)
         return (
             '<foreignObject class="pcb-measurement-copy-host" x="' +
-            PcbMeasurementRenderer.#svgNumber((minX + maxX) / 2 - 0.28) +
+            PcbMeasurementRenderer.#svgNumber(center.x - 0.28) +
             '" y="' +
-            PcbMeasurementRenderer.#svgNumber((minY + maxY) / 2 + 0.22) +
+            PcbMeasurementRenderer.#svgNumber(center.y + 0.22) +
             '" width="0.56" height="0.56"><button class="pcb-measurement-copy" type="button" data-pcb-measure-copy="' +
             PcbMeasurementRenderer.#escapeHtml(value) +
             '" aria-label="' +
@@ -375,14 +392,12 @@ export class PcbMeasurementRenderer {
 
     /**
      * Renders workflow actions for completed bounds measurements.
-     * @param {number} minX Minimum x.
-     * @param {number} minY Minimum y.
-     * @param {number} maxX Maximum x.
-     * @param {number} maxY Maximum y.
+     * @param {{ x: number, y: number }} center Drawn center of the bounds.
+     * @param {{ minX: number, minY: number, maxX: number, maxY: number }} bounds Bounds on the board.
      * @param {((key: string) => string) | null} translate Translation lookup.
      * @returns {string}
      */
-    static #actionButtons(minX, minY, maxX, maxY, translate) {
+    static #actionButtons(center, bounds, translate) {
         const actions = [
             ['zoom', 'pcbView.zoomMeasurementBounds'],
             ['select', 'pcbView.selectMeasurementBounds'],
@@ -391,18 +406,15 @@ export class PcbMeasurementRenderer {
         ]
         return (
             '<foreignObject class="pcb-measurement-actions-host" x="' +
-            PcbMeasurementRenderer.#svgNumber((minX + maxX) / 2 - 0.82) +
+            PcbMeasurementRenderer.#svgNumber(center.x - 0.82) +
             '" y="' +
-            PcbMeasurementRenderer.#svgNumber((minY + maxY) / 2 + 0.82) +
+            PcbMeasurementRenderer.#svgNumber(center.y + 0.82) +
             '" width="1.64" height="0.56"><span class="pcb-measurement-actions">' +
             actions
                 .map(([action, labelKey]) =>
                     PcbMeasurementRenderer.#actionButton(
                         action,
-                        minX,
-                        minY,
-                        maxX,
-                        maxY,
+                        bounds,
                         UiText.translate(translate, labelKey)
                     )
                 )
@@ -414,25 +426,22 @@ export class PcbMeasurementRenderer {
     /**
      * Renders one bounds action button.
      * @param {string} action Action id.
-     * @param {number} minX Minimum x.
-     * @param {number} minY Minimum y.
-     * @param {number} maxX Maximum x.
-     * @param {number} maxY Maximum y.
+     * @param {{ minX: number, minY: number, maxX: number, maxY: number }} bounds Bounds on the board.
      * @param {string} label Accessible label.
      * @returns {string}
      */
-    static #actionButton(action, minX, minY, maxX, maxY, label) {
+    static #actionButton(action, bounds, label) {
         return (
             '<button class="pcb-measurement-action" type="button" data-pcb-measure-action="' +
             PcbMeasurementRenderer.#escapeHtml(action) +
             '" data-pcb-bounds-min-x="' +
-            PcbMeasurementRenderer.#dataNumber(minX) +
+            PcbMeasurementRenderer.#dataNumber(bounds.minX) +
             '" data-pcb-bounds-min-y="' +
-            PcbMeasurementRenderer.#dataNumber(minY) +
+            PcbMeasurementRenderer.#dataNumber(bounds.minY) +
             '" data-pcb-bounds-max-x="' +
-            PcbMeasurementRenderer.#dataNumber(maxX) +
+            PcbMeasurementRenderer.#dataNumber(bounds.maxX) +
             '" data-pcb-bounds-max-y="' +
-            PcbMeasurementRenderer.#dataNumber(maxY) +
+            PcbMeasurementRenderer.#dataNumber(bounds.maxY) +
             '" aria-label="' +
             PcbMeasurementRenderer.#escapeHtml(label) +
             '" title="' +

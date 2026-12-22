@@ -117,7 +117,7 @@ test('CircuitJsonPcbSvgRenderer renders solved copper area holes', () => {
     assert.match(svg, /data-solder-mask-covered="true"/)
     assert.match(
         svg,
-        /d="M -3 -2 L 3 -2 L 3 2 L -3 2 Z M -0\.5 -0\.5 L 0\.5 -0\.5 L 0\.5 0\.5 L -0\.5 0\.5 Z"/
+        /d="M -3 2 L 3 2 L 3 -2 L -3 -2 Z M -0\.5 0\.5 L 0\.5 0\.5 L 0\.5 -0\.5 L -0\.5 -0\.5 Z"/
     )
 })
 

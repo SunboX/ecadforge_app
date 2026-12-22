@@ -341,15 +341,15 @@ test('PcbViewRenderer renders rich CircuitJSON artwork and diagnostics', () => {
     assert.match(html, /class="[^"]*\bpcb-courtyard\b/)
     assert.match(
         html,
-        /class="[^"]*\bpcb-silkscreen\b[^"]*"[^>]*x1="1\.4" y1="2\.4" x2="2" y2="2\.4" stroke-width="0\.05"/
+        /class="[^"]*\bpcb-silkscreen\b[^"]*"[^>]*x1="1\.4" y1="-2\.4" x2="2" y2="-2\.4" stroke-width="0\.05"/
     )
     assert.match(
         html,
-        /class="[^"]*\bpcb-fabrication\b[^"]*"[^>]*x1="-1\.4" y1="2\.4" x2="-0\.8" y2="2\.4" stroke-width="0\.05"/
+        /class="[^"]*\bpcb-fabrication\b[^"]*"[^>]*x1="-1\.4" y1="-2\.4" x2="-0\.8" y2="-2\.4" stroke-width="0\.05"/
     )
     assert.match(
         html,
-        /class="[^"]*\bpcb-courtyard\b[^"]*"[^>]*x1="-1\.8" y1="2\.8" x2="-1\.2" y2="2\.8" stroke-width="0\.05"/
+        /class="[^"]*\bpcb-courtyard\b[^"]*"[^>]*x1="-1\.8" y1="-2\.8" x2="-1\.2" y2="-2\.8" stroke-width="0\.05"/
     )
     assert.match(
         html,

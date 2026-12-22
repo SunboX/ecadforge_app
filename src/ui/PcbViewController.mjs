@@ -7,6 +7,7 @@ import {
 import { PcbBoardClickGuard } from './PcbBoardClickGuard.mjs'
 import { PcbDiagnosticNavigationController } from './PcbDiagnosticNavigationController.mjs'
 import { PcbGerberRenderSelectionModel } from './PcbGerberRenderSelectionModel.mjs'
+import { PcbDrawingFrame } from '../core/PcbDrawingFrame.mjs'
 import { PcbHitTestPointResolver } from './PcbHitTestPointResolver.mjs'
 import { PcbHoveredNetHighlighter } from './PcbHoveredNetHighlighter.mjs'
 import { PcbInteractionCandidatePolicy } from './PcbInteractionCandidatePolicy.mjs'
@@ -446,7 +447,7 @@ export class PcbViewController {
             hiddenObjects: this.#hiddenObjects,
             downloadBytes: this.#downloadBytes,
             focusBounds: (bounds, options) =>
-                this.#svgViewportController?.focusBounds(bounds, options),
+                this.#focusBoardBounds(bounds, options),
             emitCandidates: (point, candidates, selectedCandidate, source) =>
                 this.#emitInteractionCandidates(
                     point,
@@ -569,7 +570,10 @@ export class PcbViewController {
                 'hover'
             )
             this.#viewportToolbar.focusHoverCandidate(
-                this.#svgViewportController,
+                {
+                    focusBounds: (bounds, options) =>
+                        this.#focusBoardBounds(bounds, options)
+                },
                 selectedCandidate
             )
         }
@@ -954,9 +958,22 @@ export class PcbViewController {
             refreshFonts: false,
             preserveViewport: true
         })
+        this.#focusBoardBounds(PcbDiagnosticFocusModel.viewportBounds(focus), {
+            animate: true,
+            paddingFactor: 4
+        })
+    }
+    /**
+     * Focuses the active PCB viewport around bounds in board coordinates.
+     * @param {{ x: number, y: number, width: number, height: number } | null} bounds Board bounds.
+     * @param {{ animate?: boolean, paddingFactor?: number }} [options] Focus options.
+     * @returns {void}
+     */
+    #focusBoardBounds(bounds, options) {
+        const svgNode = this.#contentNode.querySelector('.pcb-svg')
         this.#svgViewportController?.focusBounds(
-            PcbDiagnosticFocusModel.viewportBounds(focus),
-            { animate: true, paddingFactor: 4 }
+            PcbDrawingFrame.bounds(bounds, PcbDrawingFrame.ySum(svgNode)),
+            options
         )
     }
     /** Disposes the active SVG viewport controller. @returns {void} */

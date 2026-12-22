@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PcbViewController } from '../../src/ui/PcbViewController.mjs'
+import { PcbDrawingViewBox } from '../helpers/PcbDrawingViewBox.mjs'
 /**
  * Minimal classList implementation for viewport controller tests.
  */
@@ -119,11 +120,13 @@ class FakeSvgElement extends FakeNode {
     /**
      * @param {FakeDocument} ownerDocument Owner document.
      * @param {string} viewBox SVG viewBox.
+     * @param {string} [ySum] Sum of a board y and its drawn y.
      */
-    constructor(ownerDocument, viewBox) {
+    constructor(ownerDocument, viewBox, ySum) {
         super()
         this.ownerDocument = ownerDocument
         this.setAttribute('viewBox', viewBox)
+        if (ySum) this.setAttribute('data-pcb-y-sum', ySum)
     }
     /**
      * @returns {{ left: number, top: number, width: number, height: number }}
@@ -309,10 +312,14 @@ class FakeContentNode extends FakeEventTarget {
         this.#measureActions = new Map()
         this.#netHighlightStyle = null
         const svgMatch = this._innerHTML.match(
-            /<svg[^>]*class="[^"]*\bpcb-svg\b[^"]*"[^>]*viewBox="([^"]+)"/
+            /<svg[^>]*class="[^"]*\bpcb-svg\b[^"]*"[^>]*viewBox="([^"]+)"(?: data-pcb-y-sum="([^"]+)")?/
         )
         if (svgMatch) {
-            this.#svg = new FakeSvgElement(this.#ownerDocument, svgMatch[1])
+            this.#svg = new FakeSvgElement(
+                this.#ownerDocument,
+                svgMatch[1],
+                svgMatch[2]
+            )
         }
         const netHighlightMatch = this._innerHTML.match(
             /<style class="pcb-net-highlight-style">([\s\S]*?)<\/style>/
@@ -588,20 +595,6 @@ function createCircuitJsonPcbDocument() {
 }
 
 /**
- * Parses a rendered SVG viewBox.
- * @param {string | null} value ViewBox attribute.
- * @returns {{ minX: number, minY: number, width: number, height: number }}
- */
-function parseViewBox(value) {
-    const [minX, minY, width, height] = String(value || '')
-        .trim()
-        .split(/\s+/u)
-        .map(Number)
-
-    return { minX, minY, width, height }
-}
-
-/**
  * Verifies standards-native PCB documents support 2D hit testing.
  */
 test('PcbViewController selects CircuitJSON PCB components and nets', () => {
@@ -619,12 +612,12 @@ test('PcbViewController selects CircuitJSON PCB components and nets', () => {
         }
     )
 
-    const viewBox = parseViewBox(
+    const viewBox = PcbDrawingViewBox.parse(
         content.querySelector('.pcb-svg')?.getAttribute('viewBox')
     )
     content.clickPcbBoard(
         ((1 - viewBox.minX) / viewBox.width) * 400,
-        ((1 - viewBox.minY) / viewBox.height) * 200
+        ((viewBox.maxY - 1) / viewBox.height) * 200
     )
 
     assert.equal(componentChanges[0].componentKey, 'U1')
@@ -642,7 +635,7 @@ test('PcbViewController updates CircuitJSON net hover styles without replacing t
         content,
         createCircuitJsonPcbDocument()
     )
-    const viewBox = parseViewBox(
+    const viewBox = PcbDrawingViewBox.parse(
         content.querySelector('.pcb-svg')?.getAttribute('viewBox')
     )
     const initialSvg = content.querySelector('.pcb-svg')
@@ -650,7 +643,7 @@ test('PcbViewController updates CircuitJSON net hover styles without replacing t
 
     content.movePcbBoard(
         ((1 - viewBox.minX) / viewBox.width) * 400,
-        ((1 - viewBox.minY) / viewBox.height) * 200
+        ((viewBox.maxY - 1) / viewBox.height) * 200
     )
 
     assert.equal(content.renderCount, initialRenderCount)
@@ -673,13 +666,13 @@ test('PcbViewController previews CircuitJSON PCB hover candidates', () => {
             onInteractionCandidatesChange: (change) => previews.push(change)
         }
     )
-    const viewBox = parseViewBox(
+    const viewBox = PcbDrawingViewBox.parse(
         content.querySelector('.pcb-svg')?.getAttribute('viewBox')
     )
 
     content.movePcbBoard(
         ((1 - viewBox.minX) / viewBox.width) * 400,
-        ((1 - viewBox.minY) / viewBox.height) * 200
+        ((viewBox.maxY - 1) / viewBox.height) * 200
     )
 
     assert.equal(previews.at(-1)?.source, 'hover')
@@ -757,13 +750,13 @@ test('PcbViewController excludes hidden component-side candidates', () => {
                 candidateChanges.push(change)
         }
     )
-    const viewBox = parseViewBox(
+    const viewBox = PcbDrawingViewBox.parse(
         content.querySelector('.pcb-svg')?.getAttribute('viewBox')
     )
 
     content.clickPcbBoard(
         ((1 - viewBox.minX) / viewBox.width) * 400,
-        ((1 - viewBox.minY) / viewBox.height) * 200
+        ((viewBox.maxY - 1) / viewBox.height) * 200
     )
 
     assert.notEqual(componentChanges.at(-1)?.componentKey, 'U1')
@@ -786,12 +779,12 @@ test('PcbViewController measures snapped board distances', () => {
         content,
         createCircuitJsonPcbDocument()
     )
-    const viewBox = parseViewBox(
+    const viewBox = PcbDrawingViewBox.parse(
         content.querySelector('.pcb-svg')?.getAttribute('viewBox')
     )
     const toClient = (point) => ({
         x: ((point.x - viewBox.minX) / viewBox.width) * 400,
-        y: ((point.y - viewBox.minY) / viewBox.height) * 200
+        y: ((viewBox.maxY - point.y) / viewBox.height) * 200
     })
     const start = toClient({ x: 1.06, y: 1.04 })
     const end = toClient({ x: 3, y: 1 })
@@ -819,13 +812,13 @@ test('PcbViewController focuses CircuitJSON PCB diagnostics in the viewport', ()
     // Activating an interaction tool prepares the shared diagnostic data that
     // the globally hidden toolbar otherwise omits on the default fast path.
     content.clickMeasureTool('distance')
-    const before = parseViewBox(
+    const before = PcbDrawingViewBox.parse(
         content.querySelector('.pcb-svg')?.getAttribute('viewBox')
     )
 
     content.clickDiagnosticFocus('err_1')
 
-    const after = parseViewBox(
+    const after = PcbDrawingViewBox.parse(
         content.querySelector('.pcb-svg')?.getAttribute('viewBox')
     )
     assert.ok(after.width < before.width)
@@ -852,12 +845,12 @@ test('PcbViewController copies CircuitJSON PCB measurement bounds', async () => 
         content,
         createCircuitJsonPcbDocument()
     )
-    const viewBox = parseViewBox(
+    const viewBox = PcbDrawingViewBox.parse(
         content.querySelector('.pcb-svg')?.getAttribute('viewBox')
     )
     const toClient = (point) => ({
         x: ((point.x - viewBox.minX) / viewBox.width) * 400,
-        y: ((point.y - viewBox.minY) / viewBox.height) * 200
+        y: ((viewBox.maxY - point.y) / viewBox.height) * 200
     })
     const start = toClient({ x: 0.42, y: 0.62 })
     const end = toClient({ x: 3, y: 1 })
@@ -886,12 +879,12 @@ test('PcbViewController zooms to CircuitJSON PCB measurement bounds', () => {
         content,
         createCircuitJsonPcbDocument()
     )
-    const viewBox = parseViewBox(
+    const viewBox = PcbDrawingViewBox.parse(
         content.querySelector('.pcb-svg')?.getAttribute('viewBox')
     )
     const toClient = (point) => ({
         x: ((point.x - viewBox.minX) / viewBox.width) * 400,
-        y: ((point.y - viewBox.minY) / viewBox.height) * 200
+        y: ((viewBox.maxY - point.y) / viewBox.height) * 200
     })
     const start = toClient({ x: 0.1, y: 0.1 })
     const end = toClient({ x: 0.2, y: 0.2 })
@@ -901,7 +894,7 @@ test('PcbViewController zooms to CircuitJSON PCB measurement bounds', () => {
     content.clickPcbBoard(end.x, end.y)
     content.clickMeasurementAction('zoom')
 
-    const after = parseViewBox(
+    const after = PcbDrawingViewBox.parse(
         content.querySelector('.pcb-svg')?.getAttribute('viewBox')
     )
     assert.ok(after.width < viewBox.width)
@@ -931,12 +924,12 @@ test('PcbViewController selects CircuitJSON PCB measurement bounds candidates', 
                 candidateChanges.push(change)
         }
     )
-    const viewBox = parseViewBox(
+    const viewBox = PcbDrawingViewBox.parse(
         content.querySelector('.pcb-svg')?.getAttribute('viewBox')
     )
     const toClient = (point) => ({
         x: ((point.x - viewBox.minX) / viewBox.width) * 400,
-        y: ((point.y - viewBox.minY) / viewBox.height) * 200
+        y: ((viewBox.maxY - point.y) / viewBox.height) * 200
     })
     const start = toClient({ x: 0.4, y: 0.6 })
     const end = toClient({ x: 3, y: 1 })
@@ -974,12 +967,12 @@ test('PcbViewController exports CircuitJSON PCB measurement bounds SVG', () => {
             }
         }
     )
-    const viewBox = parseViewBox(
+    const viewBox = PcbDrawingViewBox.parse(
         content.querySelector('.pcb-svg')?.getAttribute('viewBox')
     )
     const toClient = (point) => ({
         x: ((point.x - viewBox.minX) / viewBox.width) * 400,
-        y: ((point.y - viewBox.minY) / viewBox.height) * 200
+        y: ((viewBox.maxY - point.y) / viewBox.height) * 200
     })
     const start = toClient({ x: 0.4, y: 0.6 })
     const end = toClient({ x: 3, y: 1 })
@@ -991,7 +984,7 @@ test('PcbViewController exports CircuitJSON PCB measurement bounds SVG', () => {
 
     assert.equal(downloads[0]?.fileName, 'board-bounds.svg')
     assert.equal(downloads[0]?.contentType, 'image/svg+xml')
-    assert.match(downloads[0]?.text || '', /viewBox="0\.4 0\.6 2\.6 0\.4"/)
+    assert.match(downloads[0]?.text || '', /viewBox="0\.4 -1 2\.6 0\.4"/)
     assert.match(downloads[0]?.text || '', /class="[^"]*\bpcb-svg\b/)
 
     controller.dispose()

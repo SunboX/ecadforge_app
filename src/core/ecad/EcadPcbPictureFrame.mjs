@@ -1,4 +1,5 @@
 import { PcbAssemblyBoardArtwork } from 'pcb-scene3d-viewer/scene3d'
+import { PcbDrawingFrame } from '../PcbDrawingFrame.mjs'
 import { EcadRendererService } from './EcadRendererService.mjs'
 
 const MM_PER_MIL = 0.0254
@@ -37,12 +38,14 @@ export class EcadPcbPictureFrame {
         const back = EcadPcbPictureFrame.#invert(drawing.fromScene)
         if (!back) return null
 
+        const matrix = EcadPcbPictureFrame.#multiply(toPicture, back)
+
         return {
             widthMil: area.widthMil,
             heightMil: area.heightMil,
-            matrix: EcadPcbPictureFrame.#multiply(toPicture, back),
+            matrix,
             textFlip: drawing.isSeenFromTop
-                ? [options.side === 'bottom' ? -1 : 1, isYUp ? -1 : 1]
+                ? [options.side === 'bottom' ? -1 : 1, matrix[3] < 0 ? -1 : 1]
                 : [1, 1]
         }
     }
@@ -89,9 +92,20 @@ export class EcadPcbPictureFrame {
             }
         }
 
-        // CircuitJSON is drawn with its own numbers, on both sides alike.
+        // CircuitJSON is drawn from the top on both sides. Boards that count
+        // `y` up are turned over for it, and the drawing states around where.
         if (EcadPcbPictureFrame.#rootClass(text).includes(CIRCUIT_JSON_CLASS)) {
-            return { fromScene: scaled(IDENTITY), isSeenFromTop: true }
+            const ySum = PcbDrawingFrame.ySum(text)
+            return {
+                fromScene:
+                    ySum === null
+                        ? scaled(IDENTITY)
+                        : EcadPcbPictureFrame.#multiply(
+                              [1, 0, 0, -1, 0, ySum],
+                              scaled(IDENTITY)
+                          ),
+                isSeenFromTop: true
+            }
         }
 
         // Native models are drawn in mils. The bottom is mirrored in the

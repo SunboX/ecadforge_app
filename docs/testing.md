@@ -291,6 +291,8 @@ npm run build:static
   `tests/core/pcb-board-artwork-styles.test.mjs`: place of the pads in the pictures of
   both faces of a KiCad, an Altium, a Gerber, and a CircuitJSON board away from the
   origin, direction of texts, size, and colors
+- `tests/ui/pcb-view-board-orientation.test.mjs`: clicks, markers, measurements, and
+  exported clippings on the drawing of CircuitJSON boards that count `y` up or down
 - Viewer-owned package tests cover all live model formats, safe companion
   resources, opt-in URL policy, exact cache identities, retry eviction, and raw
   ZIP format/payload parity; app integration tests verify the direct canonical
@@ -360,6 +362,11 @@ After changes to the pictures on the faces of an exported board, export a made-u
 Altium, Gerber, and CircuitJSON board with an uneven outline as GLB in the browser, and
 load it with `GLTFLoader`. No picture may fail to load. On both faces the pads of the
 picture have to lie under the pads of the file, and texts have to read as in the PCB view.
+
+After changes to the direction of boards, open a made-up CircuitJSON board that names no
+KiCad or Altium tool, with an uneven outline, parts on both sides, and odd angles. The
+2D view, the 3D view, and the exported GLB file have to show the same board, with high
+`y` at the top. Click a pad and a body on both sides, and measure around a part.
 
 After changes to the 3D view, hide its sidebar with the button at the right end
 of the toolbar. The board has to keep its shape and use the whole width. Reload

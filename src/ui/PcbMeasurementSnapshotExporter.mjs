@@ -1,4 +1,5 @@
 import { EcadDocumentType } from '../core/ecad/EcadDocumentType.mjs'
+import { PcbDrawingFrame } from '../core/PcbDrawingFrame.mjs'
 
 /**
  * Exports clipped snapshots from the currently rendered PCB SVG.
@@ -85,7 +86,7 @@ export class PcbMeasurementSnapshotExporter {
     /**
      * Returns clipped SVG markup with a bounds-sized viewBox.
      * @param {string} markup Source markup containing a PCB SVG.
-     * @param {{ minX?: unknown, minY?: unknown, maxX?: unknown, maxY?: unknown }} bounds Clip bounds.
+     * @param {{ minX?: unknown, minY?: unknown, maxX?: unknown, maxY?: unknown }} bounds Clip bounds in board coordinates.
      * @returns {string}
      */
     static clippedSvgMarkup(markup, bounds) {
@@ -95,11 +96,20 @@ export class PcbMeasurementSnapshotExporter {
         const svg = PcbMeasurementSnapshotExporter.#extractSvg(markup)
         if (!svg) return ''
 
+        const drawnBounds = PcbDrawingFrame.bounds(
+            {
+                x: normalizedBounds.minX,
+                y: normalizedBounds.minY,
+                width: normalizedBounds.width,
+                height: normalizedBounds.height
+            },
+            PcbDrawingFrame.ySum(svg)
+        )
         const viewBox = [
-            normalizedBounds.minX,
-            normalizedBounds.minY,
-            normalizedBounds.width,
-            normalizedBounds.height
+            drawnBounds.x,
+            drawnBounds.y,
+            drawnBounds.width,
+            drawnBounds.height
         ]
             .map((value) => PcbMeasurementSnapshotExporter.#number(value))
             .join(' ')
