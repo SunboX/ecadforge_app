@@ -663,3 +663,23 @@ test('folder messages are translated in every locale', async () => {
         }
     }
 })
+
+test('a lost connection gets a second attempt for the texts of the page', async (t) => {
+    const answers = []
+    let requests = 0
+    t.mock.method(globalThis, 'fetch', async () => {
+        requests += 1
+        if (answers.shift() === 'lost') throw new TypeError('Failed to fetch')
+        return { ok: true, json: async () => ({ 'app.pageTitle': 'Title' }) }
+    })
+
+    answers.push('lost')
+    const recovered = await I18nService.create('en')
+    assert.equal(recovered.translate('app.pageTitle'), 'Title')
+    assert.equal(requests, 2)
+
+    answers.push('lost', 'lost', 'lost')
+    const failed = await I18nService.create('en')
+    assert.equal(failed.translate('app.pageTitle'), 'app.pageTitle')
+    assert.equal(requests, 4)
+})

@@ -164,11 +164,13 @@ export class I18nService {
     }
 
     /**
-     * Fetches one locale dictionary file.
+     * Fetches one locale dictionary file. Without it the page shows the names
+     * of its texts, so a lost connection gets a second attempt.
      * @param {AppLocale} locale
+     * @param {number} [attempts] Attempts left when the connection fails.
      * @returns {Promise<Record<string, string>>}
      */
-    static async #fetchDictionary(locale) {
+    static async #fetchDictionary(locale, attempts = 2) {
         try {
             const response = await fetch('/i18n/' + locale + '.json', {
                 cache: 'no-store'
@@ -182,7 +184,9 @@ export class I18nService {
             }
             return payload
         } catch (_error) {
-            return {}
+            return attempts > 1
+                ? I18nService.#fetchDictionary(locale, attempts - 1)
+                : {}
         }
     }
 

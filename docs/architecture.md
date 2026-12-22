@@ -4,6 +4,8 @@
 
 - `src/index.html`: static viewer shell with file intake, tabs, and render anchors
 - `src/main.mjs`: bootstrap and dependency wiring
+- `src/StartupGuard.mjs`: classic script that runs before every other file; loads the page
+  again once when a file marked with `data-startup` does not arrive, then shows a message
 - `src/AppVersionWatcher.mjs`: follows the version the server offers; an idle page
   reloads itself, a page with open files stays and offers the new version through
   `src/ui/AppUpdateNoticeController.mjs` in the footer

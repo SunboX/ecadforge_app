@@ -46,6 +46,14 @@ modules and styles of a release with esbuild:
 - Source maps lie next to the files, browsers load them for the developer tools only.
 - `npm start` serves the single modules, nothing is bundled there.
 
+A connection can still break during a start, and browsers do not ask for a module again.
+`StartupGuard.mjs` watches the files that `index.html` marks with `data-startup`. When one
+fails, it loads the page again once per failed start and notes that in the session storage
+of the tab. When the second start fails too, it shows a message with a `Reload` button.
+The build writes scripts marked with `data-inline` into the page, so the guard cannot get
+lost with the files it watches. A new script or style that a start needs gets
+`data-startup`.
+
 Files below `/releases/<id>/` are sent with `Cache-Control: public, max-age=31536000,
 immutable`: the id contains a hash of the content, so a changed file has a new address.
 Pages, `/api/`, the files with a root URL, and every error answer stay without this

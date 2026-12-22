@@ -169,3 +169,35 @@ test('a module that the release lacks stops the build', async (t) => {
         await assert.rejects(release.bundle(), message)
     }
 })
+
+test('a script marked as inline becomes part of every page', async (t) => {
+    const inline = `<script data-inline src="${base}/guard.mjs?v=1"></script>`
+    const files = {
+        'index.html': inline + PAGE,
+        'second.html': inline,
+        'classic.mjs': '',
+        'style.css': '',
+        'main.mjs': ''
+    }
+    const release = await makeRelease(t, {
+        ...files,
+        'guard.mjs':
+            "/** Comment. */\nwindow.guard = '$& </script>'\nclass Guard {}\nnew Guard()"
+    })
+    const { entries } = await release.bundle()
+
+    assert.ok(!entries.includes('guard.mjs'))
+    assert.ok(!(await release.list()).includes('guard.mjs'))
+    for (const page of ['index.html', 'second.html']) {
+        const html = await release.read(page)
+        assert.ok(!html.includes('guard.mjs'))
+        assert.ok(!html.includes('Comment'))
+        const [, code] = html.match(/^<script>([\s\S]*?)<\/script>/)
+        const window = {}
+        new Function('window', code)(window)
+        assert.equal(window.guard, '$& </script>')
+    }
+
+    const broken = await makeRelease(t, files)
+    await assert.rejects(broken.bundle(), /no file for .*guard\.mjs/)
+})

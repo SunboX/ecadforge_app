@@ -70,6 +70,28 @@
     outline-offset: 2px;
 }
 
+.viewer-status__reload {
+    flex: none;
+    min-height: 2rem;
+    padding: 0.2rem 0.9rem;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    color: inherit;
+    background: transparent;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.viewer-status__reload:hover {
+    background: rgba(95, 112, 124, 0.18);
+}
+
+.viewer-status__reload:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 2px;
+}
+
 .viewer-status__dismiss .icon {
     width: 1.2rem;
     height: 1.2rem;

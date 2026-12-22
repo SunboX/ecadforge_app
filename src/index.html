@@ -139,7 +139,7 @@
                             "price": 0,
                             "priceCurrency": "EUR"
                         },
-                        "softwareVersion": "1.13.159",
+                        "softwareVersion": "1.13.160",
                         "mainEntityOfPage": {
                             "@id": "https://ecadforge.app/#webpage"
                         }
@@ -210,8 +210,9 @@
                 }
             }
         </script>
-        <script src="/ThemeController.mjs"></script>
-        <link rel="stylesheet" href="/style.css" />
+        <script data-inline src="/StartupGuard.mjs"></script>
+        <script data-startup src="/ThemeController.mjs"></script>
+        <link data-startup rel="stylesheet" href="/style.css" />
     </head>
     <body>
         <main class="app-shell">
@@ -1190,7 +1191,7 @@
             </footer>
         </main>
 
-        <script type="module" src="/main.mjs"></script>
-        <script type="module" src="/legal/main.mjs"></script>
+        <script data-startup type="module" src="/main.mjs"></script>
+        <script data-startup type="module" src="/legal/main.mjs"></script>
     </body>
 </html>

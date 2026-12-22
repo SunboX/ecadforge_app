@@ -11,6 +11,7 @@ import { build, transform } from 'esbuild'
 import { StaticReleaseRewriter } from './StaticReleaseRewriter.mjs'
 
 const IMPORT_MAP = /[ \t]*<script type="importmap">([\s\S]*?)<\/script>\n?/
+const INLINE_SCRIPT = /<script data-inline src="([^"]+)"><\/script>/g
 const BUNDLED_EXTENSIONS = new Set(['.mjs', '.js', '.css'])
 const CHUNK_DIRECTORY = 'chunks'
 
@@ -99,8 +100,9 @@ export class StaticModuleBundler {
     }
 
     /**
-     * Collects the modules and styles of all pages, and takes the import map
-     * out of them, because no bundled module names a package anymore.
+     * Collects the modules and styles of all pages. Takes the import map out
+     * of them, because no bundled module names a package anymore, and puts the
+     * inline scripts in.
      * @returns {Promise<{ entries: Set<string>, kept: Set<string> }>} Files to bundle, and files or directories that stay as they are.
      */
     async #readPages() {
@@ -110,12 +112,15 @@ export class StaticModuleBundler {
         for (const page of this.#files) {
             if (!/^[^/]+\.html$/.test(page)) continue
             const pagePath = path.join(this.#releaseRoot, page)
-            const html = await readFile(pagePath, 'utf8')
-            const importMap = html.match(IMPORT_MAP)
+            const source = await readFile(pagePath, 'utf8')
+            const importMap = source.match(IMPORT_MAP)
             if (importMap) {
                 Object.assign(this.#importMap, JSON.parse(importMap[1]).imports)
-                await writeFile(pagePath, html.replace(IMPORT_MAP, ''))
             }
+            const html = await this.#inlineScripts(
+                source.replace(IMPORT_MAP, '')
+            )
+            if (html !== source) await writeFile(pagePath, html)
             for (const [tag] of html.matchAll(/<(?:script|link)\b[^>]*>/g)) {
                 const url = tag.match(/\s(?:src|href)="([^"]+)"/)?.[1] || ''
                 const file = this.#fileOfUrl(url)
@@ -128,6 +133,31 @@ export class StaticModuleBundler {
         }
 
         return { entries, kept }
+    }
+
+    /**
+     * Writes the scripts marked with `data-inline` into the page, for scripts
+     * that must work when other files do not arrive.
+     * @param {string} html
+     * @returns {Promise<string>}
+     */
+    async #inlineScripts(html) {
+        const codes = new Map()
+        for (const [, url] of html.matchAll(INLINE_SCRIPT)) {
+            const file = this.#fileOfUrl(url)
+            if (!this.#files.has(file)) {
+                throw new Error('The release has no file for ' + url)
+            }
+            const { code } = await transform(
+                await readFile(path.join(this.#releaseRoot, file), 'utf8'),
+                { minify: true, legalComments: 'none', target: 'esnext' }
+            )
+            codes.set(url, code.trim())
+        }
+        return html.replace(
+            INLINE_SCRIPT,
+            (_tag, url) => `<script>${codes.get(url)}</script>`
+        )
     }
 
     /**
