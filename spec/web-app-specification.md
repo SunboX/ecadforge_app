@@ -371,6 +371,8 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - Lines, arcs, circles, and areas that a KiCad or Altium part draws on copper stay on their
   copper layer in both exports. Arcs and circles stay arcs and circles. Dashes, dimensions,
   and barcodes come as lines and areas that look the same, and bare copper stays bare.
+- Texts of dimensions in KiCad parts are as readable as in KiCad, at every angle and on both
+  sides, on the board, in 3D, and in all exports.
 - KiCad opens every exported footprint, also one that has holes without copper.
 - The files carry the name of the footprint. Without one, a symbol of a library keeps
   its own name and a part of a sheet its reference. The kind of a part, such as

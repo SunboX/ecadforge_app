@@ -351,6 +351,8 @@ npm run build:static
   lines of a dimension, and a filled shape with its line that a made-up KiCad board and its
   parts have on copper and on the silkscreen, on both faces of exported GLB, GLTF, WRL, and STEP files; copper on the mask layer is bare in the
   scene of the 3D view. `tests/helpers/AssemblyExportTriangles.mjs` reads the files
+- `tests/core/selected-part-dimension-texts.test.mjs`: the text at an arrow of a turned KiCad
+  part has the angle that KiCad draws, on the board and in the exported footprint, on both sides
 - `tests/ui/pcb-footprint-region-style.test.mjs`: shapes on the silkscreen of the board
   view keep their colors, and drawings on silkscreen and copper are filled only where the
   board fills them; barcodes have the color of their layer
