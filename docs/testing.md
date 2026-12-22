@@ -152,6 +152,9 @@ npm run build:static
 - `tests/ui/viewer-sidebar-component-canonical.test.mjs`: footprints of canonical
   documents in the sidebar and their selection, and own values for parts that
   share a reference
+- `tests/ui/pcb-net-highlight-css-renderer.test.mjs`: pads and vias of a
+  highlighted net take the color of its tracks, also as grouped shapes, and drill
+  holes keep theirs
 - `tests/ui/schematic-component-areas.test.mjs`: click areas and selection
   frames of symbols with a rectangle, of lines only, turned, in several parts,
   without graphics, and of sheet symbols, the visible extent of every shape,

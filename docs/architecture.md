@@ -273,6 +273,10 @@ File intake and parsing share one overall progress bar, and scene preparation th
    already resolved document component rows in the common single-pass path;
    only unresolved native renderer keys can request interaction data and a
    second compatibility pass.
+   `PcbHoveredNetHighlighter` marks the tracks, arcs, pads, and vias of the
+   hovered or selected net, and `PcbNetHighlightCssRenderer` colors them. Tracks
+   take the color as stroke, pads and vias as fill, also where a renderer draws
+   them as a group around a copper shape. Drill holes keep their color.
    On a schematic, `SchematicComponentAreaModel` finds the area of every placed
    symbol. Native files store no size for a symbol, and its stated center is its
    origin, which can lie beside the drawing. The area therefore joins the
