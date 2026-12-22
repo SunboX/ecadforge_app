@@ -341,6 +341,8 @@ remains accessible when JavaScript or WebMCP is unavailable.
   shapes and round corners stay round, and copper lines of the part come with it.
 - Texts of the footprint read as in its library, whichever side of the board the part
   and the text are on.
+- Notes and texts on copper keep their layer in Altium footprints, and hidden texts are
+  left out there. Inner layers count as in the library for parts on both sides.
 - KiCad opens every exported footprint, also one that has holes without copper.
 - The files carry the name of the footprint. Without one, a symbol of a library keeps
   its own name and a part of a sheet its reference. The kind of a part, such as

@@ -6,6 +6,7 @@
  * @property {{ top: 1 | -1, bottom: 1 | -1 }} itemTurn Sense of the rotation of pads and holes by the side of their footprint, and of texts by their own side.
  * @property {'x' | 'y'} flippedAxis Axis that turns over when a footprint moves to the bottom side.
  * @property {boolean} mirrorsSidelessTexts Whether a footprint on the bottom side has its texts mirrored on layers that belong to no side too.
+ * @property {boolean} swapsInnerLayers Whether a footprint on the bottom side has the inner layers of its library in reverse order.
  */
 
 /** @type {RowConventions} */
@@ -17,7 +18,8 @@ const UPSTREAM = Object.freeze({
     partTurn: 1,
     itemTurn: Object.freeze({ top: 1, bottom: 1 }),
     flippedAxis: 'x',
-    mirrorsSidelessTexts: true
+    mirrorsSidelessTexts: true,
+    swapsInnerLayers: false
 })
 
 /** @type {RowConventions} */
@@ -28,7 +30,8 @@ const KICAD = Object.freeze({
     itemTurn: Object.freeze({ top: 1, bottom: -1 }),
     flippedAxis: 'y',
     // KiCad mirrors texts on layers of a side and on copper only.
-    mirrorsSidelessTexts: false
+    mirrorsSidelessTexts: false,
+    swapsInnerLayers: true
 })
 
 /** @type {RowConventions} */
@@ -39,7 +42,8 @@ const ALTIUM = Object.freeze({
     partTurn: -1,
     itemTurn: Object.freeze({ top: -1, bottom: -1 }),
     flippedAxis: 'x',
-    mirrorsSidelessTexts: true
+    mirrorsSidelessTexts: true,
+    swapsInnerLayers: false
 })
 
 /**

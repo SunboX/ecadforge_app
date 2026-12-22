@@ -143,6 +143,41 @@ test('KiCad footprints keep the layers of pads without a hole', async () => {
     )
 })
 
+test('KiCad counts inner layers of parts on the bottom from there', async () => {
+    const layersOf = async (isBottom, layers) => {
+        const pads = layers.map(
+            (layer, index) =>
+                `(pad "${7 + index}" smd rect (at ${index * 2} 0) (size 1 1) (layers "${layer}"))`
+        )
+        const documents = await FakePartDocuments.open({
+            'made/part.kicad_pcb': FakePartDocuments.board(
+                [
+                    FakePartDocuments.footprint({
+                        isBottom,
+                        pads: [],
+                        more: pads.join(' ')
+                    })
+                ],
+                4
+            )
+        })
+        const result = await FakePartDocuments.export('kicad', documents)
+        const path = result.paths.find((entry) => entry.endsWith('.kicad_mod'))
+        return SExpressionTree.children(result.tree(path), 'pad')
+            .filter((pad) => Number(pad[1]) >= 7)
+            .map((pad) => SExpressionTree.child(pad, 'layers')[1])
+    }
+
+    assert.deepEqual(await layersOf(false, ['In1.Cu', 'In3.Cu']), [
+        'In1.Cu',
+        'In3.Cu'
+    ])
+    assert.deepEqual(await layersOf(true, ['In4.Cu', 'In2.Cu']), [
+        'In1.Cu',
+        'In3.Cu'
+    ])
+})
+
 test('a pad counts once, however many layers it is on', async () => {
     const [{ documentModel }] = await openPart()
 

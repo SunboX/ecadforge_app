@@ -132,12 +132,20 @@ export class FakePartDocuments {
     /**
      * Writes a board.
      * @param {string[]} [footprints] Footprints on the board.
+     * @param {number} [innerLayers] Number of inner copper layers.
      * @returns {string}
      */
-    static board(footprints = [FakePartDocuments.footprint()]) {
+    static board(
+        footprints = [FakePartDocuments.footprint()],
+        innerLayers = 0
+    ) {
+        const inner = Array.from(
+            { length: innerLayers },
+            (_, index) => `(${index + 1} "In${index + 1}.Cu" signal)`
+        )
         return `(kicad_pcb (version 20240108) (generator "made")
             (general (thickness 1.6)) (paper "A4")
-            (layers (0 "F.Cu" signal) (31 "B.Cu" signal) (44 "Edge.Cuts" user))
+            (layers (0 "F.Cu" signal) ${inner.join(' ')} (31 "B.Cu" signal) (44 "Edge.Cuts" user))
             ${footprints.join(' ')}
             (gr_rect (start 40 40) (end 110 140) (stroke (width 0.1) (type default))
                 (fill none) (layer "Edge.Cuts")))`

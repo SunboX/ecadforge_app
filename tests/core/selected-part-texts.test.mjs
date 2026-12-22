@@ -10,6 +10,9 @@ const { child, children } = SExpressionTree
 const MILLIMETERS = 0.0254
 const ANGLES = [0, 30, 90, 200]
 
+/** Number of inner copper layers of the fake KiCad board. */
+const INNER_LAYERS = 30
+
 /** Place of the part on the fake native board in mil. */
 const PLACE = 100
 
@@ -22,6 +25,25 @@ const PLACEMENTS = ['top', 'bottom'].flatMap((side) =>
 const ALTIUM_LAYERS = {
     top: { own: 33, opposite: 34 },
     bottom: { own: 34, opposite: 33 }
+}
+
+/** Layers of KiCad that only notes are on, with their numbers in Altium Designer. */
+const NOTE_LAYERS = {
+    'F.Cu': 1,
+    'In1.Cu': 2,
+    'In30.Cu': 31,
+    'B.Cu': 32,
+    'F.Mask': 37,
+    'B.Mask': 38,
+    'F.CrtYd': 71,
+    'B.CrtYd': 72,
+    'Dwgs.User': 68,
+    'Cmts.User': 67,
+    'Eco1.User': 66,
+    'Eco2.User': 65,
+    'User.3': 59,
+    'User.20': 68,
+    Margin: 68
 }
 
 /**
@@ -101,8 +123,9 @@ function sorted(texts) {
 }
 
 /**
- * Opens a fake KiCad board. KiCad turns a part over around its horizontal axis
- * and mirrors its texts on layers that belong to a side.
+ * Opens a fake KiCad board. KiCad turns a part over around its horizontal axis,
+ * mirrors its texts on copper and on layers that belong to a side, and counts
+ * its inner layers from the other side.
  * @param {object[]} texts Texts of the footprint.
  * @param {{ side: string, turn: number }} placement Placement of the part.
  * @returns {Promise<object[]>}
@@ -110,10 +133,13 @@ function sorted(texts) {
 function openKicadBoard(texts, { side, turn }) {
     const isBottom = side === 'bottom'
     const others = { F: 'B', B: 'F' }
+    const otherLayer = (layer) =>
+        layer
+            .replace(/^[FB](?=\.)/u, (from) => others[from])
+            .replace(/(?<=^In)\d+/u, (inner) => INNER_LAYERS + 1 - inner)
     const more = texts.map(({ text, layer, x, y, angle, isMirrored }) => {
-        const isSided = /^[FB]\./u.test(layer)
-        const placed =
-            isBottom && isSided ? others[layer[0]] + layer.slice(1) : layer
+        const isSided = otherLayer(layer) !== layer
+        const placed = isBottom ? otherLayer(layer) : layer
         const mirror = isMirrored !== (isBottom && isSided)
         return `(fp_text user "${text}"
             (at ${x} ${isBottom ? y : -y} ${fullTurn((isBottom ? 180 - angle : angle) + turn)})
@@ -122,13 +148,16 @@ function openKicadBoard(texts, { side, turn }) {
                 (justify left bottom${mirror ? ' mirror' : ''})))`
     })
     return FakePartDocuments.open({
-        'made/part.kicad_pcb': FakePartDocuments.board([
-            FakePartDocuments.footprint({
-                isBottom,
-                angle: turn,
-                more: more.join(' ')
-            })
-        ])
+        'made/part.kicad_pcb': FakePartDocuments.board(
+            [
+                FakePartDocuments.footprint({
+                    isBottom,
+                    angle: turn,
+                    more: more.join(' ')
+                })
+            ],
+            INNER_LAYERS
+        )
     })
 }
 
@@ -181,15 +210,49 @@ function openAltiumBoard(texts, { side, turn }) {
     })
 }
 
+/**
+ * Reads the free texts of an exported Altium footprint.
+ * @param {object} result Export result.
+ * @returns {object[]} Texts like those of the library, with layer numbers.
+ */
+function altiumTexts(result) {
+    return AltiumLibraryProbe.footprint(result.bytes('altium/LAND.PcbLib'))
+        .texts.filter(({ text }) => /^R\d+$/u.test(text))
+        .map(({ rotation, x, y, ...text }) => ({
+            ...text,
+            x: Number((x * MILLIMETERS).toFixed(3)) + 0,
+            y: Number((y * MILLIMETERS).toFixed(3)) + 0,
+            angle: fullTurn(rotation)
+        }))
+}
+
 for (const placement of PLACEMENTS) {
     const name = placement.side + ' at ' + placement.turn
 
     test(`texts of a KiCad part read as in its library, ${name}`, async () => {
-        const texts = libraryTexts(['F.SilkS', 'B.SilkS', 'F.Fab', 'Dwgs.User'])
+        const texts = libraryTexts([
+            'F.SilkS',
+            'B.SilkS',
+            'F.Fab',
+            'Dwgs.User',
+            'B.Cu',
+            'In2.Cu'
+        ])
         const documents = await openKicadBoard(texts, placement)
         const result = await FakePartDocuments.export('kicad', documents)
 
         assert.deepEqual(sorted(kicadTexts(result)), sorted(texts))
+    })
+
+    test(`notes and copper texts of a KiCad part reach Altium, ${name}`, async () => {
+        const texts = libraryTexts(Object.keys(NOTE_LAYERS))
+        const documents = await openKicadBoard(texts, placement)
+        const result = await FakePartDocuments.export('altium', documents)
+
+        assert.deepEqual(
+            sorted(altiumTexts(result)),
+            texts.map((text) => ({ ...text, layer: NOTE_LAYERS[text.layer] }))
+        )
     })
 
     test(`texts of an Altium part read as in its library, ${name}`, async () => {
@@ -204,19 +267,7 @@ for (const placement of PLACEMENTS) {
             sorted(kicadTexts(kicad)),
             on({ own: 'F.SilkS', opposite: 'B.SilkS' })
         )
-        assert.deepEqual(
-            sorted(
-                AltiumLibraryProbe.footprint(
-                    altium.bytes('altium/LAND.PcbLib')
-                ).texts.filter(({ text }) => /^R\d+$/u.test(text))
-            ).map(({ rotation, x, y, ...text }) => ({
-                ...text,
-                x: Number((x * MILLIMETERS).toFixed(3)) + 0,
-                y: Number((y * MILLIMETERS).toFixed(3)) + 0,
-                angle: fullTurn(rotation)
-            })),
-            on(ALTIUM_LAYERS.top)
-        )
+        assert.deepEqual(sorted(altiumTexts(altium)), on(ALTIUM_LAYERS.top))
     })
 }
 
@@ -291,6 +342,99 @@ test('texts of tscircuit that do not state it read from their own side', async (
             side
         )
     }
+})
+
+test('hidden texts do not appear in Altium libraries', async () => {
+    const at = (text, layer, hide) =>
+        `(fp_text user "${text}" (at 0 0 0) (layer "${layer}") ${hide}
+            (effects (font (size 1 1) (thickness 0.15))))`
+    const documents = await FakePartDocuments.open({
+        'made/part.kicad_pcb': FakePartDocuments.board([
+            FakePartDocuments.footprint({
+                more: ['F.Cu', 'F.SilkS', 'Dwgs.User']
+                    .flatMap((layer, index) => [
+                        at('R' + index, layer, ''),
+                        at('R9' + index, layer, '(hide yes)')
+                    ])
+                    .join(' ')
+            })
+        ])
+    })
+    const result = await FakePartDocuments.export('altium', documents)
+
+    assert.deepEqual(
+        sorted(altiumTexts(result)).map(({ text, layer }) => [text, layer]),
+        [
+            ['R0', 1],
+            ['R1', 33],
+            ['R2', 68]
+        ]
+    )
+})
+
+test('notes and copper texts of CircuitJSON reach Altium', async () => {
+    const place = { x: 40, y: 30 }
+    const owned = { pcb_component_id: 'pcb_u1' }
+    const copper = (index, layer) => ({
+        type: 'pcb_copper_text',
+        pcb_copper_text_id: 'text_' + index,
+        ...owned,
+        text: 'R' + index,
+        layer,
+        font: 'tscircuit2024',
+        font_size: 1,
+        is_knockout: false,
+        anchor_position: place,
+        anchor_alignment: 'center'
+    })
+    const documents = await FakePartDocuments.open({
+        'made/part.json': JSON.stringify([
+            {
+                type: 'source_component',
+                source_component_id: 'source_u1',
+                name: 'U1',
+                ftype: 'simple_chip',
+                footprint: 'LAND'
+            },
+            {
+                type: 'pcb_component',
+                pcb_component_id: 'pcb_u1',
+                source_component_id: 'source_u1',
+                center: place,
+                width: 5,
+                height: 3,
+                rotation: 0,
+                layer: 'top'
+            },
+            copper(0, 'top'),
+            copper(1, 'bottom'),
+            copper(2, 'inner1'),
+            {
+                type: 'pcb_note_text',
+                pcb_note_text_id: 'note_1',
+                ...owned,
+                text: 'R3',
+                font: 'tscircuit2024',
+                font_size: 1,
+                anchor_position: place,
+                anchor_alignment: 'center'
+            }
+        ])
+    })
+    const result = await FakePartDocuments.export('altium', documents)
+
+    assert.deepEqual(
+        sorted(altiumTexts(result)).map((text) => [
+            text.layer,
+            text.isMirrored
+        ]),
+        [
+            [1, false],
+            [32, true],
+            [2, false],
+            [68, false]
+        ]
+    )
 })
 
 test('notes in Altium libraries keep the alignment of their source file', async () => {

@@ -21,12 +21,17 @@ const KEEPOUT_TARGETS = ['tracks', 'vias', 'pads', 'copperpour']
 /** Number of inner layers that rows can name. */
 const LAST_INNER_LAYER = 6
 
-/** Layers of drawings by the start of their row type: overlay, assembly, courtyard, paste. */
+/** Layer of notes that name none, or one that Altium Designer does not have. */
+const NOTE_LAYER = 68
+
+/** Layers of drawings by the start of their row type: overlay, assembly, courtyard, paste, copper, notes. */
 const DRAWING_LAYERS = Object.freeze({
     pcb_silkscreen_: { top: 33, bottom: 34 },
     pcb_fabrication_note_: { top: 69, bottom: 70 },
     pcb_courtyard_: { top: 71, bottom: 72 },
-    pcb_solder_paste: { top: 35, bottom: 36 }
+    pcb_solder_paste: { top: 35, bottom: 36 },
+    pcb_copper_text: COPPER_LAYERS,
+    pcb_note_: { top: NOTE_LAYER, bottom: NOTE_LAYER }
 })
 
 /** Layers by the name that the rows of all toolkits give the layer of their file. */
@@ -36,11 +41,31 @@ const SOURCE_LAYERS = Object.freeze({
     'F.Paste': 35,
     'B.Paste': 36,
     'F.Mask': 37,
-    'B.Mask': 38
+    'B.Mask': 38,
+    'F.Cu': COPPER_LAYERS.top,
+    'B.Cu': COPPER_LAYERS.bottom,
+    'F.Fab': 69,
+    'B.Fab': 70,
+    'F.CrtYd': 71,
+    'B.CrtYd': 72
 })
 
 /** Number before the first mechanical layer, and how many of them there are. */
 const MECHANICAL = Object.freeze({ before: 56, count: 16 })
+
+/** Inner copper layers that Altium Designer has. */
+const INNER_LAYER_COUNT = 30
+
+/**
+ * Mechanical layers for the drawings and comments of KiCad. They are the last
+ * ones before the layers of the assembly drawing.
+ */
+const NOTE_LAYERS = Object.freeze({
+    'Dwgs.User': NOTE_LAYER,
+    'Cmts.User': 67,
+    'Eco1.User': 66,
+    'Eco2.User': 65
+})
 
 /** Shapes of pads with round ends. */
 const ROUND_PADS = new Set(['circle', 'oval', 'pill', 'rotated_pill'])
@@ -125,7 +150,9 @@ export class SelectedPartAltiumRowsExporter {
                 row.type === 'pcb_solder_paste'
                     ? SelectedPartAltiumRowsExporter.#paste(row, rows)
                     : row
-            if (!drawing) continue
+            // Texts of a footprint cannot be hidden in Altium Designer. On a
+            // copper layer they would even become copper.
+            if (!drawing || row.is_hidden === true) continue
             const layers = Object.entries(DRAWING_LAYERS).find(([prefix]) =>
                 row.type.startsWith(prefix)
             )?.[1]
@@ -134,6 +161,7 @@ export class SelectedPartAltiumRowsExporter {
                 footprint,
                 drawing,
                 SelectedPartAltiumRowsExporter.#sourceLayer(row) ??
+                    SelectedPartAltiumRowsExporter.#innerLayer(row) ??
                     layers[row.layer?.name || row.layer] ??
                     layers.top
             )
@@ -385,17 +413,33 @@ export class SelectedPartAltiumRowsExporter {
     }
 
     /**
-     * Returns the layer that a drawing names as its source. Types of rows know
-     * silkscreen, fabrication, and courtyard only.
+     * Returns the layer that a drawing names as its source. Notes can be on any
+     * layer, also on copper, and their type does not tell which one.
      * @param {object} row Drawing row.
      * @returns {number | undefined} Number in Altium Designer, or nothing for layers that have none of their own there.
      */
     static #sourceLayer(row) {
         const name = String(row.source_layer ?? '')
         const mechanical = Number(/^User\.(\d+)$/u.exec(name)?.[1])
-        return mechanical >= 1 && mechanical <= MECHANICAL.count
-            ? MECHANICAL.before + mechanical
-            : SOURCE_LAYERS[name]
+        if (mechanical >= 1 && mechanical <= MECHANICAL.count) {
+            return MECHANICAL.before + mechanical
+        }
+        const inner = Number(/^In(\d+)\.Cu$/u.exec(name)?.[1])
+        return inner >= 1 && inner <= INNER_LAYER_COUNT
+            ? COPPER_LAYERS.top + inner
+            : (SOURCE_LAYERS[name] ?? NOTE_LAYERS[name])
+    }
+
+    /**
+     * Returns the inner copper layer that a copper drawing is on.
+     * @param {object} row Drawing row.
+     * @returns {number | undefined} Number in Altium Designer, or nothing for other drawings.
+     */
+    static #innerLayer(row) {
+        return row.type.startsWith('pcb_copper_') &&
+            PcbPadLayers.innerNumber(row)
+            ? SelectedPartAltiumRowsExporter.#copperLayer(row)
+            : undefined
     }
 
     /**

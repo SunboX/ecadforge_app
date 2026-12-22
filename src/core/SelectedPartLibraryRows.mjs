@@ -20,6 +20,9 @@ const OTHER_SIDES = Object.freeze({
     B: 'F'
 })
 
+/** Inner copper layers, as rows and as KiCad files name them. */
+const INNER_LAYER = /^(inner|In)([1-9]\d*)(?=$|\.Cu$)/u
+
 /** Sizes that one angle turns. */
 const SIZE_FIELDS = [
     ['width', 'height', 'ccw_rotation'],
@@ -40,6 +43,7 @@ const RECT_PAD_SIZE_FIELDS = [
  * @property {number} turn Rotation as seen from the top, counter-clockwise.
  * @property {boolean} isBottom Whether the footprint is on the bottom side.
  * @property {number} surface Height of the side it is on.
+ * @property {number} swappedInnerLayers Number of inner copper layers that change their order with the side, zero if they keep it.
  * @property {import('./SelectedPartRowConventions.mjs').RowConventions} conventions How the rows count.
  * @property {import('./SelectedPartRowConventions.mjs').RowConventions} frame How the laid out rows count.
  */
@@ -112,6 +116,9 @@ export class SelectedPartLibraryRows {
             turn: conventions.partTurn * rotation,
             isBottom,
             surface: isBottom ? -halfBoard : halfBoard,
+            swappedInnerLayers: conventions.swapsInnerLayers
+                ? Math.max((Number(board?.num_layers) || 0) - 2, 0)
+                : 0,
             conventions,
             frame
         }
@@ -149,14 +156,20 @@ export class SelectedPartLibraryRows {
         if (placement.isBottom) {
             for (const field of LAYER_FIELDS) {
                 if (field in row) {
-                    laid[field] = SelectedPartLibraryRows.#otherSide(row[field])
+                    laid[field] = SelectedPartLibraryRows.#otherSide(
+                        row[field],
+                        placement
+                    )
                 }
             }
             // The points of a trace name their layer each.
             if (row.type === 'pcb_trace') {
                 laid.route = laid.route?.map((point) => ({
                     ...point,
-                    layer: SelectedPartLibraryRows.#otherSide(point.layer)
+                    layer: SelectedPartLibraryRows.#otherSide(
+                        point.layer,
+                        placement
+                    )
                 }))
             }
         }
@@ -223,20 +236,26 @@ export class SelectedPartLibraryRows {
     /**
      * Names the same layers as seen from the other side of the board.
      * @param {any} value Layer, or a list of layers.
+     * @param {Placement} placement Placement on the board.
      * @returns {any} Layers. Those that are on no side stay as they are.
      */
-    static #otherSide(value) {
+    static #otherSide(value, placement) {
         if (Array.isArray(value)) {
             return value.map((layer) =>
-                SelectedPartLibraryRows.#otherSide(layer)
+                SelectedPartLibraryRows.#otherSide(layer, placement)
             )
         }
         const name = value?.name || value
         if (typeof name !== 'string') return value
-        return name.replace(
-            /^(?:(top|bottom)$|([FB])(?=\.))/u,
-            (side) => OTHER_SIDES[side]
-        )
+        const count = placement.swappedInnerLayers
+        return name
+            .replace(
+                /^(?:(top|bottom)$|([FB])(?=\.))/u,
+                (side) => OTHER_SIDES[side]
+            )
+            .replace(INNER_LAYER, (layer, start, number) =>
+                number <= count ? start + (count + 1 - number) : layer
+            )
     }
 
     /**
