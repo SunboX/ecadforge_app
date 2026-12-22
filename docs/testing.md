@@ -192,6 +192,8 @@ npm run build:static
   boards and sheets is exported with its symbol, all units, and its footprint
   from every angle and side, keeps the connections of pins and pads, comes from
   KiCad, Altium, and other CircuitJSON alike, and reports what is missing
+- `tests/core/altium-pcb-copper-areas.test.mjs`: a generated native Altium board
+  draws every copper area, also behind an outline with 256 or 512 corners
 - `tests/core/selected-part-altium-pads.test.mjs`: a part of a generated native
   Altium board and sheet has the same numbers on pins and pads, such as `1` and
   `A1`, on both sides of the board, and pads without a name are reported

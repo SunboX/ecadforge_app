@@ -125,13 +125,63 @@ function createPadRecord(componentIndex, { name, x, y }, side) {
 }
 
 /**
+ * Encodes one copper area on the top layer as a native record.
+ * @param {{ x: number, y: number }[]} corners Corners in mil.
+ * @returns {Uint8Array}
+ */
+function createRegionRecord(corners) {
+    const facts = new TextEncoder().encode('V7_LAYER=TOP|KIND=0\0')
+    const head = new Uint8Array(5 + 22)
+    const headView = new DataView(head.buffer)
+    const contour = new Uint8Array(4 + corners.length * 16)
+    const contourView = new DataView(contour.buffer)
+
+    headView.setUint8(0, 11)
+    headView.setUint32(1, head.length - 5 + facts.length + contour.length, true)
+    headView.setUint8(5, PAD_LAYERS.top)
+    // Net, polygon, and part.
+    for (const offset of [3, 5, 7]) {
+        headView.setUint16(5 + offset, NO_INDEX, true)
+    }
+    headView.setUint32(5 + 18, facts.length, true)
+    contourView.setUint32(0, corners.length, true)
+    corners.forEach(({ x, y }, index) => {
+        contourView.setFloat64(4 + index * 16, x * 10000, true)
+        contourView.setFloat64(12 + index * 16, y * 10000, true)
+    })
+
+    return concatBytes([head, facts, contour])
+}
+
+/**
+ * Encodes the straight outline of a board as a native record.
+ * @param {{ x: number, y: number }[]} corners Corners in mil.
+ * @returns {Uint8Array}
+ */
+function createOutlineRecord(corners) {
+    const fields = [...corners, corners[0]].map(
+        ({ x, y }, index) =>
+            `|KIND${index}=0|VX${index}=${x}mil|VY${index}=${y}mil` +
+            `|CX${index}=0mil|CY${index}=0mil|SA${index}=0|EA${index}=0` +
+            `|R${index}=0mil`
+    )
+    const payload = new TextEncoder().encode(fields.join('') + '\0')
+    const length = new Uint8Array(4)
+
+    new DataView(length.buffer).setUint32(0, payload.length, true)
+
+    return concatBytes([length, payload])
+}
+
+/**
  * Creates a generated native board file with placed parts. Every part owns
  * its designator, a free footprint text, its comment if it has one, and its
  * pads.
  * @param {{ designator: string, footprint: string, comment?: string, side?: 'top' | 'bottom', pads?: { name: string, x: number, y: number }[] }[]} parts Placed parts.
+ * @param {{ outline?: { x: number, y: number }[], regions?: { x: number, y: number }[][] }} [options] Corners of the board and of copper areas on its top layer.
  * @returns {ArrayBuffer}
  */
-export function createNativePcbBuffer(parts) {
+export function createNativePcbBuffer(parts, { outline, regions = [] } = {}) {
     const texts = parts.flatMap((part, index) => [
         createTextRecord(index, part.designator, 'designator'),
         ...(part.comment === undefined
@@ -152,6 +202,7 @@ export function createNativePcbBuffer(parts) {
 
     const bytes = OleCompoundDocumentWriter.write({
         streams: new Map([
+            ...(outline ? [['Board6/Data', createOutlineRecord(outline)]] : []),
             ['Components6/Data', concatBytes(parts.map(createComponentRecord))],
             ['Texts6/Header', header(texts.length)],
             ['Texts6/Data', concatBytes(texts)],
@@ -159,6 +210,15 @@ export function createNativePcbBuffer(parts) {
                 ? [
                       ['Pads6/Header', header(pads.length)],
                       ['Pads6/Data', concatBytes(pads)]
+                  ]
+                : []),
+            ...(regions.length
+                ? [
+                      ['Regions6/Header', header(regions.length)],
+                      [
+                          'Regions6/Data',
+                          concatBytes(regions.map(createRegionRecord))
+                      ]
                   ]
                 : [])
         ])
