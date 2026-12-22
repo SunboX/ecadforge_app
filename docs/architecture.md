@@ -193,8 +193,9 @@ File intake and parsing share one overall progress bar, and scene preparation th
     directory, limits, and checksums of the inspector that all toolkits share.
     An archive that holds 3D models but no design belongs to the design files
     chosen beside it. Members are named `<archive>/<file>` without the `.zip`
-    suffix, hidden files are left out, and a file that also lies unpacked beside
-    the archive opens once. An archive inside an archive stays closed.
+    suffix, and every toolkit finds a 3D model by the last part of that name.
+    Hidden files are left out, and a file that also lies unpacked beside the
+    archive opens once. An archive inside an archive stays closed.
 
 4. The document model, including diagnostics and additive connectivity
    metadata, is posted back to the main thread; canonical envelopes keep
