@@ -233,12 +233,13 @@ export class SelectedPartRows {
      */
     static #isFurtherUnit(drawings, unit, pads) {
         const [first] = drawings
-        if (
-            SelectedPartRows.#text(unit.source.manufacturer_part_number) !==
-            SelectedPartRows.#text(first.source.manufacturer_part_number)
-        ) {
-            return false
-        }
+        const names = [unit, first].map(({ source }) =>
+            SelectedPartRows.#text(
+                source.library_reference || source.manufacturer_part_number
+            )
+        )
+        if (names[0] !== names[1]) return false
+
         const drawn = new Set(
             drawings.flatMap((drawing) => SelectedPartRows.#pins(drawing))
         )

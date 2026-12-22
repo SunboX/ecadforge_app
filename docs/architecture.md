@@ -121,8 +121,10 @@ The current parser is intentionally pragmatic:
    The row value is resolved in `circuitjson-toolkit`: a typed electrical field
    first, then the display value, which holds the comment of an Altium part.
    The BOM and the component list name a part by what the document states: its
-   footprint, its part number, or else the library entry of its symbol
-   (`symbol_name` of the `schematic_component`). The kind of a part (`ftype`) is
+   footprint, its part number, or else its library entry (`library_reference` of
+   the `source_component` or `symbol_name` of the `schematic_component`). The entry
+   is no part number: `manufacturer_part_number`, and with it that column of a
+   placement file, stays empty for a part that states none. The kind of a part (`ftype`) is
    shared by many parts and fills none of these columns, neither here nor in
    placement files. Both hold parts only. Altium sheet symbols and KiCad power
    symbols stand for another sheet or for a net, and the toolkits do not list them

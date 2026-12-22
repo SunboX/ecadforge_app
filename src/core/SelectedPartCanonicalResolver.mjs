@@ -64,6 +64,7 @@ export class SelectedPartCanonicalResolver {
             ),
             value: String(
                 source.manufacturer_part_number ||
+                    source.library_reference ||
                     source.display_value ||
                     source.value ||
                     ''

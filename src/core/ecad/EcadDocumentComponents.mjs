@@ -225,7 +225,7 @@ export class EcadDocumentComponents {
     }
 
     /**
-     * Resolves manufacturer or source text, or else the name of the symbol.
+     * Resolves manufacturer or source text, or else the library entry.
      * @param {object | undefined} source Source component element.
      * @param {string | undefined} symbolName Name of its symbol, if known.
      * @returns {string} Source label.
@@ -234,6 +234,7 @@ export class EcadDocumentComponents {
         return String(
             source?.manufacturer_part_number ||
                 source?.supplier_part_number ||
+                source?.library_reference ||
                 symbolName ||
                 ''
         )

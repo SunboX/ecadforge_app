@@ -144,6 +144,7 @@ export class SelectedPartCircuitJson {
     static symbolName(part, partName) {
         const source = part.drawings[0]?.source || {}
         return (
+            SelectedPartCircuitJson.localName(source.library_reference) ||
             SelectedPartCircuitJson.localName(
                 source.manufacturer_part_number
             ) ||

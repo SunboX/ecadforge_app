@@ -70,7 +70,7 @@ export class FakePartDocuments {
 
     /**
      * Writes a sheet.
-     * @param {{ reference?: string, symbol?: string, place?: string, unit?: number }[]} [parts] Parts on the sheet. The place is what KiCad writes, with a turn and a mirror.
+     * @param {{ reference?: string, symbol?: string, place?: string, unit?: number, more?: string }[]} [parts] Parts on the sheet, with further nodes. The place is what KiCad writes, with a turn and a mirror.
      * @param {string[]} [symbols] Library symbols of the sheet.
      * @returns {string}
      */
@@ -81,14 +81,15 @@ export class FakePartDocuments {
                     reference = 'U1',
                     symbol = 'UNEVEN',
                     place = '(at 50.8 63.5 0)',
-                    unit = 1
+                    unit = 1,
+                    more = ''
                 },
                 index
             ) => `(symbol (lib_id "Made:${symbol}") ${place} (unit ${unit})
                 (in_bom yes) (on_board yes)
                 (uuid "00000000-0000-0000-0000-0000000001${String(index).padStart(2, '0')}")
                 (property "Reference" "${reference}" (at 50.8 50.8 0) ${FONT})
-                (property "Value" "${symbol}" (at 50.8 76.2 0) ${FONT}))`
+                (property "Value" "${symbol}" (at 50.8 76.2 0) ${FONT}) ${more})`
         )
         return `(kicad_sch (version 20250114) (generator "made")
             (uuid "00000000-0000-0000-0000-000000000001") (paper "A4")
