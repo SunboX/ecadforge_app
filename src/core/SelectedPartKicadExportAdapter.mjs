@@ -337,14 +337,15 @@ export class SelectedPartKicadExportAdapter {
                 footprint,
                 component
             ),
-            ...SelectedPartKicadExportAdapter.#array(footprint.pads).map(
-                (pad, index) =>
+            ...SelectedPartKicadExportAdapter.#array(footprint.pads)
+                .map((pad, index) =>
                     SelectedPartKicadExportAdapter.#footprintPadNode(
                         pad,
                         index,
                         component
                     )
-            ),
+                )
+                .filter(Boolean),
             ...SelectedPartKicadModelNodeBuilder.buildMany(models, component)
         ]
     }
@@ -405,11 +406,12 @@ export class SelectedPartKicadExportAdapter {
     }
 
     /**
-     * Builds one KiCad footprint pad.
+     * Builds one KiCad footprint pad. KiCad opens no file with a pad of the
+     * size zero, so a hole without copper has its own size.
      * @param {object} pad Normalized pad.
      * @param {number} index Pad index.
      * @param {object} component Component origin.
-     * @returns {Array}
+     * @returns {Array | null} Node, or nothing for a pad without copper and hole.
      */
     static #footprintPadNode(pad, index, component) {
         const at = SelectedPartKicadExportAdapter.#footprintPoint(
@@ -417,13 +419,13 @@ export class SelectedPartKicadExportAdapter {
             pad.y,
             component
         )
-        const width = SelectedPartKicadExportAdapter.#pcbLength(
+        const padWidth = SelectedPartKicadExportAdapter.#pcbLength(
             SelectedPartKicadExportAdapter.#firstNumber(
                 [pad.width, pad.sizeTopX, pad.sizeMidX, pad.sizeBottomX],
                 1
             )
         )
-        const height = SelectedPartKicadExportAdapter.#pcbLength(
+        const padHeight = SelectedPartKicadExportAdapter.#pcbLength(
             SelectedPartKicadExportAdapter.#firstNumber(
                 [pad.height, pad.sizeTopY, pad.sizeMidY, pad.sizeBottomY],
                 1
@@ -433,12 +435,17 @@ export class SelectedPartKicadExportAdapter {
             pad.holeDiameter,
             0
         )
+        const isBare = !(padWidth > 0 && padHeight > 0)
+        if (isBare && !(drill > 0)) return null
+        const [width, height] = isBare ? [drill, drill] : [padWidth, padHeight]
 
         return [
             'pad',
             String(pad?.number || pad?.designator || pad?.name || index + 1),
             drill > 0 ? 'thru_hole' : 'smd',
-            SelectedPartKicadExportAdapter.#padShape(pad, width, height),
+            isBare
+                ? 'circle'
+                : SelectedPartKicadExportAdapter.#padShape(pad, width, height),
             [
                 'at',
                 at.x,

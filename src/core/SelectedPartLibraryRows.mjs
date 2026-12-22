@@ -152,6 +152,13 @@ export class SelectedPartLibraryRows {
                     laid[field] = SelectedPartLibraryRows.#otherSide(row[field])
                 }
             }
+            // The points of a trace name their layer each.
+            if (row.type === 'pcb_trace') {
+                laid.route = laid.route?.map((point) => ({
+                    ...point,
+                    layer: SelectedPartLibraryRows.#otherSide(point.layer)
+                }))
+            }
         }
         if ('hole_offset_x' in row || 'hole_offset_y' in row) {
             const offset = SelectedPartLibraryRows.#turned(

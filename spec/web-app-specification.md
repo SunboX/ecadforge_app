@@ -334,7 +334,9 @@ remains accessible when JavaScript or WebMCP is unavailable.
   pins. Pads without a number stay without one, and openings of the paste mask are
   no copper. Keepouts of the footprint come with it to KiCad.
 - The drawing of the footprint comes with it: lines, arcs, circles, and filled areas
-  on silkscreen, mask, paste, and mechanical layers, also from Altium boards.
+  on silkscreen, mask, paste, and mechanical layers, also from Altium boards. Round
+  shapes and round corners stay round, and copper lines of the part come with it.
+- KiCad opens every exported footprint, also one that has holes without copper.
 - The files carry the name of the footprint. Without one, a symbol of a library keeps
   its own name and a part of a sheet its reference. The kind of a part, such as
   `simple_chip`, is never a name. Characters that a system refuses in file names

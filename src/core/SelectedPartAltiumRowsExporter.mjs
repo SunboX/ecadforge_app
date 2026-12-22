@@ -4,6 +4,7 @@ import { SelectedPartAltiumModels } from './SelectedPartAltiumModels.mjs'
 import { SelectedPartAltiumSymbol } from './SelectedPartAltiumSymbol.mjs'
 import { SelectedPartAltiumTextAnchor } from './SelectedPartAltiumTextAnchor.mjs'
 import { SelectedPartLibraryRows } from './SelectedPartLibraryRows.mjs'
+import { SelectedPartRoundedRect } from './SelectedPartRoundedRect.mjs'
 
 /** Millimeters in a mil, the unit of footprints in Altium Designer. */
 const MIL = 0.0254
@@ -11,11 +12,12 @@ const MIL = 0.0254
 /** Layers of pads by the side they are on. */
 const COPPER_LAYERS = Object.freeze({ top: 1, bottom: 32, both: 74 })
 
-/** Layers of drawings by the start of their row type: overlay, assembly, courtyard. */
+/** Layers of drawings by the start of their row type: overlay, assembly, courtyard, paste. */
 const DRAWING_LAYERS = Object.freeze({
     pcb_silkscreen_: { top: 33, bottom: 34 },
     pcb_fabrication_note_: { top: 69, bottom: 70 },
-    pcb_courtyard_: { top: 71, bottom: 72 }
+    pcb_courtyard_: { top: 71, bottom: 72 },
+    pcb_solder_paste: { top: 35, bottom: 36 }
 })
 
 /** Layers by the name that the rows of all toolkits give the layer of their file. */
@@ -93,13 +95,22 @@ export class SelectedPartAltiumRowsExporter {
                 footprint.pads.push(SelectedPartAltiumRowsExporter.#pad(row))
                 continue
             }
+            if (row.type === 'pcb_trace') {
+                SelectedPartAltiumRowsExporter.#trace(footprint, row)
+                continue
+            }
+            const drawing =
+                row.type === 'pcb_solder_paste'
+                    ? SelectedPartAltiumRowsExporter.#paste(row, rows)
+                    : row
+            if (!drawing) continue
             const layers = Object.entries(DRAWING_LAYERS).find(([prefix]) =>
                 row.type.startsWith(prefix)
             )?.[1]
             if (!layers) continue
             SelectedPartAltiumRowsExporter.#draw(
                 footprint,
-                row,
+                drawing,
                 SelectedPartAltiumRowsExporter.#sourceLayer(row) ??
                     layers[row.layer?.name || row.layer] ??
                     layers.top
@@ -183,10 +194,86 @@ export class SelectedPartAltiumRowsExporter {
         if (row.type !== 'pcb_smtpad' || PcbPadLayers.isOnAllLayers(row)) {
             return COPPER_LAYERS.both
         }
+        return SelectedPartAltiumRowsExporter.#copperLayer(row)
+    }
+
+    /**
+     * Returns the copper layer that a row or a point of a trace names.
+     * @param {object} row Row or point.
+     * @returns {number} Number in Altium Designer. Inner layers follow the top.
+     */
+    static #copperLayer(row) {
         const inner = PcbPadLayers.innerNumber(row)
         return inner
             ? COPPER_LAYERS.top + inner
             : (COPPER_LAYERS[row.layer?.name || row.layer] ?? COPPER_LAYERS.top)
+    }
+
+    /**
+     * Adds the copper lines of a trace that belongs to the part.
+     * @param {{ tracks: object[] }} footprint Footprint, which gets the lines.
+     * @param {object} row Trace row.
+     * @returns {void}
+     */
+    static #trace(footprint, row) {
+        const mil = SelectedPartAltiumRowsExporter.#mil
+        const route = Array.isArray(row.route) ? row.route : []
+        for (const [index, end] of route.slice(1).entries()) {
+            const start = route[index]
+            const isWire = [start, end].every(
+                (point) => (point.route_type ?? 'wire') === 'wire'
+            )
+            const width = start.width ?? end.width
+            if (!isWire || !(width > 0)) continue
+            footprint.tracks.push({
+                x1: mil(start.x),
+                y1: mil(start.y),
+                x2: mil(end.x),
+                y2: mil(end.y),
+                width: mil(width),
+                layerId: SelectedPartAltiumRowsExporter.#copperLayer(start)
+            })
+        }
+    }
+
+    /**
+     * Describes printed paste as a filled drawing. Altium Designer prints the
+     * paste of a pad by itself.
+     * @param {object} row Paste row.
+     * @param {object[]} rows All rows of the footprint.
+     * @returns {object | null} Drawing row, or null for the paste of a pad.
+     */
+    static #paste(row, rows) {
+        const side = row.layer?.name || row.layer
+        const isOfPad =
+            row.pcb_smtpad_id ||
+            rows.some(
+                (pad) =>
+                    pad.type === 'pcb_smtpad' &&
+                    pad.x === row.x &&
+                    pad.y === row.y &&
+                    (pad.layer?.name || pad.layer) === side &&
+                    (pad.source_layers?.some((layer) =>
+                        String(layer).endsWith('.Paste')
+                    ) ??
+                        true)
+            )
+        if (isOfPad) return null
+        const shape = String(row.shape ?? '')
+        const isRound = /circle|pill|oval/u.test(shape)
+        const isList = Array.isArray(row.points)
+        return {
+            ...row,
+            type:
+                'pcb_solder_paste_' +
+                (isList ? 'polygon' : shape === 'circle' ? 'circle' : 'rect'),
+            center: { x: row.x, y: row.y },
+            corner_radius: isRound
+                ? Math.min(row.width, row.height) / 2
+                : row.corner_radius,
+            fill: true,
+            stroke_width: 0
+        }
     }
 
     /**
@@ -213,17 +300,30 @@ export class SelectedPartAltiumRowsExporter {
     static #draw(footprint, row, layerId) {
         const mil = SelectedPartAltiumRowsExporter.#mil
         const width = mil(row.stroke_width || 0)
-        const trace = (points) => {
+        const trace = (points, lineWidth = width) => {
             for (const [index, point] of points.slice(1).entries()) {
                 footprint.tracks.push({
                     x1: mil(points[index].x),
                     y1: mil(points[index].y),
                     x2: mil(point.x),
                     y2: mil(point.y),
-                    width,
+                    width: lineWidth,
                     layerId
                 })
             }
+        }
+        const circle = (center, radius, isFilled) => {
+            // Altium Designer has no filled circles. A stroke as wide as the
+            // radius covers the whole circle.
+            footprint.arcs.push({
+                x: mil(center.x),
+                y: mil(center.y),
+                radius: mil(isFilled ? radius / 2 : radius),
+                startAngle: 0,
+                endAngle: 360,
+                width: isFilled ? mil(radius) : width,
+                layerId
+            })
         }
         const fillArea = (points) => {
             footprint.regions.push({
@@ -246,18 +346,11 @@ export class SelectedPartAltiumRowsExporter {
                 layerId
             })
         } else if (row.type.endsWith('_circle') || row.shape === 'circle') {
-            // Altium Designer has no filled circles. A stroke as wide as the
-            // radius covers the whole circle.
-            const isFilled = SelectedPartAltiumRowsExporter.#isFilled(row)
-            footprint.arcs.push({
-                x: mil(row.center.x),
-                y: mil(row.center.y),
-                radius: mil(isFilled ? row.radius / 2 : row.radius),
-                startAngle: 0,
-                endAngle: 360,
-                width: isFilled ? mil(row.radius) : width,
-                layerId
-            })
+            circle(
+                row.center,
+                row.radius,
+                SelectedPartAltiumRowsExporter.#isFilled(row)
+            )
         } else if (row.shape === 'arc' && row.start && row.mid && row.end) {
             const arc = SelectedPartAltiumRowsExporter.#arc(row)
             if (!arc) {
@@ -273,11 +366,21 @@ export class SelectedPartAltiumRowsExporter {
                 width,
                 layerId
             })
-        } else if (row.type.endsWith('_rect')) {
-            const corners = SelectedPartAltiumRowsExporter.#corners(row)
-            if (!SelectedPartAltiumRowsExporter.#isFilled(row)) {
+        } else if (/_(?:rect|pill)$/u.test(row.type)) {
+            const rounded = SelectedPartRoundedRect.of(row)
+            const corners =
+                rounded?.corners || SelectedPartAltiumRowsExporter.#corners(row)
+            if (rounded?.kind === 'circle') {
+                circle(
+                    row.center,
+                    rounded.radius,
+                    SelectedPartAltiumRowsExporter.#isFilled(row)
+                )
+            } else if (!SelectedPartAltiumRowsExporter.#isFilled(row)) {
                 trace([...corners, corners[0]])
-            } else if (row.ccw_rotation) {
+            } else if (rounded?.kind === 'line') {
+                trace(rounded.ends, mil(rounded.radius * 2))
+            } else if (rounded || row.ccw_rotation) {
                 fillArea(corners)
             } else {
                 footprint.fills.push({
@@ -309,12 +412,16 @@ export class SelectedPartAltiumRowsExporter {
 
     /**
      * Tells whether a drawing is a filled area. The toolkits state it as
-     * `fill`, also on types for which CircuitJSON knows no filled areas.
+     * `fill`, also on types for which CircuitJSON knows no filled areas. A pill
+     * has no other kind.
      * @param {object} row Drawing row.
      * @returns {boolean}
      */
     static #isFilled(row) {
-        return row.is_filled === true || row.fill === true
+        const stated = row.fill ?? row.is_filled
+        return stated === undefined
+            ? row.type.endsWith('_pill')
+            : stated === true
     }
 
     /**
