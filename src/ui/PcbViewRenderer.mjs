@@ -1,6 +1,7 @@
 import { EcadRendererService } from '../core/ecad/EcadRendererService.mjs'
 import { PcbComponentSelectionModel } from '../core/PcbComponentSelectionModel.mjs'
 import { EcadDocumentComponents } from '../core/ecad/EcadDocumentComponents.mjs'
+import { PcbLayerVisibilityCssRenderer } from '../core/PcbLayerVisibilityCssRenderer.mjs'
 import { PcbLayerVisibilityModel } from '../core/PcbLayerVisibilityModel.mjs'
 import { PcbObjectOpacityCssRenderer } from '../core/PcbObjectOpacityCssRenderer.mjs'
 import { PcbComponentSideAttributeRenderer } from './PcbComponentSideAttributeRenderer.mjs'
@@ -8,6 +9,7 @@ import { PcbComponentSelectionMarkerRenderer } from './PcbComponentSelectionMark
 import { PcbBaseSvgCacheKey } from './PcbBaseSvgCacheKey.mjs'
 import { PcbDiagnosticFocusRenderer } from './PcbDiagnosticFocusRenderer.mjs'
 import { PcbMechanicalDrawingsToggleRenderer } from './PcbMechanicalDrawingsToggleRenderer.mjs'
+import { PcbKeepoutLayerSelectors } from './PcbKeepoutLayerSelectors.mjs'
 import { PcbMeasurementRenderer } from './PcbMeasurementRenderer.mjs'
 import { PcbNetHighlightCssRenderer } from './PcbNetHighlightCssRenderer.mjs'
 import { PcbViewGerberLayerSelection } from './PcbViewGerberLayerSelection.mjs'
@@ -195,6 +197,13 @@ export class PcbViewRenderer {
             interaction?.model ?? null,
             layerTargets.viewportAliases
         )
+        layerTargets.selectors.push(
+            ...PcbKeepoutLayerSelectors.resolve(
+                componentMarkup,
+                documentModel,
+                hiddenLayers
+            )
+        )
         const layerMarkup = PcbViewRenderer.#injectLayerVisibilityStyle(
             componentMarkup,
             layerTargets
@@ -362,31 +371,8 @@ export class PcbViewRenderer {
      * @returns {string}
      */
     static #injectLayerVisibilityStyle(markup, hiddenLayerTargets) {
-        const drillCarrierAliases = new Set(
-            (hiddenLayerTargets.drillCarrierAliases || []).map(String)
-        )
-        const aliases = [
-            ...new Set((hiddenLayerTargets.aliases || []).map(String))
-        ].filter((alias) => alias && !drillCarrierAliases.has(String(alias)))
-        const drillAliases = [...drillCarrierAliases].filter(Boolean)
-        const selectors = [
-            ...new Set((hiddenLayerTargets.selectors || []).map(String))
-        ].filter(Boolean)
-        if (!aliases.length && !drillAliases.length && !selectors.length) {
-            return markup
-        }
-
-        const rules = [
-            ...aliases.flatMap((alias) =>
-                PcbViewRenderer.#layerAliasSelectors(alias)
-            ),
-            ...drillAliases.flatMap((alias) =>
-                PcbViewRenderer.#drillCarrierLayerSelectors(alias)
-            ),
-            ...selectors
-        ]
-            .map((selector) => '.pcb-svg ' + selector + ' { display: none; }')
-            .join('')
+        const rules = PcbLayerVisibilityCssRenderer.render(hiddenLayerTargets)
+        if (!rules) return markup
 
         return String(markup).replace(
             /(<svg\b[^>]*>)/,
@@ -623,48 +609,6 @@ export class PcbViewRenderer {
                     !PcbViewRenderer.#isDrillCarrierLayer(layer, key)
                 )
             }
-        )
-    }
-
-    /**
-     * Builds exact SVG layer selectors for one layer alias.
-     * @param {string} alias Layer alias.
-     * @returns {string[]}
-     */
-    static #layerAliasSelectors(alias) {
-        const escapedAlias = PcbViewRenderer.#escapeCssString(alias)
-        const selectors = [
-            "[data-layer='" + escapedAlias + "']",
-            "[data-layer-name='" + escapedAlias + "']",
-            "[data-layer-key='" + escapedAlias + "']",
-            "[data-layer-display-name='" + escapedAlias + "']",
-            "[data-layer-view-key='" + escapedAlias + "']",
-            "[data-layer-view-display-name='" + escapedAlias + "']",
-            "[data-layer-id='" + escapedAlias + "']"
-        ]
-
-        if (/^-?\d+$/.test(String(alias).trim())) {
-            selectors.push(
-                "[data-layer-key='L" + escapedAlias + "']",
-                "[data-layer-view-key='L" + escapedAlias + "']"
-            )
-        }
-
-        return selectors
-    }
-
-    /**
-     * Builds selectors that hide drill-carrier copper while keeping holes open.
-     * @param {string} alias Layer alias.
-     * @returns {string[]}
-     */
-    static #drillCarrierLayerSelectors(alias) {
-        return PcbViewRenderer.#layerAliasSelectors(alias).flatMap(
-            (selector) => [
-                selector + ':not(.pcb-via):not(.pcb-pad)',
-                selector + '.pcb-via .pcb-via__pad',
-                selector + '.pcb-pad .pcb-pad__ring'
-            ]
         )
     }
 

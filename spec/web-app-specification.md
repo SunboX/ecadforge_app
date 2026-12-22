@@ -283,6 +283,17 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - There is no handle while the sidebar is collapsed, or in windows up to 860
   pixels width, where the sidebar stands under the drawing.
 
+## Keepouts of boards
+
+- The board view shows the keepouts of KiCad and CircuitJSON boards as tinted
+  areas with a dashed red edge, above the copper and below texts and pads. Those of KiCad
+  footprints belong to them.
+- Areas on the shown side and on inner layers are drawn in full, those of the other
+  side only are weaker.
+- The list of objects has an entry for keepouts, named in every language of the app.
+- A keepout of a KiCad board disappears when all of its layers are hidden.
+- Keepouts count as no copper, belong to no net, and take no clicks.
+
 ## Sidebar of the 3D view
 
 - A button at the right end of the 3D toolbar hides the sidebar with the detail

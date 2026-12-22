@@ -253,6 +253,7 @@ const FALLBACK_MESSAGES = {
     'sidebar.noLayers': 'No PCB layer metadata was recovered.',
     'sidebar.noNets': 'No net metadata was recovered.',
     'sidebar.noObjects': 'No object counts are available.',
+    'sidebar.objectKeepouts': 'Keepouts',
     'sidebar.objects': 'Objects',
     'sidebar.objectAnchorOffsets': 'Anchor offsets',
     'sidebar.objectBottomComponents': 'Bottom components',

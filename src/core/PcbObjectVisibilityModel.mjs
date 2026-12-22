@@ -6,6 +6,7 @@ const PCB_OBJECT_KEYS = new Set([
     'pads',
     'holes',
     'zones',
+    'keepouts',
     'footprint-text',
     'rats-nest',
     'solder-mask',
@@ -42,6 +43,7 @@ export class PcbObjectVisibilityModel {
             { key: 'pads', labelKey: 'sidebar.objectPads' },
             { key: 'holes', labelKey: 'sidebar.objectThroughHoles' },
             { key: 'zones', labelKey: 'sidebar.objectZones' },
+            { key: 'keepouts', labelKey: 'sidebar.objectKeepouts' },
             {
                 key: 'footprint-text',
                 labelKey: 'sidebar.objectFootprintText'

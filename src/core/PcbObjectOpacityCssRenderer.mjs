@@ -14,6 +14,7 @@ const PCB_OBJECT_VISIBILITY_SELECTORS = {
         '.pcb-pad-drill'
     ],
     zones: ['.pcb-zone', '.pcb-polygon', '.pcb-fill', '.pcb-region'],
+    keepouts: ['.pcb-keepout'],
     'footprint-text': [
         '.pcb-text',
         '.pcb-texts',

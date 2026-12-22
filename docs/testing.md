@@ -131,6 +131,9 @@ npm run build:static
 - `tests/core/ecad-part-search-matcher.test.mjs`: short numbers are looked up in
   designators and values first and anywhere only when no part has them there,
   while longer terms and names match anywhere
+- `tests/ui/pcb-view-kicad-keepouts.test.mjs`: keepouts of a made-up KiCad board
+  in the board view, hidden with their last layer and through the list of
+  objects, and without part or net
 - `tests/core/ecad-scene3d-component-values.test.mjs`: the 3D components of a
   generated KiCad and a generated Altium board carry the value that the 3D
   inspector shows, and the KiCad ones their footprint

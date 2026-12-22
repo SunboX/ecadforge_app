@@ -525,6 +525,10 @@ schematic connectivity is unavailable.
 - `src/styles/20-viewer.css` defines viewer-specific presentation
 - `src/styles/24-viewer-sidebar-resize.css` defines the handle that sets the
   sidebar width
+- `src/styles/25-kicad-pcb.css` colors the board drawings of the toolkits, also the
+  keepouts. A keepout is one element for all of its layers, so
+  `PcbKeepoutLayerSelectors` hides it only when none of them is shown.
+  `PcbLayerVisibilityCssRenderer` writes the rules for hidden layers
 - `src/styles/28-viewer-fullscreen.css` defines the fullscreen button and layout
 - `src/styles/30-scene3d.css` defines interactive 3D viewer presentation
 - `src/styles/31-scene3d-controls-toggle.css` defines the buttons for the 3D

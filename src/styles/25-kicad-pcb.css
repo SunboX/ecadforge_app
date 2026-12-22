@@ -356,11 +356,14 @@
     vector-effect: non-scaling-stroke;
 }
 
-.pcb-svg--circuitjson .pcb-keepout {
+:is(.pcb-svg--circuitjson, .pcb-svg--kicad) .pcb-keepout {
     fill: rgba(210, 70, 70, 0.1);
+    fill-opacity: 1;
+    pointer-events: none;
     stroke: rgba(210, 70, 70, 0.74);
-    stroke-dasharray: 0.14 0.1;
-    stroke-width: 0.04;
+    /* Lengths of non-scaling strokes are screen pixels, not millimeters. */
+    stroke-dasharray: 5 3;
+    stroke-width: 1.2;
     vector-effect: non-scaling-stroke;
 }
 

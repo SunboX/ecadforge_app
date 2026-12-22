@@ -139,6 +139,7 @@ test('PcbObjectVisibilityModel exposes PCB view setting object controls', () => 
             'pads',
             'holes',
             'zones',
+            'keepouts',
             'footprint-text',
             'rats-nest',
             'solder-mask',

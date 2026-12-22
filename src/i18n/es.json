@@ -299,6 +299,7 @@
     "sidebar.objectFootprintText": "Texto del footprint",
     "sidebar.objectGrid": "Cuadrícula",
     "sidebar.objectGroups": "Grupos",
+    "sidebar.objectKeepouts": "Zonas de exclusión",
     "sidebar.objectPads": "Pads",
     "sidebar.objectPage": "Página",
     "sidebar.objectPins": "Pines",
