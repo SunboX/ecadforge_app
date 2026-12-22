@@ -58,6 +58,11 @@ test('EcadFormatRegistry detects Altium, KiCad, ZIP, and companion assets', () =
     assert.equal(EcadFormatRegistry.resolveCompanionFormat('Body.stl'), 'stl')
     assert.equal(EcadFormatRegistry.resolveCompanionFormat('Body.obj'), 'obj')
     assert.equal(EcadFormatRegistry.resolveCompanionFormat('Body.3mf'), '3mf')
+    assert.equal(EcadFormatRegistry.resolveCompanionFormat('Body.MTL'), 'mtl')
+    assert.equal(EcadFormatRegistry.isModelAsset('Body.mtl'), false)
+    assert.equal(EcadFormatRegistry.isModelFile('Body.mtl'), true)
+    assert.equal(EcadFormatRegistry.isModelFile('Body.obj'), true)
+    assert.equal(EcadFormatRegistry.isModelFile('Body.kicad_mod'), false)
     assert.equal(
         EcadFormatRegistry.resolveCompanionFormat('symbols.kicad_sym'),
         'kicad-library'

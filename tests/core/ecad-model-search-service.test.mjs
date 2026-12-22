@@ -446,6 +446,36 @@ test('EcadMissingModelSearchService preserves stem matching without an authored 
     assert.equal(result, existingAssets)
 })
 
+test('EcadMissingModelSearchService searches when only materials or libraries share the name', async () => {
+    const terms = []
+    const service = new EcadMissingModelSearchService({
+        client: {
+            fetchComponentModel: async (_component, options) => {
+                terms.push(options.term)
+                return null
+            }
+        }
+    })
+
+    await service.resolveSessionAssets(
+        {
+            kind: 'pcb',
+            pcb: {
+                components: [{ designator: 'U1', pattern: 'NEUTRAL_BODY' }]
+            }
+        },
+        {
+            enabled: true,
+            sessionAssets: [
+                { name: 'Neutral_Body.mtl' },
+                { relativePath: 'parts/Neutral_Body.kicad_mod' }
+            ]
+        }
+    )
+
+    assert.deepEqual(terms, ['NEUTRAL_BODY'])
+})
+
 test('EcadMissingModelSearchService resolves canonical CircuitJSON component models', async () => {
     const requested = []
     const service = new EcadMissingModelSearchService({

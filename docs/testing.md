@@ -293,6 +293,9 @@ npm run build:static
 - `tests/core/ecad-scene3d-model-units.test.mjs`: size of WRL, OBJ, GLTF, and GLB models
   of the same body on a KiCad board in the 3D view and in the exported assembly, and
   beside an Altium board in the 3D view
+- `tests/core/obj-material-files.test.mjs`: colors of OBJ models with material files of the
+  same name in several folders, in the 3D view and in the exported GLB, WRL, and STEP
+  files of KiCad, Altium, and CircuitJSON boards, and without their material file
 - `tests/core/pcb-assembly-export-orientation.test.mjs`: place, turn, and size of parts
   and copper in the exported GLB file of a KiCad, an Altium, a Gerber, and another
   CircuitJSON board, read with the loader of Three.js, of 3MF models beside WRL models, and

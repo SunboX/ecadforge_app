@@ -14,7 +14,10 @@ import {
     PcbScene3dBuilder as GerberScene3dBuilder,
     PcbScene3dScenePreparator as GerberScene3dScenePreparator
 } from 'gerber-toolkit/extensions'
-import { PcbScene3dCircuitJsonAdapter } from 'pcb-scene3d-viewer/scene3d'
+import {
+    PcbScene3dCircuitJsonAdapter,
+    PcbScene3dModelMaterialFiles
+} from 'pcb-scene3d-viewer/scene3d'
 import { EcadCircuitJsonContext } from './EcadCircuitJsonContext.mjs'
 import { EcadFormatRegistry } from './EcadFormatRegistry.mjs'
 import { EcadGerberFabrication } from './EcadGerberFabrication.mjs'
@@ -31,6 +34,19 @@ export class EcadScene3dService {
      * @returns {object}
      */
     static build(documentModel, options = {}) {
+        return PcbScene3dModelMaterialFiles.attach(
+            EcadScene3dService.#build(documentModel, options),
+            options?.sessionAssets
+        )
+    }
+
+    /**
+     * Builds a scene description with the builder of the format.
+     * @param {object} documentModel Document model.
+     * @param {object} options Scene options.
+     * @returns {object}
+     */
+    static #build(documentModel, options) {
         const altiumDocument =
             AltiumExtensionResolver.nativeModel(documentModel)
         if (altiumDocument) {
@@ -79,6 +95,19 @@ export class EcadScene3dService {
      * @returns {Promise<object>}
      */
     static async prepare(documentModel, options = {}) {
+        return PcbScene3dModelMaterialFiles.attach(
+            await EcadScene3dService.#prepare(documentModel, options),
+            options?.sessionAssets
+        )
+    }
+
+    /**
+     * Prepares a scene description with the preparator of the format.
+     * @param {object} documentModel Document model.
+     * @param {object} options Scene options.
+     * @returns {Promise<object>}
+     */
+    static async #prepare(documentModel, options) {
         const altiumDocument =
             AltiumExtensionResolver.nativeModel(documentModel)
         if (altiumDocument) {

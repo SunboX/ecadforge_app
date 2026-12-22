@@ -339,7 +339,9 @@ File intake and parsing share one overall progress bar, and scene preparation th
    STEP payloads from the normalized PCB model first, then accepts companion
    STEP/STP, WRL/VRML, GLB/GLTF, STL, OBJ, or 3MF assets from the canonical
    document, active session, or hosted Git project folder. The viewer attaches
-   safe project-relative GLTF BIN, OBJ MTL, and WRL texture resources directly
+   safe project-relative GLTF BIN, OBJ MTL, and WRL texture resources directly,
+   finds the `.mtl` file of an OBJ model by its `mtllib` line for boards of every
+   format,
    and keys model/group/request caches by exact source identity, so equal
    basenames in different folders cannot collide. Downloaded format substitutes
    keep the exact authored model path as an explicit asset alias, and

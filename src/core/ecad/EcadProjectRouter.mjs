@@ -10,7 +10,7 @@ const ELEMENT_ARRAY_SAMPLE_BYTES = 4096
  * Sorts the entries of a batch into one project per toolkit. A file goes to the
  * toolkit of its format. A ZIP archive goes to every toolkit that finds a
  * document among the files inside, so an archive with files of several formats
- * opens all of them. 3D models accompany every project.
+ * opens all of them. 3D models and their materials accompany every project.
  */
 export class EcadProjectRouter {
     /**
@@ -128,8 +128,8 @@ export class EcadProjectRouter {
     }
 
     /**
-     * Unpacks the 3D models of an archive. A design opens without a damaged
-     * model, so the model is only noted.
+     * Unpacks the 3D models of an archive and their materials. A design opens
+     * without a damaged one, so that is only noted.
      * @param {{ name: string }[]} files Packed files.
      * @param {Set<string>} names Names of the files that are already there.
      * @param {object[]} diagnostics Collected diagnostics.
@@ -137,7 +137,7 @@ export class EcadProjectRouter {
      */
     static #unpackModels(files, names, diagnostics) {
         return EcadProjectRouter.#unpack(
-            files.filter((file) => EcadFormatRegistry.isModelAsset(file.name)),
+            files.filter((file) => EcadFormatRegistry.isModelFile(file.name)),
             names,
             diagnostics,
             'warning'

@@ -759,7 +759,7 @@ export class EcadMissingModelSearchService {
 
         return (Array.isArray(sessionAssets) ? sessionAssets : []).some(
             (asset) => {
-                const name = String(
+                const path = String(
                     EcadMissingModelSearchService.#ownData(
                         asset,
                         'relativePath'
@@ -767,6 +767,15 @@ export class EcadMissingModelSearchService {
                         EcadMissingModelSearchService.#ownData(asset, 'name') ||
                         ''
                 )
+                // Materials and libraries share names with models, but show
+                // no body.
+                if (
+                    EcadFormatRegistry.isCompanionAsset(path) &&
+                    !EcadFormatRegistry.isModelAsset(path)
+                ) {
+                    return false
+                }
+                const name = path
                     .replaceAll('\\', '/')
                     .split('/')
                     .pop()

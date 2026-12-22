@@ -419,7 +419,7 @@ export class EcadParserService {
             return { sourceFormat: 'kicad', fileType: 'kicad-library' }
         }
 
-        if (EcadFormatRegistry.isModelAsset(fileName)) {
+        if (EcadFormatRegistry.isModelFile(fileName)) {
             return { sourceFormat: 'companion', fileType: companionFormat }
         }
 

@@ -74,7 +74,9 @@ npm test
 7. In the `3D` view, Gerber/Excellon packages render as bare-board fabrication scenes. Enable missing-model search only when you want the app to fetch unresolved STEP or WRL models from known KiCad library paths, close same-folder KiCad package matches, or the configured component source.
 8. The `3D` view accepts local STEP/STP, WRL/VRML, GLB/GLTF, STL, OBJ, and
    3MF models. GLTF BIN, OBJ MTL, and WRL texture companions resolve from safe
-   project-relative document/session assets. Use the `Info` sidebar actions to
+   project-relative document/session assets. Open the `.mtl` file together with
+   its OBJ model, best with the whole folder: the `mtllib` line of the model names
+   the file. Without it the model stays gray. Use the `Info` sidebar actions to
    export the whole PCB as one STEP, WRL, GLTF, or GLB assembly. The export
    includes board geometry, copper, silkscreen, pads, vias, supported resolved
    component meshes, bodies the board file describes, fallback bodies,

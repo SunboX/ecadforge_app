@@ -109,7 +109,10 @@ export class Scene3dControllerFactory {
             return new PcbScene3dController(viewportNode, documentModel, {
                 ...options,
                 buildScene: (nextDocumentModel, buildOptions) =>
-                    EcadScene3dService.build(nextDocumentModel, buildOptions),
+                    EcadScene3dService.build(nextDocumentModel, {
+                        sessionAssets: options.sessionAssets || [],
+                        ...buildOptions
+                    }),
                 createModelRegistry: (nextDocumentModel, sessionAssets) =>
                     EcadScene3dService.createModelRegistry(
                         nextDocumentModel,

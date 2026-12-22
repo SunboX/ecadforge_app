@@ -104,6 +104,19 @@ export class EcadFormatRegistry {
     }
 
     /**
+     * Returns true when a file is a 3D model or belongs to one, as the
+     * materials of an OBJ model do.
+     * @param {string} fileName Source file name.
+     * @returns {boolean}
+     */
+    static isModelFile(fileName) {
+        return (
+            EcadFormatRegistry.isModelAsset(fileName) ||
+            EcadFormatRegistry.resolveCompanionFormat(fileName) === 'mtl'
+        )
+    }
+
+    /**
      * Resolves the parser role for one source file.
      * @param {string} fileName Source file name.
      * @returns {{ sourceFormat: string, fileType: string } | null}
@@ -193,6 +206,10 @@ export class EcadFormatRegistry {
 
         if (normalized.endsWith('.obj')) {
             return 'obj'
+        }
+
+        if (normalized.endsWith('.mtl')) {
+            return 'mtl'
         }
 
         if (normalized.endsWith('.3mf')) {
