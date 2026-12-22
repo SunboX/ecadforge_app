@@ -55,12 +55,12 @@ function threeMfWedge() {
 }
 
 /**
- * Exports a board as GLB and measures its parts as another program sees them.
+ * Exports a board as GLB and reads it with the loader of Three.js.
  * @param {object} documentModel Document model.
- * @param {object[]} [sessionAssets] Companion model files.
- * @returns {Promise<Map<string, { min: number[], max: number[] }>>} Boxes in millimeters by name, with the top side up and `y` to the north.
+ * @param {object[]} sessionAssets Companion model files.
+ * @returns {Promise<object>} Scene.
  */
-async function exportedBoxes(documentModel, sessionAssets = []) {
+async function exportedScene(documentModel, sessionAssets) {
     const { bytes } = await new PcbAssemblyExportService({
         boardTextureRenderer: null
     }).export({ format: 'glb', documentModel, sessionAssets })
@@ -68,6 +68,18 @@ async function exportedBoxes(documentModel, sessionAssets = []) {
         new Uint8Array(bytes).buffer,
         ''
     )
+
+    return scene
+}
+
+/**
+ * Exports a board as GLB and measures its parts as another program sees them.
+ * @param {object} documentModel Document model.
+ * @param {object[]} [sessionAssets] Companion model files.
+ * @returns {Promise<Map<string, { min: number[], max: number[] }>>} Boxes in millimeters by name, with the top side up and `y` to the north.
+ */
+async function exportedBoxes(documentModel, sessionAssets = []) {
+    const scene = await exportedScene(documentModel, sessionAssets)
     scene.updateMatrixWorld(true)
     const boxes = new Map()
     scene.traverse((part) => {
@@ -157,6 +169,68 @@ test('exported boards hold 3MF models where they hold WRL models', async () => {
         ),
         [20, 60, 40]
     )
+})
+
+test('exported boards show models in the colors of their files', async () => {
+    const corners = ['0 0 0', '6 0 0', '0 2 0', '0 0 4']
+    const [red, green, blue] = [0x22, 0x66, 0xee].map((value) => value / 255)
+    const assets = [
+        {
+            ...WEDGE,
+            payloadText: WEDGE.payloadText.replace(
+                'Shape {',
+                `Shape { appearance Appearance { material Material { diffuseColor ${red} ${green} ${blue} } }`
+            )
+        },
+        {
+            name: 'wedge.obj',
+            relativePath: 'wedge.obj',
+            format: 'obj',
+            payloadText: [
+                ...corners.map((point) => `v ${point} ${red} ${green} ${blue}`),
+                'f 1 3 2',
+                'f 1 2 4',
+                'f 1 4 3',
+                'f 2 3 4'
+            ].join('\n')
+        }
+    ]
+    const footprints = assets.map(
+        ({ name }, index) =>
+            ` (footprint "Made:U${index + 1}" (layer "F.Cu") (at ${110 + index * 15} 60)` +
+            ` (property "Reference" "U${index + 1}" (at 0 0) (layer "F.SilkS"))` +
+            ` (model "\${KIPRJMOD}/${name}" (offset (xyz 0 0 0))` +
+            ' (scale (xyz 1 1 1)) (rotate (xyz 0 0 0))))'
+    )
+    const scene = await exportedScene(
+        EcadParserService.parseArrayBuffer(
+            'made.kicad_pcb',
+            ENCODER.encode(
+                '(kicad_pcb (version 20240108) (general (thickness 1.6))' +
+                    ' (layers (0 "F.Cu" signal) (31 "B.Cu" signal) (44 "Edge.Cuts" user))' +
+                    ' (gr_rect (start 100 50) (end 140 75) (layer "Edge.Cuts"))' +
+                    footprints.join('') +
+                    ')'
+            ).buffer
+        ),
+        assets
+    )
+
+    for (const designator of ['U1', 'U2']) {
+        const { geometry, material } = scene.getObjectByName(
+            'component-' + designator
+        )
+        const color = material.color.clone()
+        if (geometry.hasAttribute('color')) {
+            color.multiply(
+                new THREE.Color().fromBufferAttribute(
+                    geometry.getAttribute('color'),
+                    0
+                )
+            )
+        }
+        assert.equal(color.getHexString(), '2266ee', designator)
+    }
 })
 
 test('exported Altium boards hold the models that lie beside them', async () => {
