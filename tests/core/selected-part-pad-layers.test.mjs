@@ -65,12 +65,12 @@ test('Altium footprints keep the layers of pads without a hole', async () => {
         ['1', TOP, 40],
         // One pad, although the board has a row for each of its layers.
         ['2', ALL_LAYERS, 40],
-        // The second inner layer of the stack.
-        ['3', 3, 40],
+        // Its own number, although another inner layer lies above.
+        ['3', 2, 40],
         // A pad with other sizes inside needs a pad on every layer.
         ['4', TOP, 60],
+        ['4', 4, 30],
         ['4', 2, 30],
-        ['4', 3, 30],
         ['4', BOTTOM, 50]
     ])
 })
@@ -100,8 +100,8 @@ test('oval pads on all layers stay one pad of the same shape', async () => {
             ['2', ALL_LAYERS, 40, 60, 30],
             // Other sizes below the top need a pad on every layer.
             ['3', TOP, 40, 60, 0],
+            ['3', 4, 30, 50, 0],
             ['3', 2, 30, 50, 0],
-            ['3', 3, 30, 50, 0],
             ['3', BOTTOM, 20, 60, 0]
         ]
     )

@@ -1,12 +1,13 @@
 import { PcbPadLayers } from './PcbPadLayers.mjs'
+import { SelectedPartAltiumCopperLayers } from './SelectedPartAltiumCopperLayers.mjs'
 import { SelectedPartAltiumPadBox } from './SelectedPartAltiumPadBox.mjs'
 import { SelectedPartOutlinePoint } from './SelectedPartOutlinePoint.mjs'
 
 /** Millimeters in a mil, the unit of footprints in Altium Designer. */
 const MIL = 0.0254
 
-/** Layers of pads by the side they are on. */
-const COPPER_LAYERS = Object.freeze({ top: 1, bottom: 32, both: 74 })
+/** Layer of pads that are on all copper layers. */
+const MULTI_LAYER = 74
 
 /** Shapes of pads with round ends. */
 const ROUND_PADS = new Set(['circle', 'oval', 'pill', 'rotated_pill'])
@@ -28,31 +29,19 @@ export class SelectedPartAltiumPads {
     /**
      * Builds a pad or a hole, and the areas that complete its copper.
      * @param {object} row Pad or hole row, laid out as a library stores it.
-     * @param {number} [innerCount] Number of inner copper layers of the board.
+     * @param {SelectedPartAltiumCopperLayers} [layers] Copper layers of the board, only the outer ones if omitted.
      * @returns {{ pad: object, regions: object[] }} Records in mil.
      */
-    static build(row, innerCount = 0) {
+    static build(row, layers = new SelectedPartAltiumCopperLayers()) {
         const outline = SelectedPartAltiumPads.#outline(row)
         const box = outline ? SelectedPartAltiumPadBox.around(outline) : null
         if (!outline || SelectedPartAltiumPadBox.isFilled(box, outline)) {
             return {
-                pad: SelectedPartAltiumPads.#plainPad(row, box),
+                pad: SelectedPartAltiumPads.#plainPad(row, box, layers),
                 regions: []
             }
         }
-        return SelectedPartAltiumPads.#outlinedPad(row, outline, innerCount)
-    }
-
-    /**
-     * Returns the copper layer that a row or a point of a trace names.
-     * @param {object} row Row or point.
-     * @returns {number} Number in Altium Designer. Inner layers follow the top.
-     */
-    static copperLayer(row) {
-        const inner = PcbPadLayers.innerNumber(row)
-        return inner
-            ? COPPER_LAYERS.top + inner
-            : (COPPER_LAYERS[row.layer?.name || row.layer] ?? COPPER_LAYERS.top)
+        return SelectedPartAltiumPads.#outlinedPad(row, outline, layers)
     }
 
     /**
@@ -74,9 +63,10 @@ export class SelectedPartAltiumPads {
      * Builds a pad whose copper has one of the shapes of Altium Designer.
      * @param {object} row Pad or hole row.
      * @param {import('./SelectedPartAltiumPadBox.mjs').PadBox | null} box Box that an outline fills.
+     * @param {SelectedPartAltiumCopperLayers} layers Copper layers of the board.
      * @returns {object}
      */
-    static #plainPad(row, box) {
+    static #plainPad(row, box, layers) {
         const hole = SelectedPartAltiumPads.#hole(row)
         const diameter =
             row.outer_diameter ??
@@ -105,7 +95,7 @@ export class SelectedPartAltiumPads {
             diameter
         const mil = SelectedPartAltiumPads.#mil
         return {
-            ...SelectedPartAltiumPads.#pad(row, place, hole, rotation),
+            ...SelectedPartAltiumPads.#pad(row, place, hole, rotation, layers),
             width: mil(width),
             height: mil(height),
             ...SelectedPartAltiumPads.#copperOffset(
@@ -127,10 +117,10 @@ export class SelectedPartAltiumPads {
      * inside the outline, with the same distance to its hole on all sides.
      * @param {object} row Pad row.
      * @param {{ x: number, y: number }[]} outline Outline of the copper.
-     * @param {number} innerCount Number of inner copper layers of the board.
+     * @param {SelectedPartAltiumCopperLayers} layers Copper layers of the board.
      * @returns {{ pad: object, regions: object[] }}
      */
-    static #outlinedPad(row, outline, innerCount) {
+    static #outlinedPad(row, outline, layers) {
         const mil = SelectedPartAltiumPads.#mil
         const hole = SelectedPartAltiumPads.#hole(row)
         const place = hole || SelectedPartOutlinePoint.near(row, outline)
@@ -141,22 +131,13 @@ export class SelectedPartAltiumPads {
             SelectedPartOutlinePoint.room(outline, place, slot, rotation)
         )
         const pad = {
-            ...SelectedPartAltiumPads.#pad(row, place, hole, rotation),
+            ...SelectedPartAltiumPads.#pad(row, place, hole, rotation, layers),
             width: mil((slot + radius) * 2),
             height: mil(radius * 2),
             shape: 'round'
         }
-        const layers =
-            pad.layerId === COPPER_LAYERS.both
-                ? [
-                      COPPER_LAYERS.top,
-                      ...Array.from(
-                          { length: innerCount },
-                          (_, index) => COPPER_LAYERS.top + 1 + index
-                      ),
-                      COPPER_LAYERS.bottom
-                  ]
-                : [pad.layerId]
+        const layerIds =
+            pad.layerId === MULTI_LAYER ? layers.signals : [pad.layerId]
         const openings = {
             solderMask: row.is_covered_with_solder_mask !== true,
             pasteMask: !hole && SelectedPartAltiumPads.#hasPaste(row)
@@ -166,12 +147,11 @@ export class SelectedPartAltiumPads {
         const points = outline.map(({ x, y }) => ({ x: mil(x), y: mil(y) }))
         return {
             pad,
-            regions: layers.map((layerId) => ({
+            regions: layerIds.map((layerId) => ({
                 points,
                 layerId,
                 // Inner layers have no masks.
-                ...(layerId === COPPER_LAYERS.top ||
-                layerId === COPPER_LAYERS.bottom
+                ...(SelectedPartAltiumCopperLayers.isOuter(layerId)
                     ? openings
                     : {})
             }))
@@ -184,9 +164,10 @@ export class SelectedPartAltiumPads {
      * @param {{ x: number, y: number }} place Place of the pad.
      * @param {Hole | null} hole Hole of the pad.
      * @param {number} rotation Angle of the pad in degrees.
+     * @param {SelectedPartAltiumCopperLayers} layers Copper layers of the board.
      * @returns {object}
      */
-    static #pad(row, place, hole, rotation) {
+    static #pad(row, place, hole, rotation, layers) {
         const mil = SelectedPartAltiumPads.#mil
         return {
             number: String(row.number ?? ''),
@@ -202,7 +183,7 @@ export class SelectedPartAltiumPads {
                   }
                 : {}),
             rotation,
-            layerId: SelectedPartAltiumPads.#layer(row),
+            layerId: SelectedPartAltiumPads.#layer(row, layers),
             isPlated: row.type !== 'pcb_hole'
         }
     }
@@ -255,12 +236,13 @@ export class SelectedPartAltiumPads {
     /**
      * Returns the layer of a pad or a hole.
      * @param {object} row Pad or hole row.
-     * @returns {number} Number in Altium Designer. Inner layers follow the top.
+     * @param {SelectedPartAltiumCopperLayers} layers Copper layers of the board.
+     * @returns {number} Number in Altium Designer.
      */
-    static #layer(row) {
+    static #layer(row, layers) {
         return row.type !== 'pcb_smtpad' || PcbPadLayers.isOnAllLayers(row)
-            ? COPPER_LAYERS.both
-            : SelectedPartAltiumPads.copperLayer(row)
+            ? MULTI_LAYER
+            : layers.of(row)
     }
 
     /**

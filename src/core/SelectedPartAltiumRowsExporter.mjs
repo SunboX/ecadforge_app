@@ -1,5 +1,6 @@
 import { SelectedPartAltiumExportAdapter } from 'altium-toolkit/extensions'
 import { PcbPadLayers } from './PcbPadLayers.mjs'
+import { SelectedPartAltiumCopperLayers } from './SelectedPartAltiumCopperLayers.mjs'
 import { SelectedPartAltiumModels } from './SelectedPartAltiumModels.mjs'
 import { SelectedPartAltiumPads } from './SelectedPartAltiumPads.mjs'
 import { SelectedPartAltiumSymbol } from './SelectedPartAltiumSymbol.mjs'
@@ -12,8 +13,8 @@ import { SelectedPartRoundedRect } from './SelectedPartRoundedRect.mjs'
 /** Millimeters in a mil, the unit of footprints in Altium Designer. */
 const MIL = 0.0254
 
-/** Layers of pads by the side they are on. */
-const COPPER_LAYERS = Object.freeze({ top: 1, bottom: 32, both: 74 })
+/** Copper layers by the side they are on. */
+const COPPER_LAYERS = Object.freeze({ top: 1, bottom: 32 })
 
 /** Layer whose objects keep others away on all copper layers. */
 const KEEPOUT_LAYER = 56
@@ -57,9 +58,6 @@ const SOURCE_LAYERS = Object.freeze({
 /** Number before the first mechanical layer, and how many of them there are. */
 const MECHANICAL = Object.freeze({ before: 56, count: 16 })
 
-/** Inner copper layers that Altium Designer has. */
-const INNER_LAYER_COUNT = 30
-
 /**
  * Mechanical layers for the drawings and comments of KiCad. They are the last
  * ones before the layers of the assembly drawing.
@@ -96,8 +94,9 @@ export class SelectedPartAltiumRowsExporter {
                     component: { x: 0, y: 0, rotation: 0, layer: 'top' },
                     ...SelectedPartAltiumRowsExporter.#footprint(
                         rows,
-                        elements.find((row) => row?.type === 'pcb_board')
-                            ?.num_layers,
+                        new SelectedPartAltiumCopperLayers(
+                            elements.find((row) => row?.type === 'pcb_board')
+                        ),
                         SelectedPartRowConventions.of(model).textPlace
                     )
                 },
@@ -117,11 +116,11 @@ export class SelectedPartAltiumRowsExporter {
     /**
      * Converts the footprint into mil.
      * @param {object[]} rows Rows laid out as a library stores them.
-     * @param {number | undefined} layerCount Number of copper layers of the board.
+     * @param {SelectedPartAltiumCopperLayers} copper Copper layers of the board.
      * @param {import('./SelectedPartRowConventions.mjs').TextPlace} textPlace How the texts of the document stand at their place.
      * @returns {{ pads: object[], tracks: object[], arcs: object[], fills: object[], regions: object[], texts: object[] }}
      */
-    static #footprint(rows, layerCount, textPlace) {
+    static #footprint(rows, copper, textPlace) {
         const footprint = {
             pads: [],
             tracks: [],
@@ -136,8 +135,14 @@ export class SelectedPartAltiumRowsExporter {
             ) {
                 const { pad, regions } = SelectedPartAltiumPads.build(
                     row,
-                    SelectedPartAltiumRowsExporter.#innerCount(layerCount)
+                    copper
                 )
+                // Rows also have the copper of a pad inside a plane. A pad in
+                // Altium Designer would cut a gap there, and planes connect to
+                // pads by themselves.
+                if (SelectedPartAltiumCopperLayers.isPlane(pad.layerId)) {
+                    continue
+                }
                 footprint.pads.push(pad)
                 footprint.regions.push(...regions)
                 continue
@@ -148,22 +153,20 @@ export class SelectedPartAltiumRowsExporter {
                     SelectedPartAltiumRowsExporter.#draw(
                         footprint,
                         row,
-                        SelectedPartAltiumPads.copperLayer(
-                            row.route?.[0] ?? row
-                        ),
+                        copper.of(row.route?.[0] ?? row),
                         textPlace
                     )
                 } else {
-                    SelectedPartAltiumRowsExporter.#trace(footprint, row)
+                    SelectedPartAltiumRowsExporter.#trace(
+                        footprint,
+                        row,
+                        copper
+                    )
                 }
                 continue
             }
             if (row.type === 'pcb_keepout') {
-                SelectedPartAltiumRowsExporter.#keepout(
-                    footprint,
-                    row,
-                    layerCount
-                )
+                SelectedPartAltiumRowsExporter.#keepout(footprint, row, copper)
                 continue
             }
             const drawing =
@@ -180,8 +183,8 @@ export class SelectedPartAltiumRowsExporter {
             SelectedPartAltiumRowsExporter.#draw(
                 footprint,
                 drawing,
-                SelectedPartAltiumRowsExporter.#sourceLayer(row) ??
-                    SelectedPartAltiumRowsExporter.#innerLayer(row) ??
+                SelectedPartAltiumRowsExporter.#sourceLayer(row, copper) ??
+                    SelectedPartAltiumRowsExporter.#innerLayer(row, copper) ??
                     layers[row.layer?.name || row.layer] ??
                     layers.top,
                 textPlace
@@ -194,9 +197,10 @@ export class SelectedPartAltiumRowsExporter {
      * Adds the copper lines of a trace that belongs to the part.
      * @param {{ tracks: object[] }} footprint Footprint, which gets the lines.
      * @param {object} row Trace row.
+     * @param {SelectedPartAltiumCopperLayers} copper Copper layers of the board.
      * @returns {void}
      */
-    static #trace(footprint, row) {
+    static #trace(footprint, row, copper) {
         const mil = SelectedPartAltiumRowsExporter.#mil
         const route = Array.isArray(row.route) ? row.route : []
         for (const [index, end] of route.slice(1).entries()) {
@@ -212,7 +216,7 @@ export class SelectedPartAltiumRowsExporter {
                 x2: mil(end.x),
                 y2: mil(end.y),
                 width: mil(width),
-                layerId: SelectedPartAltiumPads.copperLayer(start)
+                layerId: copper.of(start)
             })
         }
     }
@@ -221,10 +225,10 @@ export class SelectedPartAltiumRowsExporter {
      * Adds a keepout, which Altium Designer draws as an area with a mark.
      * @param {{ fills: object[], regions: object[], arcs: object[] }} footprint Footprint, which gets the area.
      * @param {object} row Keepout row.
-     * @param {number} [layerCount] Number of copper layers of the board.
+     * @param {SelectedPartAltiumCopperLayers} copper Copper layers of the board.
      * @returns {void}
      */
-    static #keepout(footprint, row, layerCount) {
+    static #keepout(footprint, row, copper) {
         const stated = row.keepout_targets || {}
         // One that only keeps whole footprints away has no counterpart.
         if (KEEPOUT_TARGETS.every((name) => stated[name] === false)) return
@@ -238,7 +242,7 @@ export class SelectedPartAltiumRowsExporter {
         const points = row.points || row.outline
         for (const layerId of SelectedPartAltiumRowsExporter.#keepoutLayers(
             row,
-            layerCount
+            copper
         )) {
             if (!points && row.shape === 'circle') {
                 // A stroke as wide as the radius covers the whole circle.
@@ -282,10 +286,10 @@ export class SelectedPartAltiumRowsExporter {
      * Returns the layers of a keepout. Altium Designer has a layer of its own
      * for those that count for all copper layers.
      * @param {object} row Keepout row.
-     * @param {number} [layerCount] Number of copper layers of the board.
+     * @param {SelectedPartAltiumCopperLayers} copper Copper layers of the board.
      * @returns {number[]} Numbers in Altium Designer.
      */
-    static #keepoutLayers(row, layerCount) {
+    static #keepoutLayers(row, copper) {
         const names = new Set(
             (row.layers?.length ? row.layers : [row.layer || 'top']).map(
                 (layer) => layer?.name || layer
@@ -296,7 +300,7 @@ export class SelectedPartAltiumRowsExporter {
             ...[...names].map((layer) => PcbPadLayers.innerNumber({ layer }))
         )
         // Rows that name no deeper layer may mean all of them by the last one.
-        const allCount = SelectedPartAltiumRowsExporter.#innerCount(layerCount)
+        const allCount = copper.innerCount
         const innerCount =
             deepest > LAST_INNER_LAYER
                 ? allCount
@@ -307,18 +311,7 @@ export class SelectedPartAltiumRowsExporter {
             names.size >= innerCount + 2
         return isOnAll
             ? [KEEPOUT_LAYER]
-            : [...names].map((layer) =>
-                  SelectedPartAltiumPads.copperLayer({ layer })
-              )
-    }
-
-    /**
-     * Returns the number of inner copper layers of a board.
-     * @param {number} [layerCount] Number of copper layers of the board.
-     * @returns {number}
-     */
-    static #innerCount(layerCount) {
-        return Math.max((layerCount || 2) - 2, 0)
+            : [...names].map((layer) => copper.of({ layer }))
     }
 
     /**
@@ -365,29 +358,29 @@ export class SelectedPartAltiumRowsExporter {
      * Returns the layer that a drawing names as its source. Notes can be on any
      * layer, also on copper, and their type does not tell which one.
      * @param {object} row Drawing row.
+     * @param {SelectedPartAltiumCopperLayers} copper Copper layers of the board.
      * @returns {number | undefined} Number in Altium Designer, or nothing for layers that have none of their own there.
      */
-    static #sourceLayer(row) {
+    static #sourceLayer(row, copper) {
         const name = String(row.source_layer ?? '')
         const mechanical = Number(/^User\.(\d+)$/u.exec(name)?.[1])
         if (mechanical >= 1 && mechanical <= MECHANICAL.count) {
             return MECHANICAL.before + mechanical
         }
         const inner = Number(/^In(\d+)\.Cu$/u.exec(name)?.[1])
-        return inner >= 1 && inner <= INNER_LAYER_COUNT
-            ? COPPER_LAYERS.top + inner
-            : (SOURCE_LAYERS[name] ?? NOTE_LAYERS[name])
+        return copper.inner(inner) ?? SOURCE_LAYERS[name] ?? NOTE_LAYERS[name]
     }
 
     /**
      * Returns the inner copper layer that a copper drawing is on.
      * @param {object} row Drawing row.
+     * @param {SelectedPartAltiumCopperLayers} copper Copper layers of the board.
      * @returns {number | undefined} Number in Altium Designer, or nothing for other drawings.
      */
-    static #innerLayer(row) {
+    static #innerLayer(row, copper) {
         return row.type.startsWith('pcb_copper_') &&
             PcbPadLayers.innerNumber(row)
-            ? SelectedPartAltiumPads.copperLayer(row)
+            ? copper.of(row)
             : undefined
     }
 
