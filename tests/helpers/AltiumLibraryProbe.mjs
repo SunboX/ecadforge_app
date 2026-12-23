@@ -31,14 +31,14 @@ export class AltiumLibraryProbe {
     }
 
     /**
-     * Reads pads, texts, and 3D bodies of the only footprint of a library.
+     * Reads pads, lines, texts, and 3D bodies of the only footprint of a library.
      * @param {Uint8Array} bytes `.PcbLib` file.
-     * @returns {{ pads: { number: string, layer: number, x: number, y: number, width: number, height: number, isRound: boolean, holeLength: number, holeRotation: number, rotation: number, corner: number }[], texts: { text: string, layer: number, x: number, y: number, rotation: number, isMirrored: boolean, height: number, isInverted: boolean, margin: number, frame: { width: number, height: number, point: number } | null }[], bodies: Record<string, string>[] }} Places in mil, corners in percent.
+     * @returns {{ pads: { number: string, layer: number, x: number, y: number, width: number, height: number, isRound: boolean, holeLength: number, holeRotation: number, rotation: number, corner: number }[], tracks: { layer: number, width: number }[], texts: { text: string, layer: number, x: number, y: number, rotation: number, isMirrored: boolean, height: number, isInverted: boolean, margin: number, frame: { width: number, height: number, point: number } | null }[], bodies: Record<string, string>[] }} Places in mil, corners in percent.
      */
     static footprint(bytes) {
         const data = AltiumLibraryProbe.#data(bytes)
         const view = AltiumLibraryProbe.#view(data)
-        const result = { pads: [], texts: [], bodies: [] }
+        const result = { pads: [], tracks: [], texts: [], bodies: [] }
         let offset = 0
         const part = () => {
             const start = offset + 4
@@ -55,6 +55,13 @@ export class AltiumLibraryProbe {
                 part
             )
             if (kind === 2) result.pads.push(AltiumLibraryProbe.#pad(parts))
+            if (kind === 4) {
+                const line = AltiumLibraryProbe.#view(parts[0])
+                result.tracks.push({
+                    layer: line.getUint8(0),
+                    width: line.getInt32(29, true) / STEPS_PER_MIL
+                })
+            }
             if (kind === 5) {
                 const place = AltiumLibraryProbe.#view(parts[0])
                 result.texts.push({

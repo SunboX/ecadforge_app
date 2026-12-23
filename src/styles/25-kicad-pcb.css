@@ -27,7 +27,13 @@
 
 .pcb-svg--kicad.pcb-svg--top .pcb-pad[data-pad-type='smd'][data-layer-id='31'],
 .pcb-svg--kicad.pcb-svg--bottom
-    .pcb-pad[data-pad-type='smd'][data-layer-id='0'] {
+    .pcb-pad[data-pad-type='smd'][data-layer-id='0'],
+.pcb-svg--kicad.pcb-svg--top
+    .pcb-pad[data-pad-type='smd'][data-layer-key^='In'],
+.pcb-svg--kicad.pcb-svg--bottom
+    .pcb-pad[data-pad-type='smd'][data-layer-key^='In']:not(
+        [data-pad-layers*='B.Cu']
+    ) {
     fill: var(--pcb-subsurface-track-color);
     stroke: var(--pcb-subsurface-track-color);
     opacity: var(--pcb-opposite-pad-opacity);
@@ -106,6 +112,10 @@
     opacity: 0.94;
 }
 
+/* Copper inside of the board looks like that of the other side. On neither
+   side it may look like copper on the surface. */
+.pcb-svg--kicad .pcb-zone[data-layer^='In'],
+.pcb-svg--kicad .pcb-drawing--copper[data-layer^='In']:not([fill='none']),
 .pcb-svg--kicad.pcb-svg--top .pcb-zone[data-layer='B.Cu'],
 .pcb-svg--kicad.pcb-svg--bottom .pcb-zone[data-layer='F.Cu'],
 .pcb-svg--kicad.pcb-svg--top
@@ -127,6 +137,9 @@
     fill: var(--pcb-subsurface-fill);
 }
 
+.pcb-svg--kicad line.pcb-segment[data-layer^='In'],
+.pcb-svg--kicad path.pcb-arc[data-layer^='In'],
+.pcb-svg--kicad .pcb-drawing--copper[data-layer^='In'],
 .pcb-svg--kicad.pcb-svg--top line.pcb-segment[data-layer='B.Cu'],
 .pcb-svg--kicad.pcb-svg--top path.pcb-arc[data-layer='B.Cu'],
 .pcb-svg--kicad.pcb-svg--top .pcb-drawing--copper[data-layer='B.Cu'],
@@ -165,6 +178,7 @@
     fill: var(--pcb-footprint-track-color);
 }
 
+.pcb-svg--kicad .pcb-barcode__bars--copper[data-layer^='In'],
 .pcb-svg--kicad.pcb-svg--top .pcb-barcode__bars--copper[data-layer='B.Cu'],
 .pcb-svg--kicad.pcb-svg--bottom .pcb-barcode__bars--copper[data-layer='F.Cu'] {
     fill: var(--pcb-subsurface-track-color);
@@ -317,6 +331,11 @@
 .pcb-svg--kicad .pcb-label {
     stroke: var(--pcb-component-text);
     opacity: 0.88;
+}
+
+.pcb-svg--kicad .pcb-label[data-layer^='In'] {
+    stroke: var(--pcb-subsurface-track-color);
+    opacity: 0.78;
 }
 
 .pcb-svg--circuitjson .pcb-label {

@@ -1,5 +1,5 @@
 /** Fields in which rows of one pad differ from layer to layer. */
-const LAYER_FIELDS = new Set(['pcb_smtpad_id', 'layer'])
+const LAYER_FIELDS = new Set(['pcb_smtpad_id', 'layer', 'source_layer'])
 
 /** Layers of a pad on all layers, and of its openings, as KiCad names them. */
 const ALL_KICAD_LAYERS = Object.freeze(['*.Cu', '*.Mask'])

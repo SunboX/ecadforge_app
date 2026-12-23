@@ -378,6 +378,10 @@ npm run build:static
   on both sides, their outline in the 3D view, and the turned box around them in Altium footprints
 - `tests/core/chamfered-pads.test.mjs`: KiCad pads with cut corners in the board view, clicks on
   both sides, their outline in the 3D view, and the round corners of their box in Altium footprints
+- `tests/core/deep-inner-copper-layers.test.mjs`: made-up KiCad boards with 4, 12, and 32 copper
+  layers: size of pads on every layer, faces of the 3D view, and layers in exported KiCad and
+  Altium footprints, also of parts on the bottom and after saving as CircuitJSON
+- `tests/ui/pcb-inner-copper-palette.test.mjs`: color of copper on inner layers of KiCad boards
 - `tests/core/kicad-own-pad-shapes-3d.test.mjs`: the form of KiCad pads with shapes of their
   own on both faces of exported GLB, GLTF, WRL, and STEP files, on turned parts and with a
   hole, and the place and width of holes in the 3D view

@@ -20,7 +20,7 @@ const KEEPOUT_LAYER = 56
 /** What keepouts of Altium Designer can keep away. */
 const KEEPOUT_TARGETS = ['tracks', 'vias', 'pads', 'copperpour']
 
-/** Number of inner layers that rows can name. */
+/** Number of inner layers that the rows of all toolkits can name. */
 const LAST_INNER_LAYER = 6
 
 /** Layer of notes that name none, or one that Altium Designer does not have. */
@@ -394,7 +394,15 @@ export class SelectedPartAltiumRowsExporter {
                 (layer) => layer?.name || layer
             )
         )
-        const innerCount = Math.min((layerCount || 2) - 2, LAST_INNER_LAYER)
+        const deepest = Math.max(
+            LAST_INNER_LAYER,
+            ...[...names].map((layer) => PcbPadLayers.innerNumber({ layer }))
+        )
+        // Rows that name no deeper layer may mean all of them by the last one.
+        const innerCount =
+            deepest > LAST_INNER_LAYER
+                ? (layerCount || 2) - 2
+                : Math.min((layerCount || 2) - 2, LAST_INNER_LAYER)
         const isOnAll =
             names.has('top') &&
             names.has('bottom') &&

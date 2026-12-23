@@ -1,4 +1,5 @@
 import { CircuitJsonPcbHolePrimitiveModel } from 'circuitjson-toolkit/extensions'
+import { PcbExactLayers } from './PcbExactLayers.mjs'
 import { PcbPadLayers } from './PcbPadLayers.mjs'
 import { SelectedPartRowConventions } from './SelectedPartRowConventions.mjs'
 import { SelectedPartRows } from './SelectedPartRows.mjs'
@@ -75,7 +76,9 @@ export class SelectedPartLibraryRows {
         )
         if (!placement) return model
         const numbers = SelectedPartLibraryRows.#padNumbers(model)
-        const rows = CircuitJsonPcbHolePrimitiveModel.canonicalRows(model)
+        const rows = CircuitJsonPcbHolePrimitiveModel.canonicalRows(model).map(
+            (row) => PcbExactLayers.of(row)
+        )
         return PcbPadLayers.join(rows).map((row) => {
             if (row.type === 'cad_component') {
                 return SelectedPartLibraryRows.#modelRow(row, placement)
@@ -169,23 +172,12 @@ export class SelectedPartLibraryRows {
             )
         }
         if (placement.isBottom) {
-            for (const field of LAYER_FIELDS) {
-                if (field in row) {
-                    laid[field] = SelectedPartLibraryRows.#otherSide(
-                        row[field],
-                        placement
-                    )
-                }
-            }
+            SelectedPartLibraryRows.#turnOver(laid, placement)
             // The points of a trace name their layer each.
             if (row.type === 'pcb_trace') {
-                laid.route = laid.route?.map((point) => ({
-                    ...point,
-                    layer: SelectedPartLibraryRows.#otherSide(
-                        point.layer,
-                        placement
-                    )
-                }))
+                for (const point of laid.route || []) {
+                    SelectedPartLibraryRows.#turnOver(point, placement)
+                }
             }
         }
         if ('hole_offset_x' in row || 'hole_offset_y' in row) {
@@ -246,6 +238,22 @@ export class SelectedPartLibraryRows {
     static #isSideless(row) {
         const name = String(row.source_layer ?? '')
         return Boolean(name) && !/^(?:[FB]|In\d+)\./u.test(name)
+    }
+
+    /**
+     * Names the layers of a row or a route point as seen from the other side.
+     * @param {object} entry Own copy of a row or a point, which gets the names.
+     * @param {Placement} placement Placement on the board.
+     * @returns {void}
+     */
+    static #turnOver(entry, placement) {
+        for (const field of LAYER_FIELDS) {
+            if (!(field in entry)) continue
+            entry[field] = SelectedPartLibraryRows.#otherSide(
+                entry[field],
+                placement
+            )
+        }
     }
 
     /**

@@ -82,6 +82,8 @@ test('KiCad copper drawings without a filling stay empty', async () => {
 
     // Copper of the other side has the colors of its areas.
     assert.deepEqual(fills, [
+        // Inner layers, and the outer layer of the other side from both sides.
+        [true, '--pcb-subsurface-fill'],
         [true, '--pcb-subsurface-fill'],
         [true, '--pcb-subsurface-fill'],
         [true, '--pcb-surface-fill']
