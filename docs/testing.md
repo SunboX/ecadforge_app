@@ -387,6 +387,8 @@ npm run build:static
   part has the angle that KiCad draws, on the board and in the exported footprint, on both sides
 - `tests/core/selected-part-unlocked-texts.test.mjs`: KiCad texts with the mark `unlocked` keep
   it and their angle in exported footprints, on turned parts and both sides
+- `tests/core/selected-part-text-fonts.test.mjs`: font face, bold, italic, line distance, and pen
+  of KiCad texts and fields in exported footprints of both sides, and of texts in exported symbols
 - `tests/ui/pcb-footprint-region-style.test.mjs`: shapes on the silkscreen of the board
   view keep their colors, and drawings on silkscreen and copper are filled only where the
   board fills them; barcodes have the color of their layer
