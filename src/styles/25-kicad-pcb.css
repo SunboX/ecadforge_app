@@ -427,6 +427,18 @@
     vector-effect: non-scaling-stroke;
 }
 
+.pcb-svg--circuitjson text.pcb-note {
+    fill: rgba(82, 92, 116, 0.82);
+    stroke: rgba(255, 255, 255, 0.66);
+    stroke-dasharray: none;
+    stroke-width: 0.05;
+}
+
+/* Lines of a text do not take over the thin edges of their first line. */
+.pcb-svg--circuitjson text tspan {
+    vector-effect: inherit;
+}
+
 .pcb-svg--circuitjson .pcb-dimension {
     fill: rgba(45, 96, 150, 0.9);
     stroke: rgba(45, 96, 150, 0.72);

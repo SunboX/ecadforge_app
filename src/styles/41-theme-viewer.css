@@ -350,6 +350,13 @@
     --pcb-copper-solid-fill: rgb(91 181 187 / 78%);
 }
 
+[data-theme='dark']
+    .pcb-svg--circuitjson
+    text:is(.pcb-silkscreen, .pcb-note):not(.pcb-silkscreen-text--knockout) {
+    fill: var(--pcb-footprint-track-color);
+    stroke: rgb(12 24 30 / 60%);
+}
+
 [data-theme='dark'] .pcb-view-settings__menu {
     background: var(--panel-strong);
     border-color: var(--border);

@@ -400,6 +400,9 @@ npm run build:static
   outline of their own on CircuitJSON boards of other programs, and of earlier and current
   KiCad boards, and their place in exported KiCad and Altium footprints, on turned parts and
   both sides
+- `tests/core/pcb-reopened-board-texts.test.mjs`: texts that belong to no part on KiCad boards
+  reopened from CircuitJSON, compared with the strokes of the file itself on both sides, hidden
+  texts, and the color of notes
 - `tests/core/pcb-reopened-turns.test.mjs`: turned pads, slots, and texts of KiCad boards that were
   saved as CircuitJSON, in the board view and for clicks on both sides, and the same for the pads
   of an Altium board
