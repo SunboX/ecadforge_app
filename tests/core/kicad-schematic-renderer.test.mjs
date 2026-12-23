@@ -398,16 +398,17 @@ test('KiCad schematic parser preserves non-square text font dimensions', () => {
         new TextEncoder().encode(`(kicad_sch
             (version 20250114)
             (paper "A4")
-            (label "WIDE" (at 10 10 90)
+            (label "TALL" (at 10 10 90)
                 (effects (font (size 1.7 1.1)) (justify center top))
             )
         )`)
     )
     const text = document.schematic.texts[0]
 
-    assert.equal(text.fontSize, 1.1)
-    assert.equal(text.font.width, 1.7)
-    assert.equal(text.font.height, 1.1)
+    // KiCad states the height of the letters before their width.
+    assert.equal(text.fontSize, 1.7)
+    assert.equal(text.font.width, 1.1)
+    assert.equal(text.font.height, 1.7)
 })
 
 /**
