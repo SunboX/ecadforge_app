@@ -12,6 +12,8 @@ export class LoadActivityIndicator {
     #translate
     #jobs = new Map()
     #fallback = ''
+    #isLandingLoad = false
+    #hasScrolled = false
 
     /**
      * @param {HTMLElement} node Persistent indicator outside the viewer panels.
@@ -91,6 +93,63 @@ export class LoadActivityIndicator {
             this.#home
         if (host && this.#node.parentElement !== host)
             host.appendChild(this.#node)
+    }
+
+    /**
+     * Keeps a load started on the landing page in sight: first the indicator,
+     * then the opened document or the reason why nothing was opened. Opening a
+     * document replaces the long landing page by a much shorter one, so the
+     * place scrolled to for the indicator does not fit afterwards.
+     * @param {{ parseStatus: string, documentModel: any }} snapshot State that is already rendered.
+     * @returns {void}
+     */
+    follow(snapshot) {
+        const isLandingLoad =
+            snapshot.parseStatus === 'loading' && !snapshot.documentModel
+        // Later progress must not pull back someone who scrolled on.
+        if (isLandingLoad === this.#isLandingLoad) return
+        this.#isLandingLoad = isLandingLoad
+
+        if (isLandingLoad) {
+            this.#hasScrolled = !this.#isInView(this.#node)
+            if (this.#hasScrolled) this.#scrollTo(this.#node, 'center')
+            return
+        }
+
+        const isOpen = Boolean(snapshot.documentModel)
+        if (!isOpen && snapshot.parseStatus !== 'error') return
+        const target = isOpen
+            ? this.#home?.closest('.view-tabs')
+            : this.#node.ownerDocument.getElementById('landingStatusMessage')
+        if (target && (this.#hasScrolled || !this.#isInView(target)))
+            this.#scrollTo(target, isOpen ? 'start' : 'center')
+    }
+
+    /**
+     * Returns whether an element is completely visible in the window.
+     * @param {HTMLElement} element Displayed element.
+     * @returns {boolean}
+     */
+    #isInView(element) {
+        const { top, bottom } = element.getBoundingClientRect()
+        return (
+            top >= 0 && bottom <= element.ownerDocument.defaultView.innerHeight
+        )
+    }
+
+    /**
+     * Scrolls an element into view at once. The rest of a smooth scroll would
+     * be added to the next one when a small file opens before it has ended.
+     * @param {HTMLElement} element Target element.
+     * @param {'start' | 'center'} block Vertical place in the window.
+     * @returns {void}
+     */
+    #scrollTo(element, block) {
+        element.scrollIntoView({
+            block,
+            inline: 'nearest',
+            behavior: 'instant'
+        })
     }
 
     /** Updates native progress semantics and the visible phase and count. */

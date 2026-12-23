@@ -285,6 +285,10 @@ npm run build:static
   without supported files and one that cannot be read are reported on the
   landing page and over the open document, which stays open, and closing the
   folder picker changes nothing
+- `tests/ui/load-activity-scroll.test.mjs`: a load started on the landing page
+  scrolls to the progress indicator once if it is not visible, then to the opened
+  document, or to the message of a failed load; loading over an open document does
+  not move the page
 - `tests/ui/local-file-selection-collector.test.mjs` and
   `tests/ui/app-view-local-file-binder.test.mjs`: folder picking tells a closed
   picker, a folder without supported files, and a folder that cannot be read
@@ -449,6 +453,11 @@ together with a Git LFS pointer saved as `.SchDoc`: the sheet opens and the
 error names the pointer. A ZIP archive with the same two files and a project
 file has to open the sheet in the `Schematic` tab and to name the pointer with
 the folder of the archive.
+
+After changes to the landing page or the progress indicator, press a sample button
+at phone size (375 x 812). The indicator has to be visible at once, and afterwards
+the opened document with its tabs at the top edge. Then choose a broken ZIP file on
+the landing page: its error message has to be visible.
 
 After changes to folder intake, choose a folder that holds no design file, for
 example one with a text file and a picture in a subfolder, once on the landing

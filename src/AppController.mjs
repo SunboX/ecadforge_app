@@ -132,6 +132,7 @@ export class AppController {
         this.#state.subscribe((snapshot, changedPaths) => {
             this.#view.render(snapshot, changedPaths)
             this.#activity?.place?.()
+            this.#activity?.follow?.(snapshot)
         })
 
         this.#view.bindFileSelection(
