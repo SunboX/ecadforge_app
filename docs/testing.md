@@ -13,6 +13,8 @@
   a Git LFS pointer, a damaged file, or a foreign `.json` file inside, with only
   3D models beside a loose design, and beside their unpacked files: every
   readable document opens once, and every file that did not open is named once
+- Choose a view while a local file, a sample, or a Git URL is loading: it stays
+  open if the loaded documents have it, also when two loads overlap
 - Pin the registry Gerber Toolkit release that rejects pen-separated mechanical
   frame strokes as canonical cutouts; detailed draw-run, transparent
   containment, step-repeat, region, profile, concave-intersection, scale, and

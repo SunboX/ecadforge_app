@@ -4,7 +4,7 @@ import { EcadParserService } from './core/ecad/EcadParserService.mjs'
 import { AppControllerDocumentSelection } from './AppControllerDocumentSelection.mjs'
 import { AppControllerModelSearchPreferenceHandler } from './AppControllerModelSearchPreferenceHandler.mjs'
 import { AppControllerMessages } from './AppControllerMessages.mjs'
-import { DocumentPreferredViewResolver } from './DocumentPreferredViewResolver.mjs'
+import { AppControllerViewChoice } from './AppControllerViewChoice.mjs'
 import { DemoProjectRegistry } from './DemoProjectRegistry.mjs'
 import { AppControllerParserData } from './AppControllerParserData.mjs'
 import { AppControllerParseStatus } from './AppControllerParseStatus.mjs'
@@ -53,6 +53,7 @@ export class AppController {
     #pendingWorkerParses
     /** @type {AppControllerLifecycle} */
     #lifecycle
+    #viewChoice = new AppControllerViewChoice()
 
     /** @type {(url: string) => Promise<Response>} */
     #fetcher
@@ -143,6 +144,7 @@ export class AppController {
         this.#view.bindFileSelection(...fileIntake)
         this.#view.bindDrop(...fileIntake)
         this.#view.bindViewChange((viewName) => {
+            this.#viewChoice.choose(viewName)
             const snapshot = this.#state.patch(
                 AppControllerDocumentSelection.buildCompatibleViewPatch(
                     viewName,
@@ -167,39 +169,7 @@ export class AppController {
                 this.#state.setValue('activeSidebarTab', tabName)
             )
         })
-        this.#view.bindPcbLayerVisibilityChange?.((change) => {
-            AppControllerPcbStateHandlers.handleLayerVisibility(
-                this.#state,
-                change
-            )
-        })
-        this.#view.bindPcbObjectOpacityChange?.((change) => {
-            AppControllerPcbStateHandlers.handleObjectOpacity(
-                this.#state,
-                change
-            )
-        })
-        this.#view.bindPcbObjectVisibilityChange?.((change) => {
-            AppControllerPcbStateHandlers.handleObjectVisibility(
-                this.#state,
-                change
-            )
-        })
-        this.#view.bindPcbComponentSelectionChange?.((change) => {
-            AppControllerPcbStateHandlers.handleComponentSelection(
-                this.#state,
-                change
-            )
-        })
-        this.#view.bindPcbNetSelectionChange?.((change) => {
-            AppControllerPcbStateHandlers.handleNetSelection(
-                this.#state,
-                change
-            )
-        })
-        this.#view.bindPcbLayerPresetSelection?.((change) => {
-            AppControllerPcbStateHandlers.handleLayerPreset(this.#state, change)
-        })
+        AppControllerPcbStateHandlers.bind(this.#view, this.#state)
         AppControllerExportBindings.bind({
             state: this.#state,
             view: this.#view,
@@ -282,6 +252,7 @@ export class AppController {
         const lifecycleGeneration = this.#lifecycle.capture()
         if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
 
+        const chosenView = this.#viewChoice.watch()
         const snapshot = this.#state.getSnapshot()
         const sessionWasEmpty = !snapshot.documents.length
         let shouldAdoptPreferredView = sessionWasEmpty
@@ -345,6 +316,7 @@ export class AppController {
             progress?.complete()
             const snapshotAfterLoad = this.#applyParseResult(parseResult, {
                 adoptPreferredView: shouldAdoptPreferredView,
+                chosenView: chosenView(),
                 statusMessage: this.#translate('status.loaded')
             })
             shouldAdoptPreferredView = sessionWasEmpty
@@ -377,6 +349,7 @@ export class AppController {
     async #loadDemo(demoId, options = {}) {
         const lifecycleGeneration = this.#lifecycle.capture()
         if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
+        const chosenView = this.#viewChoice.watch()
         const demo = DemoProjectRegistry.get(demoId)
         if (!demo) {
             this.#handleParseError(this.#translate('status.unknownSample'))
@@ -403,6 +376,7 @@ export class AppController {
             if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
             const snapshotAfterLoad = this.#applyParseResult(parseResult, {
                 adoptPreferredView: true,
+                chosenView: chosenView(),
                 preferredDocument: String(options.preferredDocument || ''),
                 preferredView: String(options.preferredView || ''),
                 statusMessage: this.#translate('status.loadedSample')
@@ -477,6 +451,7 @@ export class AppController {
     async #loadGitHubSource(loadSource, options = {}) {
         const lifecycleGeneration = this.#lifecycle.capture()
         if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
+        const chosenView = this.#viewChoice.watch()
         this.#analytics.track('github_url_open_attempted', {
             sourceType: 'github'
         })
@@ -499,6 +474,7 @@ export class AppController {
             GitHubSourceModelLinker.apply(parseResult, source)
             const snapshotAfterLoad = this.#applyParseResult(parseResult, {
                 adoptPreferredView: true,
+                chosenView: chosenView(),
                 preferredDocument: String(options.preferredDocument || ''),
                 preferredView: String(options.preferredView || ''),
                 statusMessage: this.#translate('status.loadedGithub')
@@ -594,6 +570,7 @@ export class AppController {
      * @returns {void}
      */
     #handleHomeNavigation() {
+        this.#viewChoice.forget()
         this.#state.patch({
             activeView: 'schematic',
             activeSidebarTab: 'project',
@@ -710,7 +687,7 @@ export class AppController {
     /**
      * Applies parser assets and documents to state.
      * @param {{ documents: object[], assets: object[], diagnostics?: object[] }} parseResult Parse result.
-     * @param {{ adoptPreferredView?: boolean, allowEmptyDocuments?: boolean, preserveActiveDocument?: boolean, preferredDocument?: string, preferredView?: string, statusMessage?: string }} options
+     * @param {{ adoptPreferredView?: boolean, chosenView?: string, allowEmptyDocuments?: boolean, preserveActiveDocument?: boolean, preferredDocument?: string, preferredView?: string, statusMessage?: string }} options
      * @returns {{ activeView: string, locale: string, parseStatus: string, statusMessage: string, documents: { id: string, documentModel: object }[], activeDocumentId: string, sessionAssets: { name: string, relativePath: string, file: any, format: string }[], activeFileName: string, documentModel: object | null }}
      */
     #applyParseResult(parseResult, options = {}) {
@@ -878,7 +855,7 @@ export class AppController {
     /**
      * Applies parsed documents to state, with the files that did not open.
      * @param {{ documents: object[], diagnostics?: object[] }} parseResult Parse result.
-     * @param {{ adoptPreferredView?: boolean, preserveActiveDocument?: boolean, preferredDocument?: string, preferredView?: string, statusMessage?: string }} [options]
+     * @param {{ adoptPreferredView?: boolean, chosenView?: string, preserveActiveDocument?: boolean, preferredDocument?: string, preferredView?: string, statusMessage?: string }} [options]
      * @returns {{ activeView: string, locale: string, parseStatus: string, statusMessage: string, documents: { id: string, documentModel: object }[], activeDocumentId: string, sessionAssets: { name: string, relativePath: string, file: any, format: string }[], activeFileName: string, documentModel: object | null }}
      */
     #handleParsedDocuments(parseResult, options = {}) {
@@ -888,18 +865,15 @@ export class AppController {
         }
 
         const snapshot = this.#state.getSnapshot()
-        const preferredView =
-            DocumentPreferredViewResolver.resolveLoaded(parsedDocuments)
         const appendedDocuments = parsedDocuments.map((documentModel) => ({
             id: this.#buildDocumentId(),
             documentModel
         }))
-        const nextActiveView =
-            options.adoptPreferredView && options.preferredView
-                ? String(options.preferredView)
-                : options.adoptPreferredView
-                  ? preferredView
-                  : snapshot.activeView
+        const nextActiveView = AppControllerDocumentSelection.resolveLoadedView(
+            parsedDocuments,
+            snapshot.activeView,
+            options
+        )
         const nextDocuments = [...snapshot.documents, ...appendedDocuments]
         const preferredDocumentId = options.preserveActiveDocument
             ? snapshot.activeDocumentId

@@ -9,6 +9,30 @@ import { PcbComponentSelectionModel } from './core/PcbComponentSelectionModel.mj
  */
 export class AppControllerDocumentSelection {
     /**
+     * Resolves the view that is shown after a successful load. A view the user
+     * chose while the load ran comes first, if a loaded document has it, then
+     * the view an opened link asks for, then the one that fits the documents.
+     * @param {object[]} documents Newly parsed documents.
+     * @param {string} activeView View shown so far.
+     * @param {{ adoptPreferredView?: boolean, chosenView?: string, preferredView?: string }} options Load options.
+     * @returns {string}
+     */
+    static resolveLoadedView(documents, activeView, options) {
+        if (!options.adoptPreferredView) return activeView
+
+        const chosenView = String(options.chosenView || '')
+        const isChosenViewLoaded = documents.some((documentModel) =>
+            DocumentViewCompatibility.supportsView(documentModel, chosenView)
+        )
+        if (isChosenViewLoaded) return chosenView
+
+        return (
+            String(options.preferredView || '') ||
+            DocumentPreferredViewResolver.resolveLoaded(documents)
+        )
+    }
+
+    /**
      * Resolves the preferred active document after a successful load.
      * @param {{ id: string, documentModel: object }[]} appendedDocuments Newly parsed documents.
      * @param {string} activeView View that will be shown after the load.

@@ -256,6 +256,9 @@ File intake and parsing share one overall progress bar, and scene preparation th
 5. The last schematic or board of a batch decides which tab opens first.
    `DocumentPreferredViewResolver` turns to part libraries, project files, and
    other documents without a drawing only when the batch holds no design.
+   A view the user chooses while the load runs comes first, if a loaded
+   document has it; `AppControllerViewChoice` tells such choices from earlier
+   ones.
    `AppState` stores parse status, recovered document models, selected
    components, selected nets, and session companion assets. Its mutators
    publish a conservative set of changed snapshot roots, including derived

@@ -9,6 +9,36 @@ import { PcbObjectVisibilityModel } from './core/PcbObjectVisibilityModel.mjs'
  */
 export class AppControllerPcbStateHandlers {
     /**
+     * Connects the PCB controls of the view with the handlers below.
+     * @param {{ bindPcbLayerVisibilityChange?: Function, bindPcbObjectOpacityChange?: Function, bindPcbObjectVisibilityChange?: Function, bindPcbComponentSelectionChange?: Function, bindPcbNetSelectionChange?: Function, bindPcbLayerPresetSelection?: Function }} view App view.
+     * @param {import('./core/AppState.mjs').AppState} state App state.
+     * @returns {void}
+     */
+    static bind(view, state) {
+        view.bindPcbLayerVisibilityChange?.((change) => {
+            AppControllerPcbStateHandlers.handleLayerVisibility(state, change)
+        })
+        view.bindPcbObjectOpacityChange?.((change) => {
+            AppControllerPcbStateHandlers.handleObjectOpacity(state, change)
+        })
+        view.bindPcbObjectVisibilityChange?.((change) => {
+            AppControllerPcbStateHandlers.handleObjectVisibility(state, change)
+        })
+        view.bindPcbComponentSelectionChange?.((change) => {
+            AppControllerPcbStateHandlers.handleComponentSelection(
+                state,
+                change
+            )
+        })
+        view.bindPcbNetSelectionChange?.((change) => {
+            AppControllerPcbStateHandlers.handleNetSelection(state, change)
+        })
+        view.bindPcbLayerPresetSelection?.((change) => {
+            AppControllerPcbStateHandlers.handleLayerPreset(state, change)
+        })
+    }
+
+    /**
      * Initializes drawing-layer visibility for newly appended PCB documents.
      * @param {{ [documentId: string]: string[] }} hiddenPcbLayers Current map.
      * @param {{ id?: string, documentModel?: object }[]} documents New documents.
