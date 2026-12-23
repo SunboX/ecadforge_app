@@ -1,3 +1,4 @@
+import { GitSourceError } from './GitSourceError.mjs'
 import { GitSourceUrlResolver } from './GitSourceUrlResolver.mjs'
 
 /**
@@ -13,48 +14,34 @@ export class GitProjectRootSourceLoader {
     static async resolve(source, fetcher) {
         if (!source?.metadataApiUrl) return source
 
-        const providerLabel = GitSourceUrlResolver.getProviderLabel(source)
+        const provider = GitSourceUrlResolver.getProviderLabel(source)
         if (typeof fetcher !== 'function') {
-            throw new Error(
-                providerLabel + ' URL loading is not available here.'
-            )
+            throw new GitSourceError('unavailable', { provider })
         }
 
         let response
         try {
             response = await fetcher(source.metadataApiUrl)
         } catch (_error) {
-            throw new Error(
-                'Could not fetch the ' +
-                    providerLabel +
-                    ' project metadata. The request may be blocked by the network or browser CORS policy.'
-            )
+            throw new GitSourceError('projectBlocked', { provider })
         }
 
         if (!response?.ok) {
-            throw new Error(
-                providerLabel +
-                    ' returned HTTP ' +
-                    String(response?.status || 0) +
-                    ' for the requested project.'
-            )
+            throw new GitSourceError('projectHttp', {
+                provider,
+                status: response?.status || 0
+            })
         }
 
         let payload
         try {
             payload = await response.json()
         } catch (_error) {
-            throw new Error(
-                'Could not read the ' + providerLabel + ' project metadata.'
-            )
+            throw new GitSourceError('projectUnreadable', { provider })
         }
 
         if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-            throw new Error(
-                'The ' +
-                    providerLabel +
-                    ' project metadata response is invalid.'
-            )
+            throw new GitSourceError('projectInvalid', { provider })
         }
 
         return GitSourceUrlResolver.resolveProjectRootSource(

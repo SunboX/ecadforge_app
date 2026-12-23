@@ -586,6 +586,34 @@ test('without an open document messages stay on the landing page', async () => {
 })
 
 /**
+ * Verifies a model opened alone is answered next to the opening buttons, and
+ * that the answer goes when the design follows or the session starts again.
+ */
+test('a model without a design is answered on the landing page', async () => {
+    const app = await RunningApp.start()
+    const banner = app.node('#landingStatusMessage')
+
+    await app.choose('body.step')
+    assert.match(banner.textContent, /now open the board or schematic/u)
+    assert.equal(banner.getAttribute('data-status'), 'idle')
+    assert.equal(banner.getAttribute('hidden'), null)
+    assert.equal(app.node('#statusMessage').getAttribute('hidden'), 'hidden')
+
+    await app.choose('open.SchDoc')
+    await app.finishParse(createDocument('open.SchDoc'))
+    assert.equal(banner.getAttribute('hidden'), 'hidden')
+    assert.equal(app.state.getSnapshot().sessionAssets.length, 1)
+
+    await app.choose('second.step')
+    assert.match(app.box().text, /^Companion libraries and 3D assets added/u)
+    assert.equal(banner.getAttribute('hidden'), 'hidden')
+
+    app.node('#brandHomeLink').dispatch('click')
+    assert.equal(banner.getAttribute('hidden'), 'hidden')
+    assert.match(app.node('#statusMessage').textContent, /^Drop \.PcbDoc/u)
+})
+
+/**
  * Verifies a message does not outlive the document it was shown over.
  */
 test('returning to the landing page closes the message', async () => {

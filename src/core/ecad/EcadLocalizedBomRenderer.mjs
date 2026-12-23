@@ -12,7 +12,8 @@ const TRANSLATION_FALLBACKS = {
     'bom.sortBy': 'Sort by {column}',
     'bom.source': 'Source',
     'bom.value': 'Value',
-    'preview.groupedRows': 'grouped rows',
+    'preview.groupedRowsOne': '{count} grouped row',
+    'preview.groupedRowsOther': '{count} grouped rows',
     'view.bom': 'BOM'
 }
 
@@ -22,8 +23,10 @@ const TRANSLATION_FALLBACKS = {
 export class EcadLocalizedBomRenderer {
     /**
      * Renders localized BOM rows with a search field and sortable columns.
+     * A picture of the table, as on the landing page, is not interactive and
+     * has neither of them.
      * @param {object[]} rows BOM rows.
-     * @param {{ isKiCad?: boolean, selectedComponentKey?: string, sort?: { column?: string, direction?: string } | null, searchIndex?: { get: (row: object) => string | undefined } | null, translate: (key: string) => string }} options Render options.
+     * @param {{ isKiCad?: boolean, interactive?: boolean, selectedComponentKey?: string, sort?: { column?: string, direction?: string } | null, searchIndex?: { get: (row: object) => string | undefined } | null, translate: (key: string) => string }} options Render options.
      * @returns {string}
      */
     static render(rows, options) {
@@ -40,31 +43,37 @@ export class EcadLocalizedBomRenderer {
 
         const columnKeys = EcadLocalizedBomRenderer.#columnKeys(isKiCad)
         const sort = EcadBomRowSorter.normalizeSort(options?.sort, columnKeys)
+        const interactive = options?.interactive !== false
         const countMarkup = EcadLocalizedBomRenderer.#count(
             normalizedRows.length
         )
-        const tableMarkup =
-            EcadLocalizedBomRenderer.#table(
-                EcadBomRowSorter.sort(normalizedRows, sort),
-                columnKeys,
-                translate,
-                selectedComponentKey,
-                sort,
-                options?.searchIndex || null
-            ) +
-            '<p class="bom-panel__no-matches" data-bom-no-matches hidden>' +
-            EcadLocalizedBomRenderer.#escape(
-                EcadLocalizedBomRenderer.#translate(translate, 'bom.noMatches')
-            ) +
-            '</p>'
+        const plainTableMarkup = EcadLocalizedBomRenderer.#table(
+            EcadBomRowSorter.sort(normalizedRows, sort),
+            columnKeys,
+            translate,
+            selectedComponentKey,
+            interactive ? sort : null,
+            options?.searchIndex || null
+        )
+        const tableMarkup = !interactive
+            ? plainTableMarkup
+            : plainTableMarkup +
+              '<p class="bom-panel__no-matches" data-bom-no-matches hidden>' +
+              EcadLocalizedBomRenderer.#escape(
+                  EcadLocalizedBomRenderer.#translate(
+                      translate,
+                      'bom.noMatches'
+                  )
+              ) +
+              '</p>'
         // KiCad tables have no panel header, so the toolbar shows the count.
         if (isKiCad) {
-            return (
-                EcadLocalizedBomRenderer.#toolbar(
-                    translate,
-                    '<p class="bom-panel__count">' + countMarkup + '</p>'
-                ) + tableMarkup
-            )
+            return interactive
+                ? EcadLocalizedBomRenderer.#toolbar(
+                      translate,
+                      '<p class="bom-panel__count">' + countMarkup + '</p>'
+                  ) + tableMarkup
+                : tableMarkup
         }
 
         return (
@@ -73,16 +82,18 @@ export class EcadLocalizedBomRenderer {
                 EcadLocalizedBomRenderer.#translate(translate, 'view.bom')
             ) +
             '</h3><p>' +
-            countMarkup +
-            ' ' +
             EcadLocalizedBomRenderer.#escape(
                 EcadLocalizedBomRenderer.#translate(
                     translate,
-                    'preview.groupedRows'
+                    normalizedRows.length === 1
+                        ? 'preview.groupedRowsOne'
+                        : 'preview.groupedRowsOther'
                 )
-            ) +
+            ).replace('{count}', () => countMarkup) +
             '</p></header>' +
-            EcadLocalizedBomRenderer.#toolbar(translate, '') +
+            (interactive
+                ? EcadLocalizedBomRenderer.#toolbar(translate, '')
+                : '') +
             tableMarkup +
             '</section>'
         )
@@ -155,7 +166,7 @@ export class EcadLocalizedBomRenderer {
      * @param {string[]} columnKeys Ordered column keys.
      * @param {(key: string) => string} translate Translation lookup.
      * @param {string} selectedComponentKey Selected component key.
-     * @param {{ column: string, direction: 'asc' | 'desc' }} sort Active sort.
+     * @param {{ column: string, direction: 'asc' | 'desc' } | null} sort Active sort, or null for a table that is not interactive.
      * @param {{ get: (row: object) => string | undefined } | null} searchIndex Search text by row.
      * @returns {string}
      */
@@ -178,7 +189,8 @@ export class EcadLocalizedBomRenderer {
                     row,
                     columnKeys,
                     selectedComponentKey,
-                    searchIndex
+                    searchIndex,
+                    Boolean(sort)
                 )
             )
             .join('')
@@ -196,7 +208,7 @@ export class EcadLocalizedBomRenderer {
      * Renders one header cell whose button sorts the table by its column.
      * @param {string} columnKey BOM column key.
      * @param {(key: string) => string} translate Translation lookup.
-     * @param {{ column: string, direction: 'asc' | 'desc' }} sort Active sort.
+     * @param {{ column: string, direction: 'asc' | 'desc' } | null} sort Active sort, or null for a cell without a button.
      * @returns {string}
      */
     static #headerCell(columnKey, translate, sort) {
@@ -204,6 +216,14 @@ export class EcadLocalizedBomRenderer {
             translate,
             'bom.' + columnKey
         )
+        if (!sort) {
+            return (
+                '<th scope="col">' +
+                EcadLocalizedBomRenderer.#escape(label) +
+                '</th>'
+            )
+        }
+
         const title = EcadLocalizedBomRenderer.#translate(
             translate,
             'bom.sortBy'
@@ -235,9 +255,16 @@ export class EcadLocalizedBomRenderer {
      * @param {string[]} columnKeys Ordered column keys.
      * @param {string} selectedComponentKey Selected component key.
      * @param {{ get: (row: object) => string | undefined } | null} searchIndex Search text by row.
+     * @param {boolean} searchable Whether the search field finds the row.
      * @returns {string}
      */
-    static #row(row, columnKeys, selectedComponentKey, searchIndex) {
+    static #row(
+        row,
+        columnKeys,
+        selectedComponentKey,
+        searchIndex,
+        searchable
+    ) {
         const cellMarkup = columnKeys
             .map((columnKey) =>
                 EcadLocalizedBomRenderer.#cell(
@@ -247,17 +274,18 @@ export class EcadLocalizedBomRenderer {
                 )
             )
             .join('')
-        const attributes =
-            ' data-bom-search="' +
-            EcadLocalizedBomRenderer.#escape(
-                EcadLocalizedBomRenderer.#searchText(
-                    row,
-                    columnKeys,
-                    searchIndex
-                )
-            ) +
-            '"' +
-            EcadBomRowAttributes.render(row)
+        const searchAttribute = searchable
+            ? ' data-bom-search="' +
+              EcadLocalizedBomRenderer.#escape(
+                  EcadLocalizedBomRenderer.#searchText(
+                      row,
+                      columnKeys,
+                      searchIndex
+                  )
+              ) +
+              '"'
+            : ''
+        const attributes = searchAttribute + EcadBomRowAttributes.render(row)
         if (!EcadLocalizedBomRenderer.#isSelected(row, selectedComponentKey)) {
             return '<tr' + attributes + '>' + cellMarkup + '</tr>'
         }

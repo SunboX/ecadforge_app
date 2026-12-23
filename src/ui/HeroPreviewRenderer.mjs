@@ -31,11 +31,11 @@ export class HeroPreviewRenderer {
         }
 
         if (activeView === 'schematic') {
-            return HeroPreviewRenderer.#renderSchematic(documentModel)
+            return HeroPreviewRenderer.#renderSchematic(documentModel, t)
         }
 
         if (activeView === 'pcb') {
-            return HeroPreviewRenderer.#renderPcb(documentModel)
+            return HeroPreviewRenderer.#renderPcb(documentModel, t)
         }
 
         if (activeView === '3d') {
@@ -43,7 +43,7 @@ export class HeroPreviewRenderer {
         }
 
         if (activeView === 'bom') {
-            return HeroPreviewRenderer.#renderBom(documentModel)
+            return HeroPreviewRenderer.#renderBom(documentModel, t)
         }
 
         return HeroPreviewRenderer.#renderDiagnostics(documentModel, t)
@@ -82,28 +82,32 @@ export class HeroPreviewRenderer {
     /**
      * Renders a schematic preview using the real schematic SVG renderer.
      * @param {any} documentModel Parsed document model.
+     * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
-    static #renderSchematic(documentModel) {
+    static #renderSchematic(documentModel, translate) {
         return HeroPreviewRenderer.#extractPreviewSvgMarkup(
             EcadRendererService.renderSchematic(documentModel),
             'schematic-svg',
             'hero-proof__svg hero-proof__svg--schematic',
-            'hero-schematic'
+            'hero-schematic',
+            translate
         )
     }
 
     /**
      * Renders a PCB preview using the real PCB SVG renderer.
      * @param {any} documentModel Parsed document model.
+     * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
-    static #renderPcb(documentModel) {
+    static #renderPcb(documentModel, translate) {
         return HeroPreviewRenderer.#extractPreviewSvgMarkup(
             EcadRendererService.renderPcb(documentModel),
             'pcb-svg',
             'hero-proof__svg hero-proof__svg--pcb',
-            'hero-pcb'
+            'hero-pcb',
+            translate
         )
     }
 
@@ -124,12 +128,16 @@ export class HeroPreviewRenderer {
     /**
      * Renders the compact BOM table with the real BOM renderer.
      * @param {any} documentModel Parsed document model.
+     * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
-    static #renderBom(documentModel) {
+    static #renderBom(documentModel, translate) {
         return (
             '<div class="hero-proof__table" data-hero-preview-view="bom">' +
-            EcadRendererService.renderBom(documentModel) +
+            EcadRendererService.renderBom(documentModel, {
+                translate,
+                interactive: false
+            }) +
             '</div>'
         )
     }
@@ -158,10 +166,13 @@ export class HeroPreviewRenderer {
 
         return (
             '<section class="hero-proof__diagnostics" data-hero-preview-view="diagnostics"><strong>' +
-            String(diagnostics.length) +
-            ' ' +
             HeroPreviewRenderer.#escapeHtml(
-                translate('diagnostics.messagesSuffix')
+                UiText.formatCount(
+                    translate,
+                    diagnostics.length,
+                    'diagnostics.messagesOne',
+                    'diagnostics.messagesOther'
+                )
             ) +
             '</strong><ul>' +
             diagnostics
@@ -189,13 +200,15 @@ export class HeroPreviewRenderer {
      * @param {string} sourceClassName Source SVG class.
      * @param {string} previewClassName Preview SVG class.
      * @param {string} idPrefix SVG id prefix.
+     * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
     static #extractPreviewSvgMarkup(
         markup,
         sourceClassName,
         previewClassName,
-        idPrefix
+        idPrefix,
+        translate
     ) {
         const escapedClassName = sourceClassName.replace(
             /[.*+?^${}()|[\]\\]/g,
@@ -211,9 +224,9 @@ export class HeroPreviewRenderer {
 
         if (!svgMatch) {
             return HeroPreviewRenderer.#renderPreviewSummary(
-                UiText.fallback('preview.label'),
-                UiText.fallback('preview.unavailable'),
-                UiText.fallback('preview.markupUnavailable')
+                translate('preview.label'),
+                translate('preview.unavailable'),
+                translate('preview.markupUnavailable')
             )
         }
 

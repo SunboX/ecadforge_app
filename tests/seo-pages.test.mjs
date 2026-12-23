@@ -287,3 +287,45 @@ test('sitemap includes every SEO landing page', async () => {
         )
     }
 })
+
+test('SEO landing pages place every part of their lead box in its grid', async () => {
+    const css = await readFile(new URL('src/styles/15-hero.css', root), 'utf8')
+    const [wide, narrow] = css.split('@media (max-width: 1180px)')
+    const areas = {
+        eyebrow: /\.dropzone__eyebrow \{\s*grid-area: eyebrow;/,
+        title: /\.dropzone :is\(h1, h2\) \{\s*grid-area: title;/,
+        copy: /\.dropzone__copy \{\s*grid-area: copy;/,
+        actions: /\.hero-actions \{\s*grid-area: actions;/,
+        visual: /\.dropzone > img \{\s*grid-area: visual;[^}]*width: 100%;/
+    }
+    for (const [area, rule] of Object.entries(areas)) {
+        assert.match(wide, rule, area)
+    }
+    assert.match(narrow, /grid-template-columns: minmax\(0, 1fr\);/)
+    assert.match(narrow, /\.dropzone > img \{\s*grid-area: auto;/)
+
+    for (const route of seoRoutes) {
+        const html = await readStaticPage(route)
+        const box = html.match(
+            /<section class="panel dropzone">([\s\S]*?)<\/section>/
+        )[1]
+        const outline = box
+            .replace(/<div[\s\S]*?<\/div>/g, (part) =>
+                part.slice(0, part.indexOf('>') + 1)
+            )
+            .match(/<(?:p|h1|h2|div|img)\b[^>]*>/g)
+            .map((tag) => tag.match(/class="([^"\s]+)/)?.[1] || tag.slice(1, 4))
+        assert.deepEqual(
+            outline.map((name) => name.trim()),
+            [
+                'dropzone__eyebrow',
+                'h1>',
+                'dropzone__copy',
+                'hero-actions',
+                'img',
+                'trust-line'
+            ],
+            route
+        )
+    }
+})

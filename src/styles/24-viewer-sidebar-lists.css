@@ -57,6 +57,11 @@
 .viewer-sidebar__layer-group-disclosure .icon {
     width: 1rem;
     height: 1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
     transform: rotate(90deg);
     transition: transform 0.14s ease;
 }
@@ -207,11 +212,6 @@
 .viewer-sidebar__component-copy:focus-visible {
     color: var(--brand-strong);
     background: rgba(184, 90, 37, 0.12);
-}
-
-.viewer-sidebar__component-copy:focus-visible {
-    outline: 3px solid rgba(184, 90, 37, 0.24);
-    outline-offset: 1px;
 }
 
 .viewer-sidebar__component-copy:active {

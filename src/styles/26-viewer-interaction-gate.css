@@ -34,7 +34,6 @@
 .viewport-interaction-gate__button:focus-visible {
     border-color: rgba(184, 90, 37, 0.36);
     color: var(--brand-strong);
-    outline: none;
 }
 
 .viewport-interaction-gate__button svg {

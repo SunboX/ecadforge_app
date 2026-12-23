@@ -1,3 +1,5 @@
+import { UiText } from './ui/UiText.mjs'
+
 /**
  * English status texts for when no language file could be loaded.
  * @type {Record<string, string>}
@@ -12,6 +14,8 @@ const FALLBACK_MESSAGES = {
         'This file type is not supported yet. ECAD Forge currently supports selected Altium, KiCad, Gerber, and CircuitJSON design files. Try a sample project or open a supported board, schematic, or fabrication file.',
     'status.assetsAdded':
         'Companion libraries and 3D assets added to the current session.',
+    'status.assetsWaiting':
+        '3D models and libraries show nothing on their own. They were added to this session, now open the board or schematic they belong to.',
     'status.localeChanged': 'Language updated.',
     'status.unknownSample': 'Unknown sample project.',
     'status.loadingSample': 'Loading sample project locally in your browser...',
@@ -24,6 +28,8 @@ const FALLBACK_MESSAGES = {
     'status.browserFetchUnavailable': 'Browser fetch is unavailable.',
     'status.sampleLoadHttp': 'Could not load sample file. HTTP',
     'status.noDocuments': 'Parser did not return any documents.',
+    'status.modelSearchEmpty':
+        'No further 3D models were found for this board.',
     'status.folderNoSupportedFiles':
         'No supported design file was found in this folder or its subfolders. Choose a folder with Altium, KiCad, Gerber, or CircuitJSON files.',
     'status.folderUnreadable':
@@ -69,15 +75,25 @@ export class AppControllerMessages {
     }
 
     /**
-     * Normalizes an error message.
-     * @param {unknown} error Error value.
+     * Resolves the text of an error, in the language of the page when the
+     * error names a message of the language files.
+     * @param {unknown} error Error value, or its finished text.
+     * @param {{ translate: (key: string) => string } | null} [i18n] Language service.
      * @returns {string}
      */
-    static getErrorMessage(error) {
-        if (error instanceof Error && error.message) {
-            return error.message
+    static getErrorMessage(error, i18n = null) {
+        if (typeof error === 'string' && error) return error
+        if (!(error instanceof Error) || !error.message) {
+            return 'Unknown parser error.'
         }
-        return 'Unknown parser error.'
+        if (!i18n || !error.messageKey) return error.message
+
+        const text = UiText.format(
+            (key) => i18n.translate(key),
+            error.messageKey,
+            error.messageValues
+        )
+        return text === error.messageKey ? error.message : text
     }
 
     /**

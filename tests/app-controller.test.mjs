@@ -825,7 +825,9 @@ test('AppController reports companion-only loads without creating documents', as
     const controller = new AppController({
         state,
         view,
-        parser: new FakeParser({})
+        parser: new FakeParser({
+            'board.PcbDoc': { fileName: 'board.PcbDoc', kind: 'pcb' }
+        })
     })
 
     await controller.init()
@@ -838,8 +840,18 @@ test('AppController reports companion-only loads without creating documents', as
 
     assert.equal(snapshot.documents.length, 0)
     assert.equal(snapshot.sessionAssets.length, 2)
-    assert.equal(
+    // Nothing is on the screen yet, so the message asks for the design.
+    assert.match(
         snapshot.statusMessage,
+        /^3D models and libraries show nothing on their own\./u
+    )
+
+    await view.chooseFiles([new FakeFile('board.PcbDoc')])
+    await view.chooseFiles([new FakeFile('Housing.step')])
+
+    assert.equal(state.getSnapshot().documents.length, 1)
+    assert.equal(
+        state.getSnapshot().statusMessage,
         'Companion libraries and 3D assets added to the current session.'
     )
 })

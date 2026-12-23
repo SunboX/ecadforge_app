@@ -29,7 +29,7 @@
 }
 
 .pcb-styler-cta__dismiss:focus-visible {
-    outline: 3px solid rgba(184, 90, 37, 0.24);
+    outline: 3px solid var(--focus-ring);
     outline-offset: 2px;
     color: var(--brand-strong);
 }

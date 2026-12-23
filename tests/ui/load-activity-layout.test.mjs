@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import test from 'node:test'
+
+/**
+ * Reads one stylesheet with single spaces only.
+ * @param {string} name File name below `src/styles/`.
+ * @returns {Promise<string>}
+ */
+async function readStyles(name) {
+    const text = await readFile(
+        new URL('../../src/styles/' + name, import.meta.url),
+        'utf8'
+    )
+    return text.replace(/\s+/gu, ' ')
+}
+
+/**
+ * Returns the declarations of one rule.
+ * @param {string} css Stylesheet.
+ * @param {string} selector Selector of the rule.
+ * @returns {string}
+ */
+function rule(css, selector) {
+    const start = css.indexOf(selector + ' {')
+    assert.notEqual(start, -1, selector)
+    return css.slice(start, css.indexOf('}', start))
+}
+
+/**
+ * Reads a length in rem.
+ * @param {string} declarations Declarations of a rule.
+ * @param {string} property Property name.
+ * @returns {number}
+ */
+function rem(declarations, property) {
+    return Number(
+        new RegExp('(?:^|[ {;])' + property + ': ([\\d.]+)rem', 'u').exec(
+            declarations
+        )[1]
+    )
+}
+
+test('a running step does not change the height of the tabs or the 3D toolbar', async () => {
+    const activity = await readStyles('21-load-activity.css')
+    const tab = rule(await readStyles('20-viewer.css'), '.view-tab')
+    const button = rule(
+        await readStyles('31-scene3d-controls-toggle.css'),
+        '.scene-3d__controls-toggle'
+    )
+    const place = ':is(.view-tabs__activity, .scene-3d__toolbar)'
+    const box = rule(activity, place + ' .load-activity')
+    const bar = rule(activity, place + ' .load-activity progress')
+
+    // A label above the bar and a detail below it, with a gap between each.
+    const text = rem(box, 'font-size') * /line-height: ([\d.]+)/u.exec(box)[1]
+    const height = 2 * text + rem(bar, 'height') + 2 * rem(box, 'gap')
+    assert.ok(height < rem(tab, 'min-height'), height + 'rem')
+    assert.ok(height < rem(button, 'min-height'), height + 'rem')
+
+    // Neither the texts nor the names of the tabs may wrap to a second line.
+    const texts = rule(
+        activity,
+        place + ' .load-activity > :is([data-load-label], [data-load-detail])'
+    )
+    assert.match(texts, /white-space: nowrap;/u)
+    assert.match(tab, /flex: none;/u)
+    assert.match(tab, /white-space: nowrap;/u)
+})
+
+test('a narrow 3D view shows the running step without a toolbar line of its own', async () => {
+    const activity = await readStyles('21-load-activity.css')
+
+    assert.match(
+        rule(activity, '.scene-3d'),
+        /container: scene-3d \/ inline-size;/u
+    )
+    const narrow = activity.slice(
+        activity.indexOf('@container scene-3d (max-width: 38rem)')
+    )
+    const box = rule(narrow, '.scene-3d__toolbar .load-activity')
+    assert.match(rule(narrow, '.scene-3d__toolbar'), /position: relative;/u)
+    assert.match(box, /position: absolute;/u)
+    // It lies over the view, which still has to take clicks and drags.
+    assert.match(box, /pointer-events: none;/u)
+})
+
+test('the bar does not call the app ready while a step is running', async () => {
+    const activity = await readStyles('21-load-activity.css')
+    const page = (
+        await readFile(new URL('../../src/index.html', import.meta.url), 'utf8')
+    ).replace(/\s+/gu, ' ')
+
+    assert.match(
+        rule(
+            activity,
+            '.view-tabs__activity:has(.load-activity:not([hidden])) + .view-tabs__status'
+        ),
+        /display: none;/u
+    )
+    // The rule needs both elements right behind each other.
+    assert.match(
+        page,
+        /<div class="view-tabs__activity">.*?<\/div> <\/div> <span class="view-tabs__status"/u
+    )
+})

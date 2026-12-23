@@ -6,6 +6,9 @@ const NO_SUPPORTED_FILES_MESSAGE = 'status.folderNoSupportedFiles'
 /** Message key for a chosen folder that could not be read while searched. */
 const UNREADABLE_FOLDER_MESSAGE = 'status.folderUnreadable'
 
+/** Class of the panels that show the page takes the files dragged over it. */
+const DRAG_CLASS = 'is-dragover'
+
 /**
  * Binds local file and folder intake controls for AppView.
  */
@@ -18,6 +21,83 @@ export class AppViewLocalFileBinder {
     static bind(options) {
         AppViewLocalFileBinder.#bindFileInput(options)
         AppViewLocalFileBinder.#bindFolderInput(options)
+    }
+
+    /**
+     * Binds drops of files and folders for the whole page. A file that lands
+     * where nobody takes it is opened by the browser itself, which leaves the
+     * app and closes the open documents.
+     * @param {{ documentRef: Document, panels?: (Element | null)[], activity?: object, callback: (files: File[]) => void, onFolderProblem?: (messageKey: string) => void }} options Binding options.
+     * @returns {void}
+     */
+    static bindDrop(options) {
+        const { documentRef } = options
+        for (const type of ['dragenter', 'dragover']) {
+            documentRef.addEventListener(type, (event) => {
+                if (!AppViewLocalFileBinder.#carriesFiles(event)) return
+
+                event.preventDefault()
+                event.dataTransfer.dropEffect = 'copy'
+                AppViewLocalFileBinder.#markPanels(options.panels, true)
+            })
+        }
+
+        documentRef.addEventListener('dragleave', (event) => {
+            // With a next element the pointer is still over the page.
+            if (event.relatedTarget) return
+            AppViewLocalFileBinder.#markPanels(options.panels, false)
+        })
+
+        documentRef.addEventListener('drop', (event) => {
+            if (!AppViewLocalFileBinder.#carriesFiles(event)) return
+
+            event.preventDefault()
+            AppViewLocalFileBinder.#markPanels(options.panels, false)
+            void AppViewLocalFileBinder.#openDrop(options, event.dataTransfer)
+        })
+    }
+
+    /**
+     * Returns true when a drag brings files. Dragged text and links keep the
+     * behavior of the browser, so that they can be dropped into a text field.
+     * @param {DragEvent} event Drag event.
+     * @returns {boolean}
+     */
+    static #carriesFiles(event) {
+        return Array.from(event.dataTransfer?.types || []).includes('Files')
+    }
+
+    /**
+     * Marks the panels while files are dragged over the page.
+     * @param {(Element | null)[] | undefined} panels Panels to mark.
+     * @param {boolean} marked Whether files are over the page.
+     * @returns {void}
+     */
+    static #markPanels(panels, marked) {
+        for (const panel of panels || []) {
+            panel?.classList[marked ? 'add' : 'remove'](DRAG_CLASS)
+        }
+    }
+
+    /**
+     * Opens the files of one drop. A dropped folder that opens nothing says
+     * why, as a chosen folder does.
+     * @param {{ activity?: object, callback: (files: File[]) => void, onFolderProblem?: (messageKey: string) => void }} options Binding options.
+     * @param {DataTransfer} transfer Data of the drop.
+     * @returns {Promise<void>}
+     */
+    static async #openDrop(options, transfer) {
+        let files
+        try {
+            files = await LocalFileSelectionCollector.collectDrop(transfer, {
+                activity: options.activity
+            })
+        } catch {
+            options.onFolderProblem?.(UNREADABLE_FOLDER_MESSAGE)
+            return
+        }
+
+        AppViewLocalFileBinder.#openFolderFiles(options, files)
     }
 
     /**

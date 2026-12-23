@@ -1,40 +1,79 @@
+import { SimulationDocumentRows } from '../core/simulation/SimulationDocumentRows.mjs'
+import { SimulationGraphGeometry } from './SimulationGraphGeometry.mjs'
+import { UiText } from './UiText.mjs'
+
+/** Size of the drawing area of one chart. */
+const CHART = Object.freeze({ width: 160, height: 56, padding: 6 })
+
+/** Unit prefixes of shown values, the largest first. */
+const UNIT_PREFIXES = Object.freeze([
+    ['G', 1e9],
+    ['M', 1e6],
+    ['k', 1e3],
+    ['', 1],
+    ['m', 1e-3],
+    ['µ', 1e-6],
+    ['n', 1e-9],
+    ['p', 1e-12]
+])
+
+/** Factors of unit prefixes in stated values such as `500 mV`. */
+const PREFIX_FACTORS = Object.freeze({
+    ...Object.fromEntries(UNIT_PREFIXES),
+    u: 1e-6,
+    μ: 1e-6
+})
+
+/** Texts of the wave shapes a source can have. */
+const WAVE_SHAPE_KEYS = Object.freeze({
+    sinewave: 'simulation.waveSine',
+    square: 'simulation.waveSquare',
+    triangle: 'simulation.waveTriangle',
+    sawtooth: 'simulation.waveSawtooth'
+})
+
 /**
- * Renders transient simulation graph elements as compact sidebar charts.
+ * Renders simulation setups and transient graphs as compact sidebar charts.
  */
 export class SimulationResultPanelRenderer {
-    static #chartWidth = 160
-    static #chartHeight = 56
-    static #chartPadding = 6
-
     /**
      * Renders simulation results from a parsed document or worker result.
      * @param {object | object[]} source Parsed document or simulation result.
+     * @param {((key: string) => string) | null} [translate] Translation lookup.
      * @returns {string}
      */
-    static render(source) {
-        const graphs = SimulationResultPanelRenderer.#graphs(source)
-        const setup = SimulationResultPanelRenderer.#setup(source)
-        if (
-            !graphs.length &&
-            !setup.sources.length &&
-            !setup.probes.length &&
-            !setup.spiceSubcircuits.length &&
-            !setup.scopeTraces.length
-        ) {
-            return ''
-        }
+    static render(source, translate = null) {
+        const t = UiText.createTranslator(translate)
+        const rows = SimulationDocumentRows.resolve(source)
 
         return (
-            SimulationResultPanelRenderer.#renderSetup(setup) +
+            SimulationResultPanelRenderer.#renderSetup(rows, t) +
+            SimulationResultPanelRenderer.#renderResults(rows, t)
+        )
+    }
+
+    /**
+     * Renders the transient graphs.
+     * @param {{ graphs: object[] }} rows Collected simulation rows.
+     * @param {(key: string) => string} t Translation lookup.
+     * @returns {string}
+     */
+    static #renderResults(rows, t) {
+        if (!rows.graphs.length) return ''
+        return (
             '<section class="viewer-sidebar__simulation-results">' +
-            '<header><h4>Simulation results</h4><span>' +
-            SimulationResultPanelRenderer.#escapeHtml(String(graphs.length)) +
-            ' graph' +
-            (graphs.length === 1 ? '' : 's') +
-            '</span></header>' +
-            graphs
+            SimulationResultPanelRenderer.#renderHeader(
+                t('simulation.resultsTitle'),
+                UiText.formatCount(
+                    t,
+                    rows.graphs.length,
+                    'simulation.graphsOne',
+                    'simulation.graphsOther'
+                )
+            ) +
+            rows.graphs
                 .map((graph) =>
-                    SimulationResultPanelRenderer.#renderGraph(graph)
+                    SimulationResultPanelRenderer.#renderGraph(graph, rows, t)
                 )
                 .join('') +
             '</section>'
@@ -43,184 +82,185 @@ export class SimulationResultPanelRenderer {
 
     /**
      * Renders simulation setup metadata.
-     * @param {{ experiments: object[], sources: object[], probes: object[], spiceSubcircuits: object[], scopeTraces: object[] }} setup Setup rows.
+     * @param {{ experiments: object[], sources: object[], probes: object[], spiceSubcircuits: object[], scopeTraces: object[] }} rows Collected simulation rows.
+     * @param {(key: string) => string} t Translation lookup.
      * @returns {string}
      */
-    static #renderSetup(setup) {
-        if (
-            !setup.sources.length &&
-            !setup.probes.length &&
-            !setup.spiceSubcircuits.length &&
-            !setup.scopeTraces.length
-        ) {
-            return ''
-        }
+    static #renderSetup(rows, t) {
+        const summary = SimulationResultPanelRenderer.#setupSummary(rows, t)
+        if (!summary) return ''
         return (
             '<section class="viewer-sidebar__simulation-setup">' +
-            '<header><h4>Simulation setup</h4><span>' +
-            SimulationResultPanelRenderer.#escapeHtml(
-                SimulationResultPanelRenderer.#setupSummary(setup)
+            SimulationResultPanelRenderer.#renderHeader(
+                t('simulation.setupTitle'),
+                summary
             ) +
-            '</span></header>' +
-            SimulationResultPanelRenderer.#renderExperiments(
-                setup.experiments
-            ) +
-            SimulationResultPanelRenderer.#renderSpiceSubcircuits(
-                setup.spiceSubcircuits
-            ) +
-            setup.sources
+            SimulationResultPanelRenderer.#renderExperiments(rows) +
+            SimulationResultPanelRenderer.#renderSpiceSubcircuits(rows, t) +
+            rows.sources
                 .map((source) =>
-                    SimulationResultPanelRenderer.#renderSource(source)
+                    SimulationResultPanelRenderer.#renderSource(source, rows, t)
                 )
                 .join('') +
-            SimulationResultPanelRenderer.#renderProbes(setup.probes) +
-            SimulationResultPanelRenderer.#renderScopeTraces(
-                setup.scopeTraces
-            ) +
+            SimulationResultPanelRenderer.#renderProbes(rows) +
+            SimulationResultPanelRenderer.#renderScopeTraces(rows, t) +
             '</section>'
         )
     }
 
     /**
-     * Renders simulation experiment labels.
-     * @param {object[]} experiments Experiment rows.
+     * Renders the heading of a simulation section.
+     * @param {string} title Section title.
+     * @param {string} summary Section summary.
      * @returns {string}
      */
-    static #renderExperiments(experiments) {
-        if (!experiments.length) return ''
+    static #renderHeader(title, summary) {
         return (
-            '<div class="viewer-sidebar__simulation-experiments">' +
-            experiments
-                .map(
-                    (experiment) =>
-                        '<span data-simulation-experiment-id="' +
-                        SimulationResultPanelRenderer.#escapeHtml(
-                            SimulationResultPanelRenderer.#elementId(experiment)
-                        ) +
-                        '">' +
-                        SimulationResultPanelRenderer.#escapeHtml(
-                            experiment.name ||
-                                SimulationResultPanelRenderer.#elementId(
-                                    experiment
-                                )
-                        ) +
-                        '</span>'
-                )
-                .join('') +
-            '</div>'
+            '<header><h4>' +
+            SimulationResultPanelRenderer.#escapeHtml(title) +
+            '</h4><span>' +
+            SimulationResultPanelRenderer.#escapeHtml(summary) +
+            '</span></header>'
         )
     }
 
     /**
-     * Builds a compact setup section summary.
-     * @param {{ sources: object[], scopeTraces: object[], probes: object[], spiceSubcircuits: object[] }} setup Setup rows.
+     * Builds a count label of the most telling part of a setup.
+     * @param {{ sources: object[], probes: object[], spiceSubcircuits: object[], scopeTraces: object[] }} rows Collected simulation rows.
+     * @param {(key: string) => string} t Translation lookup.
+     * @returns {string} Empty text without a setup.
+     */
+    static #setupSummary(rows, t) {
+        const [list, one, other] =
+            [
+                [
+                    rows.sources,
+                    'simulation.sourcesOne',
+                    'simulation.sourcesOther'
+                ],
+                [
+                    rows.scopeTraces,
+                    'simulation.tracesOne',
+                    'simulation.tracesOther'
+                ],
+                [rows.probes, 'simulation.probesOne', 'simulation.probesOther'],
+                [
+                    rows.spiceSubcircuits,
+                    'simulation.modelsOne',
+                    'simulation.modelsOther'
+                ]
+            ].find(([candidates]) => candidates.length) || []
+        return list ? UiText.formatCount(t, list.length, one, other) : ''
+    }
+
+    /**
+     * Renders the names of the simulated experiments.
+     * @param {{ experiments: object[] }} rows Collected simulation rows.
      * @returns {string}
      */
-    static #setupSummary(setup) {
-        if (setup.sources.length) {
-            return (
-                String(setup.sources.length) +
-                ' source' +
-                (setup.sources.length === 1 ? '' : 's')
+    static #renderExperiments(rows) {
+        return SimulationResultPanelRenderer.#renderGroup(
+            'viewer-sidebar__simulation-experiments',
+            rows.experiments.map(
+                (experiment) =>
+                    '<span data-simulation-experiment-id="' +
+                    SimulationResultPanelRenderer.#escapeHtml(
+                        SimulationDocumentRows.elementId(experiment)
+                    ) +
+                    '">' +
+                    SimulationResultPanelRenderer.#escapeHtml(
+                        SimulationDocumentRows.title(experiment, rows)
+                    ) +
+                    '</span>'
             )
-        }
-        if (setup.scopeTraces.length) {
-            return (
-                String(setup.scopeTraces.length) +
-                ' trace' +
-                (setup.scopeTraces.length === 1 ? '' : 's')
-            )
-        }
-        if (setup.probes.length) {
-            return (
-                String(setup.probes.length) +
-                ' probe' +
-                (setup.probes.length === 1 ? '' : 's')
-            )
-        }
-        return (
-            String(setup.spiceSubcircuits.length) +
-            ' model' +
-            (setup.spiceSubcircuits.length === 1 ? '' : 's')
         )
     }
 
     /**
-     * Renders one simulation source row.
-     * @param {object} source Source element.
+     * Renders one voltage or current source.
+     * @param {object} source Simulation source element.
+     * @param {{ names: Map<string, string>, owners: Map<string, string> }} rows Collected simulation rows.
+     * @param {(key: string) => string} t Translation lookup.
      * @returns {string}
      */
-    static #renderSource(source) {
-        const id = SimulationResultPanelRenderer.#elementId(source)
+    static #renderSource(source, rows, t) {
         const kind = SimulationResultPanelRenderer.#sourceKind(source)
-        const connection =
-            SimulationResultPanelRenderer.#connectionSummary(source)
         return (
             '<article class="viewer-sidebar__simulation-source" data-simulation-source-id="' +
-            SimulationResultPanelRenderer.#escapeHtml(id) +
+            SimulationResultPanelRenderer.#escapeHtml(
+                SimulationDocumentRows.elementId(source)
+            ) +
             '" data-simulation-source-kind="' +
             SimulationResultPanelRenderer.#escapeHtml(kind.toLowerCase()) +
             '"><strong>' +
-            SimulationResultPanelRenderer.#escapeHtml(source.name || id) +
+            SimulationResultPanelRenderer.#escapeHtml(
+                SimulationDocumentRows.title(source, rows)
+            ) +
             '</strong><span>' +
             SimulationResultPanelRenderer.#escapeHtml(kind) +
-            '</span><span>' +
-            SimulationResultPanelRenderer.#escapeHtml(
-                SimulationResultPanelRenderer.#sourceValue(source)
-            ) +
             '</span>' +
-            (connection
-                ? '<span>' +
-                  SimulationResultPanelRenderer.#escapeHtml(connection) +
-                  '</span>'
-                : '') +
+            SimulationResultPanelRenderer.#renderLabels([
+                SimulationResultPanelRenderer.#sourceValue(source, kind, t),
+                SimulationResultPanelRenderer.#connection(source, rows)
+            ]) +
             '</article>'
         )
     }
 
     /**
-     * Renders SPICE subcircuit model summaries.
-     * @param {object[]} models Model rows.
+     * Renders the SPICE models of the simulated parts.
+     * @param {{ spiceSubcircuits: object[] }} rows Collected simulation rows.
+     * @param {(key: string) => string} t Translation lookup.
      * @returns {string}
      */
-    static #renderSpiceSubcircuits(models) {
-        if (!models.length) return ''
-        return (
-            '<div class="viewer-sidebar__simulation-models">' +
-            models
-                .map((model) =>
-                    SimulationResultPanelRenderer.#renderSpiceSubcircuit(model)
+    static #renderSpiceSubcircuits(rows, t) {
+        return SimulationResultPanelRenderer.#renderGroup(
+            'viewer-sidebar__simulation-models',
+            rows.spiceSubcircuits.map((model) =>
+                SimulationResultPanelRenderer.#renderSpiceSubcircuit(
+                    model,
+                    rows,
+                    t
                 )
-                .join('') +
-            '</div>'
+            )
         )
     }
 
     /**
-     * Renders one SPICE subcircuit model row.
-     * @param {object} model Model element.
+     * Renders one SPICE model with its pins.
+     * @param {object} model SPICE model element.
+     * @param {{ names: Map<string, string>, owners: Map<string, string> }} rows Collected simulation rows.
+     * @param {(key: string) => string} t Translation lookup.
      * @returns {string}
      */
-    static #renderSpiceSubcircuit(model) {
-        const id = SimulationResultPanelRenderer.#elementId(model)
-        const pins = SimulationResultPanelRenderer.#subcircuitPins(model)
-        const mappings =
-            SimulationResultPanelRenderer.#subcircuitMappings(model)
+    static #renderSpiceSubcircuit(model, rows, t) {
+        const { pins, mappings } = SimulationDocumentRows.modelPins(model, rows)
         return (
             '<article class="viewer-sidebar__simulation-model" data-simulation-spice-subcircuit-id="' +
-            SimulationResultPanelRenderer.#escapeHtml(id) +
+            SimulationResultPanelRenderer.#escapeHtml(
+                SimulationDocumentRows.elementId(model)
+            ) +
             '"><strong>' +
-            SimulationResultPanelRenderer.#escapeHtml(model.name || id) +
+            SimulationResultPanelRenderer.#escapeHtml(
+                SimulationDocumentRows.title(model, rows)
+            ) +
             '</strong><span>' +
-            SimulationResultPanelRenderer.#escapeHtml(String(pins.length)) +
-            ' pin' +
-            (pins.length === 1 ? '' : 's') +
+            SimulationResultPanelRenderer.#escapeHtml(
+                UiText.formatCount(
+                    t,
+                    pins.length,
+                    'sidebar.pinCountOne',
+                    'sidebar.pinCountOther'
+                )
+            ) +
             '</span>' +
             mappings
                 .map(
-                    (mapping) =>
+                    ({ pin, target }) =>
                         '<code>' +
-                        SimulationResultPanelRenderer.#escapeHtml(mapping) +
+                        SimulationResultPanelRenderer.#escapeHtml(
+                            pin + ' -> ' + target
+                        ) +
                         '</code>'
                 )
                 .join('') +
@@ -229,395 +269,252 @@ export class SimulationResultPanelRenderer {
     }
 
     /**
-     * Renders simulation probe chips.
-     * @param {object[]} probes Probe rows.
+     * Renders the voltage and current probes.
+     * @param {{ probes: object[] }} rows Collected simulation rows.
      * @returns {string}
      */
-    static #renderProbes(probes) {
-        if (!probes.length) return ''
-        return (
-            '<div class="viewer-sidebar__simulation-probes">' +
-            probes
-                .map(
-                    (probe) =>
-                        '<span data-simulation-probe-id="' +
-                        SimulationResultPanelRenderer.#escapeHtml(
-                            SimulationResultPanelRenderer.#elementId(probe)
-                        ) +
-                        '" data-simulation-probe-type="' +
-                        SimulationResultPanelRenderer.#escapeHtml(
-                            SimulationResultPanelRenderer.#probeType(probe)
-                        ) +
-                        '">' +
-                        SimulationResultPanelRenderer.#escapeHtml(
-                            probe.name ||
-                                SimulationResultPanelRenderer.#elementId(probe)
-                        ) +
-                        (SimulationResultPanelRenderer.#connectionSummary(probe)
-                            ? ' ' +
-                              SimulationResultPanelRenderer.#escapeHtml(
-                                  SimulationResultPanelRenderer.#connectionSummary(
-                                      probe
-                                  )
-                              )
-                            : '') +
-                        '</span>'
+    static #renderProbes(rows) {
+        return SimulationResultPanelRenderer.#renderGroup(
+            'viewer-sidebar__simulation-probes',
+            rows.probes.map((probe) => {
+                const connection = SimulationResultPanelRenderer.#connection(
+                    probe,
+                    rows
                 )
-                .join('') +
-            '</div>'
+                return (
+                    '<span data-simulation-probe-id="' +
+                    SimulationResultPanelRenderer.#escapeHtml(
+                        SimulationDocumentRows.elementId(probe)
+                    ) +
+                    '" data-simulation-probe-type="' +
+                    (probe.type === 'simulation_current_probe'
+                        ? 'current'
+                        : 'voltage') +
+                    '"><strong>' +
+                    SimulationResultPanelRenderer.#escapeHtml(
+                        SimulationDocumentRows.title(probe, rows)
+                    ) +
+                    '</strong>' +
+                    (connection
+                        ? ' ' +
+                          SimulationResultPanelRenderer.#escapeHtml(connection)
+                        : '') +
+                    '</span>'
+                )
+            })
         )
     }
 
     /**
-     * Renders oscilloscope trace display metadata.
-     * @param {object[]} traces Oscilloscope trace rows.
+     * Renders the display settings of oscilloscope traces.
+     * @param {{ scopeTraces: object[] }} rows Collected simulation rows.
+     * @param {(key: string) => string} t Translation lookup.
      * @returns {string}
      */
-    static #renderScopeTraces(traces) {
-        if (!traces.length) return ''
-        return (
-            '<div class="viewer-sidebar__simulation-scope-traces">' +
-            traces
-                .map((trace) =>
-                    SimulationResultPanelRenderer.#renderScopeTrace(trace)
-                )
-                .join('') +
-            '</div>'
+    static #renderScopeTraces(rows, t) {
+        return SimulationResultPanelRenderer.#renderGroup(
+            'viewer-sidebar__simulation-scope-traces',
+            rows.scopeTraces.map((trace) =>
+                SimulationResultPanelRenderer.#renderScopeTrace(trace, rows, t)
+            )
         )
     }
 
     /**
-     * Renders one oscilloscope trace row.
-     * @param {object} trace Oscilloscope trace row.
+     * Renders one oscilloscope trace.
+     * @param {object} trace Oscilloscope trace element.
+     * @param {{ names: Map<string, string>, owners: Map<string, string> }} rows Collected simulation rows.
+     * @param {(key: string) => string} t Translation lookup.
      * @returns {string}
      */
-    static #renderScopeTrace(trace) {
-        const id = SimulationResultPanelRenderer.#elementId(trace)
-        const reference = SimulationResultPanelRenderer.#scopeReference(trace)
+    static #renderScopeTrace(trace, rows, t) {
         const graphType = SimulationResultPanelRenderer.#scopeGraphType(trace)
-        const color = String(trace.color || '').trim()
-        const style = color
-            ? ' style="--simulation-trace-color:' +
-              SimulationResultPanelRenderer.#escapeHtml(color) +
-              '"'
-            : ''
-        const labels = [
-            SimulationResultPanelRenderer.#scopeScale(trace, graphType),
-            SimulationResultPanelRenderer.#scopeCenter(trace, graphType),
-            SimulationResultPanelRenderer.#scopeOffset(trace)
-        ].filter(Boolean)
-
         return (
             '<article class="viewer-sidebar__simulation-scope-trace" data-simulation-oscilloscope-trace-id="' +
-            SimulationResultPanelRenderer.#escapeHtml(id) +
+            SimulationResultPanelRenderer.#escapeHtml(
+                SimulationDocumentRows.elementId(trace)
+            ) +
             '" data-simulation-oscilloscope-reference-id="' +
-            SimulationResultPanelRenderer.#escapeHtml(reference) +
+            SimulationResultPanelRenderer.#escapeHtml(
+                trace.simulation_transient_voltage_graph_id ||
+                    trace.simulation_transient_current_graph_id ||
+                    trace.simulation_voltage_probe_id ||
+                    trace.simulation_current_probe_id
+            ) +
             '" data-simulation-oscilloscope-trace-type="' +
-            SimulationResultPanelRenderer.#escapeHtml(graphType) +
+            graphType +
             '"' +
-            style +
+            SimulationResultPanelRenderer.#colorStyle(trace) +
             '><strong>' +
             SimulationResultPanelRenderer.#escapeHtml(
-                trace.display_name || trace.displayName || trace.name || id
+                SimulationDocumentRows.title(trace, rows)
             ) +
             '</strong>' +
-            labels
-                .map(
-                    (label) =>
-                        '<span>' +
-                        SimulationResultPanelRenderer.#escapeHtml(label) +
-                        '</span>'
-                )
-                .join('') +
+            SimulationResultPanelRenderer.#renderLabels([
+                SimulationResultPanelRenderer.#scopeScale(trace, graphType),
+                SimulationResultPanelRenderer.#scopeCenter(trace, graphType, t),
+                SimulationResultPanelRenderer.#scopeOffset(trace)
+            ]) +
             '</article>'
         )
     }
 
     /**
-     * Renders one graph card.
+     * Renders one graph element.
      * @param {object} graph Transient graph element.
+     * @param {{ names: Map<string, string>, owners: Map<string, string> }} rows Collected simulation rows.
+     * @param {(key: string) => string} t Translation lookup.
      * @returns {string}
      */
-    static #renderGraph(graph) {
-        const graphType = SimulationResultPanelRenderer.#graphType(graph)
-        const graphId = SimulationResultPanelRenderer.#graphId(graph)
-        const values = SimulationResultPanelRenderer.#values(graph)
-        const summary = SimulationResultPanelRenderer.#summary(
-            values,
-            graphType
+    static #renderGraph(graph, rows, t) {
+        const graphType =
+            graph.type === 'simulation_transient_current_graph'
+                ? 'current'
+                : 'voltage'
+        const title = SimulationResultPanelRenderer.#escapeHtml(
+            SimulationDocumentRows.title(graph, rows)
         )
+        const samples = SimulationGraphGeometry.samples(graph)
 
         return (
             '<article class="viewer-sidebar__simulation-graph" data-simulation-graph-id="' +
-            SimulationResultPanelRenderer.#escapeHtml(graphId) +
+            SimulationResultPanelRenderer.#escapeHtml(
+                SimulationDocumentRows.elementId(graph)
+            ) +
             '" data-simulation-graph-type="' +
-            SimulationResultPanelRenderer.#escapeHtml(graphType) +
-            '">' +
+            graphType +
+            '"' +
+            SimulationResultPanelRenderer.#colorStyle(graph) +
+            '>' +
             '<div class="viewer-sidebar__simulation-graph-header"><strong>' +
-            SimulationResultPanelRenderer.#escapeHtml(graph.name || graphId) +
+            title +
             '</strong><span>' +
-            SimulationResultPanelRenderer.#escapeHtml(summary) +
+            SimulationResultPanelRenderer.#escapeHtml(
+                SimulationResultPanelRenderer.#rangeLabel(samples, graphType, t)
+            ) +
             '</span></div>' +
             '<svg viewBox="0 0 ' +
-            SimulationResultPanelRenderer.#chartWidth +
+            CHART.width +
             ' ' +
-            SimulationResultPanelRenderer.#chartHeight +
-            '" role="img" aria-label="' +
-            SimulationResultPanelRenderer.#escapeHtml(graph.name || graphId) +
+            CHART.height +
+            '" preserveAspectRatio="none" role="img" aria-label="' +
+            title +
             '">' +
             '<polyline points="' +
-            SimulationResultPanelRenderer.#escapeHtml(
-                SimulationResultPanelRenderer.#polylinePoints(graph, values)
-            ) +
+            SimulationGraphGeometry.points(samples, CHART) +
             '"></polyline></svg>' +
             '</article>'
         )
     }
 
     /**
-     * Extracts transient graph elements from known result containers.
-     * @param {object | object[]} source Parsed document or simulation result.
-     * @returns {object[]}
-     */
-    static #graphs(source) {
-        const graphs = SimulationResultPanelRenderer.#elementGroups(source)
-            .filter(Array.isArray)
-            .flat()
-            .filter((element) =>
-                SimulationResultPanelRenderer.#isTransientGraph(element)
-            )
-        const seen = new Set()
-
-        return graphs.filter((graph) => {
-            const key =
-                SimulationResultPanelRenderer.#graphType(graph) +
-                ':' +
-                SimulationResultPanelRenderer.#graphId(graph)
-            if (seen.has(key)) return false
-            seen.add(key)
-            return true
-        })
-    }
-
-    /**
-     * Extracts simulation setup metadata.
-     * @param {object | object[]} source Parsed document or simulation result.
-     * @returns {{ experiments: object[], sources: object[], probes: object[], spiceSubcircuits: object[], scopeTraces: object[] }}
-     */
-    static #setup(source) {
-        const elements = SimulationResultPanelRenderer.#elementGroups(source)
-            .filter(Array.isArray)
-            .flat()
-        return {
-            experiments: SimulationResultPanelRenderer.#dedupe(
-                elements.filter(
-                    (element) => element?.type === 'simulation_experiment'
-                )
-            ),
-            sources: SimulationResultPanelRenderer.#dedupe(
-                elements.filter((element) =>
-                    SimulationResultPanelRenderer.#isSimulationSource(element)
-                )
-            ),
-            probes: SimulationResultPanelRenderer.#dedupe(
-                elements.filter((element) =>
-                    SimulationResultPanelRenderer.#isSimulationProbe(element)
-                )
-            ),
-            spiceSubcircuits: SimulationResultPanelRenderer.#dedupe(
-                elements.filter(
-                    (element) => element?.type === 'simulation_spice_subcircuit'
-                )
-            ),
-            scopeTraces: SimulationResultPanelRenderer.#dedupe(
-                elements.filter(
-                    (element) =>
-                        element?.type === 'simulation_oscilloscope_trace'
-                )
-            )
-        }
-    }
-
-    /**
-     * Returns known element containers from a parsed result.
-     * @param {object | object[]} source Parsed document or simulation result.
-     * @returns {unknown[]}
-     */
-    static #elementGroups(source) {
-        return [
-            source,
-            source?.elements,
-            source?.simulationResultCircuitJson,
-            source?.simulationCircuitJson,
-            source?.simulation?.simulationResultCircuitJson,
-            source?.simulation?.simulationCircuitJson
-        ]
-    }
-
-    /**
-     * Returns true when an element is a transient graph.
-     * @param {object} element Candidate element.
-     * @returns {boolean}
-     */
-    static #isTransientGraph(element) {
-        return (
-            element?.type === 'simulation_transient_voltage_graph' ||
-            element?.type === 'simulation_transient_current_graph'
-        )
-    }
-
-    /**
-     * Returns true when an element is a simulation source.
-     * @param {object} element Candidate element.
-     * @returns {boolean}
-     */
-    static #isSimulationSource(element) {
-        return (
-            element?.type === 'simulation_voltage_source' ||
-            element?.type === 'simulation_current_source'
-        )
-    }
-
-    /**
-     * Returns true when an element is a simulation probe.
-     * @param {object} element Candidate element.
-     * @returns {boolean}
-     */
-    static #isSimulationProbe(element) {
-        return (
-            element?.type === 'simulation_voltage_probe' ||
-            element?.type === 'simulation_current_probe'
-        )
-    }
-
-    /**
-     * Resolves a graph id.
-     * @param {object} graph Transient graph element.
+     * Renders a group of entries, or nothing without entries.
+     * @param {string} className Group class name.
+     * @param {string[]} entries Entry markup.
      * @returns {string}
      */
-    static #graphId(graph) {
-        return String(
-            graph.simulation_transient_voltage_graph_id ||
-                graph.simulation_transient_current_graph_id ||
-                graph.name ||
-                'simulation_graph'
-        )
+    static #renderGroup(className, entries) {
+        return entries.length
+            ? '<div class="' + className + '">' + entries.join('') + '</div>'
+            : ''
     }
 
     /**
-     * Resolves graph type.
-     * @param {object} graph Transient graph element.
-     * @returns {'voltage' | 'current'}
-     */
-    static #graphType(graph) {
-        return graph?.type === 'simulation_transient_current_graph'
-            ? 'current'
-            : 'voltage'
-    }
-
-    /**
-     * Resolves a simulation element id.
-     * @param {object} element Simulation element.
+     * Renders the labels that are given.
+     * @param {string[]} labels Label texts.
      * @returns {string}
      */
-    static #elementId(element) {
-        return String(
-            element.simulation_experiment_id ||
-                element.simulation_voltage_source_id ||
-                element.simulation_current_source_id ||
-                element.simulation_oscilloscope_trace_id ||
-                element.simulation_voltage_probe_id ||
-                element.simulation_current_probe_id ||
-                element.simulation_spice_subcircuit_id ||
-                element.name ||
-                'simulation_element'
-        )
+    static #renderLabels(labels) {
+        return labels
+            .filter(Boolean)
+            .map(
+                (label) =>
+                    '<span>' +
+                    SimulationResultPanelRenderer.#escapeHtml(label) +
+                    '</span>'
+            )
+            .join('')
     }
 
     /**
-     * Resolves a display source kind.
-     * @param {object} source Source element.
+     * Returns the style attribute for the own color of a trace or graph.
+     * @param {{ color?: string }} row Trace or graph.
+     * @returns {string}
+     */
+    static #colorStyle(row) {
+        const color = String(row.color || '').trim()
+        // Only plain color values; everything else could add other styles.
+        return /^(?:#[\da-f]{3,8}|[a-z]+|(?:rgb|hsl)a?\([\d\s.,%/]+\))$/iu.test(
+            color
+        )
+            ? ' style="--simulation-trace-color:' + color + '"'
+            : ''
+    }
+
+    /**
+     * Returns whether a source gives direct or alternating current.
+     * @param {object} source Simulation source element.
      * @returns {string}
      */
     static #sourceKind(source) {
-        return (
-            String(source.source_type || source.sourceType || source.kind || '')
-                .trim()
-                .toUpperCase() || 'SOURCE'
+        const stated = String(
+            source.source_type || source.sourceType || source.kind || ''
         )
+            .trim()
+            .toUpperCase()
+        return stated || (source.is_dc_source === false ? 'AC' : 'DC')
     }
 
     /**
-     * Resolves a display source value.
-     * @param {object} source Source element.
+     * Returns the voltage or current of a source; alternating ones also have
+     * a swing, a frequency and a shape.
+     * @param {object} source Simulation source element.
+     * @param {string} kind Source kind.
+     * @param {(key: string) => string} t Translation lookup.
      * @returns {string}
      */
-    static #sourceValue(source) {
-        if (source.type === 'simulation_current_source') {
-            return SimulationResultPanelRenderer.#formatValue(
-                Number(source.current ?? source.current_amps ?? 0),
-                'current'
-            )
-        }
-        return SimulationResultPanelRenderer.#formatValue(
-            Number(source.voltage ?? source.voltage_volts ?? 0),
-            'voltage'
-        )
+    static #sourceValue(source, kind, t) {
+        const isCurrent = source.type === 'simulation_current_source'
+        const unit = isCurrent ? 'A' : 'V'
+        const level = isCurrent
+            ? (source.current ?? source.current_amps)
+            : (source.voltage ?? source.voltage_volts)
+        const swing = isCurrent
+            ? source.peak_to_peak_current
+            : source.peak_to_peak_voltage
+        const alternating = kind !== 'DC'
+        const labels = [
+            [level, unit, ''],
+            [alternating ? swing : null, unit, 'pp'],
+            [alternating ? source.frequency : null, 'Hz', '']
+        ].map(([value, valueUnit, suffix]) => {
+            const number = SimulationResultPanelRenderer.#quantity(value)
+            return Number.isFinite(number)
+                ? SimulationResultPanelRenderer.#formatQuantity(
+                      number,
+                      valueUnit
+                  ) + suffix
+                : ''
+        })
+        const shape = alternating ? String(source.wave_shape || '') : ''
+        labels.push(WAVE_SHAPE_KEYS[shape] ? t(WAVE_SHAPE_KEYS[shape]) : shape)
+        return labels.filter(Boolean).join(' · ')
     }
 
     /**
-     * Resolves a probe type.
-     * @param {object} probe Probe element.
-     * @returns {'current' | 'voltage'}
-     */
-    static #probeType(probe) {
-        return probe?.type === 'simulation_current_probe'
-            ? 'current'
-            : 'voltage'
-    }
-
-    /**
-     * Builds a compact endpoint summary for simulation rows.
-     * @param {object} element Simulation element.
+     * Returns what a source or probe is connected to.
+     * @param {object} row Source or probe element.
+     * @param {{ names: Map<string, string> }} rows Collected simulation rows.
      * @returns {string}
      */
-    static #connectionSummary(element) {
-        const positive = SimulationResultPanelRenderer.#firstString([
-            element.positive_source_port_id,
-            element.positiveSourcePortId,
-            element.positive_port_id,
-            element.positive_net_id,
-            element.source_port_id
-        ])
-        const negative = SimulationResultPanelRenderer.#firstString([
-            element.negative_source_port_id,
-            element.negativeSourcePortId,
-            element.negative_port_id,
-            element.negative_net_id,
-            element.reference_source_port_id
-        ])
-        if (positive && negative) return positive + ' -> ' + negative
-        return positive || negative
+    static #connection(row, rows) {
+        return SimulationDocumentRows.ends(row, rows).join(' -> ')
     }
 
     /**
-     * Resolves the referenced graph or probe id for a scope trace.
-     * @param {object} trace Oscilloscope trace row.
-     * @returns {string}
-     */
-    static #scopeReference(trace) {
-        return SimulationResultPanelRenderer.#firstString([
-            trace.simulation_transient_voltage_graph_id,
-            trace.simulation_transient_current_graph_id,
-            trace.simulation_voltage_probe_id,
-            trace.simulation_current_probe_id
-        ])
-    }
-
-    /**
-     * Resolves the value type represented by a scope trace.
-     * @param {object} trace Oscilloscope trace row.
-     * @returns {'current' | 'voltage'}
+     * Resolves whether a trace displays voltage or current.
+     * @param {object} trace Oscilloscope trace element.
+     * @returns {'voltage' | 'current'}
      */
     static #scopeGraphType(trace) {
         return trace.simulation_transient_current_graph_id ||
@@ -628,235 +525,137 @@ export class SimulationResultPanelRenderer {
     }
 
     /**
-     * Formats the scope units-per-division label.
-     * @param {object} trace Oscilloscope trace row.
-     * @param {'current' | 'voltage'} graphType Graph type.
+     * Builds a scope scale label.
+     * @param {object} trace Oscilloscope trace element.
+     * @param {'voltage' | 'current'} graphType Trace type.
      * @returns {string}
      */
     static #scopeScale(trace, graphType) {
         const value =
             graphType === 'current' ? trace.amps_per_div : trace.volts_per_div
-        if (value === undefined) return ''
-        return (
-            SimulationResultPanelRenderer.#formatValue(
-                Number(value),
-                graphType
-            ) + '/div'
-        )
+        return value === undefined
+            ? ''
+            : SimulationResultPanelRenderer.#formatLevel(
+                  Number(value),
+                  graphType
+              ) + '/div'
     }
 
     /**
-     * Formats the scope center value label.
-     * @param {object} trace Oscilloscope trace row.
-     * @param {'current' | 'voltage'} graphType Graph type.
+     * Builds a scope center label.
+     * @param {object} trace Oscilloscope trace element.
+     * @param {'voltage' | 'current'} graphType Trace type.
+     * @param {(key: string) => string} t Translation lookup.
      * @returns {string}
      */
-    static #scopeCenter(trace, graphType) {
-        if (trace.display_center_value === undefined) return ''
-        return (
-            'center ' +
-            SimulationResultPanelRenderer.#formatValue(
-                Number(trace.display_center_value),
-                graphType
-            )
-        )
+    static #scopeCenter(trace, graphType, t) {
+        return trace.display_center_value === undefined
+            ? ''
+            : UiText.format(t, 'simulation.center', {
+                  value: SimulationResultPanelRenderer.#formatLevel(
+                      Number(trace.display_center_value),
+                      graphType
+                  )
+              })
     }
 
     /**
-     * Formats the scope center offset label.
-     * @param {object} trace Oscilloscope trace row.
+     * Builds a scope offset label.
+     * @param {object} trace Oscilloscope trace element.
      * @returns {string}
      */
     static #scopeOffset(trace) {
-        if (trace.display_center_offset_divs === undefined) return ''
-        const value = Number(trace.display_center_offset_divs)
-        if (!Number.isFinite(value)) return ''
-        const sign = value > 0 ? '+' : ''
-        return (
-            sign + SimulationResultPanelRenderer.#formatNumber(value) + ' div'
-        )
+        const value = Number(trace.display_center_offset_divs ?? NaN)
+        return Number.isFinite(value)
+            ? (value > 0 ? '+' : '') +
+                  SimulationResultPanelRenderer.#formatNumber(value) +
+                  ' div'
+            : ''
     }
 
     /**
-     * Resolves a subcircuit pin list.
-     * @param {object} model Model element.
-     * @returns {string[]}
+     * Returns the lowest and highest value of a graph.
+     * @param {{ time: number, value: number }[]} samples Graph samples.
+     * @param {'voltage' | 'current'} graphType Graph type.
+     * @param {(key: string) => string} t Translation lookup.
+     * @returns {string}
      */
-    static #subcircuitPins(model) {
-        const pins = Array.isArray(model.pin_names)
-            ? model.pin_names
-            : Array.isArray(model.pins)
-              ? model.pins
-              : []
-        return pins
-            .map((pin) =>
-                String(pin?.name ?? pin?.pin_name ?? pin ?? '').trim()
+    static #rangeLabel(samples, graphType, t) {
+        if (!samples.length) return t('simulation.noSamples')
+        const { min, max } = SimulationGraphGeometry.range(samples, 'value')
+        // Both ends in the same steps, so noise around zero is shown as zero.
+        const size = Math.max(Math.abs(min), Math.abs(max))
+        const step = size ? 10 ** (Math.floor(Math.log10(size)) - 3) : 1
+        const labels = new Set(
+            [min, max].map((value) =>
+                SimulationResultPanelRenderer.#formatLevel(
+                    Math.round(value / step) * step,
+                    graphType
+                )
             )
-            .filter(Boolean)
+        )
+        return [...labels].join(' … ')
     }
 
     /**
-     * Resolves subcircuit pin mapping labels.
-     * @param {object} model Model element.
-     * @returns {string[]}
-     */
-    static #subcircuitMappings(model) {
-        const map =
-            model.port_map ||
-            model.portMap ||
-            model.pin_map ||
-            model.pinMap ||
-            model.pin_mappings
-        if (map && typeof map === 'object' && !Array.isArray(map)) {
-            return Object.entries(map)
-                .map(([pin, target]) => pin + ' -> ' + String(target || ''))
-                .filter((label) => !label.endsWith(' -> '))
-        }
-        if (Array.isArray(map)) {
-            return map
-                .map((entry) => {
-                    const pin = String(entry.pin || entry.name || '').trim()
-                    const target = String(
-                        entry.source_port_id || entry.target || entry.port || ''
-                    ).trim()
-                    return pin && target ? pin + ' -> ' + target : ''
-                })
-                .filter(Boolean)
-        }
-        return []
-    }
-
-    /**
-     * Returns the first non-empty string in a list.
-     * @param {unknown[]} values Candidate values.
+     * Formats a voltage or current.
+     * @param {number} value Volts or amperes.
+     * @param {'voltage' | 'current'} graphType Graph type.
      * @returns {string}
      */
-    static #firstString(values) {
-        return (
-            values.map((value) => String(value || '').trim()).find(Boolean) ||
-            ''
+    static #formatLevel(value, graphType) {
+        return SimulationResultPanelRenderer.#formatQuantity(
+            value,
+            graphType === 'current' ? 'A' : 'V'
         )
     }
 
     /**
-     * Resolves graph values.
-     * @param {object} graph Transient graph element.
-     * @returns {number[]}
-     */
-    static #values(graph) {
-        const values =
-            SimulationResultPanelRenderer.#graphType(graph) === 'current'
-                ? graph.current_levels
-                : graph.voltage_levels
-        return Array.isArray(values) ? values.map(Number) : []
-    }
-
-    /**
-     * Builds the graph summary label.
-     * @param {number[]} values Graph values.
-     * @param {'voltage' | 'current'} graphType Graph type.
+     * Formats a value with the unit prefix that suits its size.
+     * @param {number} value Value in the base unit.
+     * @param {string} unit Base unit.
      * @returns {string}
      */
-    static #summary(values, graphType) {
-        const finiteValues = values.filter(Number.isFinite)
-        if (!finiteValues.length) return 'No samples'
-        const max = Math.max(...finiteValues)
-        return SimulationResultPanelRenderer.#formatValue(max, graphType)
+    static #formatQuantity(value, unit) {
+        const size = Math.abs(Number(value))
+        if (!Number.isFinite(size) || size === 0) return '0 ' + unit
+        // Rounding first keeps 0.99999 from being shown as 1000 of the next.
+        const rounded = Number(size.toPrecision(4))
+        const [prefix, factor] =
+            UNIT_PREFIXES.find(([, candidate]) => rounded >= candidate) ||
+            UNIT_PREFIXES[UNIT_PREFIXES.length - 1]
+        return (
+            SimulationResultPanelRenderer.#formatNumber(value / factor) +
+            ' ' +
+            prefix +
+            unit
+        )
     }
 
     /**
-     * Formats one graph value.
-     * @param {number} value Numeric value.
-     * @param {'voltage' | 'current'} graphType Graph type.
-     * @returns {string}
+     * Reads a number or a stated value such as `500 mV` or `1.5kHz`.
+     * @param {unknown} value Raw value.
+     * @returns {number}
      */
-    static #formatValue(value, graphType) {
-        if (graphType === 'current') {
-            if (Math.abs(value) < 1) {
-                return (
-                    SimulationResultPanelRenderer.#formatNumber(value * 1000) +
-                    ' mA'
-                )
-            }
-            return SimulationResultPanelRenderer.#formatNumber(value) + ' A'
-        }
-        return SimulationResultPanelRenderer.#formatNumber(value) + ' V'
+    static #quantity(value) {
+        if (typeof value === 'number') return value
+        const parts =
+            /^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)\s*([GMkmuµμnp]?)(?:V|A|Hz)?\s*$/u.exec(
+                String(value ?? '')
+            )
+        return parts ? Number(parts[1]) * PREFIX_FACTORS[parts[2]] : NaN
     }
 
     /**
-     * Builds SVG polyline points for one graph.
-     * @param {object} graph Transient graph element.
-     * @param {number[]} values Graph values.
-     * @returns {string}
-     */
-    static #polylinePoints(graph, values) {
-        const times = Array.isArray(graph.timestamps_ms)
-            ? graph.timestamps_ms.map(Number)
-            : values.map((_value, index) => index)
-        const finiteValues = values.filter(Number.isFinite)
-        if (!finiteValues.length) return ''
-
-        const minTime = Math.min(...times.filter(Number.isFinite), 0)
-        const maxTime = Math.max(...times.filter(Number.isFinite), minTime + 1)
-        const minValue = Math.min(...finiteValues)
-        const maxValue = Math.max(...finiteValues)
-        const innerWidth =
-            SimulationResultPanelRenderer.#chartWidth -
-            SimulationResultPanelRenderer.#chartPadding * 2
-        const innerHeight =
-            SimulationResultPanelRenderer.#chartHeight -
-            SimulationResultPanelRenderer.#chartPadding * 2
-
-        return values
-            .map((value, index) => {
-                const time = Number.isFinite(times[index])
-                    ? times[index]
-                    : index
-                const x =
-                    SimulationResultPanelRenderer.#chartPadding +
-                    ((time - minTime) / Math.max(maxTime - minTime, 1)) *
-                        innerWidth
-                const y =
-                    SimulationResultPanelRenderer.#chartPadding +
-                    (1 -
-                        (value - minValue) / Math.max(maxValue - minValue, 1)) *
-                        innerHeight
-                return (
-                    SimulationResultPanelRenderer.#formatNumber(x) +
-                    ',' +
-                    SimulationResultPanelRenderer.#formatNumber(y)
-                )
-            })
-            .join(' ')
-    }
-
-    /**
-     * Formats a number for display or SVG output.
+     * Formats a number with four digits at most.
      * @param {number} value Numeric value.
      * @returns {string}
      */
     static #formatNumber(value) {
         const number = Number(value)
-        if (!Number.isFinite(number)) return '0'
-        return String(Math.round(number * 1_000_000) / 1_000_000)
-    }
-
-    /**
-     * Removes duplicate simulation rows by type and id.
-     * @param {object[]} rows Candidate rows.
-     * @returns {object[]}
-     */
-    static #dedupe(rows) {
-        const seen = new Set()
-        return rows.filter((row) => {
-            const key =
-                String(row?.type || '') +
-                ':' +
-                SimulationResultPanelRenderer.#elementId(row)
-            if (seen.has(key)) return false
-            seen.add(key)
-            return true
-        })
+        return Number.isFinite(number)
+            ? String(Number(number.toPrecision(4)))
+            : '0'
     }
 
     /**

@@ -188,8 +188,6 @@ body.is-viewer-mode.is-viewer-report
 
 .viewer-sidebar__collapse:focus-visible,
 .viewer-sidebar__expand:focus-visible {
-    outline: 3px solid rgba(184, 90, 37, 0.24);
-    outline-offset: 2px;
     color: var(--brand-strong);
 }
 
@@ -524,7 +522,9 @@ body.is-viewer-mode.is-viewer-report
     overflow-wrap: anywhere;
 }
 
+.viewer-sidebar__simulation-experiments span,
 .viewer-sidebar__simulation-model code,
+.viewer-sidebar__simulation-model span,
 .viewer-sidebar__simulation-source span,
 .viewer-sidebar__simulation-probes span,
 .viewer-sidebar__simulation-scope-trace span {
@@ -532,6 +532,17 @@ body.is-viewer-mode.is-viewer-report
     color: var(--muted);
     font-size: 0.76rem;
     overflow-wrap: anywhere;
+}
+
+.viewer-sidebar__simulation-probes strong {
+    color: var(--text);
+}
+
+/* The second column ends at the edge, like the count in the heading. */
+.viewer-sidebar__simulation-model > :nth-child(even),
+.viewer-sidebar__simulation-source > :nth-child(even),
+.viewer-sidebar__simulation-scope-trace > :nth-child(even) {
+    text-align: right;
 }
 
 .viewer-sidebar__simulation-scope-trace {
@@ -561,10 +572,12 @@ body.is-viewer-mode.is-viewer-report
     background: rgba(15, 116, 108, 0.06);
 }
 
+/* The chart fills the sidebar width, its line keeps one thickness. */
 .viewer-sidebar__simulation-graph polyline {
     fill: none;
-    stroke: var(--accent);
+    stroke: var(--simulation-trace-color, var(--accent));
     stroke-width: 2;
+    vector-effect: non-scaling-stroke;
     stroke-linecap: round;
     stroke-linejoin: round;
 }

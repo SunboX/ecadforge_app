@@ -72,7 +72,7 @@ export class ViewerSidebarRenderer {
         const label = t('sidebar.show')
 
         return (
-            '<button class="viewer-sidebar__expand" type="button" data-sidebar-expand="true" title="' +
+            '<button class="viewer-sidebar__expand" type="button" data-sidebar-expand="true" data-focus-key="sidebar-visibility" title="' +
             ViewerSidebarRenderer.#escapeHtml(label) +
             '" aria-label="' +
             ViewerSidebarRenderer.#escapeHtml(label) +
@@ -744,7 +744,7 @@ export class ViewerSidebarRenderer {
         const label = translate('sidebar.hide')
 
         return (
-            '<button class="viewer-sidebar__collapse" type="button" data-sidebar-collapse="true" title="' +
+            '<button class="viewer-sidebar__collapse" type="button" data-sidebar-collapse="true" data-focus-key="sidebar-visibility" title="' +
             ViewerSidebarRenderer.#escapeHtml(label) +
             '" aria-label="' +
             ViewerSidebarRenderer.#escapeHtml(label) +

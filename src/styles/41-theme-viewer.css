@@ -315,17 +315,6 @@
     stroke: var(--canvas);
 }
 
-[data-theme='dark']
-    :is(
-        .viewer-sidebar button,
-        .scene-3d button,
-        .pcb-view button,
-        .pcb-view select
-    ):focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
-}
-
 /* Keep the light palette's warm front copper and cool back copper identities. */
 [data-theme='dark'] :is(.pcb-svg, .document-preview__svg--pcb) {
     --pcb-board-fill: #1c3038;

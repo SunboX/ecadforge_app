@@ -135,12 +135,13 @@ export class AppController {
             this.#activity?.follow?.(snapshot)
         })
 
-        this.#view.bindFileSelection(
+        const fileIntake = [
             (files) => this.#handleFiles(files),
             this.#activity,
             (messageKey) => this.#handleParseError(this.#translate(messageKey))
-        )
-        this.#view.bindDrop((files) => this.#handleFiles(files))
+        ]
+        this.#view.bindFileSelection(...fileIntake)
+        this.#view.bindDrop(...fileIntake)
         this.#view.bindViewChange((viewName) => {
             const snapshot = this.#state.patch(
                 AppControllerDocumentSelection.buildCompatibleViewPatch(
@@ -211,7 +212,14 @@ export class AppController {
             void AppControllerModelSearchPreferenceHandler.handle(
                 enabled,
                 this.#state,
-                this.#modelSearchService
+                this.#modelSearchService,
+                {
+                    activity: this.#activity,
+                    onNothingFound: () =>
+                        this.#view.setStatus(
+                            this.#translate('status.modelSearchEmpty')
+                        )
+                }
             )
         })
         this.#view.bindSessionAssetsResolved?.((change) => {
@@ -309,7 +317,11 @@ export class AppController {
             this.#state.patch({
                 parseStatus:
                     AppControllerMessages.resolveSettledStatus(snapshot),
-                statusMessage: this.#translate('status.assetsAdded')
+                statusMessage: this.#translate(
+                    sessionWasEmpty
+                        ? 'status.assetsWaiting'
+                        : 'status.assetsAdded'
+                )
             })
             return
         }
@@ -346,7 +358,7 @@ export class AppController {
             PcbStylerLinkState.updateView(this.#view, '', 'local')
         } catch (error) {
             if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
-            this.#handleParseError(AppControllerMessages.getErrorMessage(error))
+            this.#handleParseError(error)
             this.#analytics.track('local_file_loaded_error', {
                 sourceType: 'local',
                 errorBucket: 'parse'
@@ -407,7 +419,7 @@ export class AppController {
             PcbStylerLinkState.updateView(this.#view, '', 'local')
         } catch (error) {
             if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
-            this.#handleParseError(AppControllerMessages.getErrorMessage(error))
+            this.#handleParseError(error)
             this.#analytics.track('sample_loaded_error', {
                 sourceType: 'sample',
                 formatFamily: demo.formatFamily,
@@ -514,7 +526,7 @@ export class AppController {
             }
         } catch (error) {
             if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
-            this.#handleParseError(AppControllerMessages.getErrorMessage(error))
+            this.#handleParseError(error)
             this.#analytics.track('github_url_loaded_error', {
                 sourceType: 'github',
                 errorBucket: AppControllerMessages.resolveErrorBucket(error)
@@ -573,7 +585,7 @@ export class AppController {
         } catch (error) {
             // The rendered document stays, and the failure is shown over it.
             if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
-            this.#handleParseError(AppControllerMessages.getErrorMessage(error))
+            this.#handleParseError(error)
         }
     }
 
@@ -920,13 +932,12 @@ export class AppController {
 
     /**
      * Applies a parse error to state.
-     * @param {string} message
+     * @param {unknown} problem Error, or its finished text.
      */
-    #handleParseError(message) {
-        this.#state.patch({
-            parseStatus: 'error',
-            statusMessage: message
-        })
+    #handleParseError(problem) {
+        const i18n = this.#i18n
+        const text = AppControllerMessages.getErrorMessage(problem, i18n)
+        this.#state.patch({ parseStatus: 'error', statusMessage: text })
     }
 
     /**

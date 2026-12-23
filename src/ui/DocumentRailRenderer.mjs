@@ -30,9 +30,14 @@ export class DocumentRailRenderer {
             '<section class="diagnostics-panel"><header class="svg-panel__header"><h3>' +
             DocumentRailRenderer.#escapeHtml(t('diagnostics.title')) +
             '</h3><p>' +
-            diagnostics.length +
-            ' ' +
-            DocumentRailRenderer.#escapeHtml(t('diagnostics.messagesSuffix')) +
+            DocumentRailRenderer.#escapeHtml(
+                UiText.formatCount(
+                    t,
+                    diagnostics.length,
+                    'diagnostics.messagesOne',
+                    'diagnostics.messagesOther'
+                )
+            ) +
             '</p></header><ul class="diagnostics-list">' +
             diagnostics
                 .map(
@@ -139,9 +144,12 @@ export class DocumentRailRenderer {
         if (activeView === 'bom') {
             return DocumentRailRenderer.#renderPreviewSummary(
                 'BOM',
-                String(EcadDocumentBom.resolve(documentModel).length) +
-                    ' ' +
-                    translate('preview.groupedRows'),
+                UiText.formatCount(
+                    translate,
+                    EcadDocumentBom.resolve(documentModel).length,
+                    'preview.groupedRowsOne',
+                    'preview.groupedRowsOther'
+                ),
                 EcadDocumentType.isSchematic(documentModel)
                     ? translate('preview.recoveredFromSheet')
                     : translate('preview.recoveredFromBoard')
@@ -156,9 +164,12 @@ export class DocumentRailRenderer {
                     ' x ' +
                     String(summary.boardHeightMil || 0) +
                     ' mil',
-                String(summary.placementCount || 0) +
-                    ' ' +
-                    translate('preview.placementsSuffix')
+                UiText.formatCount(
+                    translate,
+                    summary.placementCount || 0,
+                    'preview.placementsOne',
+                    'preview.placementsOther'
+                )
             )
         }
 
@@ -166,9 +177,12 @@ export class DocumentRailRenderer {
             EcadDocumentDiagnostics.resolve(documentModel).length
         return DocumentRailRenderer.#renderPreviewSummary(
             translate('view.diagnostics'),
-            String(diagnosticsCount) +
-                ' ' +
-                translate('diagnostics.messagesSuffix'),
+            UiText.formatCount(
+                translate,
+                diagnosticsCount,
+                'diagnostics.messagesOne',
+                'diagnostics.messagesOther'
+            ),
             diagnosticsCount > 0
                 ? translate('preview.parserFindings')
                 : translate('preview.noDiagnosticsEmitted')

@@ -1,3 +1,4 @@
+import { AppViewSupport } from './AppViewSupport.mjs'
 import { HeroPreviewRenderer } from './HeroPreviewRenderer.mjs'
 
 /**
@@ -12,6 +13,8 @@ export class HeroPreviewController {
     #createScene3dController
     #scene3dController
     #translate
+    #locale
+    #hasRendered
 
     /**
      * @param {Document} documentRef Browser document.
@@ -27,6 +30,8 @@ export class HeroPreviewController {
             options.createScene3dController || (() => ({ dispose() {} }))
         this.#scene3dController = null
         this.#translate = options.translate || null
+        this.#locale = ''
+        this.#hasRendered = false
         this.#bindSelection()
     }
 
@@ -43,17 +48,30 @@ export class HeroPreviewController {
         this.#render()
     }
 
+    /**
+     * Shows the preview again in another language. Until its first view the
+     * page holds a picture, which has no texts of the app.
+     * @param {string} locale Language of the app.
+     * @returns {void}
+     */
+    setLocale(locale) {
+        if (locale === this.#locale) {
+            return
+        }
+
+        this.#locale = locale
+        if (this.#hasRendered) {
+            this.#render()
+        }
+    }
+
     /** Binds landing-preview chip clicks. */
     #bindSelection() {
         this.#chipsNode?.addEventListener('click', (event) => {
-            const target = event.target
-            const button =
-                target &&
-                typeof target === 'object' &&
-                typeof target.closest === 'function'
-                    ? target.closest('[data-view-chip]')
-                    : null
-
+            const button = AppViewSupport.closest(
+                event.target,
+                '[data-view-chip]'
+            )
             if (!button || typeof button.getAttribute !== 'function') {
                 return
             }
@@ -66,6 +84,7 @@ export class HeroPreviewController {
 
     /** Renders the selected preview without touching main viewer state. */
     #render() {
+        this.#hasRendered = true
         this.#disposeScene3dController()
         this.#renderChips()
         if (!this.#previewNode) {

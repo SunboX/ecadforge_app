@@ -37,3 +37,58 @@
     max-width: 22rem;
     margin-inline: 0.5rem;
 }
+.scene-3d__toolbar .load-activity {
+    flex-basis: 11rem;
+}
+/* The bar does not call the app ready while a step is still running. */
+.view-tabs__activity:has(.load-activity:not([hidden])) + .view-tabs__status {
+    display: none;
+}
+/* The rows fit into the height of the tabs and of the 3D toolbar, so that the
+   page below does not move when a long step adds its detail. */
+:is(.view-tabs__activity, .scene-3d__toolbar) .load-activity {
+    gap: 0.12rem 0.8rem;
+    font-size: 0.75rem;
+    line-height: 1.2;
+}
+:is(.view-tabs__activity, .scene-3d__toolbar) .load-activity progress {
+    height: 0.3rem;
+}
+:is(.view-tabs__activity, .scene-3d__toolbar)
+    .load-activity
+    > :is([data-load-label], [data-load-detail]) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+/* Beside the buttons of a narrow 3D view there is no room for the progress. It
+   lies over the empty upper edge of the view then, instead of taking a line of
+   its own and resizing the view with every search. */
+.scene-3d {
+    container: scene-3d / inline-size;
+}
+@container scene-3d (max-width: 38rem) {
+    .scene-3d__toolbar {
+        position: relative;
+    }
+    .scene-3d__toolbar .load-activity {
+        position: absolute;
+        top: calc(100% + var(--viewer-workbench-gap) + 0.5rem);
+        inset-inline: 0.5rem var(--scene-3d-progress-end, 0.5rem);
+        z-index: 2;
+        width: auto;
+        margin: 0;
+        padding: 0.45rem 0.65rem;
+        border: 1px solid var(--border);
+        border-radius: 0.75rem;
+        background: var(--panel-strong);
+        pointer-events: none;
+    }
+}
+/* The settings beside the view stay free. */
+@media (min-width: 761px) {
+    .viewer-stage:not(.is-scene-3d-controls-collapsed) .scene-3d__toolbar {
+        --scene-3d-progress-end: calc(220px + 0.5rem);
+    }
+}

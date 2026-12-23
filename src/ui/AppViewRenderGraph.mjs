@@ -18,6 +18,9 @@ export class AppViewRenderGraph {
     /** @type {HTMLElement | null} */
     #tabsNode
 
+    /** @type {((locale: string) => void) | null} */
+    #renderPreviewLocale
+
     /** @type {(snapshot: object) => void} */
     #renderSidebar
 
@@ -28,13 +31,14 @@ export class AppViewRenderGraph {
     #computation
 
     /**
-     * @param {{ document: Document, statusNode: HTMLElement | null, localeSelect: HTMLSelectElement | null, tabsNode: HTMLElement | null, renderSidebar: (snapshot: object) => void, renderContent: (snapshot: object) => void }} options Render-stage dependencies.
+     * @param {{ document: Document, statusNode: HTMLElement | null, localeSelect: HTMLSelectElement | null, tabsNode: HTMLElement | null, renderPreviewLocale?: (locale: string) => void, renderSidebar: (snapshot: object) => void, renderContent: (snapshot: object) => void }} options Render-stage dependencies.
      */
     constructor(options) {
         this.#document = options.document
         this.#statusNode = options.statusNode
         this.#localeSelect = options.localeSelect
         this.#tabsNode = options.tabsNode
+        this.#renderPreviewLocale = options.renderPreviewLocale || null
         this.#renderSidebar = options.renderSidebar
         this.#renderContent = options.renderContent
         this.#computation = new SelfAdjustingComputation({
@@ -99,13 +103,17 @@ export class AppViewRenderGraph {
     }
 
     /**
-     * Updates the locale selector.
+     * Updates the locale selector and the texts of the landing preview. An
+     * open document hides the preview, which then waits for the landing page.
      * @param {object} snapshot Tracked app snapshot.
      * @returns {void}
      */
     #renderLocale(snapshot) {
         if (this.#localeSelect) {
             this.#localeSelect.value = snapshot.locale
+        }
+        if (!snapshot.documentModel) {
+            this.#renderPreviewLocale?.(snapshot.locale)
         }
     }
 

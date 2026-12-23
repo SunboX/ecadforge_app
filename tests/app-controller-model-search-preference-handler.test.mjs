@@ -182,3 +182,89 @@ test('AppControllerModelSearchPreferenceHandler filters session assets when disa
         localAsset.relativePath
     )
 })
+
+/**
+ * Records the progress display and the message of one switch of the search.
+ * @param {boolean} enabled Whether the search is switched on.
+ * @param {(options: { onProgress?: (row: object) => void }) => Promise<object[]>} resolve Answer of the search.
+ * @returns {Promise<string[]>} What the page showed, in order.
+ */
+async function recordFeedback(enabled, resolve) {
+    const documentModel = createPcbDocument()
+    const state = new AppState({
+        activeView: '3d',
+        documents: [{ id: 'board', documentModel }],
+        activeDocumentId: 'board',
+        autoSearchMissingModels: !enabled,
+        sessionAssets: []
+    })
+    const shown = []
+
+    await AppControllerModelSearchPreferenceHandler.handle(
+        enabled,
+        state,
+        { resolveSessionAssets: (_document, options) => resolve(options) },
+        {
+            activity: {
+                start: (key, operation) => {
+                    shown.push('start ' + key + ' ' + operation)
+                    return {
+                        update: (nextKey, completed, total, _detail, part) =>
+                            shown.push(
+                                [nextKey, completed, total, part < 1].join(' ')
+                            ),
+                        finish: () => shown.push('finish')
+                    }
+                }
+            },
+            onNothingFound: () => shown.push('nothing found')
+        }
+    )
+    return shown
+}
+
+test('switching on the model search shows how far it is', async () => {
+    assert.deepEqual(
+        await recordFeedback(true, async ({ onProgress }) => {
+            onProgress({ stage: 'modelSearch', completed: 0, total: 1 })
+            onProgress({ stage: 'modelSearch', completed: 1, total: 1 })
+            return [
+                {
+                    name: 'U1.step',
+                    relativePath: 'Package_FAKE.3dshapes/U1.step',
+                    file: new Uint8Array([1]),
+                    format: 'step',
+                    source: 'model-search',
+                    componentKey: 'U1'
+                }
+            ]
+        }),
+        [
+            'start progress.modelSearch scene',
+            'progress.modelSearch 0 1 true',
+            'progress.modelSearch 1 1 true',
+            'finish'
+        ]
+    )
+})
+
+test('a model search without a result says so', async () => {
+    assert.deepEqual(await recordFeedback(true, async () => []), [
+        'start progress.modelSearch scene',
+        'nothing found',
+        'finish'
+    ])
+})
+
+test('a failed model search ends its progress display', async () => {
+    assert.deepEqual(
+        await recordFeedback(true, async () => {
+            throw new Error('offline')
+        }),
+        ['start progress.modelSearch scene', 'finish']
+    )
+})
+
+test('switching off the model search shows no progress and no message', async () => {
+    assert.deepEqual(await recordFeedback(false, async () => []), [])
+})

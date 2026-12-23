@@ -107,6 +107,8 @@ again; an existing scene retains its earlier prepared data.
 
 ## Drag-and-drop does nothing
 
+- Files and folders can be dropped anywhere on the page. Before version 1.13.201 the browser opened a file that missed the upload zone by itself and closed the open documents. Load the page again to get a newer version.
+- A message that the files were only added to the session means that they were 3D models or libraries. Open the board or schematic they belong to.
 - Confirm the file extension is `.SchDoc`, `.PcbDoc`, `.json`, `.kicad_pro`, `.kicad_sch`, `.kicad_pcb`, `.gbr`, `.gtl`, `.gbl`, `.gto`, `.gbo`, `.gts`, `.gbs`, `.drl`, `.xln`, or `.zip`.
 - A `Canonical extension data is too large` diagnostic means the shared toolkit rejected the parsed native model before rendering. Native records and derived indexes can be much larger than the source file. Keep the extension and worker document/project capacities aligned in `circuitjson-toolkit`; byte, depth, and metadata limits must still reject oversized input without dropping document data.
 - Try the explicit file picker in the header.

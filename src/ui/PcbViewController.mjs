@@ -19,6 +19,7 @@ import { PcbTraceLengthToggleController } from './PcbTraceLengthToggleController
 import { PcbViewRenderer } from './PcbViewRenderer.mjs'
 import { PcbViewSideModel } from './PcbViewSideModel.mjs'
 import { PcbViewportToolbarController } from './PcbViewportToolbarController.mjs'
+import { RenderedFocusKeeper } from './RenderedFocusKeeper.mjs'
 import { PcbViewportPreservation } from './PcbViewportPreservation.mjs'
 import { PcbLayerShortcutController } from './PcbLayerShortcutController.mjs'
 import { SchematicViewportController } from './SchematicViewportController.mjs'
@@ -808,7 +809,7 @@ export class PcbViewController {
         const generation = this.#renderGeneration + 1
         this.#renderGeneration = generation
         this.#disposeSvgViewportController()
-        this.#contentNode.innerHTML = PcbViewRenderer.render(
+        const markup = PcbViewRenderer.render(
             this.#documentModel,
             this.#side,
             this.#translate,
@@ -829,6 +830,9 @@ export class PcbViewController {
                 focusedDiagnosticId: this.#focusedDiagnosticId
             }
         )
+        RenderedFocusKeeper.keep(this.#contentNode, () => {
+            this.#contentNode.innerHTML = markup
+        })
         PcbHoveredNetHighlighter.update(
             this.#contentNode,
             this.#selectedNetName,

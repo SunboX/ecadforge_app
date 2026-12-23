@@ -180,7 +180,7 @@ export class Scene3dControllerFactory {
      * @param {EcadMissingModelSearchService | null} modelSearchService Search service.
      * @param {any} documentModel Document model.
      * @param {any[]} sessionAssets Session assets.
-     * @param {{ autoSearchMissingModels?: boolean }} options Controller options.
+     * @param {{ autoSearchMissingModels?: boolean, onProgress?: (row: object) => void }} options Controller options.
      * @returns {Promise<any[]>}
      */
     static async #resolveSessionAssets(
@@ -195,7 +195,8 @@ export class Scene3dControllerFactory {
 
         return modelSearchService.resolveSessionAssets(documentModel, {
             enabled: options.autoSearchMissingModels === true,
-            sessionAssets
+            sessionAssets,
+            onProgress: options.onProgress
         })
     }
 

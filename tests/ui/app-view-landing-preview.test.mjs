@@ -570,3 +570,121 @@ test('AppView mounts the renderer-backed 3D landing preview', () => {
     chips.clickChip('pcb')
     assert.equal(createdScenes[0].scene.disposed, true)
 })
+
+/**
+ * Creates an app view whose texts name their key and the current language.
+ * @returns {{ view: AppView, screen: FakeHeroPreviewScreenNode, chips: FakeHeroViewChipsNode, scenes: { disposed: boolean }[], speak: (locale: string, documentModel?: object | null) => void }}
+ */
+function createSpeakingView() {
+    const fakeDocument = new FakeDocument()
+    const scenes = []
+    let language = 'en'
+    const view = new AppView(fakeDocument, {
+        translate: (key) => language + ':' + key,
+        createScene3dController: () => {
+            const scene = {
+                disposed: false,
+                /** Marks the runtime as ended. */
+                dispose() {
+                    this.disposed = true
+                }
+            }
+            scenes.push(scene)
+            return scene
+        }
+    })
+    return {
+        view,
+        screen: fakeDocument.querySelector('#heroPreviewScreen'),
+        chips: fakeDocument.querySelector('#heroViewChips'),
+        scenes,
+        speak(locale, documentModel = null) {
+            language = locale
+            view.render({
+                activeView: 'schematic',
+                locale,
+                parseStatus: 'idle',
+                statusMessage: '',
+                activeFileName: '',
+                documents: [],
+                activeDocumentId: '',
+                documentModel
+            })
+        }
+    }
+}
+
+/**
+ * Verifies every preview with texts of the app follows the language.
+ */
+test('the landing preview follows the language of the app', () => {
+    const { view, screen, chips, scenes, speak } = createSpeakingView()
+    speak('en')
+    view.setHeroPreviewDocuments(createHeroPreviewDocuments())
+
+    for (const [chip, text] of [
+        ['bom', 'bom.designators'],
+        ['diagnostics', 'diagnostics.messagesOne'],
+        ['3d', 'scene3d.title']
+    ]) {
+        speak('en')
+        chips.clickChip(chip)
+        assert.ok(screen.innerHTML.includes('en:' + text), chip)
+        speak('de')
+        assert.ok(screen.innerHTML.includes('de:' + text), chip)
+        assert.equal(screen.innerHTML.includes('en:'), false, chip)
+    }
+    // The 3D view of the earlier language ended before the next one began.
+    assert.deepEqual(
+        scenes.map((scene) => scene.disposed),
+        [true, false]
+    )
+})
+
+/**
+ * Verifies the static picture stays until the first preview, whatever the
+ * language is, and that the same language does not draw a preview again.
+ */
+test('a language change before the first preview keeps the picture', () => {
+    const { view, screen, speak } = createSpeakingView()
+    screen.innerHTML = '<img src="/preview.png" alt="">'
+
+    speak('en')
+    speak('de')
+    assert.equal(screen.innerHTML, '<img src="/preview.png" alt="">')
+
+    view.setHeroPreviewDocuments(createHeroPreviewDocuments())
+    screen.innerHTML = 'drawn once'
+    speak('de')
+    assert.equal(screen.innerHTML, 'drawn once')
+})
+
+/**
+ * Verifies the preview of a hidden landing page waits until it shows again.
+ */
+test('the preview behind an open document changes with the landing page', () => {
+    const { view, screen, chips, speak } = createSpeakingView()
+    speak('en')
+    view.setHeroPreviewDocuments(createHeroPreviewDocuments())
+    chips.clickChip('bom')
+
+    speak('de', createHeroPreviewDocuments()[1])
+    assert.ok(screen.innerHTML.includes('en:bom.designators'))
+    speak('de')
+    assert.ok(screen.innerHTML.includes('de:bom.designators'))
+})
+
+/**
+ * Verifies the picture of the parts list has no controls, since nothing
+ * answers them on the landing page.
+ */
+test('the landing preview shows the parts list without its controls', () => {
+    const { view, screen, chips, speak } = createSpeakingView()
+    speak('en')
+    view.setHeroPreviewDocuments(createHeroPreviewDocuments())
+    chips.clickChip('bom')
+
+    assert.match(screen.innerHTML, /<th scope="col">en:bom\.designators<\/th>/)
+    assert.match(screen.innerHTML, /<td>10k<\/td>/)
+    assert.doesNotMatch(screen.innerHTML, /<input|<button|data-bom-search/)
+})

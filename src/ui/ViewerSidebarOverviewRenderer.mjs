@@ -6,6 +6,7 @@ import { EcadDocumentBom } from '../core/ecad/EcadDocumentBom.mjs'
 import { EcadDocumentSupportMatrix } from '../core/ecad/EcadDocumentSupportMatrix.mjs'
 import { EcadDocumentSummary } from '../core/ecad/EcadDocumentSummary.mjs'
 import { EcadDocumentType } from '../core/ecad/EcadDocumentType.mjs'
+import { UiText } from './UiText.mjs'
 
 /**
  * Renders the loaded-document overview shown in the viewer sidebar.
@@ -45,7 +46,7 @@ export class ViewerSidebarOverviewRenderer {
                 EcadDocumentSupportMatrix.resolve(documentModel),
                 translate
             ) +
-            SimulationResultPanelRenderer.render(documentModel) +
+            SimulationResultPanelRenderer.render(documentModel, translate) +
             ViewerSidebarOverviewRenderer.#renderOverviewMeta(
                 documentModel,
                 translate
@@ -505,18 +506,17 @@ export class ViewerSidebarOverviewRenderer {
     }
 
     /**
-     * Formats the 3D placement count with the same suffix used in the scene.
+     * Formats the number of parts placed in the 3D scene.
      * @param {any} documentModel Active document model.
      * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
     static #formatPlacementCount(documentModel, translate) {
-        return (
-            String(
-                ViewerSidebarOverviewRenderer.#placementCount(documentModel)
-            ) +
-            ' ' +
-            translate('scene3d.componentsSuffix')
+        return UiText.formatCount(
+            translate,
+            ViewerSidebarOverviewRenderer.#placementCount(documentModel),
+            'sidebar.interactionComponentsOne',
+            'sidebar.interactionComponentsOther'
         )
     }
 
@@ -555,9 +555,12 @@ export class ViewerSidebarOverviewRenderer {
      * @returns {string}
      */
     static #formatDiagnosticsCount(documentModel, translate) {
-        const count = EcadDocumentDiagnostics.resolve(documentModel).length
-
-        return String(count) + ' ' + translate('summary.records')
+        return UiText.formatCount(
+            translate,
+            EcadDocumentDiagnostics.resolve(documentModel).length,
+            'summary.recordsOne',
+            'summary.recordsOther'
+        )
     }
 
     /**

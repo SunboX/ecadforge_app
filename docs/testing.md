@@ -285,6 +285,33 @@ npm run build:static
   without supported files and one that cannot be read are reported on the
   landing page and over the open document, which stays open, and closing the
   folder picker changes nothing
+- `tests/ui/app-view-file-drop.test.mjs`: files and folders dropped anywhere on the
+  page open there, text and links keep the behavior of the browser, and a folder
+  that opens nothing says why
+- `tests/ui/app-view-icon-clicks.test.mjs`: a click on the icon of a button counts as
+  a click on the button
+- `tests/ui/rendered-focus-keeper.test.mjs`: a control that is drawn again keeps the
+  keyboard focus and the caret, also when its state changed; a focus that moved
+  elsewhere stays there
+- `tests/ui/focus-ring-styles.test.mjs`: every control shows the keyboard focus in full
+  color, the open buttons show that of their hidden file inputs, and rings in
+  scrolling areas are drawn inside
+- `tests/ui/small-window-layout.test.mjs`: the drawing keeps a usable height in low
+  windows and stands beside a strip of the page that scrolls
+- `tests/ui/landing-preview-layout.test.mjs` and `tests/ui/sidebar-list-icons.test.mjs`:
+  the landing preview and the icons of the sidebar lists keep their shape
+- `tests/core/simulation-document-rows.test.mjs`,
+  `tests/ui/simulation-graph-geometry.test.mjs`, and
+  `tests/ui/simulation-result-panel-renderer.test.mjs`: simulations stored in an opened
+  CircuitJSON document are listed with the names of their parts, pins, and nets, and
+  graphs keep their real range and their peaks
+- `tests/core/ecad-model-search-progress.test.mjs`: the search for missing models counts
+  the parts it has looked up
+- `tests/core/ecad-localized-bom-renderer.test.mjs`: the parts list in other languages
+- `tests/git-source-error.test.mjs`: problems with a Git address are reported in the
+  language of the page
+- `tests/ui/load-activity-layout.test.mjs`: the progress bar keeps its height while its
+  text changes
 - `tests/ui/load-activity-scroll.test.mjs`: a load started on the landing page
   scrolls to the progress indicator once if it is not visible, then to the opened
   document, or to the message of a failed load; loading over an open document does
@@ -469,6 +496,14 @@ After changes to the landing page or the progress indicator, press a sample butt
 at phone size (375 x 812). The indicator has to be visible at once, and afterwards
 the opened document with its tabs at the top edge. Then choose a broken ZIP file on
 the landing page: its error message has to be visible.
+
+Check changes to controls, layout, or the 3D view in Firefox as well, not only in a
+browser based on Chromium. Press `Tab` through the page: every stop has to show a ring
+that no edge cuts off, in both themes, and a control that was used with a key keeps the
+focus. Drop a file beside the upload zone and over an open document. Move the opacity
+of a layer with the arrow keys several times in a row. Take the window down to a height
+of 500 pixels: the drawing has to stay usable. Hidden tabs of Firefox draw no frames,
+so a 3D view only finishes loading in the tab in front.
 
 After changes to folder intake, choose a folder that holds no design file, for
 example one with a text file and a picture in a subfolder, once on the landing

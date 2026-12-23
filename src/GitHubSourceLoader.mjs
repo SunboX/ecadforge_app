@@ -2,6 +2,7 @@ import { EcadFormatRegistry } from './core/ecad/EcadFormatRegistry.mjs'
 import { GitHubAltiumProjectManifest } from './GitHubAltiumProjectManifest.mjs'
 import { GitHubCompanionAssetLoader } from './GitHubCompanionAssetLoader.mjs'
 import { GitProjectRootSourceLoader } from './GitProjectRootSourceLoader.mjs'
+import { GitSourceError } from './GitSourceError.mjs'
 import { GitSourceUrlResolver } from './GitSourceUrlResolver.mjs'
 import { SExpressionParser } from 'kicad-toolkit/extensions'
 
@@ -263,11 +264,9 @@ export class GitHubSourceLoader {
         }
 
         if (projectEntries.length > 1) {
-            throw new Error(
-                'This ' +
-                    GitSourceUrlResolver.getProviderLabel(treeSource) +
-                    ' folder contains multiple Altium project files. Please paste the specific project file URL.'
-            )
+            throw new GitSourceError('multipleProjects', {
+                provider: GitSourceUrlResolver.getProviderLabel(treeSource)
+            })
         }
 
         const projectEntry = projectEntries[0]
@@ -281,9 +280,7 @@ export class GitHubSourceLoader {
         )
 
         if (!projectFiles.length) {
-            throw new Error(
-                'This Altium project file does not list supported schematic or PCB documents.'
-            )
+            throw new GitSourceError('projectWithoutDocuments')
         }
 
         const companionAssetFiles =
@@ -432,12 +429,9 @@ export class GitHubSourceLoader {
      * @returns {Promise<ArrayBuffer>}
      */
     async #fetchArrayBuffer(rawUrl) {
-        const providerLabel =
-            GitHubSourceLoader.#resolveRawUrlProviderLabel(rawUrl)
+        const provider = GitHubSourceLoader.#resolveRawUrlProviderLabel(rawUrl)
         if (typeof this.#fetcher !== 'function') {
-            throw new Error(
-                providerLabel + ' URL loading is not available here.'
-            )
+            throw new GitSourceError('unavailable', { provider })
         }
 
         let response
@@ -446,20 +440,14 @@ export class GitHubSourceLoader {
                 GitSourceUrlResolver.resolveFetchUrl(rawUrl)
             )
         } catch (_error) {
-            throw new Error(
-                'Could not fetch the ' +
-                    providerLabel +
-                    ' file. The request may be blocked by the network or browser CORS policy.'
-            )
+            throw new GitSourceError('fileBlocked', { provider })
         }
 
         if (!response || !response.ok) {
-            throw new Error(
-                providerLabel +
-                    ' returned HTTP ' +
-                    String(response?.status || 0) +
-                    ' for the requested ECAD file.'
-            )
+            throw new GitSourceError('fileHttp', {
+                provider,
+                status: response?.status || 0
+            })
         }
 
         return response.arrayBuffer()
@@ -483,51 +471,37 @@ export class GitHubSourceLoader {
     /**
      * Fetches one Git host API URL and parses the JSON response.
      * @param {string} apiUrl Git host folder API URL.
-     * @param {string} [providerLabel] Git host display label.
+     * @param {string} [provider] Git host display label.
      * @returns {Promise<object[]>}
      */
-    async #fetchJson(apiUrl, providerLabel = 'GitHub') {
+    async #fetchJson(apiUrl, provider = 'GitHub') {
         if (typeof this.#fetcher !== 'function') {
-            throw new Error(
-                providerLabel + ' URL loading is not available here.'
-            )
+            throw new GitSourceError('unavailable', { provider })
         }
 
         let response
         try {
             response = await this.#fetcher(apiUrl)
         } catch (_error) {
-            throw new Error(
-                'Could not fetch the ' +
-                    providerLabel +
-                    ' folder. The request may be blocked by the network or browser CORS policy.'
-            )
+            throw new GitSourceError('folderBlocked', { provider })
         }
 
         if (!response || !response.ok) {
-            throw new Error(
-                providerLabel +
-                    ' returned HTTP ' +
-                    String(response?.status || 0) +
-                    ' for the requested ' +
-                    providerLabel +
-                    ' folder.'
-            )
+            throw new GitSourceError('folderHttp', {
+                provider,
+                status: response?.status || 0
+            })
         }
 
         let payload
         try {
             payload = await response.json()
         } catch (_error) {
-            throw new Error(
-                'Could not read the ' + providerLabel + ' folder listing.'
-            )
+            throw new GitSourceError('folderUnreadable', { provider })
         }
 
         if (!Array.isArray(payload)) {
-            throw new Error(
-                'This ' + providerLabel + ' URL does not point to a folder.'
-            )
+            throw new GitSourceError('notFolder', { provider })
         }
 
         return payload
@@ -543,9 +517,7 @@ export class GitHubSourceLoader {
             return
         }
 
-        throw new Error(
-            GitHubSourceLoader.#buildRateLimitErrorMessage(status.reset)
-        )
+        throw GitHubSourceLoader.#createRateLimitError(status.reset)
     }
 
     /**
@@ -591,23 +563,18 @@ export class GitHubSourceLoader {
     }
 
     /**
-     * Builds an actionable message for exhausted GitHub folder discovery quota.
+     * Creates an actionable error for exhausted GitHub folder discovery quota.
      * @param {number} reset GitHub reset timestamp in seconds.
-     * @returns {string}
+     * @returns {GitSourceError}
      */
-    static #buildRateLimitErrorMessage(reset) {
+    static #createRateLimitError(reset) {
         const resetDate = Number(reset) > 0 ? new Date(reset * 1000) : null
-        const retryText =
-            resetDate && !Number.isNaN(resetDate.getTime())
-                ? ' Try again after ' +
-                  GitHubSourceLoader.#formatLocalDateTime(resetDate) +
-                  ' (local time).'
-                : ' Wait until GitHub resets the public API quota.'
-
-        return (
-            'GitHub API rate limit is exhausted for folder discovery. Paste a GitHub blob/raw file URL instead, or use a shared ECAD Forge link with a direct file path.' +
-            retryText
-        )
+        if (!resetDate || Number.isNaN(resetDate.getTime())) {
+            return new GitSourceError('rateLimit')
+        }
+        return new GitSourceError('rateLimitUntil', {
+            time: GitHubSourceLoader.#formatLocalDateTime(resetDate)
+        })
     }
 
     /**

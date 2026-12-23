@@ -366,7 +366,7 @@ body.is-viewer-mode.is-viewer-3d .viewer-stage.is-sidebar-visible .viewer-main {
 }
 
 .scene-3d__adjustment-row input:focus {
-    outline: 2px solid rgba(20, 197, 230, 0.36);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 1px;
 }
 

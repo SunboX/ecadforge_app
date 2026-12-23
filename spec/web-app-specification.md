@@ -7,7 +7,7 @@ Build a browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design f
 ## 2. Functional Requirements
 
 1. The app starts via `npm start` and serves the browser app locally.
-2. The app accepts standalone native `.SchDoc` and `.PcbDoc` files, KiCad `.kicad_pro`/`.kicad_sch`/`.kicad_pcb` files, Gerber/Excellon files, CircuitJSON `.json` files, ZIP archives with files of any of these formats, companion `.PrjPcb`/`WRL`/`STEP` assets, and project-folder selections through drag-and-drop or file selection. A ZIP archive opens by its content with the toolkit of every format inside. Files of an archive that cannot be read are named while the others open.
+2. The app accepts standalone native `.SchDoc` and `.PcbDoc` files, KiCad `.kicad_pro`/`.kicad_sch`/`.kicad_pcb` files, Gerber/Excellon files, CircuitJSON `.json` files, ZIP archives with files of any of these formats, companion `.PrjPcb`/`WRL`/`STEP` assets, and project-folder selections through drag-and-drop or file selection. Files and folders can be dropped anywhere on the page, also over an open document. 3D models and libraries opened before any design file are kept, and a message says that they show nothing on their own. A ZIP archive opens by its content with the toolkit of every format inside. Files of an archive that cannot be read are named while the others open.
 3. Parsing runs client-side in browser JavaScript with worker offload and main-thread fallback.
 4. The app normalizes shared data as CircuitJSON, accepts canonical toolkit
    document envelopes, and retains native compatibility data when it has no
@@ -42,6 +42,12 @@ Build a browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design f
    does not move the view, and a newly opened scene shows the whole board.
    Switching between `Top` and `Bottom` keeps the zoom and the place of the board
    in the middle of the view.
+   A part without a model gets a simple body, which covers its pads when the file
+   states no size. Test points, fiducials, and mounting holes get none. The
+   inspector says whether a part is shown with a model or with a simple body, and
+   an export leaves out bodies whose size was only measured at the pads. The
+   search for missing models shows its progress and says when it finds none. The
+   view keeps its proportions in small and narrow panels.
 9. The `BOM` tab renders grouped component rows from recovered metadata. A part without a part number is listed with the name of its symbol, and a part without a footprint leaves that column empty; a general kind such as `simple_chip` is no name. A search field filters the rows by every parameter known for their parts (BOM cells, source component fields, placement fields, and retained native part properties); several terms must all match. Links and file paths count with the name at their end only, because their folders and addresses are the same for most parts. A term of up to three characters that starts with a number, such as `10` or `4.7`, matches where a number in a designator or value begins with it, so digits inside part numbers and package names do not bring back unrelated parts; only when no row is left that way do the terms match anywhere. The footprint and symbol list searches the same parameters. Each column header sorts the table ascending and, on the next click, descending; designators sort ascending by default. The value column always sorts by electrical type first (resistance, capacitance, inductance, frequency, voltage, current, power, then unitless numbers, text, and empty values) and by magnitude within a type, so the direction only reverses the order inside each type. Search and sort order are kept per document while the session lasts.
 10. The `Diagnostics` tab exposes parser recovery, connectivity, and warning messages. PCB views with in-board diagnostics also provide grouped issue navigation, marker focus, and message copy actions.
 11. The UI reads app metadata (version) from `/api/app-meta` and falls back to `/api/app-meta.php` on PHP-only hosts, with both endpoints sourcing the version from `package.json`.
@@ -53,7 +59,7 @@ Build a browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design f
 17. The app uses a callable `document.modelContext.registerTool` directly, without importing or configuring the packaged bridge. When unavailable, it loads the `@mcp-b/global` WebMCP fallback with same-origin tab and iframe transports. It registers read-only loaded-session tools for listing loaded designs, listing/searching components and nets, reviewing design coverage, auditing metadata/connectivity issues, listing diagnostics, querying direct net membership, querying BOM rows, listing pin connections, listing component type counts, listing single-pin nets, cross-referencing schematic nets against PCB pads, comparing schematic/PCB and BOM/PCB parity, summarizing loaded design state, querying component pins, inspecting PCB component placement, inspecting PCB net geometry, summarizing PCB board/routing/stackup data, listing PCB design rules, reviewing fabrication-readiness signals, and tracing extended connectivity.
 18. The app shell provides the production WebMCP origin-trial token for `https://ecadforge.app/`, an import-map entry for the packaged WebMCP runtime, and the served/deployed app applies `Origin-Agent-Cluster: ?1` plus `Permissions-Policy: tools=(self)`.
 19. Object-form WebMCP `execute(input, { signal })` callbacks keep execution context separate from JSON input and propagate genuine cancellation signals through the adapter and tool registry to the app-owned loaded-design execution boundary. Pre-aborted synchronous calls fail before app inspection or Altium/KiCad toolkit dispatch starts without changing existing return shapes.
-20. SPICE simulation requests run through a browser worker boundary and return complete simulation CircuitJSON, graph-only transient elements, graph summaries, and diagnostics from local input data.
+20. SPICE simulation requests run through a browser worker boundary and return complete simulation CircuitJSON, graph-only transient elements, graph summaries, and diagnostics from local input data. The `Info` panel shows the experiments, sources, probes, graphs, and results stored in an opened CircuitJSON file, with the names of parts, pins, and nets.
 21. Canonical documents reuse one CircuitJSON context across rendering,
     interaction, BOM derivation, and 3D preparation. Only canonical documents
     received after the parser worker's completed structured-clone boundary use
@@ -69,6 +75,13 @@ Build a browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design f
     document identity, reject synchronous preparation while that identity is
     still being adopted, and never publish a queued parse result or error after
     controller disposal.
+22. Every control can be reached and used with the keyboard and shows a focus ring
+    in both themes. A control keeps the focus when the panel around it is drawn
+    again. Number keys choose board layers also while a slider or a checkbox has
+    the focus.
+23. The drawing keeps a usable height in low windows; the page scrolls where the
+    window is lower than the drawing and the bars around it.
+24. Every feature works in Firefox as it does in browsers based on Chromium.
 
 ## 3. Non-Functional Requirements
 

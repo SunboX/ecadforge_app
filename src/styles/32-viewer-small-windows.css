@@ -1,0 +1,81 @@
+/*
+ * The drawing stays usable in low windows. Where the page around it leaves
+ * less room, the page becomes longer than the window and scrolls. A strip of
+ * the page stays in view beside the drawing, because a finger on the drawing
+ * moves the drawing and not the page. In fullscreen nothing stands around the
+ * drawing, so it takes the window as it is.
+ */
+body.is-viewer-mode.is-viewer-visual:not(.is-viewer-fullscreen) {
+    --viewer-drawing-min-height: clamp(18rem, 100vh - 4.5rem, 28rem);
+}
+
+body.is-viewer-mode.is-viewer-visual:not(.is-viewer-fullscreen) .app-shell {
+    height: auto;
+    min-height: calc(100vh - 1.55rem);
+}
+
+@media (min-width: 761px) {
+    /* Long lists scroll within the drawing area and do not stretch the page. */
+    body.is-viewer-mode.is-viewer-visual:not(.is-viewer-fullscreen)
+        .viewer-main {
+        min-height: var(--viewer-drawing-min-height);
+        contain: size;
+    }
+
+    /* Here the toolbar and the hint of the 3D view are the strip to scroll. */
+    body.is-viewer-mode.is-viewer-3d:not(.is-viewer-fullscreen) .viewer-main {
+        min-height: clamp(18rem, 100vh, 28rem);
+    }
+}
+
+@media (min-width: 861px) {
+    /* The sidebar beside the drawing is as high as the drawing. */
+    body.is-viewer-mode.is-viewer-visual:not(.is-viewer-fullscreen)
+        .document-rail {
+        contain: size;
+    }
+}
+
+@media (max-width: 860px) {
+    /* The sidebar below the drawing is as high as its list, which ends above
+       the round corners. */
+    .viewer-sidebar__panel {
+        padding-bottom: 0.6rem;
+    }
+}
+
+/* A phone held sideways: the height for an upright phone exceeds its screen. */
+@media (max-width: 760px) and (max-height: 40rem) {
+    body.is-viewer-mode:is(.is-viewer-schematic, .is-viewer-pcb):not(
+            .is-viewer-fullscreen
+        )
+        .viewer-main {
+        min-height: var(--viewer-drawing-min-height);
+        contain: size;
+    }
+
+    body.is-viewer-mode:not(.is-viewer-fullscreen)
+        :is(.schematic-svg, .pcb-svg) {
+        min-height: 0;
+    }
+
+    body.is-viewer-mode:not(.is-viewer-fullscreen) .scene-3d__viewport {
+        height: var(--viewer-drawing-min-height);
+        min-height: 0;
+    }
+
+    /* In fullscreen the tabs and the toolbar stay in view above it. */
+    body.is-viewer-mode.is-viewer-fullscreen .scene-3d__viewport {
+        height: min(360px, 100vh - 9.5rem);
+        min-height: 0;
+    }
+}
+
+@media (max-height: 30rem) {
+    /* One line is enough for the hint, the 3D view needs the height. */
+    .scene-3d__diagnostics {
+        padding: 0.4rem 0.8rem;
+        font-size: 0.8rem;
+        line-height: 1.3;
+    }
+}

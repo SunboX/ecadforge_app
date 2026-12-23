@@ -158,3 +158,25 @@ test('topbar file controls and language dropdown share control sizing', async ()
     assert.equal(resolveCssDeclaration(css, localeSelect, 'height'), '')
     assert.equal(resolveCssDeclaration(css, localeSelect, 'outline'), 'none')
 })
+
+/**
+ * Verifies the hidden description takes no room from the header controls.
+ */
+test('topbar keeps no room free for its hidden description', async () => {
+    const css = await readFile(
+        new URL('src/styles/10-layout.css', root),
+        'utf8'
+    )
+    const topbar = { tagName: 'div', classes: ['topbar'], ancestorClasses: [] }
+    const description = {
+        tagName: 'p',
+        classes: ['topbar__description'],
+        ancestorClasses: ['topbar']
+    }
+
+    assert.equal(resolveCssDeclaration(css, description, 'display'), 'none')
+    assert.equal(
+        resolveCssDeclaration(css, topbar, 'grid-template-columns'),
+        'auto minmax(0, 1fr) auto'
+    )
+})

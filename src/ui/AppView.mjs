@@ -19,6 +19,7 @@ import { AppViewSchematicPanelRenderer } from './AppViewSchematicPanelRenderer.m
 import { AppViewSidebarScrollState } from './AppViewSidebarScrollState.mjs'
 import { AppViewSidebarFilterState } from './AppViewSidebarFilterState.mjs'
 import { AppViewLocalFileBinder } from './AppViewLocalFileBinder.mjs'
+import { RenderedFocusKeeper } from './RenderedFocusKeeper.mjs'
 import { SchematicViewportController } from './SchematicViewportController.mjs'
 import { UiText } from './UiText.mjs'
 import { ViewerEmptyStateRenderer } from './ViewerEmptyStateRenderer.mjs'
@@ -196,13 +197,21 @@ export class AppView {
             statusNode: this.#document.querySelector('#statusMessage'),
             localeSelect: this.#localeSelect,
             tabsNode: this.#tabsNode,
+            renderPreviewLocale: (locale) =>
+                this.#heroPreviewController.setLocale(locale),
             renderSidebar: (snapshot) => this.#renderDocumentRail(snapshot),
-            renderContent: (snapshot) => this.#renderContent(snapshot)
+            renderContent: (snapshot) =>
+                RenderedFocusKeeper.keep(this.#contentNode, () =>
+                    this.#renderContent(snapshot)
+                )
         })
         this.#pcbStylerTipController.bindDismiss()
         ViewerSidebarEventBinder.bindSidebarCollapseToggle(
             this.#documentRailNode,
-            (collapsed) => this.#setSidebarCollapsed(collapsed)
+            (collapsed) =>
+                RenderedFocusKeeper.keep(this.#documentRailNode, () =>
+                    this.#setSidebarCollapsed(collapsed)
+                )
         )
         ViewerSidebarEventBinder.bindComponentDetailCopy(this.#documentRailNode)
         this.#sidebarFilterState.bindComponentFilter(
@@ -289,34 +298,18 @@ export class AppView {
     }
 
     /**
-     * Binds drag/drop file intake.
+     * Binds drops of files and folders anywhere on the page.
      * @param {(files: File[]) => void} callback
+     * @param {object} [activity] Optional progress indicator for folder enumeration.
+     * @param {(messageKey: string) => void} [onFolderProblem] Receives the message key when a dropped folder opens nothing.
      */
-    bindDrop(callback) {
-        if (!this.#dropZone) return
-
-        const prevent = (event) => {
-            event.preventDefault()
-            event.stopPropagation()
-        }
-
-        ;['dragenter', 'dragover'].forEach((eventName) => {
-            this.#dropZone?.addEventListener(eventName, (event) => {
-                prevent(event)
-                this.#dropZone?.classList.add('is-dragover')
-            })
-        })
-        ;['dragleave', 'drop'].forEach((eventName) => {
-            this.#dropZone?.addEventListener(eventName, (event) => {
-                prevent(event)
-                this.#dropZone?.classList.remove('is-dragover')
-            })
-        })
-
-        this.#dropZone.addEventListener('drop', (event) => {
-            const transfer = event.dataTransfer
-            if (!transfer?.files?.length) return
-            callback([...transfer.files])
+    bindDrop(callback, activity, onFolderProblem) {
+        AppViewLocalFileBinder.bindDrop({
+            activity,
+            documentRef: this.#document,
+            panels: [this.#dropZone, this.#viewerStageNode],
+            callback,
+            onFolderProblem
         })
     }
 
@@ -559,12 +552,11 @@ export class AppView {
      */
     bindModelSearchPreferenceChange(callback) {
         this.#document.addEventListener('change', (event) => {
-            const target = event.target
-            if (!(target instanceof HTMLElement)) return
-            const input = target.closest('[data-scene-3d-model-search]')
-            if (!(input instanceof HTMLInputElement)) return
-
-            callback(input.checked)
+            const input = AppViewSupport.closest(
+                event.target,
+                '[data-scene-3d-model-search]'
+            )
+            if (input) callback(input.checked)
         })
     }
 
@@ -575,10 +567,11 @@ export class AppView {
      */
     bindDemoSelection(callback) {
         this.#document.addEventListener('click', (event) => {
-            const target = event.target
-            if (!(target instanceof HTMLElement)) return
-            const button = target.closest('[data-demo-id]')
-            if (!(button instanceof HTMLElement)) return
+            const button = AppViewSupport.closest(
+                event.target,
+                '[data-demo-id]'
+            )
+            if (!button) return
 
             event.preventDefault()
             callback(button.dataset.demoId || '')
@@ -592,12 +585,9 @@ export class AppView {
      */
     bindLocalOpen(callback) {
         this.#document.addEventListener('click', (event) => {
-            const target = event.target
-            if (!(target instanceof HTMLElement)) return
-            const button = target.closest('[data-local-open]')
-            if (!(button instanceof HTMLElement)) return
-
-            callback()
+            if (AppViewSupport.closest(event.target, '[data-local-open]')) {
+                callback()
+            }
         })
     }
 
@@ -725,14 +715,7 @@ export class AppView {
      * @returns {void}
      */
     #handleViewSelection(event, selector, attributeName, callback) {
-        const target = event.target
-        const button =
-            target &&
-            typeof target === 'object' &&
-            typeof target.closest === 'function'
-                ? target.closest(selector)
-                : null
-
+        const button = AppViewSupport.closest(event.target, selector)
         if (!button || typeof button.getAttribute !== 'function') {
             return
         }
@@ -747,6 +730,17 @@ export class AppView {
      * @returns {void}
      */
     #renderDocumentRail(snapshot) {
+        RenderedFocusKeeper.keep(this.#documentRailNode, () =>
+            this.#replaceDocumentRail(snapshot)
+        )
+    }
+
+    /**
+     * Writes the sidebar of a snapshot into its mount node.
+     * @param {{ activeSidebarTab?: string, hiddenPcbLayers?: { [documentId: string]: string[] }, documents?: { id: string, documentModel: any }[], activeDocumentId?: string, sessionAssets?: any[], documentModel: any }} snapshot
+     * @returns {void}
+     */
+    #replaceDocumentRail(snapshot) {
         if (!this.#documentRailNode) return
 
         if (!snapshot.documentModel) {

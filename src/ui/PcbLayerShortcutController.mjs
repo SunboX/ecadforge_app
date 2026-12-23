@@ -1,10 +1,23 @@
 import { PcbLayerVisibilityModel } from '../core/PcbLayerVisibilityModel.mjs'
 
+/** Elements that need the number keys themselves or cover the board. */
+const OWN_KEYS_SELECTOR =
+    'input, textarea, select, [contenteditable="true"], dialog, [role="dialog"], [aria-modal="true"]'
+
+/** Inputs without a text have no use for number keys. */
+const INPUT_TYPES_WITHOUT_TEXT = new Set([
+    'range',
+    'checkbox',
+    'radio',
+    'button'
+])
+
 /**
  * Emits PCB layer visibility changes from numeric keyboard shortcuts.
  */
 export class PcbLayerShortcutController {
     #contentNode
+    #keyTarget
     #documentId
     #documentModel
     #hiddenLayers
@@ -22,7 +35,10 @@ export class PcbLayerShortcutController {
             ? options.hiddenLayers.map(String)
             : []
         this.#handleKeyDown = (event) => this.#handleKeyDownEvent(event)
-        this.#contentNode?.addEventListener?.('keydown', this.#handleKeyDown)
+        // A drawing never has the focus, so its keys go to the page or to a
+        // control beside it. The page is where all of them are heard.
+        this.#keyTarget = contentNode?.ownerDocument || contentNode
+        this.#keyTarget?.addEventListener?.('keydown', this.#handleKeyDown)
     }
 
     /**
@@ -30,7 +46,7 @@ export class PcbLayerShortcutController {
      * @returns {void}
      */
     dispose() {
-        this.#contentNode?.removeEventListener?.('keydown', this.#handleKeyDown)
+        this.#keyTarget?.removeEventListener?.('keydown', this.#handleKeyDown)
     }
 
     /**
@@ -40,7 +56,7 @@ export class PcbLayerShortcutController {
      */
     #handleKeyDownEvent(event) {
         if (!PcbLayerShortcutController.#isLayerShortcut(event)) return
-        if (PcbLayerShortcutController.#isEditableTarget(event.target)) return
+        if (PcbLayerShortcutController.#needsOwnKeys(event.target)) return
 
         const layer = this.#layerForKey(event.key)
         if (!layer) return
@@ -116,20 +132,29 @@ export class PcbLayerShortcutController {
     }
 
     /**
-     * Returns true when the shortcut target is text-editable.
+     * Returns true when the key belongs to a field or an open dialog.
      * @param {unknown} target Event target.
      * @returns {boolean}
      */
-    static #isEditableTarget(target) {
-        if (
-            target &&
-            typeof target === 'object' &&
-            typeof target.closest === 'function' &&
-            target.closest('input, textarea, select, [contenteditable="true"]')
-        ) {
-            return true
-        }
+    static #needsOwnKeys(target) {
+        const owner = PcbLayerShortcutController.#keyOwner(target)
+        return Boolean(
+            INPUT_TYPES_WITHOUT_TEXT.has(owner?.type)
+                ? PcbLayerShortcutController.#keyOwner(owner.parentElement)
+                : owner
+        )
+    }
 
-        return false
+    /**
+     * Returns the closest element that keeps its keys.
+     * @param {unknown} node Event target or an element around it.
+     * @returns {{ type?: string, parentElement?: any } | null}
+     */
+    static #keyOwner(node) {
+        return node &&
+            typeof node === 'object' &&
+            typeof node.closest === 'function'
+            ? node.closest(OWN_KEYS_SELECTOR)
+            : null
     }
 }

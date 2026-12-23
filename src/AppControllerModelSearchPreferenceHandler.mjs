@@ -9,10 +9,16 @@ export class AppControllerModelSearchPreferenceHandler {
      * Applies one preference value to storage and state.
      * @param {boolean} enabled Preference value.
      * @param {{ getSnapshot?: () => object, setValue: (key: string, value: any) => object }} state App state.
-     * @param {{ resolveSessionAssets?: (documentModel: object, options: { enabled?: boolean, sessionAssets?: object[] }) => Promise<object[]> } | null} [modelSearchService] Optional model search service.
+     * @param {{ resolveSessionAssets?: (documentModel: object, options: { enabled?: boolean, sessionAssets?: object[], onProgress?: (row: { stage: string, completed: number, total: number }) => void }) => Promise<object[]> } | null} [modelSearchService] Optional model search service.
+     * @param {{ activity?: { start: (key: string, operation?: string) => { update: Function, finish: () => void } } | null, onNothingFound?: () => void }} [feedback] Progress display and the answer to a search without a result.
      * @returns {Promise<void>}
      */
-    static async handle(enabled, state, modelSearchService = null) {
+    static async handle(
+        enabled,
+        state,
+        modelSearchService = null,
+        feedback = {}
+    ) {
         const normalized = enabled === true
         EcadModelSearchPreference.write(
             AppControllerModelSearchPreferenceHandler.#resolveBrowserStorage(),
@@ -22,7 +28,8 @@ export class AppControllerModelSearchPreferenceHandler {
         await AppControllerModelSearchPreferenceHandler.#resolveSessionAssets(
             state,
             modelSearchService,
-            normalized
+            normalized,
+            feedback
         )
     }
 
@@ -31,9 +38,15 @@ export class AppControllerModelSearchPreferenceHandler {
      * @param {{ getSnapshot?: () => object, setValue?: (key: string, value: any) => object }} state App state.
      * @param {{ resolveSessionAssets?: (documentModel: object, options: { enabled?: boolean, sessionAssets?: object[] }) => Promise<object[]> } | null} modelSearchService Optional search service.
      * @param {boolean} enabled Current automatic-search preference.
+     * @param {{ activity?: { start: (key: string, operation?: string) => { update: Function, finish: () => void } } | null, onNothingFound?: () => void }} feedback Progress display and the answer to a search without a result.
      * @returns {Promise<void>}
      */
-    static async #resolveSessionAssets(state, modelSearchService, enabled) {
+    static async #resolveSessionAssets(
+        state,
+        modelSearchService,
+        enabled,
+        feedback
+    ) {
         const resolver = modelSearchService?.resolveSessionAssets
         const snapshot = state.getSnapshot?.() || {}
         const documentModel = snapshot.documentModel
@@ -42,13 +55,29 @@ export class AppControllerModelSearchPreferenceHandler {
             : []
         if (!documentModel || typeof resolver !== 'function') return
 
+        // The scene stays as it is until the first model has arrived, so
+        // nothing else would tell that the parts are being looked up.
+        const progress = enabled
+            ? feedback.activity?.start('progress.modelSearch', 'scene')
+            : null
         try {
             const resolvedAssets = await resolver.call(
                 modelSearchService,
                 documentModel,
                 {
                     enabled,
-                    sessionAssets
+                    sessionAssets,
+                    ...(progress && {
+                        onProgress: ({ completed, total }) =>
+                            progress.update(
+                                'progress.modelSearch',
+                                completed,
+                                total,
+                                '',
+                                // The bar is only full once the scene is.
+                                (0.99 * completed) / total
+                            )
+                    })
                 }
             )
             const nextSnapshot = state.getSnapshot?.() || {}
@@ -77,9 +106,13 @@ export class AppControllerModelSearchPreferenceHandler {
                 )
             ) {
                 state.setValue?.('sessionAssets', mergedAssets)
+            } else if (enabled) {
+                feedback.onNothingFound?.()
             }
         } catch (_error) {
             // Search is optional; failed lookup must not undo the stored opt-in.
+        } finally {
+            progress?.finish()
         }
     }
 

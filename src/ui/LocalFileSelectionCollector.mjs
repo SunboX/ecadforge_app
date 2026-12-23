@@ -87,6 +87,101 @@ export class LocalFileSelectionCollector {
     }
 
     /**
+     * Collects the files of one drop. Files dropped on their own are passed on
+     * as they are. A dropped folder stands for the supported files inside it,
+     * as a chosen folder does. A folder that cannot be read rejects.
+     * @param {DataTransfer} transfer Data of the drop.
+     * @param {{ activity?: object }} [options] Optional progress indicator.
+     * @returns {Promise<File[]>}
+     */
+    static async collectDrop(transfer, options = {}) {
+        // The browser empties the transfer with the end of the event, so
+        // everything is taken from it before the first pause.
+        const files = Array.from(transfer?.files || [])
+        const entries = Array.from(transfer?.items || [])
+            .filter((item) => item?.kind === 'file')
+            .map((item) => item.webkitGetAsEntry?.())
+            .filter(Boolean)
+        if (!entries.some((entry) => entry.isDirectory)) return files
+
+        const scan = options.activity?.start('progress.scanning')
+        try {
+            const collected = []
+            for (const entry of entries) {
+                collected.push(
+                    ...(await LocalFileSelectionCollector.#collectEntryFiles(
+                        entry,
+                        !entry.isDirectory
+                    ))
+                )
+            }
+            return collected
+        } finally {
+            scan?.finish()
+        }
+    }
+
+    /**
+     * Collects the files of one dropped entry and of the folders below it.
+     * @param {any} entry Dropped file or folder entry.
+     * @param {boolean} keepUnsupported Whether files without a supported format are kept.
+     * @returns {Promise<File[]>}
+     */
+    static async #collectEntryFiles(entry, keepUnsupported) {
+        if (entry.isDirectory) {
+            const files = []
+            for (const child of await LocalFileSelectionCollector.#readEntries(
+                entry
+            )) {
+                files.push(
+                    ...(await LocalFileSelectionCollector.#collectEntryFiles(
+                        child,
+                        false
+                    ))
+                )
+            }
+            return files
+        }
+
+        if (
+            !keepUnsupported &&
+            !LocalFileSelectionCollector.#isSupportedFolderFile(entry.name)
+        ) {
+            return []
+        }
+
+        const file = await new Promise((resolve, reject) =>
+            entry.file(resolve, reject)
+        )
+        return [
+            LocalFileSelectionCollector.#withRelativePath(
+                file,
+                LocalFileSelectionCollector.#joinPath([
+                    entry.fullPath || file.name
+                ])
+            )
+        ]
+    }
+
+    /**
+     * Reads all entries of one dropped folder. A browser hands them out in
+     * several portions and ends with an empty one.
+     * @param {any} directoryEntry Dropped folder entry.
+     * @returns {Promise<any[]>}
+     */
+    static async #readEntries(directoryEntry) {
+        const reader = directoryEntry.createReader()
+        const entries = []
+        for (;;) {
+            const portion = await new Promise((resolve, reject) =>
+                reader.readEntries(resolve, reject)
+            )
+            if (!portion.length) return entries
+            entries.push(...portion)
+        }
+    }
+
+    /**
      * Keeps the files of a chosen folder that ECAD Forge can open. Browsers
      * without directory handles pass every file of the folder at once.
      * @param {ArrayLike<File> | Iterable<File> | null | undefined} files Files of the chosen folder.

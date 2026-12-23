@@ -323,7 +323,7 @@ test('ViewerSidebarRenderer renders the board overview in the info panel', () =>
     assert.match(html, /Download Models ZIP/)
     assert.match(html, /Demo board/)
     assert.match(html, /demo-board\.PcbDoc/)
-    assert.match(html, /1 records/)
+    assert.match(html, />1 record</)
     assert.match(html, /2 components/)
     assert.match(html, /3/)
     assert.match(html, /6/)

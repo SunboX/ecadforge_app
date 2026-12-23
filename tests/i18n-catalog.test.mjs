@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { AppControllerMessages } from '../src/AppControllerMessages.mjs'
+import { GitSourceError } from '../src/GitSourceError.mjs'
 import { UiText } from '../src/ui/UiText.mjs'
 
 const root = new URL('../', import.meta.url)
@@ -34,7 +35,8 @@ async function loadCatalogs() {
 function fallbackMessages() {
     return {
         ...UiText.fallbackMessages(),
-        ...AppControllerMessages.fallbackMessages()
+        ...AppControllerMessages.fallbackMessages(),
+        ...GitSourceError.messages()
     }
 }
 

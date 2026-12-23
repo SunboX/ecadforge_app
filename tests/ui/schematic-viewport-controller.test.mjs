@@ -544,3 +544,30 @@ test('SchematicViewportController removes bound listeners on dispose', () => {
     assert.equal(ownerDocument.getListenerCount('mousemove'), 0)
     assert.equal(ownerDocument.getListenerCount('mouseup'), 0)
 })
+
+/**
+ * Verifies a press on the drawing takes the keyboard from a search field.
+ */
+test('SchematicViewportController releases the focus of a field', () => {
+    const ownerDocument = new FakeDocument()
+    const svg = new FakeSvgElement({
+        viewBox: '0 0 1000 500',
+        rect: { left: 0, top: 0, width: 100, height: 50 },
+        ownerDocument
+    })
+    let released = 0
+    ownerDocument.activeElement = { blur: () => (released += 1) }
+    const controller = new SchematicViewportController(svg)
+
+    svg.dispatch('mousedown', { button: 2, clientX: 10, clientY: 10 })
+    assert.equal(released, 0)
+    svg.dispatch('mousedown', { button: 0, clientX: 10, clientY: 10 })
+    assert.equal(released, 1)
+
+    const touch = { identifier: 1, clientX: 10, clientY: 10 }
+    svg.dispatch('touchstart', { touches: [touch] })
+    assert.equal(released, 1)
+    svg.dispatch('touchend', { touches: [] })
+    assert.equal(released, 2)
+    controller.dispose()
+})

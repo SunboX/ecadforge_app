@@ -50,7 +50,7 @@
     grid-area: eyebrow;
 }
 
-.dropzone h2 {
+.dropzone :is(h1, h2) {
     grid-area: title;
     max-width: 26ch;
     margin: 0;
@@ -58,6 +58,15 @@
     font-size: clamp(1.95rem, 2.55vw, 2.75rem);
     line-height: 1.08;
     letter-spacing: 0;
+}
+
+/* The search pages show a still picture in the place of the live preview. */
+.dropzone > img {
+    grid-area: visual;
+    align-self: start;
+    width: 100%;
+    height: auto;
+    border-radius: 1rem;
 }
 
 .dropzone__copy {
@@ -296,6 +305,10 @@
     font-size: 0.58rem;
 }
 
+.hero-proof__table .bom-table th {
+    font-size: inherit;
+}
+
 .hero-proof__diagnostics,
 .hero-proof__summary {
     display: grid;
@@ -330,12 +343,22 @@
     text-transform: uppercase;
 }
 
+/* The preview shows only the header and the drawing. The hidden rows of the
+   full 3D view must not stay named, or the drawing gets a row without height. */
 .hero-proof__scene .scene-3d {
+    grid-template-areas:
+        'header'
+        'stage';
     grid-template-rows: auto minmax(0, 1fr);
     gap: 0.55rem;
     height: 100%;
     border: 0;
     border-radius: 0;
+}
+
+.hero-proof__scene .svg-panel__header {
+    padding: 0.45rem 0.7rem 0;
+    font-size: 0.75rem;
 }
 
 .hero-proof__scene .scene-3d__toolbar,
@@ -409,7 +432,7 @@
 }
 
 .hero-proof__views button:focus-visible {
-    outline: 3px solid rgba(15, 116, 108, 0.22);
+    outline: 3px solid var(--focus-ring);
     outline-offset: 3px;
 }
 
@@ -425,7 +448,7 @@ body.is-viewer-mode .hero-grid {
 
 @media (max-width: 1180px) {
     .dropzone {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         grid-template-areas:
             'eyebrow'
             'title'
@@ -436,8 +459,13 @@ body.is-viewer-mode .hero-grid {
             'status';
     }
 
-    .dropzone h2 {
+    .dropzone :is(h1, h2) {
         max-width: 100%;
+    }
+
+    .dropzone > img {
+        grid-area: auto;
+        max-width: 42rem;
     }
 
     .hero-proof {
@@ -451,7 +479,7 @@ body.is-viewer-mode .hero-grid {
         padding: 1rem;
     }
 
-    .dropzone h2 {
+    .dropzone :is(h1, h2) {
         font-size: clamp(1.9rem, 9vw, 2.6rem);
     }
 

@@ -9,10 +9,11 @@
     gap: 0.55rem;
     min-width: 3rem;
     min-height: 3rem;
+    margin-left: auto;
     padding: 0.58rem 0.95rem;
     border: 0;
     border-left: 1px solid rgba(95, 112, 124, 0.12);
-    border-radius: 0;
+    border-radius: 0 calc(var(--radius) - 3px) calc(var(--radius) - 3px) 0;
     color: #425d70;
     background: #fbfaf8;
     font-weight: 800;
@@ -22,11 +23,6 @@
 
 .view-tabs__fullscreen:hover {
     color: var(--brand-strong);
-}
-
-.view-tabs__fullscreen:focus-visible {
-    outline: 3px solid var(--accent);
-    outline-offset: -3px;
 }
 
 .view-tabs__fullscreen .icon {

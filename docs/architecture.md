@@ -15,12 +15,13 @@
 - `src/DemoProjectRegistry.mjs`: bundled demo metadata, source URLs, and license metadata
 - `src/GitHubSourceLoader.mjs`: GitHub/GitLab raw/blob/tree URL loading, folder discovery, browser fetch handling, Gerber/CircuitJSON direct-source handling, and project-local KiCad model asset discovery
 - `src/GitSourceUrlResolver.mjs`: Git host URL normalization and folder API entry resolution for GitHub and GitLab sources
+- `src/GitSourceError.mjs`: every problem of a Git address with its message key, its values, and its English text; `AppControllerMessages.getErrorMessage` shows it in the language of the page
 - `src/PrivacySafeAnalytics.mjs`: event wrapper that emits activation, view, and WebMCP method-usage events without file names, raw URLs, contents, or WebMCP payload data; it also publishes allowlisted version, runtime phase, format/view, document-count, and render-graph statistics for later error recordings
 - `src/core/AppState.mjs`: normalized view state container and explicit
   changed-root publisher for self-adjusting render propagation
 - `src/core/ecad/*.mjs`: format registry, common parser/project facade, and
   shared CircuitJSON context/render/interaction/scene services
-- `src/core/simulation/*.mjs`: local SPICE simulation worker client and message contract
+- `src/core/simulation/*.mjs`: local SPICE simulation worker client and message contract, and `SimulationDocumentRows.mjs`, which collects the experiments, sources, probes, graphs, and results stored in an opened CircuitJSON document and names the parts, pins, and nets they belong to
 - `src/core/webmcp/*.mjs`: configured WebMCP runtime loader, adapter, and read-only loaded-session dispatch to toolkit-owned netlist query services
 - Toolkit roots: the same 18 common parser, project, document-context,
   renderer, interaction, query, manufacturing, simulation, scene,
@@ -62,8 +63,19 @@
   the 3D view is replaced with every other board. Local storage keeps the choice
   under `ecadforge.scene3dControlsCollapsed`
 - `src/ui/AppViewLocalFileBinder.mjs` and
-  `src/ui/LocalFileSelectionCollector.mjs`: file and folder pickers; a chosen
-  folder opens its supported files or reports why nothing opens
+  `src/ui/LocalFileSelectionCollector.mjs`: file and folder pickers and drops
+  anywhere on the page; a folder, chosen or dropped, opens its supported files
+  or reports why nothing opens
+- `src/ui/RenderedFocusKeeper.mjs`: gives the keyboard focus back to the new
+  version of a control after the markup around it was written again. The sidebar
+  and the board toolbar are drawn anew with every change of the app state, which
+  would otherwise move the focus to the start of the page. A control is found
+  again by `data-focus-key`, else by its `id` and `data-*` attributes, of which
+  one value may have changed
+- `src/ui/SimulationResultPanelRenderer.mjs` and
+  `src/ui/SimulationGraphGeometry.mjs`: the simulations of an opened CircuitJSON
+  document in the `Info` panel. Graphs keep their real range of time and value,
+  and long ones are reduced per column without losing a peak
 - `src/ui/Scene3dRenderer.mjs`: ECAD Forge interactive 3D tab shell markup
 - `src/ui/PcbScene3d*.mjs`: interactive Three.js controller, runtime, STEP importer, and local 3D interaction helpers
 - `src/workers/ecad-parser.worker.mjs`: parser offload worker
@@ -149,9 +161,17 @@ This is still not full binary reconstruction. It is a browser-first recovery str
 
 ## Data Flow
 
-File intake and parsing share one overall progress bar, and scene preparation through final model placement share a second. Each bar sits beside its panel’s loading message. On the landing page that panel can lie far below the opening controls, above all on phones, so `LoadActivityIndicator.follow()` scrolls to the bar when a load starts there, then to the opened document or to the message of a failed load. It scrolls once per load and never while a document is already open. Percentages estimate completed work from input sizes and geometry counts, with measured object counts shown separately. The active document, native record counts, and geometry batches come from the corresponding parser or renderer. Once the board becomes interactive, outstanding model placement counts move into its toolbar. A 3D board can already accept input while its external model placements finish loading. Changing documents or leaving the 3D tab ends the old viewport’s activity.
+File intake and parsing share one overall progress bar, and scene preparation through final model placement share a second. Each bar sits beside its panel’s loading message. On the landing page that panel can lie far below the opening controls, above all on phones, so `LoadActivityIndicator.follow()` scrolls to the bar when a load starts there, then to the opened document or to the message of a failed load. It scrolls once per load and never while a document is already open. Percentages estimate completed work from input sizes and geometry counts, with measured object counts shown separately. The active document, native record counts, and geometry batches come from the corresponding parser or renderer. Once the board becomes interactive, outstanding model placement counts move into its toolbar. The search for missing models reports its parts in the same bar, because the scene stays as it is until the first model has arrived, and says so when it finds none. A 3D board can already accept input while its external model placements finish loading. Changing documents or leaving the 3D tab ends the old viewport’s activity.
 
 1. User selects or drops Altium files, KiCad files, Gerber/Excellon files, CircuitJSON JSON, a project folder, ZIP archives with files of any of these formats, or STEP/STP, WRL/VRML, GLB/GLTF, STL, OBJ, and 3MF companion model files
+
+    Files can be dropped anywhere on the page, on the landing page and over an
+    open document. The whole page takes them, because a browser opens a file
+    that nobody takes by itself, leaves the app, and closes the open documents.
+    Dragged text and links keep the behavior of the browser.
+    `LocalFileSelectionCollector.collectDrop()` reads a dropped folder like a
+    chosen one. 3D models and libraries that are opened before any design file
+    are kept, and the message says to open the board or sheet they belong to.
 
     "Open folder" uses the directory picker where the browser has one and reads
     only files whose names belong to a supported format.
@@ -649,6 +669,13 @@ schematic connectivity is unavailable.
 - `src/styles/30-scene3d.css` defines interactive 3D viewer presentation
 - `src/styles/31-scene3d-controls-toggle.css` defines the buttons for the 3D
   sidebar and the layout without it
+- `src/styles/32-viewer-small-windows.css` keeps the drawing usable in low
+  windows: where the page around it leaves less room than the drawing needs, the
+  page becomes longer than the window and scrolls
+- `src/styles/33-focus-rings.css` draws the keyboard focus of the controls in the
+  viewer. The rings lie inside of the controls, because scrolling panels, rounded
+  groups, and sticky headers cut off or cover what lies outside. Every ring of
+  the app uses `--focus-ring`, which each theme defines in full color
 
 ## Server Endpoints
 

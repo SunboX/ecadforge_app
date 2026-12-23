@@ -30,7 +30,7 @@ export class EcadMissingModelSearchService {
     /**
      * Resolves session assets, optionally adding downloaded model assets.
      * @param {object} documentModel PCB document model.
-     * @param {{ enabled?: boolean, sessionAssets?: object[] }} [options] Lookup options.
+     * @param {{ enabled?: boolean, sessionAssets?: object[], onProgress?: ((row: { stage: string, completed: number, total: number }) => void) | null }} [options] Lookup options.
      * @returns {Promise<object[]>}
      */
     async resolveSessionAssets(documentModel, options = {}) {
@@ -53,7 +53,8 @@ export class EcadMissingModelSearchService {
                 availableSessionAssets
             ),
             this.#cacheForDocument(documentModel),
-            documentScope
+            documentScope,
+            options.onProgress
         )
 
         return downloadedAssets.length
@@ -66,14 +67,25 @@ export class EcadMissingModelSearchService {
      * @param {object[]} components Components to resolve.
      * @param {Map<string, Promise<object | null>>} cache Document-scoped model cache.
      * @param {object | null} documentScope Opaque parsed-document identity.
+     * @param {((row: { stage: string, completed: number, total: number }) => void) | null} [onProgress] Receives how many parts are looked up.
      * @returns {Promise<object[]>}
      */
-    async #resolveComponentAssets(components, cache, documentScope) {
+    async #resolveComponentAssets(
+        components,
+        cache,
+        documentScope,
+        onProgress = null
+    ) {
         const uniqueComponents =
             EcadMissingModelSearchService.#uniqueComponentsByLookupKey(
                 components
             )
         const assets = []
+        const total = uniqueComponents.length
+        let completed = 0
+        const report = () =>
+            onProgress?.({ stage: 'modelSearch', completed, total })
+        if (total) report()
 
         for (
             let index = 0;
@@ -85,13 +97,17 @@ export class EcadMissingModelSearchService {
                 index + this.#concurrencyLimit
             )
             const batchAssets = await Promise.all(
-                batch.map((component) =>
-                    this.#resolveComponentAssetWithoutThrowing(
-                        component,
-                        cache,
-                        documentScope
-                    )
-                )
+                batch.map(async (component) => {
+                    const asset =
+                        await this.#resolveComponentAssetWithoutThrowing(
+                            component,
+                            cache,
+                            documentScope
+                        )
+                    completed += 1
+                    report()
+                    return asset
+                })
             )
             assets.push(...batchAssets.filter(Boolean))
         }

@@ -751,10 +751,7 @@ test('landing GitHub URL input uses wrapper focus styling', async () => {
 
     assert.match(focusBlock, /\.github-open__input-wrap:focus-within/)
     assert.doesNotMatch(focusBlock, /\.github-open input:focus-visible/)
-    assert.match(
-        focusBlock,
-        /outline:\s*3px solid rgba\(15,\s*116,\s*108,\s*0\.22\);/
-    )
+    assert.match(focusBlock, /outline:\s*3px solid var\(--focus-ring\);/)
     assert.match(focusBlock, /outline-offset:\s*3px;/)
     assert.match(
         inputWrapFocusBlock,

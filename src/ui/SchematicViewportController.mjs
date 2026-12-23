@@ -267,6 +267,7 @@ export class SchematicViewportController {
         if (!viewport) return
 
         event?.preventDefault?.()
+        this.#releaseFocus()
         this.#lockDocumentScroll()
         this.#dragState = {
             startClientX: Number(event?.clientX || 0),
@@ -275,6 +276,16 @@ export class SchematicViewportController {
             viewport
         }
         this.#svg.classList?.add('is-panning')
+    }
+
+    /**
+     * Takes the focus from the field that has it, as a press beside a field
+     * does without the handlers of the drawing. A search field would keep the
+     * keyboard otherwise.
+     * @returns {void}
+     */
+    #releaseFocus() {
+        this.#getOwnerDocument().activeElement?.blur?.()
     }
 
     /**
@@ -375,6 +386,7 @@ export class SchematicViewportController {
             return
         }
 
+        this.#releaseFocus()
         this.#stopTouchGesture()
     }
 

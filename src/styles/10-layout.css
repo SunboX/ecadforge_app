@@ -35,7 +35,7 @@ body.is-viewer-mode.is-viewer-report .app-shell {
 
 .topbar {
     display: grid;
-    grid-template-columns: auto minmax(12rem, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: clamp(0.85rem, 1.5vw, 1.35rem);
     align-items: center;
     min-height: clamp(5.8rem, 6.5vw, 6rem);
@@ -400,9 +400,15 @@ body.is-viewer-mode.is-viewer-report .app-shell {
 .brand-lockup:focus-visible,
 .github-open__input-wrap:focus-within,
 .github-open button:focus-visible,
-.view-tab:focus-visible,
 .icon-link:focus-visible {
-    outline: 3px solid rgba(15, 116, 108, 0.22);
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 3px;
+}
+
+/* The visible open buttons are labels, the hidden file input right behind each
+   of them takes the keyboard focus. */
+.file-pill:has(+ .sr-only:focus-visible) {
+    outline: 3px solid var(--focus-ring);
     outline-offset: 3px;
 }
 

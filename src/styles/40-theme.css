@@ -121,7 +121,7 @@
 [data-theme='dark']
     :is(
         .brand-lockup h1,
-        .dropzone h2,
+        .dropzone :is(h1, h2),
         .hero-proof strong,
         .inline-field,
         .inline-field select
@@ -278,21 +278,6 @@
     background: var(--canvas);
     border-color: #04bac7;
     box-shadow: 0 0 18px rgb(0 184 199 / 10%);
-}
-
-[data-theme='dark']
-    :is(
-        .file-pill,
-        .inline-field,
-        .brand-lockup,
-        .github-open__input-wrap,
-        .github-open button,
-        .view-tab,
-        .icon-link,
-        .hero-proof__views button
-    ):focus-visible,
-[data-theme='dark'] :is(.inline-field, .github-open__input-wrap):focus-within {
-    outline-color: var(--focus-ring);
 }
 
 /* Static captures also follow manual overrides while live preview parsing waits. */

@@ -373,7 +373,7 @@ export class EcadRendererService {
     /**
      * Renders BOM rows.
      * @param {object} documentModel Document model.
-     * @param {{ selectedComponentKey?: string, sort?: { column?: string, direction?: string } | null, translate?: ((key: string) => string) | null }} [options] BOM render options.
+     * @param {{ selectedComponentKey?: string, sort?: { column?: string, direction?: string } | null, interactive?: boolean, translate?: ((key: string) => string) | null }} [options] BOM render options. A table that is not `interactive` has no search field and no sort buttons.
      * @returns {string}
      */
     static renderBom(documentModel, options = {}) {
@@ -385,7 +385,11 @@ export class EcadRendererService {
                 translate,
                 selectedComponentKey: options.selectedComponentKey,
                 sort: options.sort,
-                searchIndex: EcadBomRowSearchIndex.resolve(documentModel, rows)
+                interactive: options.interactive,
+                searchIndex:
+                    options.interactive === false
+                        ? null
+                        : EcadBomRowSearchIndex.resolve(documentModel, rows)
             })
         }
 

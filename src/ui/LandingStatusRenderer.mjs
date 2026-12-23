@@ -4,16 +4,20 @@
 export class LandingStatusRenderer {
     /**
      * Returns whether the landing status owns the current state message.
-     * @param {{ parseStatus: string, statusMessage: string, documentModel: any }} snapshot App state snapshot.
+     * @param {{ parseStatus: string, statusMessage: string, documentModel: any, sessionAssets?: object[] }} snapshot App state snapshot.
      * @returns {boolean}
      */
     static shouldShow(snapshot) {
         const status = String(snapshot.parseStatus || '')
         const message = String(snapshot.statusMessage || '').trim()
+        // Models and libraries alone leave the page as it is, so the answer to
+        // opening them belongs next to the buttons as well.
+        const waitsForDesign =
+            status === 'idle' && Boolean(snapshot.sessionAssets?.length)
 
         return (
             !snapshot.documentModel &&
-            ['error', 'loading'].includes(status) &&
+            (waitsForDesign || ['error', 'loading'].includes(status)) &&
             Boolean(message)
         )
     }

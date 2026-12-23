@@ -21,7 +21,7 @@
 }
 
 .bom-panel__search:focus-within {
-    outline: 3px solid rgba(15, 116, 108, 0.22);
+    outline: 3px solid var(--focus-ring);
     outline-offset: 2px;
 }
 
@@ -86,7 +86,7 @@
 }
 
 .bom-table__sort:focus-visible {
-    outline: 3px solid rgba(15, 116, 108, 0.22);
+    outline: 3px solid var(--focus-ring);
     outline-offset: 1px;
 }
 

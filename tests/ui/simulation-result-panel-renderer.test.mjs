@@ -192,3 +192,109 @@ test('SimulationResultPanelRenderer renders oscilloscope trace display metadata'
     )
     assert.match(html, /10 mA\/div/)
 })
+
+/**
+ * Verifies the panel shows the simulation rows of an opened document, with
+ * the field names of the CircuitJSON schema.
+ */
+test('SimulationResultPanelRenderer shows simulations of opened documents', () => {
+    const documentModel = {
+        schema: 'ecad-toolkit.document.v1',
+        model: [
+            {
+                type: 'simulation_voltage_source',
+                simulation_voltage_source_id: 'source_direct',
+                voltage: '500 mV',
+                positive_source_net_id: 'net_vcc',
+                negative_source_net_id: 'net_gnd'
+            },
+            {
+                type: 'simulation_voltage_source',
+                simulation_voltage_source_id: 'source_alternating',
+                is_dc_source: false,
+                peak_to_peak_voltage: 10,
+                frequency: 1500,
+                wave_shape: 'square'
+            },
+            {
+                type: 'source_net',
+                source_net_id: 'net_vcc',
+                name: 'VCC',
+                member_source_group_ids: []
+            },
+            ...createGraphs().map((graph) => ({
+                ...graph,
+                simulation_experiment_id: 'experiment_1'
+            }))
+        ]
+    }
+    const html = SimulationResultPanelRenderer.render(documentModel)
+
+    assert.match(html, /2 sources/)
+    assert.match(html, /<span>DC<\/span><span>500 mV<\/span>/)
+    assert.match(html, /<span>VCC -&gt; net_gnd<\/span>/)
+    assert.match(
+        html,
+        /<span>AC<\/span><span>10 Vpp · 1\.5 kHz · square wave<\/span>/
+    )
+    assert.match(html, /2 graphs/)
+    assert.match(html, /0 V … 3\.3 V/)
+    assert.match(html, /10 mA … 20 mA/)
+})
+
+/**
+ * Verifies the panel follows the language of the page.
+ */
+test('SimulationResultPanelRenderer translates its texts', () => {
+    const texts = {
+        'simulation.resultsTitle': 'Ergebnisse',
+        'simulation.graphsOther': '{count} Kurven',
+        'simulation.setupTitle': 'Aufbau',
+        'simulation.probesOne': '{count} Messpunkt',
+        'simulation.noSamples': 'Keine Werte'
+    }
+    const html = SimulationResultPanelRenderer.render(
+        [
+            {
+                type: 'simulation_voltage_probe',
+                simulation_voltage_probe_id: 'probe_1'
+            },
+            ...createGraphs(),
+            {
+                type: 'simulation_transient_voltage_graph',
+                simulation_transient_voltage_graph_id: 'graph_empty',
+                voltage_levels: []
+            }
+        ],
+        (key) => texts[key] || key
+    )
+
+    assert.match(html, /<h4>Ergebnisse<\/h4><span>3 Kurven<\/span>/)
+    assert.match(html, /<h4>Aufbau<\/h4><span>1 Messpunkt<\/span>/)
+    assert.match(html, /<strong>graph_empty<\/strong><span>Keine Werte<\/span>/)
+})
+
+/**
+ * Verifies sections without content and unsafe colors are left out.
+ */
+test('SimulationResultPanelRenderer leaves out empty sections and unsafe colors', () => {
+    assert.equal(SimulationResultPanelRenderer.render([]), '')
+    assert.equal(
+        SimulationResultPanelRenderer.render([
+            {
+                type: 'simulation_experiment',
+                simulation_experiment_id: 'experiment_1',
+                name: 'Startup'
+            }
+        ]),
+        ''
+    )
+
+    const [voltage, current] = createGraphs()
+    const html = SimulationResultPanelRenderer.render([
+        { ...voltage, color: 'red;position:fixed' },
+        { ...current, color: 'rgb(10, 20, 30)' }
+    ])
+    assert.doesNotMatch(html, /Simulation setup|position/)
+    assert.match(html, /style="--simulation-trace-color:rgb\(10, 20, 30\)"/)
+})

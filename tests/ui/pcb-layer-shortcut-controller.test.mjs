@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { PcbLayerShortcutController } from '../../src/ui/PcbLayerShortcutController.mjs'
 import { PcbViewController } from '../../src/ui/PcbViewController.mjs'
 
 /**
@@ -234,5 +235,116 @@ test('PcbViewController maps numeric keys to PCB layer visibility changes', () =
     ])
     assert.deepEqual(actions, ['prevent', 'stop'])
 
+    controller.dispose()
+})
+
+/**
+ * Creates a page with a board view and the controller of its number keys.
+ * @returns {{ controller: PcbLayerShortcutController, changes: string[], press: (key: string, target: object, state?: object) => boolean }}
+ */
+function createPage() {
+    const page = new FakeDocument()
+    const content = new FakeEventTarget()
+    const changes = []
+    content.ownerDocument = page
+    content.dispatchEvent = (event) => content.dispatch(event.type, event)
+    content.addEventListener('pcb-layer-visibility-change', (event) =>
+        changes.push(event.detail.layerKey)
+    )
+    const controller = new PcbLayerShortcutController(content, {
+        documentId: 'doc-1',
+        documentModel: createDocumentModel()
+    })
+    return {
+        controller,
+        changes,
+        press(key, target, state = {}) {
+            let taken = false
+            page.dispatch('keydown', {
+                key,
+                target,
+                preventDefault: () => (taken = true),
+                ...state
+            })
+            return taken
+        }
+    }
+}
+
+/**
+ * Creates an element that lies inside another one.
+ * @param {string} name Name of the element around it.
+ * @returns {{ closest: (selector: string) => object | null }}
+ */
+function insideOf(name) {
+    return {
+        closest: (selector) => (selector.split(', ').includes(name) ? {} : null)
+    }
+}
+
+/**
+ * Verifies the keys work although nothing in the board view has the focus,
+ * which is the case after a click on the drawing and after every redraw.
+ */
+test('number keys switch layers from anywhere on the page', () => {
+    const { controller, changes, press } = createPage()
+
+    assert.equal(press('1', insideOf('body')), true)
+    assert.equal(press('2', insideOf('button')), true)
+    assert.deepEqual(changes, ['Top Layer', 'Bottom Layer'])
+
+    controller.dispose()
+    assert.equal(press('1', insideOf('body')), false)
+    assert.equal(changes.length, 2)
+})
+
+/**
+ * Verifies fields and dialogs keep their keys and browser shortcuts work.
+ */
+test('number keys stay with fields, dialogs, and the browser', () => {
+    const { controller, changes, press } = createPage()
+
+    for (const name of [
+        'input',
+        'textarea',
+        'select',
+        '[contenteditable="true"]',
+        'dialog',
+        '[role="dialog"]',
+        '[aria-modal="true"]'
+    ]) {
+        assert.equal(press('1', insideOf(name)), false, name)
+    }
+    for (const key of ['altKey', 'ctrlKey', 'metaKey']) {
+        const target = insideOf('body')
+        assert.equal(press('1', target, { [key]: true }), false, key)
+    }
+    assert.equal(press('0', insideOf('body')), false)
+    // The board has two layers.
+    assert.equal(press('3', insideOf('body')), false)
+
+    assert.deepEqual(changes, [])
+    controller.dispose()
+})
+
+/**
+ * Verifies sliders and checkboxes, which keep the focus after they were used,
+ * do not block the keys. A dialog around them still does.
+ */
+test('number keys work while a slider or checkbox has the focus', () => {
+    const { controller, changes, press } = createPage()
+
+    for (const type of ['range', 'checkbox', 'radio', 'button']) {
+        const field = { type, parentElement: insideOf('body') }
+        assert.equal(press('1', { closest: () => field }), true, type)
+        const inDialog = { type, parentElement: insideOf('dialog') }
+        assert.equal(press('1', { closest: () => inDialog }), false, type)
+    }
+    for (const type of ['text', 'search', 'number']) {
+        const field = { type, parentElement: insideOf('body') }
+        assert.equal(press('1', { closest: () => field }), false, type)
+    }
+
+    assert.equal(changes.length, 4)
     controller.dispose()
 })

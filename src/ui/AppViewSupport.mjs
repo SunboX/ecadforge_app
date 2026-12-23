@@ -38,6 +38,22 @@ export class AppViewSupport {
     }
 
     /**
+     * Returns the element around an event target that a selector names. The
+     * target can be any element: a click on the icon of a button lands on a
+     * shape of its SVG, which is no HTML element.
+     * @param {unknown} target Event target.
+     * @param {string} selector CSS selector.
+     * @returns {any}
+     */
+    static closest(target, selector) {
+        return target &&
+            typeof target === 'object' &&
+            typeof target.closest === 'function'
+            ? target.closest(selector)
+            : null
+    }
+
+    /**
      * Escapes user-facing markup.
      * @param {string} value Source text.
      * @returns {string}

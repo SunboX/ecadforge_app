@@ -1,4 +1,5 @@
 import { EcadFormatRegistry } from './core/ecad/EcadFormatRegistry.mjs'
+import { GitSourceError } from './GitSourceError.mjs'
 
 /**
  * Resolves browser Git hosting URLs into raw ECAD source descriptors.
@@ -24,9 +25,7 @@ export class GitSourceUrlResolver {
             return GitSourceUrlResolver.#normalizeGitLabSourceUrl(parsedUrl)
         }
 
-        throw new Error(
-            'Only GitHub or GitLab blob/tree URLs, raw.githubusercontent.com URLs, or GitLab raw URLs are supported.'
-        )
+        throw new GitSourceError('unsupportedAddress')
     }
 
     /**
@@ -42,9 +41,7 @@ export class GitSourceUrlResolver {
             .map((part) => GitSourceUrlResolver.#decodeUrlPathPart(part))
 
         if (parts.length < 3) {
-            throw new Error(
-                'GitHub source must use owner/repo/path/to/file format.'
-            )
+            throw new GitSourceError('sourceFormat')
         }
 
         const rawPath = [
@@ -95,11 +92,9 @@ export class GitSourceUrlResolver {
     static resolveProjectRootSource(source, defaultBranch) {
         const ref = String(defaultBranch || '').trim()
         if (!ref) {
-            throw new Error(
-                'The ' +
-                    GitSourceUrlResolver.getProviderLabel(source) +
-                    ' project does not expose a default branch.'
-            )
+            throw new GitSourceError('noDefaultBranch', {
+                provider: GitSourceUrlResolver.getProviderLabel(source)
+            })
         }
 
         if (source?.provider === 'github') {
@@ -151,11 +146,9 @@ export class GitSourceUrlResolver {
             })
 
         if (!candidates.length) {
-            throw new Error(
-                'This ' +
-                    GitSourceUrlResolver.getProviderLabel(treeSource) +
-                    ' folder does not contain a supported ECAD file.'
-            )
+            throw new GitSourceError('noDesign', {
+                provider: GitSourceUrlResolver.getProviderLabel(treeSource)
+            })
         }
 
         const bestPriority = GitSourceUrlResolver.#getDirectorySourcePriority(
@@ -168,11 +161,9 @@ export class GitSourceUrlResolver {
         )
 
         if (preferredCandidates.length > 1) {
-            throw new Error(
-                'This ' +
-                    GitSourceUrlResolver.getProviderLabel(treeSource) +
-                    ' folder contains multiple supported ECAD files. Please paste the specific project file URL.'
-            )
+            throw new GitSourceError('multipleDesigns', {
+                provider: GitSourceUrlResolver.getProviderLabel(treeSource)
+            })
         }
 
         return candidates[0]
@@ -298,11 +289,11 @@ export class GitSourceUrlResolver {
         try {
             parsedUrl = new URL(String(sourceUrl || '').trim())
         } catch (_error) {
-            throw new Error('Please enter a valid GitHub or GitLab URL.')
+            throw new GitSourceError('invalidAddress')
         }
 
         if (parsedUrl.protocol !== 'https:') {
-            throw new Error('Git URL loading requires an HTTPS URL.')
+            throw new GitSourceError('httpsOnly')
         }
 
         return parsedUrl
@@ -316,9 +307,7 @@ export class GitSourceUrlResolver {
     static #normalizeGitHubSourceUrl(parsedUrl) {
         const parts = parsedUrl.pathname.split('/').filter(Boolean)
         if (parts.length < 5 || parts[2] !== 'blob') {
-            throw new Error(
-                'Only GitHub blob/tree URLs or raw.githubusercontent.com URLs are supported.'
-            )
+            throw new GitSourceError('unsupportedGitHub')
         }
 
         const rawPath = parts
@@ -344,9 +333,7 @@ export class GitSourceUrlResolver {
             ['blob', 'raw']
         )
         if (!normalized) {
-            throw new Error(
-                'Only GitLab blob/raw file URLs or tree folder URLs are supported.'
-            )
+            throw new GitSourceError('unsupportedGitLab')
         }
 
         return GitSourceUrlResolver.#buildResolvedUrl(
@@ -370,9 +357,7 @@ export class GitSourceUrlResolver {
         }
 
         if (parts.length < 4) {
-            throw new Error(
-                'GitHub tree URLs must include owner, repository, and branch.'
-            )
+            throw new GitSourceError('incompleteTree')
         }
 
         const [owner, repositoryName, , ref, ...directoryParts] = parts.map(
@@ -613,9 +598,7 @@ export class GitSourceUrlResolver {
         const role = EcadFormatRegistry.resolveNativeRole(fileName)
 
         if (!role) {
-            throw new Error(
-                'This Git source file type is not supported yet. ECAD Forge supports selected Altium, KiCad, Gerber, and CircuitJSON design files.'
-            )
+            throw new GitSourceError('fileType')
         }
 
         return {
