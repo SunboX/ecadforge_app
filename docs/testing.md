@@ -373,6 +373,9 @@ npm run build:static
   lines of a dimension, and a filled shape with its line that a made-up KiCad board and its
   parts have on copper and on the silkscreen, on both faces of exported GLB, GLTF, WRL, and STEP files; copper on the mask layer is bare in the
   scene of the 3D view. `tests/helpers/AssemblyExportTriangles.mjs` reads the files
+- `tests/core/pcb-assembly-pad-corners.test.mjs`: round corners, ovals, and a round pad with its
+  hole beside the middle on made-up KiCad and Altium boards, turned and on both faces, in
+  exported GLB, GLTF, WRL, and STEP files
 - `tests/core/selected-part-dimension-texts.test.mjs`: the text at an arrow of a turned KiCad
   part has the angle that KiCad draws, on the board and in the exported footprint, on both sides
 - `tests/core/selected-part-unlocked-texts.test.mjs`: KiCad texts with the mark `unlocked` keep
