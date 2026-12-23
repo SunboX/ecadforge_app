@@ -407,6 +407,8 @@ npm run build:static
   on both sides, and their outline in the 3D view
 - `tests/core/chamfered-pads.test.mjs`: KiCad pads with cut corners in the board view, clicks on
   both sides, and their outline in the 3D view
+- `tests/core/rounded-pads.test.mjs`: KiCad pads with round corners in the board view, clicks on both
+  sides, and the unchanged rectangles of the 3D view and of KiCad footprints
 - `tests/core/selected-part-altium-pads.test.mjs`: copper of any shape, holes and slots beside the
   middle, solder mask, and paste of pads in exported Altium footprints, on turned parts, on both
   sides, and on all layers of boards with up to 32
