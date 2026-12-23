@@ -53,8 +53,9 @@ export class LocalFileSelectionCollector {
      * Collects supported ECAD files from a browser-selected directory handle.
      * The result tells three outcomes apart: no folder was chosen, the chosen
      * folder holds no supported file, or it holds some. A folder that cannot
-     * be read while it is searched rejects instead.
-     * @param {{ windowRef?: Window | { showDirectoryPicker?: (options?: object) => Promise<any> } | null, activity?: object }} [options] Browser integration options.
+     * be read while it is searched rejects instead. `onChosen` is called once a
+     * folder was chosen, before it is searched.
+     * @param {{ windowRef?: Window | { showDirectoryPicker?: (options?: object) => Promise<any> } | null, activity?: object, onChosen?: () => void }} [options] Browser integration options.
      * @returns {Promise<File[] | null>} Supported files of the chosen folder, an empty list when it holds none, or null when no folder was chosen.
      */
     static async collectFolderInputSelection(options = {}) {
@@ -74,6 +75,7 @@ export class LocalFileSelectionCollector {
             // way no folder was chosen, so there is nothing to report.
             return null
         }
+        options.onChosen?.()
         const scan = options.activity?.start('progress.scanning')
         try {
             return await LocalFileSelectionCollector.#collectDirectoryFiles(

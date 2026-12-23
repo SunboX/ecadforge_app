@@ -258,7 +258,9 @@ File intake and parsing share one overall progress bar, and scene preparation th
    other documents without a drawing only when the batch holds no design.
    A view the user chooses while the load runs comes first, if a loaded
    document has it; `AppControllerViewChoice` tells such choices from earlier
-   ones.
+   ones. For local files this starts when files or a folder were chosen or
+   dropped, so it covers the search of a folder too: `AppViewLocalFileBinder`
+   calls `onChosen` at that moment and hands its result on with the files.
    `AppState` stores parse status, recovered document models, selected
    components, selected nets, and session companion assets. Its mutators
    publish a conservative set of changed snapshot roots, including derived

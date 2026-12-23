@@ -282,34 +282,38 @@ export class AppView {
 
     /**
      * Binds file input changes.
-     * @param {(files: File[]) => void} callback
+     * @param {(files: File[], intake?: any) => void} callback
      * @param {object} [activity] Optional progress indicator for folder enumeration.
      * @param {(messageKey: string) => void} [onFolderProblem] Receives the message key when a chosen folder opens nothing.
+     * @param {() => any} [onChosen] Called before a folder is searched; its result goes to the callback.
      */
-    bindFileSelection(callback, activity, onFolderProblem) {
+    bindFileSelection(callback, activity, onFolderProblem, onChosen) {
         AppViewLocalFileBinder.bind({
             activity,
             fileInput: this.#fileInput,
             folderInput: this.#folderInput,
             windowRef: this.#document.defaultView || globalThis,
             callback,
-            onFolderProblem
+            onFolderProblem,
+            onChosen
         })
     }
 
     /**
      * Binds drops of files and folders anywhere on the page.
-     * @param {(files: File[]) => void} callback
+     * @param {(files: File[], intake?: any) => void} callback
      * @param {object} [activity] Optional progress indicator for folder enumeration.
      * @param {(messageKey: string) => void} [onFolderProblem] Receives the message key when a dropped folder opens nothing.
+     * @param {() => any} [onChosen] Called before a folder is searched; its result goes to the callback.
      */
-    bindDrop(callback, activity, onFolderProblem) {
+    bindDrop(callback, activity, onFolderProblem, onChosen) {
         AppViewLocalFileBinder.bindDrop({
             activity,
             documentRef: this.#document,
             panels: [this.#dropZone, this.#viewerStageNode],
             callback,
-            onFolderProblem
+            onFolderProblem,
+            onChosen
         })
     }
 

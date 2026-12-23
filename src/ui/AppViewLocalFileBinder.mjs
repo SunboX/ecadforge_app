@@ -10,12 +10,14 @@ const UNREADABLE_FOLDER_MESSAGE = 'status.folderUnreadable'
 const DRAG_CLASS = 'is-dragover'
 
 /**
- * Binds local file and folder intake controls for AppView.
+ * Binds local file and folder intake controls for AppView. Searching a folder
+ * can take a while, so `onChosen` tells when files or a folder were chosen. The
+ * callback gets its result together with the files.
  */
 export class AppViewLocalFileBinder {
     /**
      * Binds local intake inputs.
-     * @param {{ fileInput?: HTMLInputElement | null, folderInput?: HTMLInputElement | null, windowRef?: Window | object | null, activity?: object, callback: (files: File[]) => void, onFolderProblem?: (messageKey: string) => void }} options Binding options.
+     * @param {{ fileInput?: HTMLInputElement | null, folderInput?: HTMLInputElement | null, windowRef?: Window | object | null, activity?: object, callback: (files: File[], intake?: any) => void, onFolderProblem?: (messageKey: string) => void, onChosen?: () => any }} options Binding options.
      * @returns {void}
      */
     static bind(options) {
@@ -27,7 +29,7 @@ export class AppViewLocalFileBinder {
      * Binds drops of files and folders for the whole page. A file that lands
      * where nobody takes it is opened by the browser itself, which leaves the
      * app and closes the open documents.
-     * @param {{ documentRef: Document, panels?: (Element | null)[], activity?: object, callback: (files: File[]) => void, onFolderProblem?: (messageKey: string) => void }} options Binding options.
+     * @param {{ documentRef: Document, panels?: (Element | null)[], activity?: object, callback: (files: File[], intake?: any) => void, onFolderProblem?: (messageKey: string) => void, onChosen?: () => any }} options Binding options.
      * @returns {void}
      */
     static bindDrop(options) {
@@ -82,11 +84,12 @@ export class AppViewLocalFileBinder {
     /**
      * Opens the files of one drop. A dropped folder that opens nothing says
      * why, as a chosen folder does.
-     * @param {{ activity?: object, callback: (files: File[]) => void, onFolderProblem?: (messageKey: string) => void }} options Binding options.
+     * @param {{ activity?: object, callback: (files: File[], intake?: any) => void, onFolderProblem?: (messageKey: string) => void, onChosen?: () => any }} options Binding options.
      * @param {DataTransfer} transfer Data of the drop.
      * @returns {Promise<void>}
      */
     static async #openDrop(options, transfer) {
+        const intake = options.onChosen?.()
         let files
         try {
             files = await LocalFileSelectionCollector.collectDrop(transfer, {
@@ -97,12 +100,12 @@ export class AppViewLocalFileBinder {
             return
         }
 
-        AppViewLocalFileBinder.#openFolderFiles(options, files)
+        AppViewLocalFileBinder.#openFolderFiles(options, files, intake)
     }
 
     /**
      * Binds the normal file picker.
-     * @param {{ fileInput?: HTMLInputElement | null, windowRef?: Window | object | null, activity?: object, callback: (files: File[]) => void }} options Binding options.
+     * @param {{ fileInput?: HTMLInputElement | null, windowRef?: Window | object | null, activity?: object, callback: (files: File[], intake?: any) => void, onChosen?: () => any }} options Binding options.
      * @returns {void}
      */
     static #bindFileInput(options) {
@@ -111,7 +114,8 @@ export class AppViewLocalFileBinder {
 
             const selectedFiles = [...options.fileInput.files]
             options.fileInput.value = ''
-            options.callback(
+            const intake = options.onChosen?.()
+            const files =
                 await LocalFileSelectionCollector.collectFileInputSelection(
                     selectedFiles,
                     {
@@ -119,7 +123,7 @@ export class AppViewLocalFileBinder {
                         activity: options.activity
                     }
                 )
-            )
+            options.callback(files, intake)
         })
     }
 
@@ -127,7 +131,7 @@ export class AppViewLocalFileBinder {
      * Binds the directory picker. A chosen folder either opens its supported
      * files or names the reason why nothing opens; a closed picker does
      * neither.
-     * @param {{ folderInput?: HTMLInputElement | null, windowRef?: Window | object | null, activity?: object, callback: (files: File[]) => void, onFolderProblem?: (messageKey: string) => void }} options Binding options.
+     * @param {{ folderInput?: HTMLInputElement | null, windowRef?: Window | object | null, activity?: object, callback: (files: File[], intake?: any) => void, onFolderProblem?: (messageKey: string) => void, onChosen?: () => any }} options Binding options.
      * @returns {void}
      */
     static #bindFolderInput(options) {
@@ -137,10 +141,15 @@ export class AppViewLocalFileBinder {
 
             event.preventDefault()
             let selectedFiles
+            let intake
             try {
                 selectedFiles =
                     await LocalFileSelectionCollector.collectFolderInputSelection(
-                        { windowRef, activity: options.activity }
+                        {
+                            windowRef,
+                            activity: options.activity,
+                            onChosen: () => (intake = options.onChosen?.())
+                        }
                     )
             } catch {
                 options.onFolderProblem?.(UNREADABLE_FOLDER_MESSAGE)
@@ -149,7 +158,11 @@ export class AppViewLocalFileBinder {
             // No folder was chosen, so there is nothing to open or report.
             if (!selectedFiles) return
 
-            AppViewLocalFileBinder.#openFolderFiles(options, selectedFiles)
+            AppViewLocalFileBinder.#openFolderFiles(
+                options,
+                selectedFiles,
+                intake
+            )
         })
 
         // Browsers without directory handles end here. A closed dialog fires
@@ -165,7 +178,8 @@ export class AppViewLocalFileBinder {
                 options,
                 LocalFileSelectionCollector.selectSupportedFolderFiles(
                     chosenFiles
-                )
+                ),
+                options.onChosen?.()
             )
         })
     }
@@ -173,13 +187,14 @@ export class AppViewLocalFileBinder {
     /**
      * Opens the supported files of a chosen folder, or reports that it holds
      * none.
-     * @param {{ callback: (files: File[]) => void, onFolderProblem?: (messageKey: string) => void }} options Binding options.
+     * @param {{ callback: (files: File[], intake?: any) => void, onFolderProblem?: (messageKey: string) => void, onChosen?: () => any }} options Binding options.
      * @param {File[]} files Supported files of the chosen folder.
+     * @param {any} intake Result of `onChosen` for this folder.
      * @returns {void}
      */
-    static #openFolderFiles(options, files) {
+    static #openFolderFiles(options, files, intake) {
         if (files.length) {
-            options.callback(files)
+            options.callback(files, intake)
             return
         }
 

@@ -15,6 +15,8 @@
   readable document opens once, and every file that did not open is named once
 - Choose a view while a local file, a sample, or a Git URL is loading: it stays
   open if the loaded documents have it, also when two loads overlap
+- Choose a view while a chosen or dropped folder is still searched: it stays
+  open as well, but a view chosen before the folder does not
 - Pin the registry Gerber Toolkit release that rejects pen-separated mechanical
   frame strokes as canonical cutouts; detailed draw-run, transparent
   containment, step-repeat, region, profile, concave-intersection, scale, and

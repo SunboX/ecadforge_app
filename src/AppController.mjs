@@ -137,9 +137,10 @@ export class AppController {
         })
 
         const fileIntake = [
-            (files) => this.#handleFiles(files),
+            (files, chosenView) => this.#handleFiles(files, chosenView),
             this.#activity,
-            (messageKey) => this.#handleParseError(this.#translate(messageKey))
+            (messageKey) => this.#handleParseError(this.#translate(messageKey)),
+            () => this.#viewChoice.watch()
         ]
         this.#view.bindFileSelection(...fileIntake)
         this.#view.bindDrop(...fileIntake)
@@ -244,15 +245,15 @@ export class AppController {
     /**
      * Handles native file selection.
      * @param {File[]} files
+     * @param {() => string} [chosenView] Reads the view chosen since the files or their folder were chosen.
      * @returns {Promise<void>}
      */
-    async #handleFiles(files) {
+    async #handleFiles(files, chosenView = this.#viewChoice.watch()) {
         const selectedFiles = Array.isArray(files) ? files : []
         if (!selectedFiles.length) return
         const lifecycleGeneration = this.#lifecycle.capture()
         if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
 
-        const chosenView = this.#viewChoice.watch()
         const snapshot = this.#state.getSnapshot()
         const sessionWasEmpty = !snapshot.documents.length
         let shouldAdoptPreferredView = sessionWasEmpty
