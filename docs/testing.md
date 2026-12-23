@@ -418,6 +418,9 @@ npm run build:static
 - `tests/core/deep-inner-copper-layers.test.mjs`: made-up KiCad boards with 4, 12, and 32 copper
   layers: size of pads on every layer, faces of the 3D view, and layers in exported KiCad and
   Altium footprints, also of parts on the bottom and after saving as CircuitJSON
+- `tests/core/kicad-text-turns.test.mjs`: slanted texts of boards, parts, and dimensions of KiCad
+  boards, mirrored and not, on both sides, in the board view, the 3D view, and exported boards,
+  also after saving as CircuitJSON
 - `tests/ui/pcb-inner-copper-palette.test.mjs`: color of copper on inner layers of KiCad boards
 - `tests/core/kicad-own-pad-shapes-3d.test.mjs`: the form of KiCad pads with shapes of their
   own on both faces of exported GLB, GLTF, WRL, and STEP files, on turned parts and with a
