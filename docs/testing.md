@@ -228,6 +228,8 @@ npm run build:static
 - `tests/core/selected-part-pad-layers.test.mjs`: exported Altium and KiCad footprints
   keep the copper layers and oval shapes of pads without a hole, and a pad on all
   layers counts once
+- `tests/core/kicad-large-boards.test.mjs`: a made-up KiCad board whose filled zones have a
+  million corners together opens, is drawn, takes clicks, and builds its 3D scene
 - `tests/core/selected-part-inner-layers.test.mjs`: KiCad puts texts, lines, and pads on
   inner layers of Altium and CircuitJSON parts back on their layer, on both sides of
   boards with 4, 6, 12, and 32 layers, also after saving as CircuitJSON; Altium
