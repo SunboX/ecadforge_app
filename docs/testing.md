@@ -101,7 +101,7 @@ npm run build:static
 - `tests/static-deploy-builder.test.mjs`: static Apache artifact cache-busting coverage; browsers keep release files but no page
 - `tests/static-module-bundler.test.mjs`: made releases are joined into a few files that run, workers and modules loaded by address keep it, error classes keep their names, a missing module stops the build, and a script marked as inline becomes part of the page
 - `tests/startup-guard.test.mjs`: a page that misses a file its start needs loads itself again once, then shows a message with a button; other files, later errors, a missing connection, and blocked storage never make it reload; `index.html` marks every file its start needs
-- `tests/static-release-build.test.mjs`: every page, import, and worker of the built directory stays inside its release, and no module that the app loads is missing, also those of rare model formats; the app starts with at most 40 modules; public URLs keep their root path
+- `tests/static-release-build.test.mjs`: every page, import, and worker of the built directory stays inside its release, and no module that the app loads is missing, also those of rare model formats; the app starts with at most 40 modules; the STEP importer starts small and reports a reader that does not arrive; public URLs keep their root path
 - `tests/static-release-deployer.test.mjs`: upload, switch, rollback, and cleanup against a small FTP server; the served release is complete at every stored file
 - `tests/server-startup.test.mjs` and `tests/static-deploy-builder.test.mjs`:
   the local server delivers the STEP importer as the plain modules of its package, and

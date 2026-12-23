@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import {
+    copyFile,
+    mkdir,
+    mkdtemp,
+    readFile,
+    readdir,
+    rm,
+    writeFile
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -16,6 +24,7 @@ import { StaticReleaseRewriter } from '../src/StaticReleaseRewriter.mjs'
 const projectRoot = fileURLToPath(new URL('../', import.meta.url))
 const STATIC_IMPORT = /(?:\bfrom|\bimport)"([\w./:@?=-]+)"/g
 const LAZY_IMPORT = /\bimport\("([\w./:@?=-]+)"\)/g
+const IMPORT_WORKER = 'node_modules/trislate/src/browser/import-worker.mjs'
 const scratch = await mkdtemp(path.join(tmpdir(), 'static-release-'))
 const outputRoot = path.join(scratch, 'deploy')
 const build = await StaticDeployBuilder.build({
@@ -138,7 +147,7 @@ test('every module reachable from the app stays inside its release', async () =>
         'workers/spice-simulation.worker.mjs',
         'ui/PcbObjectOpacityPreviewWorker.mjs',
         'node_modules/pcb-scene3d-viewer/src/PcbScene3dGeometryWorker.mjs',
-        'node_modules/trislate/src/browser/import-worker.mjs',
+        IMPORT_WORKER,
         ...['altium', 'circuitjson', 'gerber', 'kicad'].map(
             (name) =>
                 `node_modules/${name}-toolkit/src/workers/parser.worker.mjs`
@@ -167,13 +176,11 @@ test('the app starts with a few requests', async () => {
  * Sends one request to the import worker of the release, in a thread with the
  * messages of a browser worker.
  * @param {object} request
- * @returns {Promise<object>} Its answer.
+ * @param {string} [releaseRoot] Directory that holds the release.
+ * @returns {Promise<object>} Its answer. Rejects when the worker fails.
  */
-async function askImportWorker(request) {
-    const file = path.join(
-        build.releaseRoot,
-        'node_modules/trislate/src/browser/import-worker.mjs'
-    )
+async function askImportWorker(request, releaseRoot = build.releaseRoot) {
+    const file = path.join(releaseRoot, IMPORT_WORKER)
     const script = `import { parentPort } from 'node:worker_threads'
         globalThis.location = { href: 'https://site.test/' }
         globalThis.self = {
@@ -233,6 +240,34 @@ test('the import worker of the release reads STEP models as the package does', a
     assert.deepEqual(
         files.filter((file) => file.endsWith('.wasm')),
         []
+    )
+})
+
+test('the import worker starts small and reports a reader that does not arrive', async () => {
+    const start = await collectModules(IMPORT_WORKER, [STATIC_IMPORT])
+    const all = await collectModules(IMPORT_WORKER, [
+        STATIC_IMPORT,
+        LAZY_IMPORT
+    ])
+    const measure = async (names) =>
+        (await Promise.all([...names].map(readRelease))).join('').length
+    // The mesher and the readers follow with the first file.
+    assert.ok((await measure(start)) * 20 < (await measure(all)))
+
+    // A browser that gets no more than the start of the worker.
+    const partialRoot = path.join(scratch, 'partial')
+    for (const name of start) {
+        const target = path.join(partialRoot, name)
+        await mkdir(path.dirname(target), { recursive: true })
+        await copyFile(path.join(build.releaseRoot, name), target)
+    }
+    // Without this error the 3D view would wait for the model forever.
+    await assert.rejects(
+        askImportWorker(
+            { id: 1, format: 'step', buffer: new Uint8Array(1) },
+            partialRoot
+        ),
+        { code: 'ERR_MODULE_NOT_FOUND' }
     )
 })
 

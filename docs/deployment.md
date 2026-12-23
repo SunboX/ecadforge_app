@@ -44,7 +44,8 @@ modules and styles of a release with esbuild:
   import map.
 - The STEP importer is joined like the other libraries. Its worker keeps the address
   `node_modules/trislate/src/browser/import-worker.mjs`, and its license files lie in
-  `node_modules/trislate/`.
+  `node_modules/trislate/`. The worker starts with a few small files and loads the reader of
+  a model format when it needs it.
 - Source maps lie next to the files, browsers load them for the developer tools only.
 - `npm start` serves the single modules, nothing is bundled there.
 

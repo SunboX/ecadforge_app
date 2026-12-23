@@ -30,7 +30,8 @@ PORT=3100 npm start
 - Confirm LIVE serves `/node_modules/three/build/three.module.js`.
 - Confirm LIVE serves `/node_modules/three/examples/jsm/controls/OrbitControls.js`.
 - Confirm LIVE serves `/node_modules/trislate/src/browser/import-worker.mjs` and every file
-  in `/chunks/` that it imports.
+  in `/chunks/` that it imports. The worker starts with a few small files and asks for the
+  files of the STEP reader when the first model comes.
 - With `npm start`, the single modules of the STEP importer come from
   `/node_modules/trislate/src/`.
 - Ignore `runtime.lastError` messages from browser extensions unless the failing URL belongs to this app.
