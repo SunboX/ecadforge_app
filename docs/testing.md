@@ -355,6 +355,9 @@ npm run build:static
   arcs, curves, rectangles, circles, and polygons that a made-up KiCad board and its parts
   draw on copper, on both faces of exported GLB, GLTF, WRL, and STEP files, without those
   of inner layers
+- `tests/core/inner-copper-faces.test.mjs`: zones and pads of a made-up KiCad board with four
+  copper layers; the scene of the 3D view and exported GLB, GLTF, WRL, and STEP files show those
+  of the outer layers only, each on its face
 - `tests/core/kicad-own-pad-shapes.test.mjs`: clicks on the whole form of KiCad pads with
   shapes of their own, on both sides and on turned parts, and lines in the width of the file
 - `tests/core/pcb-hole-offsets.test.mjs`: place of holes beside the middle of their pad in the
