@@ -56,7 +56,7 @@ export class SelectedPartAltiumTextAnchor {
 
     /**
      * Finds the place of a text on a board. Altium Designer aligns the drawn
-     * letters, while other programs align whole lines with room around them.
+     * letters in every font, while other programs align whole lines with room around them.
      * @param {Record<string, any>} row Row of a text, with lengths in millimeters.
      * @param {import('./SelectedPartRowConventions.mjs').TextPlace} place How the texts of the document stand at their place.
      * @returns {{ x: number, y: number, anchor: { x: number, y: number } }} Place in millimeters, and the point of the capital letters on it, from 0 at their lower left corner up to 1. It can lie above or below them.
@@ -75,7 +75,7 @@ export class SelectedPartAltiumTextAnchor {
 
         // The room before the first letter pushes a text on, that behind the
         // last one pushes it back.
-        const room = SelectedPartAltiumTextAnchor.#room(row, place, size, pen)
+        const room = SelectedPartAltiumTextAnchor.#room(row, place, pen)
         const along =
             (room.before * (1 - anchor.x) - room.behind * anchor.x) *
             (row.is_mirrored === true ? -1 : 1)
@@ -94,25 +94,25 @@ export class SelectedPartAltiumTextAnchor {
      * Returns the room between the ends of a text and its letters.
      * @param {Record<string, any>} row Row of a text.
      * @param {import('./SelectedPartRowConventions.mjs').TextPlace} place How the texts of the document stand at their place.
-     * @param {number} size Size of the text in millimeters.
      * @param {number} pen Width of its pen in millimeters.
      * @returns {{ before: number, behind: number }} Lengths in millimeters.
      */
-    static #room(row, place, size, pen) {
+    static #room(row, place, pen) {
         if (!place.hasRoom) return { before: 0, behind: 0 }
 
         const text = String(row.text ?? '')
-        const arial = KicadLetterRoom.ofArial(text)
         const own = row.source_font_face
-            ? arial
+            ? KicadLetterRoom.ofArial(text, {
+                  isBold: row.is_bold === true,
+                  isItalic: row.is_italic === true
+              })
             : KicadLetterRoom.ofStrokeFont(text)
+        // Letters may be wider or narrower than they are high.
+        const width = Number(row.font_width) || Number(row.font_size) || 1
         const lift = row.source_font_face ? 0 : place.penInset * pen
-        // Inverted texts get the font Arial, whose letters bring their room.
-        const brought =
-            row.is_knockout === true ? arial : { before: 0, behind: 0 }
         return {
-            before: (own.before - brought.before) * size + lift,
-            behind: (own.behind - brought.behind) * size + lift
+            before: own.before * width + lift,
+            behind: own.behind * width + lift
         }
     }
 }

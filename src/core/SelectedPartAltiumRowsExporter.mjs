@@ -451,6 +451,11 @@ export class SelectedPartAltiumRowsExporter {
                     rotation: row.ccw_rotation || 0,
                     isMirrored: row.is_mirrored === true,
                     anchor: place.anchor,
+                    ...(row.source_font_face
+                        ? { fontName: String(row.source_font_face) }
+                        : {}),
+                    isBold: row.is_bold === true,
+                    isItalic: row.is_italic === true,
                     ...SelectedPartAltiumInvertedText.of(row, mil),
                     layerId
                 })

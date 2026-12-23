@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { SExpressionTree } from 'kicad-toolkit/extensions'
+import { AltiumLibraryProbe } from '../helpers/AltiumLibraryProbe.mjs'
 import { FakePartDocuments } from '../helpers/FakePartDocuments.mjs'
 
 const { child, children } = SExpressionTree
@@ -115,4 +116,53 @@ test('texts of parts keep their font in KiCad symbols', async () => {
         Object.fromEntries(texts.map((node) => [node[1], fontText(node)])),
         Object.fromEntries(fonts.map(([name, font]) => [name, bare(font)]))
     )
+})
+
+/** Verifies that Altium footprints get the fonts that Altium Designer knows. */
+test('texts of parts keep their TrueType font in Altium footprints', async () => {
+    const fonts = {
+        ...FONTS,
+        OTHER: '(font (face "Verdana") (size 1 1) (thickness 0.15) (italic yes))',
+        NOPEN: '(font (face "Arial") (size 1 1))'
+    }
+    const documents = await FakePartDocuments.open({
+        'made/part.kicad_pcb': FakePartDocuments.board([
+            FakePartDocuments.footprint({
+                more: Object.entries(fonts)
+                    .map(
+                        ([name, font], index) =>
+                            `(fp_text user "${name}" (at 4 ${index * 2} 0)
+                                (layer "F.SilkS") (effects ${font}))`
+                    )
+                    .join(' ')
+            })
+        ])
+    })
+    const result = await FakePartDocuments.export('altium', documents)
+    const { texts } = AltiumLibraryProbe.footprint(
+        result.bytes('altium/LAND.PcbLib')
+    )
+    const shown = (name) => texts.find(({ text }) => text === name)
+    const font = (name, isBold, isItalic) => ({ name, isBold, isItalic })
+
+    assert.deepEqual(
+        Object.keys(fonts).map((name) => [name, shown(name).font]),
+        [
+            // Altium Designer has no styles for its stroke font.
+            ['PLAIN', null],
+            ['FACE', font('Arial', false, false)],
+            ['BOLD', null],
+            ['ITALIC', null],
+            ['ALL', font('Arial', true, true)],
+            ['PENLESS', null],
+            ['OTHER', font('Verdana', false, true)],
+            ['NOPEN', font('Arial', false, false)]
+        ]
+    )
+    // Capital letters are as high as those of the stroke font.
+    const height = 1 / 0.0254
+    assert.ok(Math.abs(shown('PLAIN').height - height) < 0.01)
+    for (const name of ['FACE', 'NOPEN']) {
+        assert.ok(Math.abs(shown(name).height * 0.6412 - height) < 0.01, name)
+    }
 })

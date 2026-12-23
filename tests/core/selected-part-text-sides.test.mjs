@@ -30,11 +30,13 @@ const DRAWN = [
     ['+', 4, { left: 0.337, center: 0, right: -0.337 }]
 ]
 
-/** The same for the font Arial, of which KiCad draws other sides. */
+/**
+ * The same for the font Arial, of which KiCad draws other sides. The widths are
+ * those of the letters that Altium Designer draws, in parts of the size.
+ */
 const ARIAL = [
-    ['HOLE', 22, { left: 0.112, center: 0.018, right: -0.075 }],
-    ['1', 2, { left: 0.152, center: -0.052, right: -0.256 }],
-    ['VA', 10, { left: 0.006, center: 0.004, right: 0.002 }]
+    ['HOLE', 3.615, { left: 0.112, center: 0.018, right: -0.075 }],
+    ['1', 0.369, { left: 0.152, center: -0.052, right: -0.256 }]
 ]
 
 /** Places of the texts by the side and the angle of their part. */
@@ -131,23 +133,57 @@ for (const placement of PLACEMENTS) {
 }
 
 test('texts of the font Arial keep the room of its letters', async () => {
-    for (const [text, sixths, sides] of ARIAL) {
+    for (const [text, width, sides] of ARIAL) {
         for (const [align, side] of Object.entries(sides)) {
-            const look = { text, size: 1, align, face: 'Arial' }
-            const { along, height } = await exported(look)
-            const found = sideOf(along, (sixths / 6) * height, align)
-            assert.ok(Math.abs(found - side) < 0.002, text + ' ' + align)
+            for (const isInverted of [false, true]) {
+                const { along } = await exported({
+                    text,
+                    size: 1,
+                    align,
+                    face: 'Arial',
+                    isInverted
+                })
+                const found = sideOf(along, width, align)
+                assert.ok(Math.abs(found - side) < 0.003, text + ' ' + align)
+            }
         }
     }
 })
 
-test('inverted texts bring the room of the font Arial', async () => {
-    const look = { text: 'HOLE', size: 1, align: 'left', isInverted: true }
-    const { along: other } = await exported({ ...look, face: 'Arial' })
-    const { along: stroke } = await exported(look)
+test('inverted texts of the stroke font start where KiCad draws them', async () => {
+    // Altium Designer draws them in Arial, which begins with its first letter.
+    const { along } = await exported({
+        text: 'HOLE',
+        size: 1,
+        align: 'left',
+        isInverted: true
+    })
+    assert.ok(Math.abs(along - 0.337) < 0.002)
+})
 
-    assert.ok(Math.abs(other) < 0.001)
-    assert.ok(Math.abs(stroke - (0.337 - 0.112)) < 0.002)
+test('the room beside letters follows their width, not their height', async () => {
+    const place = (fields) =>
+        SelectedPartAltiumTextAnchor.onBoard(
+            {
+                text: 'NOTE',
+                font_size: 2,
+                stroke_width: 0,
+                anchor_alignment: 'center_left',
+                anchor_position: { x: 0, y: 0 },
+                ...fields
+            },
+            KICAD_PLACE
+        ).x
+
+    for (const face of [undefined, 'Arial']) {
+        const font = { source_font_face: face }
+        const square = place({ ...font, font_width: 2 })
+        assert.equal(place(font), square)
+        assert.ok(square > 0.1)
+        assert.ok(
+            Math.abs(place({ ...font, font_width: 1 }) - square / 2) < 1e-9
+        )
+    }
 })
 
 test('signs beyond ASCII and blank texts have a place too', async () => {

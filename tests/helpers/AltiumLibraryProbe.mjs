@@ -39,7 +39,7 @@ export class AltiumLibraryProbe {
     /**
      * Reads pads, lines, areas, texts, and 3D bodies of the only footprint of a library.
      * @param {Uint8Array} bytes `.PcbLib` file.
-     * @returns {{ pads: { number: string, layer: number, x: number, y: number, width: number, height: number, isRound: boolean, hole: number, holeLength: number, holeRotation: number, copperOffset: { x: number, y: number }, hasPaste: boolean, hasMaskOpening: boolean, rotation: number, corner: number }[], tracks: { layer: number, width: number }[], regions: { layer: number, points: { x: number, y: number }[], hasPaste: boolean, hasMaskOpening: boolean }[], texts: { text: string, layer: number, x: number, y: number, rotation: number, isMirrored: boolean, height: number, isInverted: boolean, margin: number, frame: { width: number, height: number, point: number } | null }[], bodies: Record<string, string>[] }} Places in mil, corners in percent.
+     * @returns {{ pads: { number: string, layer: number, x: number, y: number, width: number, height: number, isRound: boolean, hole: number, holeLength: number, holeRotation: number, copperOffset: { x: number, y: number }, hasPaste: boolean, hasMaskOpening: boolean, rotation: number, corner: number }[], tracks: { layer: number, width: number }[], regions: { layer: number, points: { x: number, y: number }[], hasPaste: boolean, hasMaskOpening: boolean }[], texts: { text: string, layer: number, x: number, y: number, rotation: number, isMirrored: boolean, height: number, font: { name: string, isBold: boolean, isItalic: boolean } | null, isInverted: boolean, margin: number, frame: { width: number, height: number, point: number } | null }[], bodies: Record<string, string>[] }} Places in mil, corners in percent.
      */
     static footprint(bytes) {
         const data = AltiumLibraryProbe.#data(bytes)
@@ -92,6 +92,17 @@ export class AltiumLibraryProbe {
                     rotation: place.getFloat64(27, true),
                     isMirrored: place.getUint8(35) === 1,
                     height: place.getInt32(21, true) / STEPS_PER_MIL,
+                    // Without a TrueType font Altium Designer draws strokes.
+                    font:
+                        place.getUint8(43) === 1
+                            ? {
+                                  name: AltiumLibraryProbe.#wideText(
+                                      parts[0].subarray(46, 110)
+                                  ),
+                                  isBold: place.getUint8(44) === 1,
+                                  isItalic: place.getUint8(45) === 1
+                              }
+                            : null,
                     // Altium Designer inverts the letters of TrueType fonts only.
                     isInverted:
                         place.getUint8(43) === 1 && place.getUint8(110) === 1,
@@ -287,6 +298,15 @@ export class AltiumLibraryProbe {
      */
     static #text(bytes) {
         return new TextDecoder('windows-1252').decode(bytes)
+    }
+
+    /**
+     * Reads a field with letters of two bytes up to its first zero.
+     * @param {Uint8Array} bytes Source bytes.
+     * @returns {string}
+     */
+    static #wideText(bytes) {
+        return new TextDecoder('utf-16le').decode(bytes).split('\0')[0]
     }
 
     /**

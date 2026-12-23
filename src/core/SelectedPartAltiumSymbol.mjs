@@ -1,4 +1,5 @@
 import { SelectedPartAltiumTextAnchor } from './SelectedPartAltiumTextAnchor.mjs'
+import { SelectedPartAltiumSymbolStyle } from './SelectedPartAltiumSymbolStyle.mjs'
 import { SelectedPartCircuitJson } from './SelectedPartCircuitJson.mjs'
 import { SelectedPartRowConventions } from './SelectedPartRowConventions.mjs'
 import { SelectedPartRows } from './SelectedPartRows.mjs'
@@ -45,7 +46,7 @@ export class SelectedPartAltiumSymbol {
      * @param {{ drawings: { elements: object[], source: object }[] }} part Rows found in the open documents.
      * @param {object[]} model Joined rows of the part.
      * @param {string} partName Export artifact name.
-     * @returns {{ name: string, value: string, pins: object[], rectangles: object[], lines: object[], arcs: object[], ellipses: object[], texts: object[] }}
+     * @returns {{ name: string, value: string, pins: object[], rectangles: object[], lines: object[], arcs: object[], ellipses: object[], polygons: object[], texts: object[] }}
      */
     static build(part, model, partName) {
         const source = model.find((row) => row.type === 'source_component')
@@ -59,6 +60,7 @@ export class SelectedPartAltiumSymbol {
             lines: [],
             arcs: [],
             ellipses: [],
+            polygons: [],
             texts: [],
             ...drawing
         }
@@ -68,7 +70,7 @@ export class SelectedPartAltiumSymbol {
      * Converts the rows of the sheets.
      * @param {{ drawings: { elements: object[] }[] }} part Rows found in the open documents.
      * @param {object[]} model Joined rows of the part.
-     * @returns {{ pins: object[], rectangles: object[], lines: object[], arcs: object[], ellipses: object[], texts: object[] }}
+     * @returns {{ pins: object[], rectangles: object[], lines: object[], arcs: object[], ellipses: object[], polygons: object[], texts: object[] }}
      */
     static #drawing(part, model) {
         const frame = SelectedPartAltiumSymbol.#frame(part, model)
@@ -90,10 +92,14 @@ export class SelectedPartAltiumSymbol {
             ...boxes
                 .filter((row) => !isUpright(row))
                 .map((row) => ({
-                    row,
+                    row: { ...row, is_filled: row.is_filled !== false },
                     points: SelectedPartAltiumSymbol.#turnedBox(row)
                 }))
-        ]
+        ].map((outline) => ({
+            ...outline,
+            style: SelectedPartAltiumSymbolStyle.of(outline.row)
+        }))
+        const isArea = ({ points, style }) => style.filled && points.length > 3
 
         return {
             pins: rows('schematic_port').map((row) =>
@@ -115,19 +121,20 @@ export class SelectedPartAltiumSymbol {
                         frame
                     )
                 ),
-                // A library record of an outline would lose its corners.
-                ...outlines.flatMap(({ row, points }) =>
-                    points
-                        .slice(1)
-                        .map((point, index) =>
-                            SelectedPartAltiumSymbol.#line(
-                                points[index],
-                                point,
-                                row,
-                                frame
+                ...outlines
+                    .filter((outline) => !isArea(outline))
+                    .flatMap(({ row, points }) =>
+                        points
+                            .slice(1)
+                            .map((point, index) =>
+                                SelectedPartAltiumSymbol.#line(
+                                    points[index],
+                                    point,
+                                    row,
+                                    frame
+                                )
                             )
-                        )
-                )
+                    )
             ],
             arcs: rows('schematic_arc').map((row) =>
                 SelectedPartAltiumSymbol.#arc(row, frame)
@@ -135,7 +142,16 @@ export class SelectedPartAltiumSymbol {
             ellipses: rows('schematic_circle').map((row) => ({
                 ...frame.place(row.center.x, row.center.y),
                 radius: frame.length(row.radius),
-                width: frame.length(row.stroke_width)
+                width: frame.length(row.stroke_width),
+                ...SelectedPartAltiumSymbolStyle.of(row)
+            })),
+            polygons: outlines.filter(isArea).map(({ row, points, style }) => ({
+                // The area closes itself behind its last corner.
+                points: points
+                    .slice(0, -1)
+                    .map(({ x, y }) => frame.place(x, y)),
+                width: frame.length(row.stroke_width),
+                ...style
             })),
             texts: rows('schematic_text').map((row) => ({
                 ...frame.place(row.position.x, row.position.y),
@@ -290,7 +306,9 @@ export class SelectedPartAltiumSymbol {
             y: SelectedPartAltiumSymbol.#round(center.y - height / 2),
             width,
             height,
-            filled: row.is_filled !== false
+            ...SelectedPartAltiumSymbolStyle.of(row, {
+                isFilled: row.is_filled !== false
+            })
         }
     }
 
@@ -349,7 +367,8 @@ export class SelectedPartAltiumSymbol {
             y1: from.y,
             x2: to.x,
             y2: to.y,
-            width: frame.length(row.stroke_width)
+            width: frame.length(row.stroke_width),
+            ...SelectedPartAltiumSymbol.#ink(row)
         }
     }
 
@@ -374,8 +393,19 @@ export class SelectedPartAltiumSymbol {
             radius: frame.length(row.radius),
             startAngle: isFull ? 0 : angles[0],
             endAngle: isFull ? 360 : angles[1],
-            width: frame.length(row.stroke_width)
+            width: frame.length(row.stroke_width),
+            ...SelectedPartAltiumSymbol.#ink(row)
         }
+    }
+
+    /**
+     * Returns the color of a line if the sheet states one.
+     * @param {object} row Row that states the stroke.
+     * @returns {{ color?: string }}
+     */
+    static #ink(row) {
+        const { color } = SelectedPartAltiumSymbolStyle.of(row)
+        return color ? { color } : {}
     }
 
     /**

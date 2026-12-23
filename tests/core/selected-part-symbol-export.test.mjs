@@ -420,3 +420,58 @@ test('the CircuitJSON archive joins symbol and footprint of one part', async () 
     assert.deepEqual(pins('pcb_port'), pins('schematic_port'))
     assert.equal(count('source_port'), PINS.length)
 })
+
+test('an Altium part export keeps the fills and colors of the symbol', async () => {
+    const line = '(stroke (width 0.254) (type default))'
+    const red = '(stroke (width 0.254) (type default) (color 200 30 30 1))'
+    const triangle = (stroke, fill) =>
+        `(polyline (pts (xy 0 0) (xy 2.54 0) (xy 2.54 2.54)) ${stroke}
+            (fill ${fill}))`
+    const body = [
+        triangle(line, '(type background)'),
+        triangle(line, '(type outline)'),
+        triangle(red, '(type outline)'),
+        triangle(line, '(type color) (color 40 160 60 1)'),
+        // Half of the light of this one comes from the sheet.
+        triangle(line, '(type color) (color 1 101 201 0.5)'),
+        triangle(line, '(type none)'),
+        `(circle (center 0 0) (radius 1.27) ${line} (fill (type background)))`,
+        `(circle (center 0 0) (radius 2.54) ${line} (fill (type none)))`,
+        `(rectangle (start 0 0) (end 5.08 2.54) ${red}
+            (fill (type color) (color 40 160 60 1)))`
+    ].join(' ')
+    const documents = await FakePartDocuments.open({
+        'made/part.kicad_pcb': FakePartDocuments.board(),
+        'made/part.kicad_sch': FakePartDocuments.sheet(
+            [{}],
+            [FakePartDocuments.symbol({ units: [{ body, pins: PINS }] })]
+        )
+    })
+    const result = await FakePartDocuments.export('altium', documents)
+    const { records } = AltiumLibraryProbe.symbol(
+        result.bytes('altium/LAND.SchLib')
+    )
+    const looks = (kind) =>
+        records
+            .filter(({ RECORD }) => RECORD === kind)
+            .map(({ Color, AreaColor, IsSolid }) =>
+                [Color, AreaColor]
+                    .map((value) => Number(value).toString(16))
+                    .concat(IsSolid ?? 'F')
+                    .join(' ')
+            )
+
+    // Altium Designer counts colors as blue, green, and red. Lines without a
+    // color of their own get the usual blue, areas the usual yellow.
+    assert.deepEqual(looks('7').sort(), [
+        '1e1ec8 1e1ec8 T',
+        'ff0000 3ca028 T',
+        'ff0000 b0ffff T',
+        'ff0000 e4b280 T',
+        'ff0000 ff0000 T'
+    ])
+    assert.deepEqual(looks('8').sort(), ['ff0000 b0ffff F', 'ff0000 b0ffff T'])
+    assert.deepEqual(looks('14'), ['1e1ec8 3ca028 T'])
+    // The empty triangle consists of lines.
+    assert.equal(records.filter(({ RECORD }) => RECORD === '13').length, 2)
+})
