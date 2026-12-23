@@ -373,6 +373,8 @@ npm run build:static
   both sides
 - `tests/core/trapezoid-pads.test.mjs`: trapezoid pads of KiCad boards in the board view, clicks
   on both sides, their outline in the 3D view, and the turned box around them in Altium footprints
+- `tests/core/chamfered-pads.test.mjs`: KiCad pads with cut corners in the board view, clicks on
+  both sides, their outline in the 3D view, and the round corners of their box in Altium footprints
 - `tests/core/kicad-own-pad-shapes-3d.test.mjs`: the form of KiCad pads with shapes of their
   own on both faces of exported GLB, GLTF, WRL, and STEP files, on turned parts and with a
   hole, and the place and width of holes in the 3D view

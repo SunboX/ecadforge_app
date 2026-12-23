@@ -217,7 +217,10 @@ export class SelectedPartAltiumRowsExporter {
         const place = box || { x: Number(row.x) || 0, y: Number(row.y) || 0 }
         const mil = SelectedPartAltiumRowsExporter.#mil
         const cornerRadius =
-            row.corner_radius ?? row.rect_border_radius ?? row.border_radius
+            box?.cornerRadius ??
+            row.corner_radius ??
+            row.rect_border_radius ??
+            row.border_radius
         const rotation =
             box?.rotation ??
             (Number(row.rect_ccw_rotation ?? row.ccw_rotation) || 0)
@@ -687,7 +690,7 @@ export class SelectedPartAltiumRowsExporter {
      * side of the outline. The box that is not turned goes first, then those on
      * the longest sides, so that others have to be really smaller.
      * @param {{ x: number, y: number }[]} points Corners of an outline.
-     * @returns {{ x: number, y: number, width: number, height: number, rotation: number }} Center, size, and angle in degrees.
+     * @returns {{ x: number, y: number, width: number, height: number, rotation: number, cornerRadius: number }} Center, size, angle in degrees, and round corners.
      */
     static #box(points) {
         const sides = points
@@ -715,10 +718,11 @@ export class SelectedPartAltiumRowsExporter {
     }
 
     /**
-     * Returns the box around points whose sides have a given angle.
+     * Returns the box around points whose sides have a given angle. Its corners
+     * are as round as at least three corners of the outline.
      * @param {{ x: number, y: number }[]} points Points.
      * @param {number} rotation Angle in degrees.
-     * @returns {{ x: number, y: number, width: number, height: number, rotation: number }} Center, size, and angle.
+     * @returns {{ x: number, y: number, width: number, height: number, rotation: number, cornerRadius: number }} Center, size, angle, and round corners.
      */
     static #turnedBox(points, rotation) {
         const cosine = Math.cos((rotation * Math.PI) / 180)
@@ -728,12 +732,34 @@ export class SelectedPartAltiumRowsExporter {
         const [left, right] = [Math.min(...xs), Math.max(...xs)]
         const [bottom, top] = [Math.min(...ys), Math.max(...ys)]
         const middle = { x: (left + right) / 2, y: (bottom + top) / 2 }
+        const radii = [Infinity, Infinity, Infinity, Infinity]
+        xs.forEach((x, index) => {
+            // The widest curve that still holds a point follows from its
+            // distances to the two sides of the nearest corner.
+            const a = Math.min(x - left, right - x)
+            const b = Math.min(ys[index] - bottom, top - ys[index])
+            const corner =
+                (x > (left + right) / 2 ? 1 : 0) +
+                (ys[index] > (bottom + top) / 2 ? 2 : 0)
+            radii[corner] = Math.min(
+                radii[corner],
+                a + b + Math.sqrt(2 * a * b)
+            )
+        })
+        // One radius stands for all corners: three of them are that round.
+        const cornerRadius = Math.min(
+            (right - left) / 2,
+            (top - bottom) / 2,
+            radii.sort((first, second) => first - second)[1]
+        )
         return {
             x: middle.x * cosine - middle.y * sine,
             y: middle.x * sine + middle.y * cosine,
             width: right - left,
             height: top - bottom,
-            rotation
+            rotation,
+            // Rounded places of points are no curve.
+            cornerRadius: cornerRadius < SMALLEST_SIDE ? 0 : cornerRadius
         }
     }
 
