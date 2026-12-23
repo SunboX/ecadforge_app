@@ -439,21 +439,29 @@ export class SelectedPartAltiumRowsExporter {
         }
 
         if (row.type.endsWith('_text')) {
-            const place = SelectedPartAltiumTextAnchor.onBoard(row, textPlace)
-            footprint.texts.push({
-                text: String(row.text ?? ''),
-                x: mil(place.x),
-                y: mil(place.y),
-                height: mil(row.font_size || 1),
-                ...(row.stroke_width > 0
-                    ? { strokeWidth: mil(row.stroke_width) }
-                    : {}),
-                rotation: row.ccw_rotation || 0,
-                isMirrored: row.is_mirrored === true,
-                anchor: place.anchor,
-                ...SelectedPartAltiumInvertedText.of(row, mil),
-                layerId
-            })
+            for (const line of SelectedPartAltiumTextAnchor.lines(
+                row,
+                textPlace
+            )) {
+                const place = SelectedPartAltiumTextAnchor.onBoard(
+                    line,
+                    textPlace
+                )
+                footprint.texts.push({
+                    text: String(line.text ?? ''),
+                    x: mil(place.x),
+                    y: mil(place.y),
+                    height: mil(row.font_size || 1),
+                    ...(row.stroke_width > 0
+                        ? { strokeWidth: mil(row.stroke_width) }
+                        : {}),
+                    rotation: row.ccw_rotation || 0,
+                    isMirrored: row.is_mirrored === true,
+                    anchor: place.anchor,
+                    ...SelectedPartAltiumInvertedText.of(row, mil),
+                    layerId
+                })
+            }
         } else if (
             row.type.endsWith('_circle') ||
             row.shape === 'circle' ||

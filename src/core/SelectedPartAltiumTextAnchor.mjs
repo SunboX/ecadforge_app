@@ -17,6 +17,44 @@ export class SelectedPartAltiumTextAnchor {
     }
 
     /**
+     * Splits a text into its lines, since a text of Altium Designer holds only
+     * one. The place of a text belongs to all of its lines together.
+     * @param {Record<string, any>} row Row of a text, with lengths in millimeters.
+     * @param {import('./SelectedPartRowConventions.mjs').TextPlace} place How the texts of the document stand at their place.
+     * @returns {Record<string, any>[]} Rows of the lines that show letters, or the row itself.
+     */
+    static lines(row, place) {
+        const lines = String(row.text ?? '').split('\n')
+        if (lines.length < 2 || !place.pitch) return [row]
+
+        const { y } = SelectedPartAltiumTextAnchor.of(
+            row.source_anchor_alignment || row.anchor_alignment
+        )
+        const pitch =
+            (row.source_font_face ? place.pitch.other : place.pitch.stroke) *
+            (Number(row.font_size) || 1) *
+            (Number(row.line_spacing) || 1)
+        const radians = ((Number(row.ccw_rotation) || 0) * Math.PI) / 180
+        return lines
+            .map((text, index) => {
+                const down = pitch * (index - (1 - y) * (lines.length - 1))
+                return {
+                    ...row,
+                    text,
+                    anchor_position: {
+                        x:
+                            (row.anchor_position?.x || 0) +
+                            down * Math.sin(radians),
+                        y:
+                            (row.anchor_position?.y || 0) -
+                            down * Math.cos(radians)
+                    }
+                }
+            })
+            .filter(({ text }) => text.trim())
+    }
+
+    /**
      * Finds the place of a text on a board. Altium Designer aligns the drawn
      * letters, while other programs align whole lines with room around them.
      * @param {Record<string, any>} row Row of a text, with lengths in millimeters.

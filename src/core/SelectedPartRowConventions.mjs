@@ -18,6 +18,7 @@
  * @property {number} penLift How far their pen lifts them, as a part of its width.
  * @property {boolean} hasRoom Whether the place lies beside the room that the font leaves around its letters.
  * @property {number} penInset Room that the pen of the stroke font adds to it, as a part of its width.
+ * @property {{ stroke: number, other: number } | null} pitch Distance of the lines of the stroke font and of other fonts, if known.
  */
 
 /**
@@ -29,7 +30,8 @@ const PLAIN_PLACE = Object.freeze({
     strokeDrop: 0,
     penLift: 0,
     hasRoom: false,
-    penInset: 0
+    penInset: 0,
+    pitch: null
 })
 
 /**
@@ -43,7 +45,8 @@ const KICAD_PLACE = Object.freeze({
     strokeDrop: 1 / 21,
     penLift: 0.052,
     hasRoom: true,
-    penInset: 0.66
+    penInset: 0.66,
+    pitch: Object.freeze({ stroke: 1.61, other: 1.68 })
 })
 
 /** @type {RowConventions} */

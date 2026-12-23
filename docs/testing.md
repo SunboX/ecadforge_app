@@ -218,6 +218,8 @@ npm run build:static
   the keepouts of a part of a generated native Altium board from both sides, with their
   area, layers, and what they keep away; Altium footprints keep round and turned ones and
   use the keepout layer for those on all copper layers
+- `tests/core/kicad-text-boxes.test.mjs`: texts of KiCad boxes lie within their margins in
+  3D and in exported parts, and each line of a text is a text of its own in Altium Designer
 - `tests/ui/altium-copper-text-style.test.mjs`: the board view draws texts on the copper
   of a made-up Altium board in the color of copper
 - `tests/core/selected-part-names.test.mjs`: exported library symbols keep their own
