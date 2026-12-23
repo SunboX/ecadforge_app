@@ -7,7 +7,7 @@ CircuitJSON-first service boundary.
 
 - Updates `circuitjson-toolkit` to 1.1, `gerber-toolkit` to 0.2,
   `altium-toolkit` to 1.2.1, `kicad-toolkit` to 1.1,
-  `pcb-scene3d-viewer` to 1.2.1, and `@sunbox/occt-import-js` to 0.0.28.
+  `pcb-scene3d-viewer` to 1.2.1, and the STEP importer package to 0.0.28.
 - Altium Toolkit keeps Three.js as an example-only development dependency, so
   the app installs one viewer-owned Three.js runtime instead of two versions.
 - Native APIs retained by a source toolkit are imported from its explicit
@@ -77,14 +77,14 @@ CircuitJSON-first service boundary.
 
 ## Direct 3D viewer contract
 
-- The app and viewer now consume the installed OCCT ESM factory, WASM, and
-  package-owned worker directly from
-  `/node_modules/@sunbox/occt-import-js/dist/`. The local server and static
-  build copy the same package bytes; the former vendored runtime, tarball,
-  custom worker, global-script fallback, and path aliases are removed.
+- The app and viewer now consume the ESM factory, WASM, and package-owned worker
+  of the installed STEP importer package directly from `/node_modules/`. The
+  local server and static build copy the same package bytes; the former vendored
+  runtime, tarball, custom worker, global-script fallback, and path aliases are
+  removed.
 - The optimized importer runs in a persistent worker when available and uses a
   direct ESM import when workers are unavailable. ECAD Forge no longer owns an
-  OCCT integration shim that can drift from the viewer package contract.
+  importer integration shim that can drift from the viewer package contract.
 - Live models accept STEP/STP, WRL/VRML, GLB/GLTF, STL, OBJ, and 3MF from
   canonical text/bytes, document assets, session files, or explicitly enabled
   URLs. Text-capable formats accept both `text`/`payloadText` and string `data`.

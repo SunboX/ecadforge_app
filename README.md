@@ -76,9 +76,10 @@ LIVE: [https://ecadforge.app/](https://ecadforge.app/)
   The viewer retains `source.format` and treats omitted CircuitJSON trace,
   pour, and via mask-opening flags as covered copper; explicit openings remain
   exposed.
-- STEP rendering uses the installed `@sunbox/occt-import-js` JavaScript, WASM,
-  and package-owned worker directly; local and static servers expose the same
-  scoped package path without app-vendored copies or a custom worker
+- STEP models are read with [Trislate](https://github.com/SunboX/Trislate), an
+  importer in plain JavaScript modules without WebAssembly. The 3D viewer starts
+  the import worker of the installed `trislate` package; the app has neither a
+  copy of the importer nor a worker of its own for it
 - Local and hosted Altium, KiCad, and CircuitJSON project parsing retains
   canonical model assets in full; directory companions and ZIP members keep
   their exact bytes, project-relative paths, and source identity
@@ -253,10 +254,9 @@ required by the AGPL and the notice files in this repository.
 
 Documentation and non-code media are licensed under Creative Commons
 Attribution-ShareAlike 4.0 (`CC-BY-SA-4.0`) where marked in `.reuse/dep5`.
-Package-manager dependencies retain their own licenses and notices. The
-installed OCCT importer preserves its LGPL notices and Open CASCADE exception
-under `node_modules/@sunbox/occt-import-js/dist/`; source links are recorded in
-`NOTICE.md`.
+Package-manager dependencies retain their own licenses and notices. Trislate,
+which reads the STEP models, is available under the GNU GPL v3.0 or later. Its
+license files ship with the website as well, see `NOTICE.md`.
 
 Public legal pages, their source-of-truth seller profile, analytics consent and
 local review scope are documented in [Legal disclosures](docs/legal-disclosures.md).

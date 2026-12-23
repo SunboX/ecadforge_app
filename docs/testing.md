@@ -104,8 +104,8 @@ npm run build:static
 - `tests/static-release-build.test.mjs`: every page, import, and worker of the built directory stays inside its release, and no module that the app loads is missing, also those of rare model formats; the app starts with at most 40 modules; public URLs keep their root path
 - `tests/static-release-deployer.test.mjs`: upload, switch, rollback, and cleanup against a small FTP server; the served release is complete at every stored file
 - `tests/server-startup.test.mjs` and `tests/static-deploy-builder.test.mjs`:
-  installed OCCT ESM, WASM, worker, and license assets remain byte-exact at the
-  scoped package path; removed vendored aliases stay unavailable
+  the local server delivers the STEP importer as the plain modules of its package, and
+  the website holds its worker, which reads a STEP file, and its license files
 - `tests/deploy-ftp-workflow.test.mjs`: FTP workflow publishes complete releases only and offers a rollback
 - `tests/seo-pages.test.mjs`: canonical SEO page metadata, JSON-LD graph shape, and structured-data drift tooling
 - `tests/project-structure.test.mjs`: required file presence

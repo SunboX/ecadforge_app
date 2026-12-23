@@ -29,15 +29,10 @@ PORT=3100 npm start
 - The paths below start with `/releases/<id>` on LIVE, `<id>` is the value of the header `X-App-Release`.
 - Confirm LIVE serves `/node_modules/three/build/three.module.js`.
 - Confirm LIVE serves `/node_modules/three/examples/jsm/controls/OrbitControls.js`.
-- Confirm LIVE serves
-  `/node_modules/@sunbox/occt-import-js/dist/occt-import-js-worker.js`.
-- Confirm LIVE serves
-  `/node_modules/@sunbox/occt-import-js/dist/occt-import-js.js`.
-- Confirm LIVE serves
-  `/node_modules/@sunbox/occt-import-js/dist/occt-import-js.wasm`.
-- If any request uses `/vendor/occt-import-js/` or an unscoped
-  `/node_modules/occt-import-js/` path, update the viewer package; those legacy
-  aliases are intentionally unsupported.
+- Confirm LIVE serves `/node_modules/trislate/src/browser/import-worker.mjs` and every file
+  in `/chunks/` that it imports.
+- With `npm start`, the single modules of the STEP importer come from
+  `/node_modules/trislate/src/`.
 - Ignore `runtime.lastError` messages from browser extensions unless the failing URL belongs to this app.
 
 ## All-Inkl LIVE returns `/api/app-meta` 404

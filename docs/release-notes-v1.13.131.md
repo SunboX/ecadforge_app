@@ -30,7 +30,7 @@ The pictures on both faces of the board in GLTF and GLB files stay as they were.
 ## Verification
 
 - All five models have the color `#2266EE` of their files in the exported GLB, WRL, and STEP
-  files, read by Three.js and OpenCascade. The GLB file that KiCad writes for the same board
+  files, read by Three.js and the STEP importer. The GLB file that KiCad writes for the same board
   has the same color for the STEP and the WRL model, the two that KiCad reads.
 
 This version uses pcb-scene3d-viewer 1.3.25.

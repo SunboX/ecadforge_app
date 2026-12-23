@@ -48,5 +48,5 @@ family, and PCB Scene 3D Viewer 1.3 without app-side format workarounds.
 
 ECAD Forge consumes the released public package contracts directly. No parser,
 renderer, geometry, or model-resolution behavior is duplicated in the app.
-The installed OCCT 8.0.0.p2 and `@sunbox/occt-import-js` 0.0.28 artifacts were
-audited and require no compatibility release for this update.
+The installed STEP importer package 0.0.28 was audited and requires no
+compatibility release for this update.

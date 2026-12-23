@@ -23,7 +23,7 @@ with 1.13.125 and with this version, taken on 2026-12-22.
 
 - 28 3MF files of several programs give the same triangles, extent, surface, and volume in the
   export as in the 3D view.
-- The STEP file of the made-up board was read by OpenCascade, the WRL and GLB files by
+- The STEP file of the made-up board was read by the STEP importer, the WRL and GLB files by
   Three.js. The board is 5.6 mm high in all three, 1.6 mm of board and 4 mm of parts.
 
 This version uses pcb-scene3d-viewer 1.3.23.

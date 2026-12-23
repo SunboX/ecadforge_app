@@ -113,36 +113,6 @@ test('static deploy builder writes versioned Apache assets', async (t) => {
         await readRequiredOutputFile(outputRoot, 'llms.txt'),
         await readFile(new URL('../src/llms.txt', import.meta.url), 'utf8')
     )
-    const occtImporterPath =
-        'node_modules/@sunbox/occt-import-js/dist/occt-import-js.js'
-    const occtWorkerPath =
-        'node_modules/@sunbox/occt-import-js/dist/occt-import-js-worker.js'
-    const occtWasmPath =
-        'node_modules/@sunbox/occt-import-js/dist/occt-import-js.wasm'
-    const occtExceptionPath =
-        'node_modules/@sunbox/occt-import-js/dist/OCCT_LGPL_EXCEPTION.txt'
-    const [
-        occtImporterSource,
-        occtWorkerSource,
-        occtWasmSource,
-        occtExceptionSource
-    ] = await Promise.all([
-        readFile(path.join(outputRoot, occtImporterPath)),
-        readFile(path.join(outputRoot, occtWorkerPath)),
-        readFile(path.join(outputRoot, occtWasmPath)),
-        readFile(path.join(outputRoot, occtExceptionPath))
-    ])
-    const [
-        installedOcctImporter,
-        installedOcctWorker,
-        installedOcctWasm,
-        installedOcctException
-    ] = await Promise.all([
-        readFile(path.join(rootPath, occtImporterPath)),
-        readFile(path.join(rootPath, occtWorkerPath)),
-        readFile(path.join(rootPath, occtWasmPath)),
-        readFile(path.join(rootPath, occtExceptionPath))
-    ])
     const htaccessSource = await readFile(
         path.join(deployRoot, '.htaccess'),
         'utf8'
@@ -161,12 +131,20 @@ test('static deploy builder writes versioned Apache assets', async (t) => {
         indexHtml.match(originTrial)[1],
         configuredHtml.match(originTrial)?.[1]
     )
-    assert.deepEqual(occtImporterSource, installedOcctImporter)
-    assert.deepEqual(occtWorkerSource, installedOcctWorker)
-    assert.deepEqual(occtWasmSource, installedOcctWasm)
-    assert.deepEqual(occtExceptionSource, installedOcctException)
-    assert.match(String(occtWorkerSource), /import\s*\(/u)
-    assert.doesNotMatch(String(occtWorkerSource), /importScripts/u)
+    // The license of the STEP importer asks for its texts beside its code.
+    for (const file of [
+        'LICENSE.md',
+        'LICENSES/GPL-3.0-or-later.txt',
+        'NOTICE',
+        'NOTICE.md'
+    ]) {
+        const importerPath = 'node_modules/trislate/' + file
+        assert.equal(
+            await readRequiredOutputFile(outputRoot, importerPath),
+            await readFile(path.join(rootPath, importerPath), 'utf8'),
+            file
+        )
+    }
     // The 3D viewer loads these modules by their address while the app runs.
     for (const [relativePath, exportName] of [
         ['build/three.module.js', 'WebGLRenderer'],

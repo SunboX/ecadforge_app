@@ -42,7 +42,9 @@ modules and styles of a release with esbuild:
 - The bundler resolves modules from the import map and the URLs in the release, as a
   browser does. The build stops when a module is missing. The bundled pages need no
   import map.
-- The OCCT runtime stays byte for byte as installed.
+- The STEP importer is joined like the other libraries. Its worker keeps the address
+  `node_modules/trislate/src/browser/import-worker.mjs`, and its license files lie in
+  `node_modules/trislate/`.
 - Source maps lie next to the files, browsers load them for the developer tools only.
 - `npm start` serves the single modules, nothing is bundled there.
 

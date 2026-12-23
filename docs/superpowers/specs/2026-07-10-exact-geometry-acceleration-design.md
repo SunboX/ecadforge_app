@@ -8,7 +8,7 @@ rendering-performance campaign.
 
 The owning implementation repository is the local sibling
 `pcb-scene3d-viewer`. ECAD Forge remains the integration and end-to-end
-verification target. OCCT/WASM import optimization and scene lifecycle/draw-call
+verification target. STEP import optimization and scene lifecycle/draw-call
 optimization are separate follow-up subprojects; their work should be chosen
 from fresh traces after this geometry phase lands.
 
@@ -51,7 +51,7 @@ that asymptotic cost.
 - No mesh-detail reduction, polygon simplification, hole removal, tolerance
   widening, or approximate clipping.
 - No customer-, vendor-, filename-, or fixture-specific behavior.
-- No OCCT build changes, STEP worker pool, OffscreenCanvas migration, scene
+- No changes to the STEP importer build, STEP worker pool, OffscreenCanvas migration, scene
   remount changes, or draw-call batching in this subproject.
 - No publishing or production dependency update as an implicit side effect.
   Package release and ECAD Forge dependency integration require their normal
@@ -297,7 +297,7 @@ The subproject is complete only when:
 7. A new performance capture or equivalent instrumentation confirms that the
    original polygon scans are no longer the dominant main-thread work.
 
-If the new trace moves the bottleneck to OCCT/WASM, the next spec covers exact
+If the new trace moves the bottleneck to the STEP importer, the next spec covers exact
 STEP import optimization. If scene rebuilds or draw calls dominate instead, the
 scene lifecycle/render-throughput spec comes next. The next phase is selected
 from evidence rather than executed automatically in a fixed order.

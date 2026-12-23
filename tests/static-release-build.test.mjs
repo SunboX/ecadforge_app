@@ -3,7 +3,13 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { Worker } from 'node:worker_threads'
+import {
+    PcbAssemblyMeshUtils,
+    PcbAssemblyStepWriter
+} from 'pcb-scene3d-viewer/scene3d'
+import { ReadStepFile } from 'trislate'
 import { StaticDeployBuilder } from '../src/StaticDeployBuilder.mjs'
 import { StaticReleaseRewriter } from '../src/StaticReleaseRewriter.mjs'
 
@@ -132,6 +138,7 @@ test('every module reachable from the app stays inside its release', async () =>
         'workers/spice-simulation.worker.mjs',
         'ui/PcbObjectOpacityPreviewWorker.mjs',
         'node_modules/pcb-scene3d-viewer/src/PcbScene3dGeometryWorker.mjs',
+        'node_modules/trislate/src/browser/import-worker.mjs',
         ...['altium', 'circuitjson', 'gerber', 'kicad'].map(
             (name) =>
                 `node_modules/${name}-toolkit/src/workers/parser.worker.mjs`
@@ -154,6 +161,79 @@ test('the app starts with a few requests', async () => {
             assert.doesNotMatch(await readRelease(file), /@import/, file)
         }
     }
+})
+
+/**
+ * Sends one request to the import worker of the release, in a thread with the
+ * messages of a browser worker.
+ * @param {object} request
+ * @returns {Promise<object>} Its answer.
+ */
+async function askImportWorker(request) {
+    const file = path.join(
+        build.releaseRoot,
+        'node_modules/trislate/src/browser/import-worker.mjs'
+    )
+    const script = `import { parentPort } from 'node:worker_threads'
+        globalThis.location = { href: 'https://site.test/' }
+        globalThis.self = {
+            addEventListener: (type, listener) =>
+                parentPort.on(type, (data) => listener({ data })),
+            postMessage: (message, transfer) =>
+                parentPort.postMessage(message, transfer)
+        }
+        await import(${JSON.stringify(pathToFileURL(file).href)})`
+    const worker = new Worker(
+        new URL('data:text/javascript,' + encodeURIComponent(script))
+    )
+    try {
+        return await new Promise((resolve, reject) => {
+            worker.once('message', resolve)
+            worker.once('error', reject)
+            worker.postMessage(request)
+        })
+    } finally {
+        await worker.terminate()
+    }
+}
+
+test('the import worker of the release reads STEP models as the package does', async () => {
+    const step = new TextEncoder().encode(
+        PcbAssemblyStepWriter.write({
+            name: 'made-up',
+            meshes: [
+                PcbAssemblyMeshUtils.cylinder('part', {
+                    radius: 50,
+                    height: 10,
+                    segments: 16
+                })
+            ]
+        })
+    )
+    const params = { linearUnit: 'inch', angularDeflection: 0.35 }
+    const expected = await ReadStepFile(step, params)
+    const { id, result } = await askImportWorker({
+        id: 7,
+        format: 'step',
+        buffer: step,
+        params
+    })
+
+    assert.equal(id, 7)
+    assert.equal(result.success, true)
+    assert.equal(result.meshes.length, 1)
+    const [mesh] = result.meshes
+    const [wanted] = expected.meshes
+    assert.ok(mesh.index.array.length > 0)
+    assert.deepEqual([...mesh.index.array], [...wanted.index.array])
+    assert.deepEqual(
+        [...mesh.attributes.position.array],
+        [...wanted.attributes.position.array]
+    )
+    assert.deepEqual(
+        files.filter((file) => file.endsWith('.wasm')),
+        []
+    )
 })
 
 test('no asset is addressed by a root path that a release switch changes', async () => {

@@ -18,9 +18,16 @@
 
 ## Local Library Development
 
-- Local sibling libraries used by the app, such as `../gerber-toolkit`, `../circuitjson-toolkit`, `../altium-toolkit`, `../kicad-toolkit`, and `../pcb-scene3d-viewer`, are editable project source when they are available locally.
+- Local sibling libraries used by the app, such as `../gerber-toolkit`, `../circuitjson-toolkit`, `../altium-toolkit`, `../kicad-toolkit`, `../pcb-scene3d-viewer`, and `../trislate`, are editable project source when they are available locally.
 - When a change belongs in one of those libraries, change the library directly instead of adding app-side workarounds, overrides, adapters, or duplicated behavior.
 - After changing a local library, run its repo-owned tests and the relevant app tests before reporting completion.
+
+## STEP Import
+
+- STEP models are read with Trislate, our importer in plain JavaScript modules (npm package `trislate`, https://github.com/SunboX/Trislate, sibling checkout `../trislate`). `pcb-scene3d-viewer` starts its import worker from `/node_modules/trislate/src/`.
+- Do not add another STEP importer, a WebAssembly build, or a vendored copy.
+- Never pre-compile Trislate. Its `src/` files are the ones that run, in Node.js, in tests, and with `npm start`. Only `npm run build:static` joins its modules, together with all others of the website, because the host drops connections when a page asks for hundreds of files.
+- When a STEP model is read wrongly, fix the importer in Trislate and publish it, instead of repairing its meshes in the app or in the viewer.
 
 ## Fix Quality Rules
 

@@ -1,8 +1,7 @@
-import { readFile } from 'node:fs/promises'
-import createCadKernel from '@sunbox/occt-import-js'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { VRMLLoader } from 'three/examples/jsm/loaders/VRMLLoader.js'
+import { ReadStepFile } from 'trislate'
 
 // The GLTF loader reports its progress with an event that Node.js does not have.
 globalThis.ProgressEvent ??= class extends Event {}
@@ -42,22 +41,13 @@ function sceneTriangles(scene, scale) {
 }
 
 /**
- * Lists the triangles of a STEP file as the CAD kernel of the 3D view reads them.
+ * Lists the triangles of a STEP file as the importer of the 3D view reads them.
  * @param {Uint8Array} bytes File.
  * @returns {Promise<number[][][]>} Triangles in millimeters with the height on `y`.
  */
 async function stepTriangles(bytes) {
-    const kernel = await createCadKernel({
-        wasmBinary: await readFile(
-            new URL(
-                './occt-import-js.wasm',
-                import.meta.resolve('@sunbox/occt-import-js')
-            )
-        ),
-        // Keeps the kernel from fetching the file that it already has.
-        locateFile: () => 'data:application/octet-stream;base64,'
-    })
-    return kernel.ReadFile('step', bytes, null).meshes.flatMap((mesh) => {
+    const { meshes } = await ReadStepFile(bytes)
+    return meshes.flatMap((mesh) => {
         const { array } = mesh.attributes.position
         const corners = Array.from(mesh.index.array, (corner) =>
             array.slice(corner * 3, corner * 3 + 3)

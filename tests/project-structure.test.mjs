@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { access, readFile } from 'node:fs/promises'
+import { access, readFile, readdir } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import test from 'node:test'
 import { AppControllerMessages } from '../src/AppControllerMessages.mjs'
@@ -47,8 +47,6 @@ test('required project files exist', async () => {
         'LICENSE',
         'LICENSES/AGPL-3.0-or-later.txt',
         'LICENSES/CC-BY-SA-4.0.txt',
-        'LICENSES/LGPL-2.1-only.txt',
-        'LICENSES/LicenseRef-OCCT-exception-1.0.txt',
         'NOTICE',
         'NOTICE.md',
         '.reuse/dep5',
@@ -69,12 +67,11 @@ test('required project files exist', async () => {
         'src/sitemap.xml',
         'src/style.css',
         'src/server.mjs',
-        'node_modules/@sunbox/occt-import-js/dist/license.occt-import-js.txt',
-        'node_modules/@sunbox/occt-import-js/dist/license.occt.txt',
-        'node_modules/@sunbox/occt-import-js/dist/OCCT_LGPL_EXCEPTION.txt',
-        'node_modules/@sunbox/occt-import-js/dist/occt-import-js-worker.js',
-        'node_modules/@sunbox/occt-import-js/dist/occt-import-js.js',
-        'node_modules/@sunbox/occt-import-js/dist/occt-import-js.wasm',
+        'node_modules/trislate/LICENSE.md',
+        'node_modules/trislate/NOTICE',
+        'node_modules/trislate/NOTICE.md',
+        'node_modules/trislate/src/index.mjs',
+        'node_modules/trislate/src/browser/import-worker.mjs',
         'src/core/AppState.mjs',
         'src/ui/AppView.mjs',
         'src/ui/SchematicViewportController.mjs',
@@ -146,79 +143,56 @@ test('project licensing metadata uses AGPL dual licensing', async () => {
     assert.match(dep5Raw, /License: AGPL-3\.0-or-later/)
     assert.match(dep5Raw, /License: CC-BY-SA-4\.0/)
     assert.doesNotMatch(dep5Raw, /LicenseRef-PolyForm-Noncommercial-1\.0\.0/)
-    assert.doesNotMatch(dep5Raw, /src\/vendor\/occt-import-js/u)
+    assert.doesNotMatch(dep5Raw, /src\/vendor\//u)
 })
 
 /**
- * Verifies installed occt-import-js and OCCT notices match their upstream LGPL
- * terms and link to corresponding source for the shipped WASM.
+ * Verifies both notice files name the importer of STEP models, its license,
+ * and the files of the package that hold its terms.
  */
-test('installed OCCT importer notices preserve LGPL terms and source links', async () => {
-    const noticeRaw = await readFile(new URL('NOTICE.md', root), 'utf8')
-    const packageRaw = await readFile(new URL('package.json', root), 'utf8')
-    const packageLock = JSON.parse(
-        await readFile(new URL('package-lock.json', root), 'utf8')
-    )
-    const pkg = JSON.parse(packageRaw)
-    const importNoticeRaw = await readFile(
-        new URL(
-            'node_modules/@sunbox/occt-import-js/dist/license.occt-import-js.txt',
-            root
-        ),
-        'utf8'
-    )
-    const occtExceptionRaw = await readFile(
-        new URL('LICENSES/LicenseRef-OCCT-exception-1.0.txt', root),
-        'utf8'
+test('notices name the STEP importer and its license files', async () => {
+    const [notice, noticeMarkdown, packageRaw, importerRaw] = await Promise.all(
+        [
+            'NOTICE',
+            'NOTICE.md',
+            'package.json',
+            'node_modules/trislate/package.json'
+        ].map((file) => readFile(new URL(file, root), 'utf8'))
     )
 
-    assert.match(importNoticeRaw, /GNU LESSER GENERAL PUBLIC LICENSE/)
-    assert.doesNotMatch(importNoticeRaw, /PolyForm Noncommercial/)
-    assert.doesNotMatch(importNoticeRaw, /Required Notice:/)
-    assert.match(occtExceptionRaw, /Open CASCADE exception \(version 1\.0\)/)
+    assert.equal(notice, noticeMarkdown)
+    assert.match(notice, /https:\/\/github\.com\/SunboX\/Trislate/u)
+    assert.match(notice, /GNU GPL v3\.0 or later/u)
+    assert.equal(JSON.parse(importerRaw).license, 'GPL-3.0-or-later')
     assert.match(
-        occtExceptionRaw,
-        /provided by the Open CASCADE Technology software/
+        JSON.parse(packageRaw).dependencies.trislate,
+        /^\^1\.\d+\.\d+$/
     )
-    assert.equal(pkg.dependencies['@sunbox/occt-import-js'], '^0.0.29')
-    assert.equal(
-        packageLock.packages['node_modules/@sunbox/occt-import-js'].version,
-        '0.0.29'
-    )
-    assert.match(noticeRaw, /github\.com\/SunboX\/occt-import-js/u)
-    assert.match(noticeRaw, /github\.com\/SunboX\/OCCT/u)
-    assert.match(noticeRaw, /occt-import-js\/(?:tree|releases\/tag)\/0\.0\.29/u)
-    assert.match(noticeRaw, /ba1decadb3d19e4585d2c54deb2c4325f64b9ae9/u)
-    assert.match(noticeRaw, /d3056ef80c9668f395da40f5fd7be186cae4501f/u)
-    assert.match(noticeRaw, /rebuild instructions/iu)
-    assert.match(noticeRaw, /LicenseRef-OCCT-exception-1\.0\.txt/u)
+    const named = [...notice.matchAll(/`(node_modules\/trislate\/[^`]+)`/gu)]
+    assert.equal(named.length, 4)
+    for (const [, file] of named) assert.ok(await exists(file), file)
 })
 
 /**
- * Verifies the installed importer owns the ESM-compatible worker/runtime.
+ * Verifies the importer of STEP models runs from the plain modules of its
+ * package: no copy of it, no binary, and no script that a tool put together.
  */
-test('installed OCCT importer owns its module-compatible browser worker', async () => {
-    const packageRoot = 'node_modules/@sunbox/occt-import-js/'
-    const [packageRaw, workerSource, importerSource, wasmSource] =
-        await Promise.all([
-            readFile(new URL(packageRoot + 'package.json', root), 'utf8'),
-            readFile(
-                new URL(packageRoot + 'dist/occt-import-js-worker.js', root),
-                'utf8'
-            ),
-            readFile(new URL(packageRoot + 'dist/occt-import-js.js', root)),
-            readFile(new URL(packageRoot + 'dist/occt-import-js.wasm', root))
-        ])
+test('the STEP importer runs from the plain modules of its package', async () => {
+    const importerRoot = new URL('node_modules/trislate/', root)
+    const importer = JSON.parse(
+        await readFile(new URL('package.json', importerRoot), 'utf8')
+    )
+    const files = await readdir(importerRoot, { recursive: true })
 
-    assert.equal(JSON.parse(packageRaw).version, '0.0.29')
-    assert.match(workerSource, /import\s*\(/u)
-    assert.match(workerSource, /occt-import-js\.js/u)
-    assert.match(workerSource, /occt-import-js\.wasm/u)
-    assert.doesNotMatch(workerSource, /importScripts/u)
-    assert.equal(importerSource.byteLength > 0, true)
-    assert.equal(wasmSource.byteLength > 0, true)
-    assert.equal(await exists('occt-import-js-0.0.29.tgz'), false)
-    assert.equal(await exists('src/vendor/occt-import-js/dist'), false)
+    assert.equal(importer.main, './src/index.mjs')
+    assert.deepEqual(
+        files.filter((file) =>
+            /^dist(?:\/|$)|\.(?:wasm|min\.m?js)$/.test(file)
+        ),
+        []
+    )
+    assert.ok(files.includes('src/browser/import-worker.mjs'))
+    assert.equal(await exists('src/vendor'), false)
 })
 
 /**
@@ -932,7 +906,7 @@ test('3d runtime source resolves browser dependencies through deployed asset pat
     )
     assert.match(
         stepLoaderSource,
-        /\/node_modules\/@sunbox\/occt-import-js\/dist\//
+        /\/node_modules\/trislate\/src\/browser\/import-worker\.mjs/
     )
-    assert.doesNotMatch(stepLoaderSource, /\/vendor\/occt-import-js\/dist\//)
+    assert.match(stepLoaderSource, /\/node_modules\/trislate\/src\/index\.mjs/)
 })

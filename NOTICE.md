@@ -20,23 +20,14 @@ For applications with an "About", "Licenses", or "Legal Notices" screen,
 include a reasonable reference to this project and its original author there.
 
 Third-party package dependencies retain their own notices and license terms.
-The installed `@sunbox/occt-import-js` package is based on Open CASCADE
-Technology. Its published package preserves the LGPL notices and OCCT exception
-in:
+STEP models are read with Trislate (`trislate`), Copyright (C) 2026 André
+Fiedler / SunboX, available under the GNU GPL v3.0 or later:
+https://github.com/SunboX/Trislate. Its license and notices ship with the
+installed package and with the static website in:
 
-- `node_modules/@sunbox/occt-import-js/dist/license.occt-import-js.txt`;
-- `node_modules/@sunbox/occt-import-js/dist/license.occt.txt`;
-- `node_modules/@sunbox/occt-import-js/dist/OCCT_LGPL_EXCEPTION.txt`.
-
-The deployed importer corresponds to
-`@sunbox/occt-import-js` tag `0.0.29` and commit
-`ba1decadb3d19e4585d2c54deb2c4325f64b9ae9`:
-https://github.com/SunboX/occt-import-js/tree/0.0.29. That source tree pins its
-OCCT submodule to commit `d3056ef80c9668f395da40f5fd7be186cae4501f`:
-https://github.com/SunboX/OCCT/commit/d3056ef80c9668f395da40f5fd7be186cae4501f.
-The reproducible WASM rebuild instructions and release script are documented at
-https://github.com/SunboX/occt-import-js/blob/0.0.29/README.md#how-to-build-on-windows.
-The repository also preserves the OCCT exception at
-`LICENSES/LicenseRef-OCCT-exception-1.0.txt`.
+- `node_modules/trislate/LICENSE.md`;
+- `node_modules/trislate/LICENSES/`;
+- `node_modules/trislate/NOTICE`;
+- `node_modules/trislate/NOTICE.md`.
 
 Package-manager dependencies retain their own licenses.

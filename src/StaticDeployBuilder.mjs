@@ -53,10 +53,11 @@ const browserDependencyAssets = [
         sourceParts: ['node_modules', 'pcb-scene3d-viewer', 'src'],
         outputParts: ['node_modules', 'pcb-scene3d-viewer', 'src']
     },
-    {
-        sourceParts: ['node_modules', '@sunbox', 'occt-import-js', 'dist'],
-        outputParts: ['node_modules', '@sunbox', 'occt-import-js', 'dist']
-    },
+    // The importer of STEP models, with the texts of its license.
+    ...['src', 'LICENSES', 'LICENSE.md', 'NOTICE', 'NOTICE.md'].map((name) => ({
+        sourceParts: ['node_modules', 'trislate', name],
+        outputParts: ['node_modules', 'trislate', name]
+    })),
     {
         sourceParts: ['node_modules', 'earcut', 'src', 'earcut.js'],
         outputParts: ['node_modules', 'earcut', 'src', 'earcut.js']
@@ -328,9 +329,7 @@ export class StaticDeployBuilder {
         const indexHtml = await readFile(indexPath, 'utf8')
         const modulePaths = await StaticDeployBuilder.#collectMatchingFiles(
             outputRoot,
-            (filePath) =>
-                (filePath.endsWith('.mjs') || filePath.endsWith('.js')) &&
-                !StaticDeployBuilder.#isOcctRuntimeAsset(filePath)
+            (filePath) => filePath.endsWith('.mjs') || filePath.endsWith('.js')
         )
 
         await writeFile(
@@ -424,7 +423,7 @@ export class StaticDeployBuilder {
             // The address of a release file changes with its content, so a
             // browser needs it once. A page has to name the active release.
             `    Header set Cache-Control "${releaseCacheControl}" env=RELEASE_FILE`,
-            '    <FilesMatch "\\.(?:html|css|mjs|js|json|wasm|svg|txt|xml)$">',
+            '    <FilesMatch "\\.(?:html|css|mjs|js|json|svg|txt|xml)$">',
             `        Header set Cache-Control "${noStoreCacheControl}" env=!RELEASE_FILE`,
             '    </FilesMatch>',
             '</IfModule>',
@@ -488,18 +487,6 @@ export class StaticDeployBuilder {
         )
 
         return nestedFiles.flat()
-    }
-
-    /**
-     * Returns true for generated OCCT runtime files that must stay byte-exact.
-     * @param {string} filePath Candidate deploy path.
-     * @returns {boolean}
-     */
-    static #isOcctRuntimeAsset(filePath) {
-        return filePath.includes(
-            path.join('node_modules', '@sunbox', 'occt-import-js', 'dist') +
-                path.sep
-        )
     }
 
     /**

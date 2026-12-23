@@ -10,12 +10,7 @@ const __dirname = path.dirname(__filename)
 const projectRoot = path.join(__dirname, '..')
 const staticRoot = path.join(projectRoot, 'src')
 const vendorRoot = path.join(projectRoot, 'node_modules')
-const occtPackageRoot = path.join(
-    vendorRoot,
-    '@sunbox',
-    'occt-import-js',
-    'dist'
-)
+const stepImporterRoot = path.join(vendorRoot, 'trislate', 'src')
 const noStoreCacheControl = 'no-store, no-cache, must-revalidate, max-age=0'
 const originAgentClusterHeaderValue = '?1'
 const permissionsPolicyHeaderValue = 'tools=(self)'
@@ -109,11 +104,13 @@ app.get(
     }
 )
 
+// The importer of STEP models runs from its several hundred plain modules. The
+// browser keeps them with their compiled code and asks whether they changed.
 app.use(
-    '/node_modules/@sunbox/occt-import-js/dist',
-    express.static(occtPackageRoot, {
+    '/node_modules/trislate/src',
+    express.static(stepImporterRoot, {
         setHeaders: (res) => {
-            res.setHeader('Cache-Control', noStoreCacheControl)
+            res.setHeader('Cache-Control', 'no-cache')
         }
     })
 )

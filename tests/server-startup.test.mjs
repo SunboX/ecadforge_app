@@ -535,10 +535,10 @@ test('server rewrites browser Scene3D viewer module bare imports', async (t) => 
 })
 
 /**
- * Verifies the browser-runnable STEP importer assets are served directly from
- * the installed package without rewriting generated ESM or wasm bytes.
+ * Verifies the STEP importer reaches the browser as the plain modules of its
+ * package, and that the browser can keep them until they change.
  */
-test('server serves browser STEP importer javascript and wasm assets', async (t) => {
+test('server delivers the STEP importer as the plain modules of its package', async (t) => {
     const port = await allocatePort()
     const childProcess = spawn(process.execPath, [serverEntryPath], {
         env: { ...process.env, PORT: String(port) },
@@ -551,73 +551,38 @@ test('server serves browser STEP importer javascript and wasm assets', async (t)
 
     await waitForServerListening(childProcess, port)
 
-    const expectedJsSource = await readFile(
-        new URL(
-            '../node_modules/@sunbox/occt-import-js/dist/occt-import-js.js',
-            import.meta.url
-        ),
-        'utf8'
-    )
-    const expectedWasmSource = await readFile(
-        new URL(
-            '../node_modules/@sunbox/occt-import-js/dist/occt-import-js.wasm',
-            import.meta.url
+    const address =
+        'http://127.0.0.1:' + String(port) + '/node_modules/trislate/'
+    for (const file of ['src/index.mjs', 'src/browser/import-worker.mjs']) {
+        const response = await fetch(address + file + '?v=worker-route-test')
+        const entityTag = response.headers.get('etag')
+
+        assert.equal(response.status, 200, file)
+        assert.match(
+            String(response.headers.get('content-type')),
+            /^(?:text|application)\/javascript\b/,
+            file
         )
-    )
-    const nodeModulesJsResponse = await fetch(
-        'http://127.0.0.1:' +
-            String(port) +
-            '/node_modules/@sunbox/occt-import-js/dist/occt-import-js.js?v=worker-route-test'
-    )
-    const wasmResponse = await fetch(
-        'http://127.0.0.1:' +
-            String(port) +
-            '/node_modules/@sunbox/occt-import-js/dist/occt-import-js.wasm'
-    )
-    const removedVendorResponse = await fetch(
-        'http://127.0.0.1:' +
-            String(port) +
-            '/vendor/occt-import-js/dist/occt-import-js.js'
-    )
-
-    assert.equal(nodeModulesJsResponse.ok, true)
-    assert.equal(wasmResponse.ok, true)
-    assert.equal(removedVendorResponse.status, 404)
-    assert.equal(await nodeModulesJsResponse.text(), expectedJsSource)
-    assert.deepEqual(
-        Buffer.from(await wasmResponse.arrayBuffer()),
-        expectedWasmSource
-    )
-    assert.match(
-        String(nodeModulesJsResponse.headers.get('cache-control') || ''),
-        /no-store/i
-    )
-    assert.match(
-        String(wasmResponse.headers.get('cache-control') || ''),
-        /no-store/i
-    )
-})
-
-/**
- * Verifies the installed STEP importer owns its module-compatible worker.
- */
-test('installed STEP importer worker loads its ESM factory without a classic-script shim', async () => {
-    const workerSource = await readFile(
-        new URL(
-            '../node_modules/@sunbox/occt-import-js/dist/occt-import-js-worker.js',
-            import.meta.url
-        ),
-        'utf8'
-    )
-
-    assert.match(workerSource, /wasmBinaryPromise/)
-    assert.match(workerSource, /occtFactory/u)
-    assert.match(workerSource, /wasmBinary\s*:\s*wasmBinary/u)
-    assert.match(workerSource, /occt\.ReadFile/u)
-    assert.match(workerSource, /credentials\s*:\s*'same-origin'/)
-    assert.match(workerSource, /assetUrl\.search\s*=\s*workerUrl\.search/u)
-    assert.match(workerSource, /import\s*\(\s*importerUrl\.href\s*\)/)
-    assert.doesNotMatch(workerSource, /importScripts/)
+        assert.equal(
+            await response.text(),
+            await readFile(
+                new URL('../node_modules/trislate/' + file, import.meta.url),
+                'utf8'
+            ),
+            file
+        )
+        assert.equal(response.headers.get('cache-control'), 'no-cache', file)
+        // A browser that asks again sends no `no-cache`, which fetch would add here.
+        const second = await fetch(address + file, {
+            headers: {
+                'Cache-Control': 'max-age=0',
+                'If-None-Match': String(entityTag)
+            }
+        })
+        assert.equal(second.status, 304, file)
+    }
+    const missing = await fetch(address + 'src/missing.mjs')
+    assert.equal(missing.status, 404)
 })
 
 /**
