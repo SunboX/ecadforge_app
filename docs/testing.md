@@ -375,6 +375,8 @@ npm run build:static
   scene of the 3D view. `tests/helpers/AssemblyExportTriangles.mjs` reads the files
 - `tests/core/selected-part-dimension-texts.test.mjs`: the text at an arrow of a turned KiCad
   part has the angle that KiCad draws, on the board and in the exported footprint, on both sides
+- `tests/core/selected-part-unlocked-texts.test.mjs`: KiCad texts with the mark `unlocked` keep
+  it and their angle in exported footprints, on turned parts and both sides
 - `tests/ui/pcb-footprint-region-style.test.mjs`: shapes on the silkscreen of the board
   view keep their colors, and drawings on silkscreen and copper are filled only where the
   board fills them; barcodes have the color of their layer
