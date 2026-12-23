@@ -3,6 +3,12 @@ import { OleCompoundDocument } from 'altium-toolkit/extensions'
 /** Number of the record that shows a 3D model in a footprint. */
 const BODY = 12
 
+/** Number of the record of an area. */
+const REGION = 11
+
+/** Settings of masks beside the records of a footprint. */
+const MASKS = 'ExtendedPrimitiveInformation/Data'
+
 /** Steps of a footprint in a mil. */
 const STEPS_PER_MIL = 10000
 
@@ -31,15 +37,23 @@ export class AltiumLibraryProbe {
     }
 
     /**
-     * Reads pads, lines, texts, and 3D bodies of the only footprint of a library.
+     * Reads pads, lines, areas, texts, and 3D bodies of the only footprint of a library.
      * @param {Uint8Array} bytes `.PcbLib` file.
-     * @returns {{ pads: { number: string, layer: number, x: number, y: number, width: number, height: number, isRound: boolean, holeLength: number, holeRotation: number, rotation: number, corner: number }[], tracks: { layer: number, width: number }[], texts: { text: string, layer: number, x: number, y: number, rotation: number, isMirrored: boolean, height: number, isInverted: boolean, margin: number, frame: { width: number, height: number, point: number } | null }[], bodies: Record<string, string>[] }} Places in mil, corners in percent.
+     * @returns {{ pads: { number: string, layer: number, x: number, y: number, width: number, height: number, isRound: boolean, hole: number, holeLength: number, holeRotation: number, copperOffset: { x: number, y: number }, hasPaste: boolean, hasMaskOpening: boolean, rotation: number, corner: number }[], tracks: { layer: number, width: number }[], regions: { layer: number, points: { x: number, y: number }[], hasPaste: boolean, hasMaskOpening: boolean }[], texts: { text: string, layer: number, x: number, y: number, rotation: number, isMirrored: boolean, height: number, isInverted: boolean, margin: number, frame: { width: number, height: number, point: number } | null }[], bodies: Record<string, string>[] }} Places in mil, corners in percent.
      */
     static footprint(bytes) {
         const data = AltiumLibraryProbe.#data(bytes)
         const view = AltiumLibraryProbe.#view(data)
-        const result = { pads: [], tracks: [], texts: [], bodies: [] }
+        const result = {
+            pads: [],
+            tracks: [],
+            regions: [],
+            texts: [],
+            bodies: []
+        }
+        const masks = AltiumLibraryProbe.#masks(bytes)
         let offset = 0
+        let index = 0
         const part = () => {
             const start = offset + 4
             offset = start + view.getUint32(offset, true)
@@ -62,6 +76,12 @@ export class AltiumLibraryProbe {
                     width: line.getInt32(29, true) / STEPS_PER_MIL
                 })
             }
+            if (kind === REGION) {
+                result.regions.push(
+                    AltiumLibraryProbe.#region(parts[0], masks.get(index))
+                )
+            }
+            index += 1
             if (kind === 5) {
                 const place = AltiumLibraryProbe.#view(parts[0])
                 result.texts.push({
@@ -102,14 +122,72 @@ export class AltiumLibraryProbe {
     }
 
     /**
+     * Reads an area without its holes.
+     * @param {Uint8Array} bytes Content of its record.
+     * @param {Record<string, string>} [masks] Settings of the masks over it.
+     * @returns {{ layer: number, points: { x: number, y: number }[], hasPaste: boolean, hasMaskOpening: boolean }}
+     */
+    static #region(bytes, masks) {
+        const view = AltiumLibraryProbe.#view(bytes)
+        const start = 22 + view.getUint32(18, true)
+        const place = (at) => view.getFloat64(at, true) / STEPS_PER_MIL
+        return {
+            layer: bytes[0],
+            points: Array.from(
+                { length: view.getUint32(start, true) },
+                (_, index) => ({
+                    x: place(start + 4 + 16 * index),
+                    y: place(start + 12 + 16 * index)
+                })
+            ),
+            hasPaste: masks?.PASTEMASKEXPANSIONMODE === 'Rule',
+            hasMaskOpening: masks?.SOLDERMASKEXPANSIONMODE === 'Rule'
+        }
+    }
+
+    /**
+     * Reads the settings of masks over other copper than pads.
+     * @param {Uint8Array} bytes Library file.
+     * @returns {Map<number, Record<string, string>>} Settings by the place of the record.
+     */
+    static #masks(bytes) {
+        const document = AltiumLibraryProbe.#document(bytes)
+        const name = document
+            .listStreams()
+            .find((stream) => stream.endsWith(MASKS))
+        const result = new Map()
+        if (!name) return result
+        const data = document.getStream(name)
+        const view = AltiumLibraryProbe.#view(data)
+        for (let offset = 0; offset < data.length; ) {
+            const end = offset + 4 + view.getUint32(offset, true)
+            const fields = AltiumLibraryProbe.#fields(
+                data.subarray(offset + 4, end)
+            )
+            result.set(Number(fields.PRIMITIVEINDEX), fields)
+            offset = end
+        }
+        return result
+    }
+
+    /**
+     * Opens a library.
+     * @param {Uint8Array} bytes Library file.
+     * @returns {OleCompoundDocument}
+     */
+    static #document(bytes) {
+        return OleCompoundDocument.fromArrayBuffer(
+            Uint8Array.from(bytes).buffer
+        )
+    }
+
+    /**
      * Returns the stream with the records of the only part of a library.
      * @param {Uint8Array} bytes Library file.
      * @returns {Uint8Array}
      */
     static #data(bytes) {
-        const document = OleCompoundDocument.fromArrayBuffer(
-            Uint8Array.from(bytes).buffer
-        )
+        const document = AltiumLibraryProbe.#document(bytes)
         const names = document
             .listStreams()
             .filter((name) => /^(?!Library\/)[^/]+\/Data$/u.test(name))
@@ -141,9 +219,9 @@ export class AltiumLibraryProbe {
     }
 
     /**
-     * Reads what a pad states about its layer, place, size, shape, hole, and corners.
+     * Reads what a pad states about its layer, place, size, shape, hole, masks, and corners.
      * @param {Uint8Array[]} parts Parts of its record.
-     * @returns {{ number: string, layer: number, x: number, y: number, width: number, height: number, isRound: boolean, holeLength: number, holeRotation: number, rotation: number, corner: number }}
+     * @returns {{ number: string, layer: number, x: number, y: number, width: number, height: number, isRound: boolean, hole: number, holeLength: number, holeRotation: number, copperOffset: { x: number, y: number }, hasPaste: boolean, hasMaskOpening: boolean, rotation: number, corner: number }}
      */
     static #pad(parts) {
         const extras = AltiumLibraryProbe.#view(parts[5])
@@ -164,6 +242,17 @@ export class AltiumLibraryProbe {
                 AltiumLibraryProbe.#view(parts[4]).getInt32(25, true) /
                 STEPS_PER_MIL,
             isRound: parts[4][49] === 1,
+            hole:
+                AltiumLibraryProbe.#view(parts[4]).getInt32(45, true) /
+                STEPS_PER_MIL,
+            // One follows the rules of the board.
+            hasPaste: parts[4][101] === 1,
+            hasMaskOpening: parts[4][102] === 1,
+            // How far the copper lies beside the hole, in the turned pad.
+            copperOffset: {
+                x: hasExtras ? extras.getInt32(275, true) / STEPS_PER_MIL : 0,
+                y: hasExtras ? extras.getInt32(403, true) / STEPS_PER_MIL : 0
+            },
             rotation: AltiumLibraryProbe.#view(parts[4]).getFloat64(52, true),
             holeLength: hasExtras
                 ? extras.getInt32(263, true) / STEPS_PER_MIL

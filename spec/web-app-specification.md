@@ -404,8 +404,9 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - Of several models with the same file name, the part gets the one in the folder that its
   footprint states.
 - The exported `.SchLib` and `.PcbLib` files open in Altium Designer, and KiCad
-  imports them. Symbol and footprint are linked, slots and rounded corners are kept,
-  and STEP models are embedded. Designator and value are left to the placed part.
+  imports them. Symbol and footprint are linked, slots, rounded corners, and holes
+  beside the middle are kept, and STEP models are embedded. Copper of any other shape is
+  an area over a pad with the number and the hole, with the same solder mask and paste. Designator and value are left to the placed part.
 - Pins and pads with the same number are connected, also numbers such as `A1`. The
   numbers are those of the open documents.
 - What the open documents do not state is listed in the manifest of the archive.

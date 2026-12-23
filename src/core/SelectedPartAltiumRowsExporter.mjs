@@ -1,6 +1,7 @@
 import { SelectedPartAltiumExportAdapter } from 'altium-toolkit/extensions'
 import { PcbPadLayers } from './PcbPadLayers.mjs'
 import { SelectedPartAltiumModels } from './SelectedPartAltiumModels.mjs'
+import { SelectedPartAltiumPads } from './SelectedPartAltiumPads.mjs'
 import { SelectedPartAltiumSymbol } from './SelectedPartAltiumSymbol.mjs'
 import { SelectedPartAltiumInvertedText } from './SelectedPartAltiumInvertedText.mjs'
 import { SelectedPartAltiumTextAnchor } from './SelectedPartAltiumTextAnchor.mjs'
@@ -70,15 +71,6 @@ const NOTE_LAYERS = Object.freeze({
     'Eco2.User': 65
 })
 
-/** Shorter sides of an outline give no angle, in millimeters. */
-const SMALLEST_SIDE = 0.01
-
-/** Boxes whose sizes differ by a smaller share count as equal. */
-const SAME_SIZE = 0.001
-
-/** Shapes of pads with round ends. */
-const ROUND_PADS = new Set(['circle', 'oval', 'pill', 'rotated_pill'])
-
 /**
  * Writes the Altium files of a part that CircuitJSON documents show.
  */
@@ -142,7 +134,12 @@ export class SelectedPartAltiumRowsExporter {
             if (
                 ['pcb_smtpad', 'pcb_plated_hole', 'pcb_hole'].includes(row.type)
             ) {
-                footprint.pads.push(SelectedPartAltiumRowsExporter.#pad(row))
+                const { pad, regions } = SelectedPartAltiumPads.build(
+                    row,
+                    SelectedPartAltiumRowsExporter.#innerCount(layerCount)
+                )
+                footprint.pads.push(pad)
+                footprint.regions.push(...regions)
                 continue
             }
             if (row.type === 'pcb_trace') {
@@ -151,7 +148,7 @@ export class SelectedPartAltiumRowsExporter {
                     SelectedPartAltiumRowsExporter.#draw(
                         footprint,
                         row,
-                        SelectedPartAltiumRowsExporter.#copperLayer(
+                        SelectedPartAltiumPads.copperLayer(
                             row.route?.[0] ?? row
                         ),
                         textPlace
@@ -194,106 +191,6 @@ export class SelectedPartAltiumRowsExporter {
     }
 
     /**
-     * Builds a pad or a hole.
-     * @param {object} row Pad or hole row.
-     * @returns {object}
-     */
-    static #pad(row) {
-        const outline =
-            row.points ||
-            row.pad_outline?.map(({ x, y }) => ({
-                x: row.x + x,
-                y: row.y + y
-            }))
-        const box = Array.isArray(outline)
-            ? SelectedPartAltiumRowsExporter.#box(outline)
-            : null
-        const hole =
-            row.hole_diameter ??
-            Math.min(row.hole_width ?? 0, row.hole_height ?? 0)
-        const diameter =
-            row.outer_diameter ?? (row.radius ? row.radius * 2 : hole)
-        const slot = row.type === 'pcb_smtpad' ? null : row
-        const place = box || { x: Number(row.x) || 0, y: Number(row.y) || 0 }
-        const mil = SelectedPartAltiumRowsExporter.#mil
-        const cornerRadius =
-            box?.cornerRadius ??
-            row.corner_radius ??
-            row.rect_border_radius ??
-            row.border_radius
-        const rotation =
-            box?.rotation ??
-            (Number(row.rect_ccw_rotation ?? row.ccw_rotation) || 0)
-        const slotRotation =
-            Number(row.hole_ccw_rotation ?? row.ccw_rotation) || 0
-        return {
-            number: String(row.number ?? ''),
-            x: mil(place.x),
-            y: mil(place.y),
-            width: mil(
-                box?.width ??
-                    row.rect_pad_width ??
-                    row.outer_width ??
-                    row.width ??
-                    diameter
-            ),
-            height: mil(
-                box?.height ??
-                    row.rect_pad_height ??
-                    row.outer_height ??
-                    row.height ??
-                    diameter
-            ),
-            holeDiameter: mil(row.type === 'pcb_smtpad' ? 0 : hole),
-            ...(slot?.hole_width > 0 && slot?.hole_height > 0
-                ? {
-                      holeLength: mil(
-                          Math.max(slot.hole_width, slot.hole_height)
-                      ),
-                      // Altium Designer counts this angle from the pad, and
-                      // rows count both angles from the footprint.
-                      holeRotation:
-                          (slot.hole_height > slot.hole_width ? 90 : 0) +
-                          slotRotation -
-                          rotation
-                  }
-                : {}),
-            ...(cornerRadius > 0 ? { cornerRadius: mil(cornerRadius) } : {}),
-            rotation,
-            layerId: SelectedPartAltiumRowsExporter.#padLayer(row),
-            isPlated: row.type !== 'pcb_hole',
-            shape:
-                row.type === 'pcb_hole' || ROUND_PADS.has(row.shape)
-                    ? 'round'
-                    : 'rect'
-        }
-    }
-
-    /**
-     * Returns the layer of a pad or a hole.
-     * @param {object} row Pad or hole row.
-     * @returns {number} Number in Altium Designer. Inner layers follow the top.
-     */
-    static #padLayer(row) {
-        if (row.type !== 'pcb_smtpad' || PcbPadLayers.isOnAllLayers(row)) {
-            return COPPER_LAYERS.both
-        }
-        return SelectedPartAltiumRowsExporter.#copperLayer(row)
-    }
-
-    /**
-     * Returns the copper layer that a row or a point of a trace names.
-     * @param {object} row Row or point.
-     * @returns {number} Number in Altium Designer. Inner layers follow the top.
-     */
-    static #copperLayer(row) {
-        const inner = PcbPadLayers.innerNumber(row)
-        return inner
-            ? COPPER_LAYERS.top + inner
-            : (COPPER_LAYERS[row.layer?.name || row.layer] ?? COPPER_LAYERS.top)
-    }
-
-    /**
      * Adds the copper lines of a trace that belongs to the part.
      * @param {{ tracks: object[] }} footprint Footprint, which gets the lines.
      * @param {object} row Trace row.
@@ -315,7 +212,7 @@ export class SelectedPartAltiumRowsExporter {
                 x2: mil(end.x),
                 y2: mil(end.y),
                 width: mil(width),
-                layerId: SelectedPartAltiumRowsExporter.#copperLayer(start)
+                layerId: SelectedPartAltiumPads.copperLayer(start)
             })
         }
     }
@@ -399,10 +296,11 @@ export class SelectedPartAltiumRowsExporter {
             ...[...names].map((layer) => PcbPadLayers.innerNumber({ layer }))
         )
         // Rows that name no deeper layer may mean all of them by the last one.
+        const allCount = SelectedPartAltiumRowsExporter.#innerCount(layerCount)
         const innerCount =
             deepest > LAST_INNER_LAYER
-                ? (layerCount || 2) - 2
-                : Math.min((layerCount || 2) - 2, LAST_INNER_LAYER)
+                ? allCount
+                : Math.min(allCount, LAST_INNER_LAYER)
         const isOnAll =
             names.has('top') &&
             names.has('bottom') &&
@@ -410,8 +308,17 @@ export class SelectedPartAltiumRowsExporter {
         return isOnAll
             ? [KEEPOUT_LAYER]
             : [...names].map((layer) =>
-                  SelectedPartAltiumRowsExporter.#copperLayer({ layer })
+                  SelectedPartAltiumPads.copperLayer({ layer })
               )
+    }
+
+    /**
+     * Returns the number of inner copper layers of a board.
+     * @param {number} [layerCount] Number of copper layers of the board.
+     * @returns {number}
+     */
+    static #innerCount(layerCount) {
+        return Math.max((layerCount || 2) - 2, 0)
     }
 
     /**
@@ -480,7 +387,7 @@ export class SelectedPartAltiumRowsExporter {
     static #innerLayer(row) {
         return row.type.startsWith('pcb_copper_') &&
             PcbPadLayers.innerNumber(row)
-            ? SelectedPartAltiumRowsExporter.#copperLayer(row)
+            ? SelectedPartAltiumPads.copperLayer(row)
             : undefined
     }
 
@@ -690,84 +597,6 @@ export class SelectedPartAltiumRowsExporter {
             radius: Math.hypot(x, y),
             startAngle: angle(first),
             endAngle: angle(last)
-        }
-    }
-
-    /**
-     * Returns the smallest box around points. One of its sides always lies on a
-     * side of the outline. The box that is not turned goes first, then those on
-     * the longest sides, so that others have to be really smaller.
-     * @param {{ x: number, y: number }[]} points Corners of an outline.
-     * @returns {{ x: number, y: number, width: number, height: number, rotation: number, cornerRadius: number }} Center, size, angle in degrees, and round corners.
-     */
-    static #box(points) {
-        const sides = points
-            .map((point, index) => {
-                const next = points[(index + 1) % points.length]
-                return { x: next.x - point.x, y: next.y - point.y }
-            })
-            .filter(({ x, y }) => Math.hypot(x, y) > SMALLEST_SIDE)
-            .sort((a, b) => Math.hypot(b.x, b.y) - Math.hypot(a.x, a.y))
-        const angles = sides.map(({ x, y }) => {
-            const angle = (Math.atan2(y, x) * 180) / Math.PI
-            // Boxes repeat after a quarter turn.
-            const rest = angle - Math.round(angle / 90) * 90
-            return Number(rest.toFixed(4)) + 0
-        })
-        let smallest = null
-        for (const angle of new Set([0, ...angles])) {
-            const box = SelectedPartAltiumRowsExporter.#turnedBox(points, angle)
-            const size = box.width * box.height
-            if (!smallest || size < smallest.size * (1 - SAME_SIZE)) {
-                smallest = { box, size }
-            }
-        }
-        return smallest.box
-    }
-
-    /**
-     * Returns the box around points whose sides have a given angle. Its corners
-     * are as round as at least three corners of the outline.
-     * @param {{ x: number, y: number }[]} points Points.
-     * @param {number} rotation Angle in degrees.
-     * @returns {{ x: number, y: number, width: number, height: number, rotation: number, cornerRadius: number }} Center, size, angle, and round corners.
-     */
-    static #turnedBox(points, rotation) {
-        const cosine = Math.cos((rotation * Math.PI) / 180)
-        const sine = Math.sin((rotation * Math.PI) / 180)
-        const xs = points.map(({ x, y }) => x * cosine + y * sine)
-        const ys = points.map(({ x, y }) => y * cosine - x * sine)
-        const [left, right] = [Math.min(...xs), Math.max(...xs)]
-        const [bottom, top] = [Math.min(...ys), Math.max(...ys)]
-        const middle = { x: (left + right) / 2, y: (bottom + top) / 2 }
-        const radii = [Infinity, Infinity, Infinity, Infinity]
-        xs.forEach((x, index) => {
-            // The widest curve that still holds a point follows from its
-            // distances to the two sides of the nearest corner.
-            const a = Math.min(x - left, right - x)
-            const b = Math.min(ys[index] - bottom, top - ys[index])
-            const corner =
-                (x > (left + right) / 2 ? 1 : 0) +
-                (ys[index] > (bottom + top) / 2 ? 2 : 0)
-            radii[corner] = Math.min(
-                radii[corner],
-                a + b + Math.sqrt(2 * a * b)
-            )
-        })
-        // One radius stands for all corners: three of them are that round.
-        const cornerRadius = Math.min(
-            (right - left) / 2,
-            (top - bottom) / 2,
-            radii.sort((first, second) => first - second)[1]
-        )
-        return {
-            x: middle.x * cosine - middle.y * sine,
-            y: middle.x * sine + middle.y * cosine,
-            width: right - left,
-            height: top - bottom,
-            rotation,
-            // Rounded places of points are no curve.
-            cornerRadius: cornerRadius < SMALLEST_SIDE ? 0 : cornerRadius
         }
     }
 

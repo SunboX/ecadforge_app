@@ -3,7 +3,6 @@ import test from 'node:test'
 import { EcadRendererService } from '../../src/core/ecad/EcadRendererService.mjs'
 import { EcadScene3dService } from '../../src/core/ecad/EcadScene3dService.mjs'
 import { PcbViewRenderer } from '../../src/ui/PcbViewRenderer.mjs'
-import { AltiumLibraryProbe } from '../helpers/AltiumLibraryProbe.mjs'
 import { FakePartDocuments } from '../helpers/FakePartDocuments.mjs'
 
 const MIL = 0.0254
@@ -32,17 +31,6 @@ function pad({ number = '1', at = '0 0', shape = 'trapezoid', side = 'F' }) {
     const delta = shape === 'trapezoid' ? '(rect_delta 0 0.4)' : ''
     return `(pad "${number}" smd ${shape} (at ${at}) (size 2.4 1.4) ${delta}
         (layers "${side}.Cu" "${side}.Mask" "${side}.Paste"))`
-}
-
-/**
- * Exports the part for Altium Designer and reads the pads.
- * @param {object[]} documents Opened documents.
- * @returns {Promise<object[]>}
- */
-async function altiumPads(documents) {
-    const result = await FakePartDocuments.export('altium', documents)
-    const path = result.paths.find((name) => name.endsWith('.PcbLib'))
-    return AltiumLibraryProbe.footprint(result.bytes(path)).pads
 }
 
 /**
@@ -87,36 +75,4 @@ test('the 3D view gets the outline of trapezoids', async () => {
     assert.equal(shown.outlineRegions.length, 1)
     assertSize(shown.sizeTopX, 2.8)
     assertSize(shown.sizeTopY, 1.4)
-})
-
-test('Altium footprints hold the smallest box around turned trapezoids', async () => {
-    for (const [side, turn] of [
-        ['F', 0],
-        ['F', 30],
-        ['B', 30]
-    ]) {
-        const pads = await altiumPads(
-            await open({
-                side,
-                turn,
-                pads: [
-                    pad({ side, at: `0 0 ${turn + 20}` }),
-                    pad({
-                        side,
-                        number: '2',
-                        at: `0 5 ${turn + 20}`,
-                        shape: 'rect'
-                    })
-                ]
-            })
-        )
-        const [trapezoid, rectangle] = pads
-        const quarters = (trapezoid.rotation - rectangle.rotation) / 90
-
-        // A box turned by a quarter has its sides swapped.
-        assert.ok(Math.abs(quarters - Math.round(quarters)) < 0.001, side)
-        const isSwapped = Math.abs(Math.round(quarters)) % 2 === 1
-        assertSize(isSwapped ? trapezoid.height : trapezoid.width, 2.8)
-        assertSize(isSwapped ? trapezoid.width : trapezoid.height, 1.4)
-    }
 })

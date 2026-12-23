@@ -264,33 +264,39 @@ test('Altium footprints get the outline of a drilled pad at its place', async ()
             'altium',
             await open(options)
         )
-        const { pads } = AltiumLibraryProbe.footprint(
+        const { pads, regions } = AltiumLibraryProbe.footprint(
             result.bytes('altium/LAND.PcbLib')
         )
         const [pad] = pads
         const millimeters = (mil) => round(mil * 0.0254)
 
-        // Altium Designer has no such outline: the pad is the box around it.
         assert.deepEqual(
             {
                 count: pads.length,
                 x: millimeters(pad.x),
                 y: millimeters(pad.y),
-                width: millimeters(pad.width),
-                height: millimeters(pad.height),
                 slot: millimeters(pad.holeLength),
-                angle: pad.rotation + pad.holeRotation
+                // A slot looks the same after half a turn.
+                angle: (pad.rotation + pad.holeRotation) % 180
             },
-            {
-                count: 1,
-                x: PAD[0] + 1,
-                y: PAD[1] + 0.5,
-                width: 4,
-                height: 3,
-                slot: 1.6,
-                angle: 0
-            },
+            { count: 1, x: PAD[0], y: PAD[1], slot: 1.6, angle: 0 },
             JSON.stringify(options)
         )
+        assert.deepEqual(
+            regions.map(({ layer }) => layer),
+            [1, 32]
+        )
+        for (const { points } of regions) {
+            assert.deepEqual(
+                points
+                    .map(({ x, y }) => [
+                        round(millimeters(x) - PAD[0]),
+                        round(millimeters(y) - PAD[1])
+                    ])
+                    .sort(),
+                [...OUTLINE].sort(),
+                JSON.stringify(options)
+            )
+        }
     }
 })

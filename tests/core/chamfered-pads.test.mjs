@@ -3,7 +3,6 @@ import test from 'node:test'
 import { EcadRendererService } from '../../src/core/ecad/EcadRendererService.mjs'
 import { EcadScene3dService } from '../../src/core/ecad/EcadScene3dService.mjs'
 import { PcbViewRenderer } from '../../src/ui/PcbViewRenderer.mjs'
-import { AltiumLibraryProbe } from '../helpers/AltiumLibraryProbe.mjs'
 import { FakePartDocuments } from '../helpers/FakePartDocuments.mjs'
 
 const MIL = 0.0254
@@ -30,17 +29,6 @@ function open(options) {
                     (chamfer ${corners})))`
         ])
     })
-}
-
-/**
- * Exports the part for Altium Designer and reads its pad.
- * @param {object[]} documents Opened documents.
- * @returns {Promise<object>}
- */
-async function altiumPad(documents) {
-    const result = await FakePartDocuments.export('altium', documents)
-    const path = result.paths.find((name) => name.endsWith('.PcbLib'))
-    return AltiumLibraryProbe.footprint(result.bytes(path)).pads[0]
 }
 
 /**
@@ -96,28 +84,4 @@ test('clicks and the 3D view follow the round corners beside a cut one', async (
     // `pcbnew` of KiCad 10 gives 3.24 square millimeters, a rectangle with
     // round corners would have 3.255.
     assert.ok(Math.abs(areaOf(points) * MIL * MIL - 3.24) < 0.004)
-})
-
-test('Altium footprints keep the round corners beside a cut one', async () => {
-    // Altium Designer states round corners as a share of half the shorter side.
-    for (const [options, corner] of [
-        [{}, 50],
-        [{ turn: 30 }, 50],
-        [{ side: 'B' }, 50],
-        [{ round: 0 }, 0],
-        [{ cut: 0.1 }, 50],
-        // Curves that start where the cuts start come nearest to them.
-        [{ round: 0, cut: 0.25, corners: ALL }, 50]
-    ]) {
-        const message = JSON.stringify(options)
-        const pad = await altiumPad(await open(options))
-        const sizes = [pad.width * MIL, pad.height * MIL].sort((a, b) => b - a)
-
-        assert.ok(Math.abs(sizes[0] - 2.4) < 0.001, `${message} ${sizes}`)
-        assert.ok(Math.abs(sizes[1] - 1.4) < 0.001, `${message} ${sizes}`)
-        assert.ok(
-            Math.abs(pad.corner - corner) <= 1,
-            `${message} ${pad.corner}`
-        )
-    }
 })

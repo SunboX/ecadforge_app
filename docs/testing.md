@@ -404,9 +404,12 @@ npm run build:static
   saved as CircuitJSON, in the board view and for clicks on both sides, and the same for the pads
   of an Altium board
 - `tests/core/trapezoid-pads.test.mjs`: trapezoid pads of KiCad boards in the board view, clicks
-  on both sides, their outline in the 3D view, and the turned box around them in Altium footprints
+  on both sides, and their outline in the 3D view
 - `tests/core/chamfered-pads.test.mjs`: KiCad pads with cut corners in the board view, clicks on
-  both sides, their outline in the 3D view, and the round corners of their box in Altium footprints
+  both sides, and their outline in the 3D view
+- `tests/core/selected-part-altium-pads.test.mjs`: copper of any shape, holes and slots beside the
+  middle, solder mask, and paste of pads in exported Altium footprints, on turned parts, on both
+  sides, and on all layers of boards with up to 32
 - `tests/core/deep-inner-copper-layers.test.mjs`: made-up KiCad boards with 4, 12, and 32 copper
   layers: size of pads on every layer, faces of the 3D view, and layers in exported KiCad and
   Altium footprints, also of parts on the bottom and after saving as CircuitJSON
