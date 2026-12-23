@@ -362,6 +362,11 @@ export class SelectedPartAltiumRowsExporter {
      * @returns {number | undefined} Number in Altium Designer, or nothing for layers that have none of their own there.
      */
     static #sourceLayer(row, copper) {
+        // Letters on a plane are gaps in its copper, for which rows have no
+        // layer. They state the plane beside the layer for comments.
+        if (SelectedPartAltiumCopperLayers.isPlane(row.altium_layer)) {
+            return row.altium_layer
+        }
         const name = String(row.source_layer ?? '')
         const mechanical = Number(/^User\.(\d+)$/u.exec(name)?.[1])
         if (mechanical >= 1 && mechanical <= MECHANICAL.count) {

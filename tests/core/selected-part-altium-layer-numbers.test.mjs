@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Parser } from 'altium-toolkit/parser'
+import { SExpressionTree } from 'kicad-toolkit/extensions'
 import { createNativePcbBuffer } from '../helpers/FakeNativePcbBuffers.mjs'
 import { FakeNativePcbDrawings } from '../helpers/FakeNativePcbDrawings.mjs'
 import { FakePartDocuments } from '../helpers/FakePartDocuments.mjs'
@@ -221,6 +222,53 @@ for (const [name, stack] of Object.entries(STACKS)) {
             }
         })
     }
+}
+
+/**
+ * Lists the texts of the exported KiCad files with their layers.
+ * @param {object[]} documents Opened documents.
+ * @param {RegExp} file Path of the file.
+ * @returns {Promise<string[][]>} Text and layer, by their text.
+ */
+async function kicadTexts(documents, file) {
+    const { child, children } = SExpressionTree
+    const result = await FakePartDocuments.export('kicad', documents)
+    const tree = result.tree(result.paths.find((path) => file.test(path)))
+    const footprint =
+        tree[0] === 'footprint' ? tree : children(tree, 'footprint')[0]
+    return children(footprint, 'fp_text')
+        .map((node) => [String(node[2]), String(child(node, 'layer')[1])])
+        .filter(([shown]) => /^R\d+$/u.test(shown))
+        .sort(([left], [right]) => left.localeCompare(right))
+}
+
+for (const side of ['top', 'bottom']) {
+    test(`texts on planes are no copper in KiCad: ${side}`, async () => {
+        const documents = await openPart(STACKS['planes in between'], side)
+        const reopened = await FakePartDocuments.open({
+            'made/stack.json': JSON.stringify(documents[0].documentModel.model)
+        })
+        for (const shown of [documents, reopened]) {
+            for (const file of [/\.kicad_mod$/u, /\.kicad_pcb$/u]) {
+                const texts = await kicadTexts(shown, file)
+                const comments = texts
+                    .filter(([, layer]) => layer === 'Cmts.User')
+                    .map(([name]) => name)
+
+                assert.equal(texts.length, 7)
+                assert.deepEqual(comments, [
+                    'R' + (100 + FIRST_PLANE),
+                    'R' + (100 + SECOND_PLANE)
+                ])
+                assert.ok(
+                    texts.every(
+                        ([name, layer]) =>
+                            comments.includes(name) || layer.endsWith('.Cu')
+                    )
+                )
+            }
+        }
+    })
 }
 
 /**
