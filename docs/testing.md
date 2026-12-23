@@ -228,7 +228,8 @@ npm run build:static
   layers counts once
 - `tests/core/selected-part-inner-layers.test.mjs`: KiCad puts texts, lines, and pads on
   inner layers of Altium and CircuitJSON parts back on their layer, on both sides of
-  boards with four and six layers
+  boards with 4, 6, 12, and 32 layers, also after saving as CircuitJSON; Altium
+  footprints keep them too; arcs, areas, and keepouts of Altium parts on 12 layers
 - `tests/core/selected-part-text-heights.test.mjs`: texts of KiCad parts stand in Altium
   footprints where KiCad 10 draws them, in both fonts, every vertical alignment, and
   several sizes, pens, and angles, plain and inverted, on both sides
