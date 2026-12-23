@@ -13,11 +13,10 @@ import {
     BomTableRenderer as KicadBomTableRenderer,
     KicadExtensionResolver,
     KicadPcbRenderOutlineAdapter,
+    KicadPlainSvgRenderer,
     PcbFootprintPadAxisNormalizer as KicadPcbFootprintPadAxisNormalizer,
     PcbInteractionIndex as KicadPcbInteractionIndex,
-    PcbInteractionLayerModel as KicadPcbInteractionLayerModel,
-    PcbSvgRenderer as KicadPcbSvgRenderer,
-    SchematicSvgRenderer as KicadSchematicSvgRenderer
+    PcbInteractionLayerModel as KicadPcbInteractionLayerModel
 } from 'kicad-toolkit/extensions'
 import {
     GerberPcbSvgRenderer,
@@ -39,6 +38,12 @@ export class EcadRendererService {
     static #schematicSvgCache = new WeakMap()
     static #pcbSvgCache = new WeakMap()
     static #pcbInteractionIndexCache = new WeakMap()
+
+    /**
+     * The pages show drawings only. The semantic sidecar of a drawing repeats
+     * its data as text, which is up to a third of the markup.
+     */
+    static #DRAWING_OPTIONS = Object.freeze({ includeSemanticMetadata: false })
 
     /**
      * Resolves the native PCB renderer model retained by a canonical document.
@@ -70,12 +75,14 @@ export class EcadRendererService {
                 documentModel,
                 'schematic',
                 () =>
-                    AltiumSchematicSvgRenderer.render(
-                        altiumDocument,
-                        EcadRendererService.#altiumSchematicRenderOptions(
+                    AltiumSchematicSvgRenderer.render(altiumDocument, {
+                        ...EcadRendererService.#altiumSchematicRenderOptions(
                             altiumDocument
-                        )
-                    )
+                        ),
+                        // The parser has settled the model that it puts into
+                        // its documents. Other models may be older.
+                        repairLegacyModel: altiumDocument === documentModel
+                    })
             )
         }
         const kicadDocument = EcadRendererService.#kicadNativeModelFor(
@@ -87,7 +94,7 @@ export class EcadRendererService {
                 EcadRendererService.#schematicSvgCache,
                 documentModel,
                 'schematic',
-                () => KicadSchematicSvgRenderer.render(kicadDocument)
+                () => KicadPlainSvgRenderer.renderSchematic(kicadDocument)
             )
         }
         if (EcadRendererService.#isCircuitJson(documentModel)) {
@@ -107,7 +114,7 @@ export class EcadRendererService {
             'schematic',
             () =>
                 EcadRendererService.#isKiCad(documentModel)
-                    ? KicadSchematicSvgRenderer.render(documentModel)
+                    ? KicadPlainSvgRenderer.renderSchematic(documentModel)
                     : AltiumSchematicSvgRenderer.render(
                           documentModel,
                           EcadRendererService.#altiumSchematicRenderOptions(
@@ -460,14 +467,14 @@ export class EcadRendererService {
     /**
      * Builds Altium schematic renderer options from document context.
      * @param {object} documentModel Document model.
-     * @returns {{ projectParameters?: Record<string, string | number | boolean | null | undefined> }}
+     * @returns {{ includeSemanticMetadata: boolean, projectParameters?: Record<string, string | number | boolean | null | undefined> }}
      */
     static #altiumSchematicRenderOptions(documentModel) {
         const projectParameters = documentModel?.projectParameters || null
 
         return projectParameters && Object.keys(projectParameters).length
-            ? { projectParameters }
-            : {}
+            ? { ...EcadRendererService.#DRAWING_OPTIONS, projectParameters }
+            : EcadRendererService.#DRAWING_OPTIONS
     }
     /**
      * Returns cached PCB interaction items for one document and toolkit index.
@@ -554,7 +561,7 @@ export class EcadRendererService {
             )
         }
 
-        const markup = KicadPcbSvgRenderer.render(renderModel, {
+        const markup = KicadPlainSvgRenderer.renderPcb(renderModel, {
             includeOppositeCopper: true,
             side: side === 'bottom' ? 'back' : 'front'
         })
@@ -593,6 +600,7 @@ export class EcadRendererService {
                 : sideResolvedModel
         const markup = EcadRendererService.#withPcbSvgClasses(
             AltiumPcbSvgRenderer.render(renderModel, {
+                ...EcadRendererService.#DRAWING_OPTIONS,
                 side,
                 hiddenLayers: options.hiddenLayers
             }),

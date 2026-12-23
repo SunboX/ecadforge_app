@@ -1,4 +1,5 @@
 import { PcbInteractionPrimitiveModel } from 'circuitjson-toolkit/extensions'
+import { EcadPcbPrimitives } from '../core/ecad/EcadPcbPrimitives.mjs'
 import { PcbBoardFrame } from '../core/PcbBoardFrame.mjs'
 import { SvgViewBoxParser } from './SvgViewBoxParser.mjs'
 
@@ -47,6 +48,14 @@ export class PcbMeasurementInteractionController {
      */
     isActive() {
         return Boolean(this.#mode)
+    }
+
+    /**
+     * Tells whether the drawing shows marks of the measuring tool.
+     * @returns {boolean}
+     */
+    isVisible() {
+        return Boolean(this.#mode || this.#tool)
     }
 
     /**
@@ -243,8 +252,8 @@ export class PcbMeasurementInteractionController {
         if (!point) return null
 
         const frame = PcbBoardFrame.resolve(svgNode, this.#documentModel)
-        return PcbInteractionPrimitiveModel.resolveSnapPoint(
-            this.#documentModel,
+        return PcbInteractionPrimitiveModel.resolveSnapPointFromModel(
+            EcadPcbPrimitives.resolve(this.#documentModel),
             frame.toBoard(point),
             { tolerance: this.#snapTolerance(svgNode) / frame.unitsPerMm }
         ).point

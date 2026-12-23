@@ -1,3 +1,5 @@
+import { NaturalTextOrder } from '../NaturalTextOrder.mjs'
+
 /**
  * Ordered electrical quantities used to group BOM values by type. Values of
  * one quantity sort together before the next quantity starts.
@@ -171,12 +173,7 @@ export class EcadBomValueClassifier {
             return (left.magnitude - right.magnitude) * direction
         }
 
-        return (
-            left.text.localeCompare(right.text, undefined, {
-                numeric: true,
-                sensitivity: 'base'
-            }) * direction
-        )
+        return NaturalTextOrder.compare(left.text, right.text) * direction
     }
 
     /**

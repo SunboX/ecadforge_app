@@ -40,7 +40,7 @@
   `/extensions` imports. Fidelity-sensitive Altium/KiCad schematic and KiCad
   PCB interaction paths must resolve the native extension before the canonical
   fallback; BOM and KiCad 3D must remain canonical.
-- Verify explicit Altium and KiCad native-model selection preserves theme
+- Verify the view models of Altium and KiCad documents preserve theme
   colors, symbol bodies, wiring, text placement, free graphics, packed images,
   hidden labels, and canonical document identity.
 - Verify canonical KiCad 3D preserves `source.format`, keeps omitted trace,
@@ -230,6 +230,31 @@ npm run build:static
   layers counts once
 - `tests/core/kicad-large-boards.test.mjs`: a made-up KiCad board whose filled zones have a
   million corners together opens, is drawn, takes clicks, and builds its 3D scene
+- `tests/core/ecad-parser-worker-transfer.test.mjs` and
+  `tests/core/scene3d-worker-document.test.mjs`: a document that comes from the parser
+  worker is sealed once, and the scene worker gets only what a scene needs
+- `tests/frozen-document-cache.test.mjs`, `tests/core/ecad-pcb-primitives.test.mjs`,
+  `tests/core/ecad-renderer-cache.test.mjs`, and
+  `tests/ui/viewer-sidebar-frozen-documents.test.mjs`: results are kept for opened
+  documents, which are frozen, and never for documents that may still change
+- `tests/ui/pcb-view-mount.test.mjs`, `tests/ui/pcb-view-renderer-parts.test.mjs`,
+  `tests/ui/schematic-sheet-drawing.test.mjs`, and
+  `tests/ui/schematic-view-controller.test.mjs`: another state of a board or sheet
+  exchanges styles and marks, and the drawing stays in the page
+- `tests/ui/app-view-state-changes.test.mjs`, `tests/ui/app-view-board-tools.test.mjs`,
+  `tests/ui/app-view-sidebar-rail.test.mjs`, and `tests/ui/markup-updater.test.mjs`:
+  clicks in a fake page, rows of the sidebar that keep their elements, place, and focus,
+  and a measurement that stays
+- `tests/ui/heavy-drawing-gestures.test.mjs`, `tests/ui/svg-viewport-geometry.test.mjs`,
+  `tests/ui/svg-viewport-presenter.test.mjs`, and `tests/ui/svg-paint-cover.test.mjs`:
+  large drawings are moved as a finished picture and painted when the gesture rests
+- `tests/ui/pcb-drawn-part-index.test.mjs`, `tests/ui/svg-element-cursor.test.mjs`, and
+  `tests/ui/svg-element-editor.test.mjs`: places of parts in the markup of a board, and
+  changes to it that also hold for names with `$`, `&`, and `<`
+- `tests/ui/scene3d-preload-scheduler.test.mjs`: the 3D view loads ahead in idle time
+  while a board is shown, and not when the browser saves data
+- `tests/browser-address.test.mjs`: the address follows the view after a pause, and at
+  once before the page is left
 - `tests/core/selected-part-inner-layers.test.mjs`: KiCad puts texts, lines, and pads on
   inner layers of Altium and CircuitJSON parts back on their layer, on both sides of
   boards with 4, 6, 12, and 32 layers, also after saving as CircuitJSON; Altium
@@ -609,6 +634,11 @@ After changes to interface text, open the KiCad demo in German at desktop
 width and at 390 and 768 pixels width. Go through every sidebar tab, the PCB
 measurement tools, and a GLB assembly export. No English text of the app may
 remain, and no text may reach beyond its panel.
+
+After changes to the way boards and sheets are drawn or kept in the page, go through the
+same steps in the released and the new version: choose a net and a part, turn the board
+over, hide a layer, lower an opacity, measure, zoom, move, and reset. Pictures of both
+have to match in every step, for Altium, KiCad, and Gerber boards and for sheets.
 
 ## Rules
 

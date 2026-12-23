@@ -27,6 +27,27 @@ export class AppViewPcbContentReuseModel {
     }
 
     /**
+     * Returns true when the mounted PCB controller shows the document of a
+     * snapshot in its language, whatever is hidden or selected.
+     * @param {HTMLElement | null} contentNode PCB content mount.
+     * @param {{ side?: string } | null} controller Active PCB controller.
+     * @param {object} snapshot App state snapshot.
+     * @returns {boolean}
+     */
+    static isSameView(contentNode, controller, snapshot) {
+        const previous = contentNode?.[PCB_CONTENT_SIGNATURE_KEY]
+        if (!previous || !controller) return false
+
+        return (
+            previous.activeView === snapshot?.activeView &&
+            previous.activeDocumentId ===
+                String(snapshot?.activeDocumentId || '') &&
+            previous.documentModel === snapshot?.documentModel &&
+            previous.locale === String(snapshot?.locale || '')
+        )
+    }
+
+    /**
      * Stores the signature for the mounted PCB content.
      * @param {HTMLElement | null} contentNode PCB content mount.
      * @param {{ side?: string } | null} controller Active PCB controller.

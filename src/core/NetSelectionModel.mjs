@@ -1,10 +1,14 @@
-import { PcbInteractionPrimitiveModel } from 'circuitjson-toolkit/extensions'
 import { EcadFormatRegistry } from './ecad/EcadFormatRegistry.mjs'
+import { EcadPcbPrimitives } from './ecad/EcadPcbPrimitives.mjs'
+import { FrozenDocumentCache } from './FrozenDocumentCache.mjs'
 
 /**
  * Resolves schematic and PCB net selection state shared by sidebar and views.
  */
 export class NetSelectionModel {
+    /** @type {FrozenDocumentCache} Net names, which every click on a net needs for each open document. */
+    static #nets = new FrozenDocumentCache()
+
     /**
      * Returns a stable net key for state and DOM events.
      * @param {any} net Net metadata or net name.
@@ -158,17 +162,7 @@ export class NetSelectionModel {
      * @returns {string[]}
      */
     static resolveDocumentNetNames(documentModel) {
-        return [
-            ...new Set(
-                [
-                    ...NetSelectionModel.#explicitNetNames(documentModel),
-                    ...NetSelectionModel.#primitiveNetNames(documentModel),
-                    ...NetSelectionModel.#interactionPrimitiveNetNames(
-                        documentModel
-                    )
-                ].filter(Boolean)
-            )
-        ]
+        return [...NetSelectionModel.#resolveNets(documentModel).names]
     }
 
     /**
@@ -194,11 +188,44 @@ export class NetSelectionModel {
         if (!normalized) return ''
 
         return (
-            NetSelectionModel.resolveDocumentNetNames(documentModel).find(
-                (candidate) =>
-                    NetSelectionModel.isSameNetKey(candidate, normalized)
+            NetSelectionModel.#resolveNets(documentModel).nameByKey.get(
+                NetSelectionModel.#comparisonKey(normalized)
             ) || ''
         )
+    }
+
+    /**
+     * Resolves the net names of a document.
+     * @param {any} documentModel Document model.
+     * @returns {{ names: Set<string>, nameByKey: Map<string, string> }} All names, and the first one for each comparison key.
+     */
+    static #resolveNets(documentModel) {
+        return NetSelectionModel.#nets.resolve(documentModel, () =>
+            NetSelectionModel.#collectNets(documentModel)
+        )
+    }
+
+    /**
+     * Collects the net names from all places of a document.
+     * @param {any} documentModel Document model.
+     * @returns {{ names: Set<string>, nameByKey: Map<string, string> }} All names, and the first one for each comparison key.
+     */
+    static #collectNets(documentModel) {
+        const names = new Set(
+            [
+                ...NetSelectionModel.#explicitNetNames(documentModel),
+                ...NetSelectionModel.#primitiveNetNames(documentModel),
+                ...NetSelectionModel.#interactionPrimitiveNetNames(
+                    documentModel
+                )
+            ].filter(Boolean)
+        )
+        const nameByKey = new Map()
+        for (const name of names) {
+            const key = NetSelectionModel.#comparisonKey(name)
+            if (key && !nameByKey.has(key)) nameByKey.set(key, name)
+        }
+        return { names, nameByKey }
     }
 
     /**
@@ -256,7 +283,7 @@ export class NetSelectionModel {
      */
     static #interactionPrimitiveNetNames(documentModel) {
         try {
-            return PcbInteractionPrimitiveModel.build(documentModel).nets.map(
+            return EcadPcbPrimitives.resolveNets(documentModel).map(
                 (net, index) => NetSelectionModel.resolveNetKey(net, index)
             )
         } catch (_error) {

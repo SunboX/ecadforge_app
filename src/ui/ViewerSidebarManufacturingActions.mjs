@@ -1,4 +1,5 @@
 import { ManufacturingService } from 'circuitjson-toolkit/manufacturing'
+import { EcadCircuitJsonContext } from '../core/ecad/EcadCircuitJsonContext.mjs'
 import { EcadFormatRegistry } from '../core/ecad/EcadFormatRegistry.mjs'
 import { UiText } from './UiText.mjs'
 
@@ -22,7 +23,10 @@ export class ViewerSidebarManufacturingActions {
     static build(documentModel, translate = null) {
         const t = UiText.createTranslator(translate)
         if (EcadFormatRegistry.isCircuitJsonDocument(documentModel)) {
-            return ManufacturingService.listExports(documentModel)
+            // The shared context keeps the list for the next time.
+            return ManufacturingService.listExports(
+                EcadCircuitJsonContext.prepare(documentModel)
+            )
                 .filter((entry) => entry.status === 'available')
                 .map((entry) => ({
                     attribute:

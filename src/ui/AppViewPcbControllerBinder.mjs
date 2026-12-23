@@ -7,6 +7,39 @@ import { AppViewDownloadHelper } from './AppViewDownloadHelper.mjs'
  */
 export class AppViewPcbControllerBinder {
     /**
+     * Brings the mounted PCB view to the state of a snapshot.
+     * @param {HTMLElement | null} contentNode PCB content mount.
+     * @param {PcbViewController | null} controller Active PCB controller.
+     * @param {object} snapshot App state snapshot.
+     * @returns {boolean} False when the content has to be mounted anew.
+     */
+    static show(contentNode, controller, snapshot) {
+        if (
+            AppViewPcbContentReuseModel.shouldReuse(
+                contentNode,
+                controller,
+                snapshot
+            )
+        ) {
+            return true
+        }
+        if (
+            typeof controller?.update !== 'function' ||
+            !AppViewPcbContentReuseModel.isSameView(
+                contentNode,
+                controller,
+                snapshot
+            )
+        ) {
+            return false
+        }
+
+        controller.update(AppViewPcbControllerBinder.#viewState(snapshot))
+        AppViewPcbContentReuseModel.remember(contentNode, controller, snapshot)
+        return true
+    }
+
+    /**
      * Creates a PCB controller and remembers its content signature.
      * @param {object} options Mount options.
      * @param {HTMLElement} options.contentNode PCB content mount.
@@ -29,42 +62,13 @@ export class AppViewPcbControllerBinder {
         showStatus = null,
         translate
     }) {
-        const documentId = String(snapshot?.activeDocumentId || '')
-        const objectOpacities = snapshot?.pcbObjectOpacities?.[documentId]
-        const gerberSelection =
-            AppViewPcbControllerBinder.#resolveGerberRenderSelection(
-                snapshot,
-                documentId
-            )
         const controller = new PcbViewController(
             contentNode,
             snapshot.documentModel,
             {
-                documentId,
+                ...AppViewPcbControllerBinder.#viewState(snapshot),
+                documentId: String(snapshot?.activeDocumentId || ''),
                 side,
-                hiddenLayers:
-                    AppViewPcbControllerBinder.#resolveHiddenPcbLayers(
-                        snapshot
-                    ),
-                hiddenObjects:
-                    AppViewPcbControllerBinder.#resolveHiddenPcbObjects(
-                        snapshot
-                    ),
-                objectOpacities:
-                    objectOpacities &&
-                    typeof objectOpacities === 'object' &&
-                    !Array.isArray(objectOpacities)
-                        ? { ...objectOpacities }
-                        : {},
-                selectedComponentKey: String(
-                    snapshot?.selectedPcbComponents?.[documentId] || ''
-                ),
-                selectedNetName: String(
-                    snapshot?.selectedNets?.[documentId] || ''
-                ),
-                gerberRenderMode: gerberSelection.renderMode,
-                gerberLayerId: gerberSelection.layerId,
-                gerberLayerIds: gerberSelection.layerIds,
                 onComponentSelectionChange,
                 onNetSelectionChange,
                 onInteractionCandidatesChange,
@@ -81,6 +85,40 @@ export class AppViewPcbControllerBinder {
         )
         AppViewPcbContentReuseModel.remember(contentNode, controller, snapshot)
         return controller
+    }
+
+    /**
+     * Resolves the state that the PCB view of a snapshot shows.
+     * @param {object} snapshot Viewer snapshot.
+     * @returns {{ hiddenLayers: string[], hiddenObjects: string[], objectOpacities: { [objectKey: string]: number }, selectedComponentKey: string, selectedNetName: string, gerberRenderMode: string, gerberLayerId: string, gerberLayerIds: string[] }}
+     */
+    static #viewState(snapshot) {
+        const documentId = String(snapshot?.activeDocumentId || '')
+        const objectOpacities = snapshot?.pcbObjectOpacities?.[documentId]
+        const gerberSelection =
+            AppViewPcbControllerBinder.#resolveGerberRenderSelection(
+                snapshot,
+                documentId
+            )
+        return {
+            hiddenLayers:
+                AppViewPcbControllerBinder.#resolveHiddenPcbLayers(snapshot),
+            hiddenObjects:
+                AppViewPcbControllerBinder.#resolveHiddenPcbObjects(snapshot),
+            objectOpacities:
+                objectOpacities &&
+                typeof objectOpacities === 'object' &&
+                !Array.isArray(objectOpacities)
+                    ? { ...objectOpacities }
+                    : {},
+            selectedComponentKey: String(
+                snapshot?.selectedPcbComponents?.[documentId] || ''
+            ),
+            selectedNetName: String(snapshot?.selectedNets?.[documentId] || ''),
+            gerberRenderMode: gerberSelection.renderMode,
+            gerberLayerId: gerberSelection.layerId,
+            gerberLayerIds: gerberSelection.layerIds
+        }
     }
 
     /**

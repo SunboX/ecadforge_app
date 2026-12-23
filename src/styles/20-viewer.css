@@ -232,6 +232,12 @@ body.is-viewer-mode.is-viewer-report .viewer-stage {
     touch-action: none;
 }
 
+/* Without a cursor of their own, all elements of a drawing would be styled anew
+   whenever the pointer changes, see `SvgElementCursor`. */
+:where(.viewer-main :is(.pcb-svg, .schematic-svg) > *) {
+    cursor: grab;
+}
+
 .document-preview__svg--pcb,
 .document-preview__svg--schematic {
     cursor: default;

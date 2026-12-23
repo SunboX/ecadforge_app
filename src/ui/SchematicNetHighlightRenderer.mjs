@@ -2,9 +2,10 @@ import { SchematicDrawingFrame } from '../core/SchematicDrawingFrame.mjs'
 import { EcadDocumentConnectivity } from '../core/ecad/EcadDocumentConnectivity.mjs'
 import { EcadFormatRegistry } from '../core/ecad/EcadFormatRegistry.mjs'
 import { SchematicMarkupTools } from './SchematicMarkupTools.mjs'
+import { SchematicSheetDrawing } from './SchematicSheetDrawing.mjs'
 
 /**
- * Adds schematic net hit targets and selected-net SVG overlays.
+ * Renders the hit targets of schematic nets and the marks of selected ones.
  */
 export class SchematicNetHighlightRenderer {
     /**
@@ -15,6 +16,20 @@ export class SchematicNetHighlightRenderer {
      * @returns {string}
      */
     static inject(markup, documentModel, selectedNetName) {
+        return new SchematicSheetDrawing(markup, {
+            nets: this.resolve(markup, documentModel)
+        })
+            .select('', selectedNetName)
+            .toString()
+    }
+
+    /**
+     * Resolves the selectable nets of a sheet.
+     * @param {string} markup Rendered schematic markup.
+     * @param {object} documentModel Document model.
+     * @returns {import('./SchematicSheetDrawing.mjs').SchematicOverlay | null} `null` for a sheet without drawn nets.
+     */
+    static resolve(markup, documentModel) {
         const canonical =
             EcadFormatRegistry.isCircuitJsonDocument(documentModel)
         const schematic = documentModel?.schematic
@@ -26,24 +41,21 @@ export class SchematicNetHighlightRenderer {
         const overlays = canonical
             ? this.#resolveCanonicalNetOverlays(markup, documentModel)
             : this.#resolveNetOverlays(schematic, nets, directCoordinates)
-        if (!overlays.length) return markup
+        if (!overlays.length) return null
 
-        const selectedKey = String(selectedNetName || '').trim()
-        const selectedHighlight = overlays
-            .filter((overlay) => selectedKey && overlay.name === selectedKey)
-            .map((overlay) =>
-                this.#renderNetHighlight(overlay, directCoordinates)
-            )
-            .join('')
-        const hitTargets = this.#renderNetHitTargets(
-            overlays,
-            directCoordinates
-        )
-
-        return this.#injectHighlightMarkup(
-            this.#injectNetHighlightStyle(markup),
-            selectedHighlight + hitTargets
-        )
+        return {
+            style: this.#renderNetHighlightStyle(),
+            targets: this.#renderNetHitTargets(overlays, directCoordinates),
+            marks: (name) =>
+                overlays
+                    .filter((overlay) => overlay.name === name)
+                    .map((overlay) => ({
+                        markup: this.#renderNetHighlight(
+                            overlay,
+                            directCoordinates
+                        )
+                    }))
+        }
     }
 
     /**
@@ -281,11 +293,10 @@ export class SchematicNetHighlightRenderer {
     }
 
     /**
-     * Injects SVG-local net highlight CSS.
-     * @param {string} markup Rendered markup.
+     * Renders the SVG-local net highlight CSS.
      * @returns {string}
      */
-    static #injectNetHighlightStyle(markup) {
+    static #renderNetHighlightStyle() {
         const rules =
             '.schematic-svg .schematic-net-hit-target {' +
             'pointer-events: stroke;cursor: pointer;}' +
@@ -305,11 +316,10 @@ export class SchematicNetHighlightRenderer {
             'stroke-linecap: round;stroke-linejoin: round;' +
             'vector-effect: non-scaling-stroke;}'
 
-        return String(markup).replace(
-            /(<svg\b[^>]*>)/,
-            '$1<style class="schematic-net-highlight-style">' +
-                SchematicMarkupTools.escapeHtml(rules) +
-                '</style>'
+        return (
+            '<style class="schematic-net-highlight-style">' +
+            SchematicMarkupTools.escapeHtml(rules) +
+            '</style>'
         )
     }
 
@@ -352,32 +362,5 @@ export class SchematicNetHighlightRenderer {
         }
 
         return height + margin
-    }
-
-    /**
-     * Injects highlight markup into the main schematic coordinate group.
-     * @param {string} markup Rendered markup.
-     * @param {string} highlight Highlight SVG markup.
-     * @returns {string}
-     */
-    static #injectHighlightMarkup(markup, highlight) {
-        const renderedMarkup = String(markup)
-        const groupEndIndex =
-            SchematicMarkupTools.findGroupEndIndex(
-                renderedMarkup,
-                'schematic-scene'
-            ) ??
-            SchematicMarkupTools.findGroupEndIndex(
-                renderedMarkup,
-                'schematic-content'
-            )
-        if (groupEndIndex !== null) {
-            return (
-                renderedMarkup.slice(0, groupEndIndex) +
-                highlight +
-                renderedMarkup.slice(groupEndIndex)
-            )
-        }
-        return renderedMarkup.replace(/(<\/svg>)/, highlight + '$1')
     }
 }

@@ -1,10 +1,12 @@
-import { PcbInteractionPrimitiveModel } from 'circuitjson-toolkit/extensions'
+import { EcadPcbPrimitives } from '../core/ecad/EcadPcbPrimitives.mjs'
 import { PcbBoardFrame } from '../core/PcbBoardFrame.mjs'
 import { UiText } from './UiText.mjs'
 
 // Sizes on the screen in pixels. `PcbMeasurementLayout` keeps them at any zoom.
 const HANDLE_RADIUS = 4.5
 const SNAP_TARGET_RADIUS = 2.5
+// Shown at the same time. Points beyond them are found, too.
+const SNAP_TARGET_LIMIT = 160
 
 /**
  * Renders PCB measurement toolbar controls, the marks of a measurement in the
@@ -57,24 +59,57 @@ export class PcbMeasurementRenderer {
         translate = null,
         interactionModel = null
     ) {
-        if (!measurement?.tool && !measurement?.mode) return markup
-
-        const frame = PcbBoardFrame.resolve(markup, documentModel)
-        const overlay =
-            PcbMeasurementRenderer.#snapTargetsOverlay(
-                measurement,
-                documentModel,
-                interactionModel,
-                frame
-            ) + PcbMeasurementRenderer.#renderOverlay(measurement, frame)
-        const marked = overlay
-            ? String(markup).replace(/<\/svg>/, overlay + '</svg>')
-            : markup
+        const { marks, tools } = PcbMeasurementRenderer.renderParts(
+            markup,
+            measurement,
+            documentModel,
+            translate,
+            interactionModel
+        )
 
         return (
-            marked +
-            PcbMeasurementRenderer.#renderTools(measurement, translate, frame)
+            (marks
+                ? String(markup).replace(/<\/svg>/, () => marks + '</svg>')
+                : markup) + tools
         )
+    }
+
+    /**
+     * Renders the marks of a measurement, which lie in the drawing, and the
+     * buttons for a measured area, which lie behind it.
+     * @param {string} markup PCB SVG markup.
+     * @param {{ tool: string, mode: string, start: object | null, end: object | null }} measurement Measurement state.
+     * @param {object | object[] | null} [documentModel] Active document model.
+     * @param {((key: string) => string) | null} [translate] Translation lookup.
+     * @param {object | null} [interactionModel] Prepared interaction model.
+     * @returns {{ marks: string, tools: string }}
+     */
+    static renderParts(
+        markup,
+        measurement,
+        documentModel = null,
+        translate = null,
+        interactionModel = null
+    ) {
+        if (!measurement?.tool && !measurement?.mode) {
+            return { marks: '', tools: '' }
+        }
+
+        const frame = PcbBoardFrame.resolve(markup, documentModel)
+        return {
+            marks:
+                PcbMeasurementRenderer.#snapTargetsOverlay(
+                    measurement,
+                    documentModel,
+                    interactionModel,
+                    frame
+                ) + PcbMeasurementRenderer.#renderOverlay(measurement, frame),
+            tools: PcbMeasurementRenderer.#renderTools(
+                measurement,
+                translate,
+                frame
+            )
+        }
     }
 
     /**
@@ -177,11 +212,10 @@ export class PcbMeasurementRenderer {
         }
 
         const anchors = PcbMeasurementRenderer.#uniqueAnchors(
-            (
-                interactionModel ??
-                PcbInteractionPrimitiveModel.build(documentModel)
-            ).anchors
-        ).slice(0, 160)
+            (interactionModel ?? EcadPcbPrimitives.resolve(documentModel))
+                .anchors,
+            SNAP_TARGET_LIMIT
+        )
         if (!anchors.length) return ''
 
         return (
@@ -201,11 +235,12 @@ export class PcbMeasurementRenderer {
     }
 
     /**
-     * Deduplicates snap anchors by rounded board coordinate.
+     * Returns the first snap anchors that differ in their rounded place.
      * @param {object[]} anchors Snap anchors.
+     * @param {number} limit Largest number of anchors.
      * @returns {object[]}
      */
-    static #uniqueAnchors(anchors) {
+    static #uniqueAnchors(anchors, limit) {
         const seen = new Set()
         const unique = []
         for (const anchor of Array.isArray(anchors) ? anchors : []) {
@@ -218,6 +253,7 @@ export class PcbMeasurementRenderer {
             if (seen.has(key)) continue
             seen.add(key)
             unique.push({ ...anchor, point })
+            if (unique.length === limit) break
         }
         return unique
     }

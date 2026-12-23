@@ -29,6 +29,8 @@ class PcbScene3dWorkerRuntime {
                                   progress
                               })
                         : undefined,
+                    // A message is copied, so nobody else uses this document.
+                    ownership: 'exclusive',
                     sessionAssets: payload?.sessionAssets || []
                 }
             )

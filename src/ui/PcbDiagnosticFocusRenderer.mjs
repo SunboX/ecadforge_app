@@ -13,8 +13,35 @@ export class PcbDiagnosticFocusRenderer {
      * @returns {string}
      */
     static inject(markup, documentModel, diagnosticId, interaction = null) {
+        const style = PcbDiagnosticFocusRenderer.style(
+            documentModel,
+            diagnosticId,
+            interaction
+        )
+        if (!style) return markup
+
+        return String(markup).replace(
+            /(<svg\b[^>]*>)/,
+            (tag) =>
+                tag +
+                '<style class="' +
+                style.name +
+                '" data-pcb-diagnostic-related-preview="true">' +
+                PcbDiagnosticFocusRenderer.#escapeHtml(style.rules) +
+                '</style>'
+        )
+    }
+
+    /**
+     * Creates the focus preview style for one diagnostic id.
+     * @param {object} documentModel Parsed document model.
+     * @param {string} diagnosticId Focused diagnostic id.
+     * @param {{ context?: object | null, model?: object | null } | null} [interaction] Prepared interaction data.
+     * @returns {{ name: string, rules: string, attributes: { [name: string]: string } } | null}
+     */
+    static style(documentModel, diagnosticId, interaction = null) {
         const id = String(diagnosticId || '').trim()
-        if (!id) return markup
+        if (!id) return null
 
         const focusModel = interaction?.model
             ? PcbDiagnosticFocusModel.buildPrepared(
@@ -23,7 +50,7 @@ export class PcbDiagnosticFocusRenderer {
               )
             : PcbDiagnosticFocusModel.build(documentModel)
         const focus = focusModel.get(id)
-        if (!focus) return markup
+        if (!focus) return null
 
         const markerSelector =
             ".pcb-svg [data-pcb-diagnostic-id='" +
@@ -42,12 +69,11 @@ export class PcbDiagnosticFocusRenderer {
                   ' { opacity: 1 !important; filter: drop-shadow(0 0 1.4px rgba(27, 191, 227, 0.72)); }'
                 : '')
 
-        return String(markup).replace(
-            /(<svg\b[^>]*>)/,
-            '$1<style class="pcb-diagnostic-related-preview" data-pcb-diagnostic-related-preview="true">' +
-                PcbDiagnosticFocusRenderer.#escapeHtml(rules) +
-                '</style>'
-        )
+        return {
+            name: 'pcb-diagnostic-related-preview',
+            attributes: { 'data-pcb-diagnostic-related-preview': 'true' },
+            rules
+        }
     }
 
     /**

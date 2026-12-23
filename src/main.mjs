@@ -6,6 +6,7 @@ import { HeroPreviewDemoLoader } from './HeroPreviewDemoLoader.mjs'
 import { AppMetaLoader } from './AppMetaLoader.mjs'
 import { AppRuntimeVersion } from './AppRuntimeVersion.mjs'
 import { AppVersionWatcher } from './AppVersionWatcher.mjs'
+import { BrowserAddress } from './BrowserAddress.mjs'
 import { AppState } from './core/AppState.mjs'
 import { EcadModelSearchPreference } from './core/ecad/EcadModelSearchPreference.mjs'
 import { EcadFormatRegistry } from './core/ecad/EcadFormatRegistry.mjs'
@@ -149,7 +150,7 @@ async function bootstrap() {
         showRefreshing: () =>
             view.setStatus(i18n.translate('status.refreshing')),
         showUpdate: (isAvailable) => updateNotice.setAvailable(isAvailable),
-        getPageUrl: () => window.location.href,
+        getPageUrl: () => BrowserAddress.read(window),
         openPage: (url) => window.location.replace(url)
     })
     updateNotice.bindReload(() => versionWatcher.reload())

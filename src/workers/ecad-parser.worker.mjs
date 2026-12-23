@@ -7,7 +7,7 @@ globalThis.addEventListener('message', async (event) => {
     }
 
     try {
-        const options = { worker: false }
+        const options = { worker: false, transferResult: true }
         if (payload.reportProgress) {
             options.onProgress = (progress) =>
                 globalThis.postMessage({

@@ -19,6 +19,7 @@ import {
     PcbScene3dModelMaterialFiles
 } from 'pcb-scene3d-viewer/scene3d'
 import { EcadCircuitJsonContext } from './EcadCircuitJsonContext.mjs'
+import { EcadDocumentComponents } from './EcadDocumentComponents.mjs'
 import { EcadFormatRegistry } from './EcadFormatRegistry.mjs'
 import { EcadGerberFabrication } from './EcadGerberFabrication.mjs'
 import { EcadScene3dComponentKeys } from './EcadScene3dComponentKeys.mjs'
@@ -89,12 +90,43 @@ export class EcadScene3dService {
     }
 
     /**
+     * Returns the part of a document that its scene is built from. Messages
+     * to a worker are copied, and the data left out is the larger part.
+     * @param {object} documentModel Document model.
+     * @returns {object} Document for `prepare` in another thread.
+     */
+    static workerDocument(documentModel) {
+        if (!EcadFormatRegistry.isCanonicalDocument(documentModel)) {
+            return documentModel
+        }
+        if (AltiumExtensionResolver.nativeModel(documentModel)) {
+            // The native model holds the drawing, the rows name the parts.
+            return {
+                ...documentModel,
+                model: documentModel.model.filter((element) =>
+                    EcadDocumentComponents.isComponentElement(element)
+                )
+            }
+        }
+        if (EcadGerberFabrication.nativeDocument(documentModel)) {
+            return { ...documentModel, model: [] }
+        }
+        return { ...documentModel, extensions: {} }
+    }
+
+    /**
      * Prepares a scene description asynchronously.
      * @param {object} documentModel Document model.
-     * @param {object} [options] Scene options.
+     * @param {{ ownership?: 'exclusive' }} [options] Scene options. A document that belongs to the caller alone is adopted instead of copied.
      * @returns {Promise<object>}
      */
     static async prepare(documentModel, options = {}) {
+        if (
+            options?.ownership === 'exclusive' &&
+            EcadScene3dService.#isCircuitJson(documentModel)
+        ) {
+            EcadCircuitJsonContext.adoptElements(documentModel)
+        }
         return PcbScene3dModelMaterialFiles.attach(
             await EcadScene3dService.#prepare(documentModel, options),
             options?.sessionAssets

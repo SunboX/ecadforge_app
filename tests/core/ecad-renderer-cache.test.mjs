@@ -4,7 +4,12 @@ import {
     PcbSvgRenderer as AltiumPcbSvgRenderer,
     SchematicSvgRenderer as AltiumSchematicSvgRenderer
 } from 'altium-toolkit/extensions'
+import { EcadParserService } from '../../src/core/ecad/EcadParserService.mjs'
 import { EcadRendererService } from '../../src/core/ecad/EcadRendererService.mjs'
+import {
+    createNativeSchematicBuffer,
+    createNativeSheetRecords
+} from '../helpers/FakeNativeSchematicBuffers.mjs'
 
 /**
  * Builds a minimal Altium schematic document.
@@ -108,4 +113,35 @@ test('EcadRendererService caches PCB SVG output separately per board side', () =
     } finally {
         AltiumPcbSvgRenderer.render = originalRender
     }
+})
+
+test('EcadRendererService repairs only sheets that no parser has settled', async (t) => {
+    const { documents } = await EcadParserService.parseEntries([
+        {
+            name: 'made.SchDoc',
+            buffer: createNativeSchematicBuffer(
+                createNativeSheetRecords(400, 300)
+            )
+        }
+    ])
+    const render = t.mock.method(
+        AltiumSchematicSvgRenderer,
+        'render',
+        () => '<svg></svg>'
+    )
+    const optionsFor = (documentModel) => {
+        EcadRendererService.renderSchematic(documentModel)
+        return render.mock.calls.at(-1).arguments[1]
+    }
+
+    // Parsers hand over canonical documents with a settled native model.
+    const opened = optionsFor(documents[0])
+    assert.equal(opened.repairLegacyModel, false)
+    // Native models of their own may come from anywhere.
+    const native = optionsFor(createSchematicDocument())
+    assert.notEqual(native.repairLegacyModel, false)
+
+    // Neither drawing carries data that no page reads.
+    assert.equal(opened.includeSemanticMetadata, false)
+    assert.equal(native.includeSemanticMetadata, false)
 })

@@ -72,8 +72,8 @@ test('EcadParserService preserves canonical parser result identity', async () =>
             call.options.worker
         ]),
         [
-            ['project', ['altium.native-model'], 'full', 'auto'],
-            ['parse', ['altium.native-model'], 'full', undefined]
+            ['project', ['altium.view-model'], 'full', 'auto'],
+            ['parse', ['altium.view-model'], 'full', undefined]
         ]
     )
     assert.equal(Object.hasOwn(parsedDirectResult, 'schematic'), false)
@@ -116,8 +116,8 @@ test('EcadParserService retains KiCad native fidelity data in direct and project
             call.options.worker
         ]),
         [
-            ['project', ['kicad.native-model'], 'full', false],
-            ['parse', ['kicad.native-model'], 'full', undefined]
+            ['project', ['kicad.view-model'], 'full', false],
+            ['parse', ['kicad.view-model'], 'full', undefined]
         ]
     )
 })
@@ -168,6 +168,49 @@ test('EcadParserService forwards one explicit worker mode to every project loade
         gerber: false,
         kicad: false
     })
+})
+
+test('EcadParserService leaves source data open only for a transferred result', async () => {
+    const calls = []
+    const projectLoader = (format) => ({
+        supports: () => format === 'gerber',
+        loadAsync(entries, options) {
+            calls.push([format, options.transferResult])
+            return {
+                documents: [createDocument(format + '-document')],
+                assets: [],
+                diagnostics: []
+            }
+        }
+    })
+    const service = new EcadParserService({
+        altiumProjectLoader: projectLoader('altium'),
+        circuitJsonProjectLoader: projectLoader('circuitjson'),
+        gerberProjectLoader: projectLoader('gerber'),
+        kicadProjectLoader: projectLoader('kicad')
+    })
+    const entries = [
+        { name: 'neutral.PcbDoc', buffer: new ArrayBuffer(1) },
+        { name: 'neutral.json', buffer: new ArrayBuffer(1) },
+        { name: 'neutral.gbr', buffer: new ArrayBuffer(1) },
+        { name: 'neutral.kicad_pcb', buffer: new ArrayBuffer(1) }
+    ]
+
+    for (const [options, expected] of [
+        [{ worker: false }, undefined],
+        [{ worker: false, transferResult: 'yes' }, undefined],
+        [{ worker: false, transferResult: true }, true]
+    ]) {
+        calls.length = 0
+        await service.parseEntries(entries, options)
+        assert.deepEqual(Object.fromEntries(calls), {
+            altium: expected,
+            // These libraries know no such option.
+            circuitjson: undefined,
+            gerber: undefined,
+            kicad: expected
+        })
+    }
 })
 
 test('EcadParserService rejects an invalid common worker mode', async () => {

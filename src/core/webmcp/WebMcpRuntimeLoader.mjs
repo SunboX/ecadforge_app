@@ -1,4 +1,6 @@
 const runtimeSpecifier = '@mcp-b/global/iife'
+// Members of submit events in browsers that turn forms into tools themselves.
+const FORM_TOOL_MEMBERS = ['agentInvoked', 'respondWith']
 
 /**
  * Imports the package runtime through a literal specifier so deploy rewriting
@@ -31,12 +33,14 @@ export class WebMcpRuntimeLoader {
 
         WebMcpRuntimeLoader.configureOptions(browser.window)
 
+        const load = options.importer
+            ? () => options.importer(options.specifier || runtimeSpecifier)
+            : importRuntime
         try {
-            if (options.importer) {
-                await options.importer(options.specifier || runtimeSpecifier)
-            } else {
-                await importRuntime()
-            }
+            await WebMcpRuntimeLoader.#loadWithoutFormTools(
+                browser.window,
+                load
+            )
         } catch (error) {
             WebMcpRuntimeLoader.#warnImportFailure(browser.window, error)
             return { available: false, imported: false }
@@ -66,6 +70,35 @@ export class WebMcpRuntimeLoader {
 
         windowRef.__webModelContextOptions = nextOptions
         return nextOptions
+    }
+
+    /**
+     * Loads the runtime without its search for forms that describe tools. The
+     * app describes its tools in code and has no such forms, but the search
+     * passes every element of the page after every single change in it. With a
+     * large drawing open that takes far longer than the changes themselves.
+     * The runtime leaves it out where submit events already know about agents,
+     * so they claim to while the runtime starts.
+     * @param {object} windowRef Browser window.
+     * @param {() => Promise<unknown>} load Import of the runtime.
+     * @returns {Promise<void>}
+     */
+    static async #loadWithoutFormTools(windowRef, load) {
+        const events = windowRef.SubmitEvent?.prototype
+        const claimed = events
+            ? FORM_TOOL_MEMBERS.filter((name) => !(name in events))
+            : []
+        for (const name of claimed) {
+            Object.defineProperty(events, name, {
+                configurable: true,
+                value: undefined
+            })
+        }
+        try {
+            await load()
+        } finally {
+            for (const name of claimed) delete events[name]
+        }
     }
 
     /**

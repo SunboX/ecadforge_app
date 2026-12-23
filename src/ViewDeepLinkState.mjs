@@ -1,3 +1,5 @@
+import { BrowserAddress } from './BrowserAddress.mjs'
+
 /**
  * Reads and writes URL state for shareable top-level viewer tabs.
  */
@@ -64,30 +66,17 @@ export class ViewDeepLinkState {
      * Replaces the current history entry with a URL for the selected view.
      * @param {string} viewName Requested top-level viewer tab.
      * @param {{ history?: History, location?: Location }} [environment]
-     * @param {{ documentPath?: string, componentKey?: string, netName?: string, panelName?: string }} [options] Optional document, panel, and selection state.
+     * @param {{ documentPath?: string, componentKey?: string, netName?: string, panelName?: string, canWait?: boolean }} [options] Optional document, panel, and selection state, and whether the URL may follow after a pause.
      * @returns {void}
      */
     static update(viewName, environment = globalThis, options = {}) {
         const normalizedView = ViewDeepLinkState.#sanitizeView(viewName)
-        const browserHistory = environment?.history
-        const browserLocation = environment?.location
+        if (!normalizedView) return
 
-        if (
-            !normalizedView ||
-            typeof browserHistory?.replaceState !== 'function' ||
-            !browserLocation?.href
-        ) {
-            return
-        }
-
-        browserHistory.replaceState(
-            browserHistory.state || null,
-            '',
-            ViewDeepLinkState.build(
-                browserLocation.href,
-                normalizedView,
-                options
-            )
+        BrowserAddress.replace(
+            (href) => ViewDeepLinkState.build(href, normalizedView, options),
+            environment,
+            { canWait: options.canWait }
         )
     }
 
@@ -98,20 +87,9 @@ export class ViewDeepLinkState {
      * @returns {void}
      */
     static updateDocument(documentPath, environment = globalThis) {
-        const browserHistory = environment?.history
-        const browserLocation = environment?.location
-
-        if (
-            typeof browserHistory?.replaceState !== 'function' ||
-            !browserLocation?.href
-        ) {
-            return
-        }
-
-        browserHistory.replaceState(
-            browserHistory.state || null,
-            '',
-            ViewDeepLinkState.buildDocument(browserLocation.href, documentPath)
+        BrowserAddress.replace(
+            (href) => ViewDeepLinkState.buildDocument(href, documentPath),
+            environment
         )
     }
 
@@ -121,20 +99,9 @@ export class ViewDeepLinkState {
      * @returns {void}
      */
     static reset(environment = globalThis) {
-        const browserHistory = environment?.history
-        const browserLocation = environment?.location
-
-        if (
-            typeof browserHistory?.replaceState !== 'function' ||
-            !browserLocation?.href
-        ) {
-            return
-        }
-
-        browserHistory.replaceState(
-            browserHistory.state || null,
-            '',
-            ViewDeepLinkState.buildLanding(browserLocation.href)
+        BrowserAddress.replace(
+            (href) => ViewDeepLinkState.buildLanding(href),
+            environment
         )
     }
 

@@ -1,3 +1,5 @@
+import { FrozenDocumentCache } from '../core/FrozenDocumentCache.mjs'
+import { NaturalTextOrder } from '../core/NaturalTextOrder.mjs'
 import { PcbComponentSelectionModel } from '../core/PcbComponentSelectionModel.mjs'
 import { EcadDocumentBom } from '../core/ecad/EcadDocumentBom.mjs'
 import { EcadDocumentComponents } from '../core/ecad/EcadDocumentComponents.mjs'
@@ -9,6 +11,9 @@ import { EcadPartSearchMatcher } from '../core/ecad/EcadPartSearchMatcher.mjs'
  * Renders the sidebar component and footprint browser.
  */
 export class ViewerSidebarComponentRenderer {
+    /** @type {FrozenDocumentCache} Rows by document, and the documents that their values come from. */
+    static #rows = new FrozenDocumentCache()
+
     /**
      * Renders component rows for one viewer snapshot.
      * @param {{ activeDocumentId?: string, selectedPcbComponents?: { [documentId: string]: string }, documents?: { id: string, documentModel: any }[], documentModel?: any }} snapshot Viewer snapshot.
@@ -68,20 +73,16 @@ export class ViewerSidebarComponentRenderer {
         )
         const previewKey =
             ViewerSidebarComponentRenderer.#previewComponentKey(snapshot)
-        const repeatedReferences =
-            ViewerSidebarComponentRenderer.#repeatedReferences(components)
-        const rows = components.map((component, index) =>
-            ViewerSidebarComponentRenderer.#buildComponentRow(
-                component,
-                index,
-                documentModel,
-                documentId,
-                selectedKey,
-                previewKey,
-                snapshot?.documents || [],
-                repeatedReferences
-            )
-        )
+        const rows = ViewerSidebarComponentRenderer.#componentRows(
+            components,
+            documentModel,
+            snapshot?.documents || []
+        ).map((row) => ({
+            ...row,
+            documentId,
+            preview: Boolean(previewKey && row.key === previewKey),
+            selected: Boolean(selectedKey && row.key === selectedKey)
+        }))
         const renderedRows = EcadDocumentType.isSchematic(documentModel)
             ? ViewerSidebarComponentRenderer.#deduplicateRowsByKey(rows)
             : rows
@@ -95,6 +96,45 @@ export class ViewerSidebarComponentRenderer {
                 translate
             )
         )
+    }
+
+    /**
+     * Returns the rows of all components apart from what is selected. They stay
+     * the same as long as the opened documents do.
+     * @param {any[]} components Component metadata.
+     * @param {any} documentModel Active document model.
+     * @param {{ id: string, documentModel: any }[]} sessionDocuments Loaded session documents.
+     * @returns {{ component: any, detail: string, group: string, key: string, label: string, search: string, value: string }[]}
+     */
+    static #componentRows(components, documentModel, sessionDocuments) {
+        const sources = sessionDocuments.map((entry) => entry?.documentModel)
+        const kept = ViewerSidebarComponentRenderer.#rows.resolve(
+            documentModel,
+            () => ({ sources: [], rows: null })
+        )
+        const isKept =
+            kept.rows &&
+            kept.sources.length === sources.length &&
+            sources.every(
+                (source, index) =>
+                    source === kept.sources[index] && Object.isFrozen(source)
+            )
+        if (!isKept) {
+            const repeatedReferences =
+                ViewerSidebarComponentRenderer.#repeatedReferences(components)
+            kept.sources = sources
+            kept.rows = components.map((component, index) =>
+                ViewerSidebarComponentRenderer.#buildComponentRow(
+                    component,
+                    index,
+                    documentModel,
+                    sessionDocuments,
+                    repeatedReferences
+                )
+            )
+        }
+
+        return kept.rows
     }
 
     /**
@@ -123,20 +163,14 @@ export class ViewerSidebarComponentRenderer {
      * @param {any} component Component metadata.
      * @param {number} index Component index.
      * @param {any} documentModel Active document model.
-     * @param {string} documentId Active document id.
-     * @param {string} selectedKey Selected component key.
-     * @param {string} previewKey Previewed component key.
      * @param {{ id: string, documentModel: any }[]} sessionDocuments Loaded session documents.
      * @param {Set<string>} repeatedReferences References that several components share.
-     * @returns {{ component: any, detail: string, documentId: string, group: string, key: string, label: string, preview: boolean, search: string, selected: boolean, value: string }}
+     * @returns {{ component: any, detail: string, group: string, key: string, label: string, search: string, value: string }}
      */
     static #buildComponentRow(
         component,
         index,
         documentModel,
-        documentId,
-        selectedKey,
-        previewKey,
         sessionDocuments,
         repeatedReferences
     ) {
@@ -190,15 +224,12 @@ export class ViewerSidebarComponentRenderer {
         return {
             component,
             detail,
-            documentId,
             group: isPcb
                 ? ViewerSidebarComponentRenderer.#resolveBoardSide(component)
                 : 'symbols',
             key,
             label: reference || 'Component',
-            preview: Boolean(previewKey && key === previewKey),
             search,
-            selected: Boolean(selectedKey && key === selectedKey),
             value
         }
     }
@@ -688,10 +719,7 @@ export class ViewerSidebarComponentRenderer {
         const groupRows = rows
             .filter((row) => row.group === groupKey)
             .sort((left, right) =>
-                left.label.localeCompare(right.label, undefined, {
-                    numeric: true,
-                    sensitivity: 'base'
-                })
+                NaturalTextOrder.compare(left.label, right.label)
             )
         if (!groupRows.length) return ''
 

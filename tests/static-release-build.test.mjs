@@ -157,6 +157,23 @@ test('every module reachable from the app stays inside its release', async () =>
     }
 })
 
+test('addresses beside a module name files of the release', async () => {
+    const sourceRoot = path.join(projectRoot, 'src')
+    const address = /new URL\(\s*'([^']+)',\s*import\.meta\.url\s*\)/g
+    const found = []
+    for (const file of await StaticReleaseRewriter.listFiles(sourceRoot)) {
+        if (!file.endsWith('.mjs')) continue
+        const source = await readFile(path.join(sourceRoot, file), 'utf8')
+        for (const [, name] of source.matchAll(address)) {
+            const target = new URL(name, 'https://site.test/' + file).pathname
+            assert.ok(files.includes(target.slice(1)), file + ': ' + name)
+            found.push(target)
+        }
+    }
+    // The 3D view asks for the entry module before it loads ahead.
+    assert.ok(found.includes('/main.mjs'))
+})
+
 test('the app starts with a few requests', async () => {
     const start = await collectModules('main.mjs', [STATIC_IMPORT])
     assert.ok(start.size <= 40, start.size + ' modules start the app')

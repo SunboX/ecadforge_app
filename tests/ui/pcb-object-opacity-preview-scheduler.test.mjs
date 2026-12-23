@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { PcbObjectOpacityPreviewScheduler } from '../../src/ui/PcbObjectOpacityPreviewScheduler.mjs'
+import { ViewerSidebarEventBinder } from '../../src/ui/ViewerSidebarEventBinder.mjs'
+import { FakePage } from '../helpers/FakePage.mjs'
 
 class FakeLabel {
     textContent = ''
@@ -239,4 +241,78 @@ test('PcbObjectOpacityPreviewScheduler supports commit-only fallback mode', () =
 
     assert.equal(input.readLabel(), '55%')
     assert.equal(documentNode.svg.appended.length, 0)
+})
+
+/**
+ * Shows a board drawing beside a sidebar with one slider.
+ * @returns {{ rail: any, slider: any, previewStyle: () => any }}
+ */
+function createSliderPage() {
+    const page = FakePage.mount(
+        '<main><aside><div class="viewer-sidebar__object-slider">' +
+            '<input data-document-id="doc" data-pcb-object-opacity-key="pads" value="40"/>' +
+            '<span class="viewer-sidebar__object-opacity-value"></span></div></aside>' +
+            '<div class="pcb-view"><svg class="pcb-svg"></svg></div></main>'
+    )
+    return {
+        rail: page.querySelector('aside'),
+        slider: page.querySelector('input'),
+        previewStyle: () =>
+            page.querySelector('style.pcb-object-opacity-preview-style')
+    }
+}
+
+test('A released slider leaves no preview behind', () => {
+    const { rail, slider, previewStyle } = createSliderPage()
+    const frames = []
+    const changes = []
+    const scheduler = new PcbObjectOpacityPreviewScheduler({
+        useWorker: false,
+        frameScheduler: (callback) => frames.push(callback),
+        cssRenderer: () => '.pcb-pad { opacity: 0.4 }'
+    })
+    ViewerSidebarEventBinder.bindPcbObjectOpacityChange(
+        rail,
+        (change) => changes.push([change.opacity, change.preview === true]),
+        scheduler
+    )
+
+    slider.dispatch('input')
+    frames.shift()()
+    assert.match(previewStyle().textContent, /opacity: 0\.4/)
+
+    // The last preview still waits for its frame when the slider is released.
+    slider.dispatch('input')
+    slider.dispatch('change')
+    assert.equal(previewStyle(), null)
+    frames.shift()()
+    assert.equal(previewStyle(), null)
+    assert.deepEqual(changes, [
+        [40, true],
+        [40, true],
+        [40, false]
+    ])
+})
+
+test('A late answer of the worker does not cover the stored opacity', () => {
+    const { rail, slider, previewStyle } = createSliderPage()
+    const worker = new FakeWorker()
+    const scheduler = new PcbObjectOpacityPreviewScheduler({
+        frameScheduler: (callback) => callback(),
+        workerFactory: () => worker
+    })
+
+    scheduler.preview(rail, slider, 'pads', 40)
+    const { requestId } = worker.messages.at(-1)
+    scheduler.end(rail)
+    worker.emitMessage({ requestId, css: '.pcb-pad { opacity: 0.4 }' })
+    assert.equal(previewStyle(), null)
+
+    // The next slider works as before.
+    scheduler.preview(rail, slider, 'pads', 70)
+    worker.emitMessage({
+        requestId: worker.messages.at(-1).requestId,
+        css: '.pcb-pad { opacity: 0.7 }'
+    })
+    assert.match(previewStyle().textContent, /opacity: 0\.7/)
 })

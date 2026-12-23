@@ -11,12 +11,13 @@ export class PcbNetHighlightCssRenderer {
      * Some renderers draw pads and vias as groups whose copper shape carries a
      * fill of its own, so the group color never reaches it and the shape has to
      * be addressed directly. Drill holes keep their color in every format.
+     *
+     * The colors change at once. A fade would paint the whole board again for
+     * each of its steps, and a net runs all over it.
      * @returns {string}
      */
     static render() {
         return (
-            '.pcb-svg [data-pcb-net-name] {' +
-            ' transition: opacity 120ms ease, stroke 120ms ease, fill 120ms ease; }' +
             '.pcb-svg .pcb-net-highlight {' +
             ' opacity: 1 !important; stroke: ' +
             HIGHLIGHT_COLOR +

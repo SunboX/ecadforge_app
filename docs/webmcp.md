@@ -92,6 +92,12 @@ browser-style `getTools()` mirror does not expose those output schemas. The
 native `list_designs` result is an array, which the MCP bridge sends as JSON
 text because MCP structured results require an object.
 
+The bundle also turns HTML forms with tool attributes into tools. It searches
+the whole page for them after every change, which took longer than drawing a
+board. ECAD Forge describes all of its tools in code, so `WebMcpRuntimeLoader`
+starts the bundle without this search. A form with tool attributes is not
+registered on the fallback path.
+
 The ECAD libraries do not own browser WebMCP registration or invocation.
 The loaded-design lookups accept declared net labels alongside their canonical
 CircuitJSON names. Altium's CircuitJSON conversion retains native schematic

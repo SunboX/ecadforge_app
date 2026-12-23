@@ -7,7 +7,6 @@ import { DocumentRailRenderer } from './DocumentRailRenderer.mjs'
 import { HeroPreviewController } from './HeroPreviewController.mjs'
 import { AppViewDownloadHelper } from './AppViewDownloadHelper.mjs'
 import { AppViewComponentSelectionScrollGuard } from './AppViewComponentSelectionScrollGuard.mjs'
-import { AppViewPcbComponentScroller } from './AppViewPcbComponentScroller.mjs'
 import { AppViewPcbContentReuseModel } from './AppViewPcbContentReuseModel.mjs'
 import { AppViewPcbControllerBinder } from './AppViewPcbControllerBinder.mjs'
 import { AppViewPcbInteractionPreviewStore } from './AppViewPcbInteractionPreviewStore.mjs'
@@ -16,15 +15,14 @@ import { AppViewGerberRenderSelectionStore } from './AppViewGerberRenderSelectio
 import { AppViewPcbStylerTipController } from './AppViewPcbStylerTipController.mjs'
 import { AppViewScene3dPanelController } from './AppViewScene3dPanelController.mjs'
 import { AppViewSchematicPanelRenderer } from './AppViewSchematicPanelRenderer.mjs'
-import { AppViewSidebarScrollState } from './AppViewSidebarScrollState.mjs'
 import { AppViewSidebarFilterState } from './AppViewSidebarFilterState.mjs'
+import { AppViewSidebarRail } from './AppViewSidebarRail.mjs'
 import { AppViewLocalFileBinder } from './AppViewLocalFileBinder.mjs'
 import { RenderedFocusKeeper } from './RenderedFocusKeeper.mjs'
-import { SchematicViewportController } from './SchematicViewportController.mjs'
+import { Scene3dPreloadScheduler } from './Scene3dPreloadScheduler.mjs'
 import { UiText } from './UiText.mjs'
 import { ViewerEmptyStateRenderer } from './ViewerEmptyStateRenderer.mjs'
 import { ViewerSidebarEventBinder } from './ViewerSidebarEventBinder.mjs'
-import { ViewerSidebarRenderer } from './ViewerSidebarRenderer.mjs'
 import { AppViewExportProgressDialog } from './AppViewExportProgressDialog.mjs'
 import { AppViewStatusMessageController } from './AppViewStatusMessageController.mjs'
 import { AppViewSupport } from './AppViewSupport.mjs'
@@ -52,10 +50,8 @@ export class AppView {
     #viewerStageNode
     /** @type {HTMLElement | null} */
     #documentRailNode
-    /** @type {boolean} */
-    #sidebarCollapsed
-    /** @type {string} */
-    #expandedSidebarMarkup
+    /** @type {AppViewSidebarRail} */
+    #sidebarRail
     /** @type {object | null} */
     #lastSnapshot
     /** @type {AppViewRenderGraph} */
@@ -82,11 +78,8 @@ export class AppView {
     /** @type {(key: string) => string} */
     #translate
 
-    /** @type {SchematicViewportController | null} */
-    #svgViewportController
-
-    /** @type {(() => void) | null} */
-    #schematicSelectionDisposer
+    /** @type {import('./SchematicViewController.mjs').SchematicViewController | null} */
+    #schematicViewController
 
     /** @type {import('./PcbViewController.mjs').PcbViewController | null} */
     #pcbViewController
@@ -115,6 +108,9 @@ export class AppView {
     /** @type {AppViewScene3dPanelController} */
     #scene3dPanelController
 
+    /** @type {Scene3dPreloadScheduler} */
+    #scene3dPreload
+
     /** @type {AppViewPcbStylerTipController} */
     #pcbStylerTipController
 
@@ -141,8 +137,6 @@ export class AppView {
         this.#localeSelect = this.#document.querySelector('#localeSelect')
         this.#viewerStageNode = this.#document.querySelector('#viewerStage')
         this.#documentRailNode = this.#document.querySelector('#documentRail')
-        this.#sidebarCollapsed = false
-        this.#expandedSidebarMarkup = ''
         this.#lastSnapshot = null
         this.#gerberRenderSelections = new AppViewGerberRenderSelectionStore()
         this.#sidebarFilterState = new AppViewSidebarFilterState()
@@ -155,8 +149,7 @@ export class AppView {
                 ? AppViewSupport.resolveBrowserStorage(this.#document)
                 : options.storage
         this.#translate = UiText.createTranslator(options.translate || null)
-        this.#svgViewportController = null
-        this.#schematicSelectionDisposer = null
+        this.#schematicViewController = null
         this.#pcbViewController = null
         this.#pcbComponentSelectionCallback = null
         this.#pcbNetSelectionCallback = null
@@ -169,6 +162,14 @@ export class AppView {
             new AppViewComponentSelectionScrollGuard()
         this.#suppressNextNetScroll = false
         this.#scene3dPanelController = new AppViewScene3dPanelController()
+        this.#sidebarRail = new AppViewSidebarRail({
+            node: this.#documentRailNode,
+            stageNode: this.#viewerStageNode,
+            translate: this.#translate,
+            filterState: this.#sidebarFilterState,
+            onMount: (railNode) =>
+                this.#scene3dPanelController.setAdjustmentHostFromRail(railNode)
+        })
         this.#pcbStylerTipController = new AppViewPcbStylerTipController(
             this.#document,
             {
@@ -180,11 +181,14 @@ export class AppView {
         this.#exportProgressDialog = new AppViewExportProgressDialog(
             this.#document
         )
+        const entryModuleUrl = new URL('../main.mjs', import.meta.url).href
         this.#createScene3dController =
             options.createScene3dController ||
-            Scene3dControllerFactory.create(
-                new URL('../main.mjs', import.meta.url).href
-            )
+            Scene3dControllerFactory.create(entryModuleUrl)
+        this.#scene3dPreload = new Scene3dPreloadScheduler(
+            this.#createScene3dController.preload,
+            entryModuleUrl
+        )
         this.#heroPreviewController = new HeroPreviewController(
             this.#document,
             {
@@ -208,10 +212,7 @@ export class AppView {
         this.#pcbStylerTipController.bindDismiss()
         ViewerSidebarEventBinder.bindSidebarCollapseToggle(
             this.#documentRailNode,
-            (collapsed) =>
-                RenderedFocusKeeper.keep(this.#documentRailNode, () =>
-                    this.#setSidebarCollapsed(collapsed)
-                )
+            (collapsed) => this.#sidebarRail.setCollapsed(collapsed)
         )
         ViewerSidebarEventBinder.bindComponentDetailCopy(this.#documentRailNode)
         this.#sidebarFilterState.bindComponentFilter(
@@ -500,11 +501,12 @@ export class AppView {
     /**
      * Emits a rendered-view component selection and clears sidebar scroll memory.
      * @param {{ documentId?: string, componentKey?: string, source?: string }} change Selection event.
+     * @param {{ isFollowed?: boolean }} [options] Whether the net selection of the same click follows at once.
      * @returns {void}
      */
-    #handleRenderedComponentSelection(change) {
+    #handleRenderedComponentSelection(change, options) {
         this.#componentSelectionScrollGuard.clearSidebarSelection()
-        this.#pcbComponentSelectionCallback?.(change)
+        this.#pcbComponentSelectionCallback?.(change, options)
     }
 
     /**
@@ -734,107 +736,11 @@ export class AppView {
      * @returns {void}
      */
     #renderDocumentRail(snapshot) {
-        RenderedFocusKeeper.keep(this.#documentRailNode, () =>
-            this.#replaceDocumentRail(snapshot)
-        )
-    }
-
-    /**
-     * Writes the sidebar of a snapshot into its mount node.
-     * @param {{ activeSidebarTab?: string, hiddenPcbLayers?: { [documentId: string]: string[] }, documents?: { id: string, documentModel: any }[], activeDocumentId?: string, sessionAssets?: any[], documentModel: any }} snapshot
-     * @returns {void}
-     */
-    #replaceDocumentRail(snapshot) {
-        if (!this.#documentRailNode) return
-
-        if (!snapshot.documentModel) {
-            this.#documentRailNode.innerHTML = ''
-            this.#expandedSidebarMarkup = ''
-            this.#sidebarCollapsed = false
-            this.#documentRailNode.setAttribute('hidden', 'hidden')
-            this.#viewerStageNode?.classList.remove('is-sidebar-visible')
-            this.#applySidebarCollapsedClass()
-            this.#scene3dPanelController.setAdjustmentHost(null)
-            return
-        }
-
-        const scrollState = AppViewSidebarScrollState.capture(
-            this.#documentRailNode
-        )
-        const sidebarSnapshot = Object.create(snapshot, {
-            documents: {
-                value: AppViewSupport.resolveSessionDocuments(snapshot),
-                enumerable: true
-            }
+        this.#sidebarRail.render(snapshot, {
+            keepsComponentRow:
+                this.#componentSelectionScrollGuard.shouldSuppress(snapshot),
+            keepsNetRow: this.#suppressNextNetScroll
         })
-        this.#expandedSidebarMarkup = ViewerSidebarRenderer.render(
-            sidebarSnapshot,
-            this.#translate
-        )
-        this.#documentRailNode.removeAttribute('hidden')
-        this.#viewerStageNode?.classList.add('is-sidebar-visible')
-        this.#applySidebarCollapsedClass()
-        this.#documentRailNode.innerHTML = this.#sidebarCollapsed
-            ? ViewerSidebarRenderer.renderCollapsedToggle(this.#translate)
-            : this.#expandedSidebarMarkup
-        this.#scene3dPanelController.setAdjustmentHostFromRail(
-            this.#documentRailNode
-        )
-        if (!this.#sidebarCollapsed) {
-            this.#sidebarFilterState.restoreComponentFilter(
-                this.#documentRailNode,
-                snapshot
-            )
-            AppViewSidebarScrollState.restore(
-                this.#documentRailNode,
-                scrollState
-            )
-            const suppressComponentScroll =
-                this.#componentSelectionScrollGuard.shouldSuppress(snapshot)
-            AppViewPcbComponentScroller.scrollSelectedIntoView(
-                this.#documentRailNode,
-                snapshot,
-                { suppressScroll: suppressComponentScroll }
-            )
-            AppViewPcbComponentScroller.scrollSelectedNetIntoView(
-                this.#documentRailNode,
-                snapshot,
-                { suppressScroll: this.#suppressNextNetScroll }
-            )
-        }
-    }
-
-    /**
-     * Applies the current sidebar collapsed state to the rail.
-     * @param {boolean} collapsed Whether the sidebar should be collapsed.
-     * @returns {void}
-     */
-    #setSidebarCollapsed(collapsed) {
-        this.#sidebarCollapsed = Boolean(collapsed)
-        this.#applySidebarCollapsedClass()
-        if (!this.#documentRailNode || !this.#expandedSidebarMarkup) return
-        this.#documentRailNode.innerHTML = this.#sidebarCollapsed
-            ? ViewerSidebarRenderer.renderCollapsedToggle(this.#translate)
-            : this.#expandedSidebarMarkup
-        this.#scene3dPanelController.setAdjustmentHostFromRail(
-            this.#documentRailNode
-        )
-        if (!this.#sidebarCollapsed) {
-            this.#sidebarFilterState.restoreComponentFilter(
-                this.#documentRailNode,
-                this.#lastSnapshot
-            )
-        }
-    }
-
-    /**
-     * Mirrors sidebar collapsed state onto layout nodes.
-     * @returns {void}
-     */
-    #applySidebarCollapsedClass() {
-        const action = this.#sidebarCollapsed ? 'add' : 'remove'
-        this.#documentRailNode?.classList[action]('is-sidebar-collapsed')
-        this.#viewerStageNode?.classList[action]('is-sidebar-collapsed')
     }
 
     /**
@@ -845,7 +751,7 @@ export class AppView {
         if (!this.#contentNode) return
 
         if (
-            AppViewPcbContentReuseModel.shouldReuse(
+            AppViewPcbControllerBinder.show(
                 this.#contentNode,
                 this.#pcbViewController,
                 snapshot
@@ -854,8 +760,9 @@ export class AppView {
             return
         }
         if (
-            AppViewSchematicPanelRenderer.shouldReuse(
+            AppViewSchematicPanelRenderer.show(
                 this.#contentNode,
+                this.#schematicViewController,
                 snapshot
             )
         ) {
@@ -863,13 +770,12 @@ export class AppView {
         }
 
         const previousPcbSide = this.#pcbViewController?.side || 'top'
+        this.#disposeSchematicViewController()
         const preservedSchematicViewBox =
             AppViewSchematicPanelRenderer.captureViewport(
                 this.#contentNode,
                 snapshot
             )
-        this.#disposeSchematicSelectionBinder()
-        this.#disposeSvgViewportController()
         this.#disposePcbViewController()
         this.#scene3dPanelController.prepareForRender(
             this.#contentNode,
@@ -894,18 +800,17 @@ export class AppView {
             return
         }
 
-        const onComponentSelectionChange = (change) =>
-            this.#handleRenderedComponentSelection(change)
+        const onComponentSelectionChange = (change, options) =>
+            this.#handleRenderedComponentSelection(change, options)
         if (snapshot.activeView === 'schematic') {
-            const schematicPanel = AppViewSchematicPanelRenderer.render({
-                contentNode: this.#contentNode,
-                snapshot,
-                preservedViewBox: preservedSchematicViewBox,
-                onComponentSelectionChange,
-                onNetSelectionChange: this.#pcbNetSelectionCallback
-            })
-            this.#svgViewportController = schematicPanel.svgViewportController
-            this.#schematicSelectionDisposer = schematicPanel.selectionDisposer
+            this.#schematicViewController =
+                AppViewSchematicPanelRenderer.render({
+                    contentNode: this.#contentNode,
+                    snapshot,
+                    preservedViewBox: preservedSchematicViewBox,
+                    onComponentSelectionChange,
+                    onNetSelectionChange: this.#pcbNetSelectionCallback
+                })
             return
         }
 
@@ -923,6 +828,7 @@ export class AppView {
                 showStatus: (...status) => this.setStatus(...status),
                 translate: this.#translate
             })
+            this.#scene3dPreload.schedule()
             return
         }
 
@@ -965,22 +871,13 @@ export class AppView {
     }
 
     /**
-     * Disposes the active SVG viewport controller before the panel
-     * content changes.
+     * Disposes the active schematic view controller before the panel content
+     * changes.
      * @returns {void}
      */
-    #disposeSvgViewportController() {
-        this.#svgViewportController?.dispose()
-        this.#svgViewportController = null
-    }
-
-    /**
-     * Disposes schematic selection listeners before replacing schematic SVGs.
-     * @returns {void}
-     */
-    #disposeSchematicSelectionBinder() {
-        this.#schematicSelectionDisposer?.()
-        this.#schematicSelectionDisposer = null
+    #disposeSchematicViewController() {
+        this.#schematicViewController?.dispose()
+        this.#schematicViewController = null
     }
 
     /**

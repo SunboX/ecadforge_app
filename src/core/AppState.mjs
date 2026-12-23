@@ -11,6 +11,9 @@ export class AppState {
     /** @type {Set<(snapshot: { activeView: string, activeSidebarTab: string, hiddenPcbLayers: { [documentId: string]: string[] }, hiddenPcbObjects: { [documentId: string]: string[] }, pcbObjectOpacities: { [documentId: string]: { [objectKey: string]: number } }, selectedPcbComponents: { [documentId: string]: string }, selectedNets: { [documentId: string]: string }, autoSearchMissingModels: boolean, locale: string, parseStatus: string, statusMessage: string, documents: { id: string, documentModel: object }[], activeDocumentId: string, sessionAssets: { name: string, relativePath: string, file: any, format: string, source?: string, sourceUrl?: string, componentKey?: string, aliases?: string[], documentScope?: object }[], activeFileName: string, documentModel: object | null }, changedPaths: PropertyKey[][] | null) => void>} */
     #listeners
 
+    /** @type {Set<string>} */
+    #stagedKeys = new Set()
+
     /**
      * @param {{ activeView?: string, activeSidebarTab?: string, hiddenPcbLayers?: { [documentId: string]: string[] }, hiddenPcbObjects?: { [documentId: string]: string[] }, pcbObjectOpacities?: { [documentId: string]: { [objectKey: string]: number } }, selectedPcbComponents?: { [documentId: string]: string }, selectedNets?: { [documentId: string]: string }, autoSearchMissingModels?: boolean, locale?: string, parseStatus?: string, statusMessage?: string, documents?: { id: string, documentModel: object }[], activeDocumentId?: string, sessionAssets?: { name: string, relativePath: string, file: any, format: string, source?: string, sourceUrl?: string, componentKey?: string, aliases?: string[], documentScope?: object }[] }} [initial]
      */
@@ -98,7 +101,7 @@ export class AppState {
         this.#applyValue(key, value)
         this.#normalizeDocumentSelection()
 
-        return this.#emit(AppState.#changedPathsFor([key]))
+        return this.#emit([key])
     }
 
     /**
@@ -113,7 +116,28 @@ export class AppState {
         }
         this.#normalizeDocumentSelection()
 
-        return this.#emit(AppState.#changedPathsFor(keys))
+        return this.#emit(keys)
+    }
+
+    /**
+     * Applies fields of a change that another one follows at once. Listeners
+     * learn of both together, so nothing is drawn for the state in between.
+     * @param {object} patch State fields as for `patch()`.
+     * @returns {void}
+     */
+    stage(patch) {
+        for (const key of Object.keys(patch)) {
+            this.#applyValue(key, patch[key])
+            this.#stagedKeys.add(key)
+        }
+    }
+
+    /**
+     * Tells whether a staged change still has to be announced.
+     * @returns {boolean}
+     */
+    get hasStagedChange() {
+        return this.#stagedKeys.size > 0
     }
 
     /**
@@ -136,10 +160,15 @@ export class AppState {
 
     /**
      * Emits a fresh state snapshot and changed modifiable roots to listeners.
-     * @param {PropertyKey[][]} changedPaths Changed snapshot paths.
+     * @param {string[]} keys Mutated state keys.
      * @returns {{ activeView: string, activeSidebarTab: string, hiddenPcbLayers: { [documentId: string]: string[] }, hiddenPcbObjects: { [documentId: string]: string[] }, pcbObjectOpacities: { [documentId: string]: { [objectKey: string]: number } }, selectedPcbComponents: { [documentId: string]: string }, selectedNets: { [documentId: string]: string }, autoSearchMissingModels: boolean, locale: string, parseStatus: string, statusMessage: string, documents: { id: string, documentModel: object }[], activeDocumentId: string, sessionAssets: { name: string, relativePath: string, file: any, format: string, source?: string, sourceUrl?: string, componentKey?: string, aliases?: string[], documentScope?: object }[], activeFileName: string, documentModel: object | null }}
      */
-    #emit(changedPaths) {
+    #emit(keys) {
+        const changedPaths = AppState.#changedPathsFor([
+            ...this.#stagedKeys,
+            ...keys
+        ])
+        this.#stagedKeys.clear()
         const snapshot = this.getSnapshot()
         this.#listeners.forEach((listener) => listener(snapshot, changedPaths))
         return snapshot

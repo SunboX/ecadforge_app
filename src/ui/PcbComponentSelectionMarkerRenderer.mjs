@@ -7,17 +7,19 @@ import { PcbRenderedFootprintBoundsResolver } from './PcbRenderedFootprintBounds
  */
 export class PcbComponentSelectionMarkerRenderer {
     /**
-     * Injects a visible selected-component marker above PCB artwork.
-     * @param {string} markup Renderer-owned SVG markup.
+     * Renders a visible marker around the selected component. It lies above
+     * the PCB artwork.
+     * @param {import('./PcbBaseDrawing.mjs').PcbBaseDrawing} drawing Drawing of the board side.
      * @param {object} documentModel Document model.
      * @param {string} selectedComponentKey Selected component key.
      * @param {'top' | 'bottom'} side Active board side.
      * @returns {string}
      */
-    static render(markup, documentModel, selectedComponentKey, side = 'top') {
+    static render(drawing, documentModel, selectedComponentKey, side = 'top') {
         const key = String(selectedComponentKey || '').trim()
-        if (!key) return markup
+        if (!key) return ''
 
+        const { markup } = drawing
         const componentRecord = PcbComponentSelectionModel.componentRecord(
             documentModel,
             key
@@ -38,45 +40,24 @@ export class PcbComponentSelectionMarkerRenderer {
                 primitiveBounds,
                 side
             )
-        if (
+        const isPrimitiveVisible =
             visualPrimitiveBounds &&
             PcbRenderedFootprintBoundsResolver.boundsOverlapViewBox(
                 visualPrimitiveBounds,
                 viewBox
             )
-        ) {
-            return String(markup).replace(
-                /<\/svg>/,
-                PcbComponentSelectionMarkerRenderer.#renderBoundsMarker(
-                    key,
-                    visualPrimitiveBounds
-                ) + '</svg>'
-            )
-        }
-
-        const renderedBounds =
+        const bounds =
+            (isPrimitiveVisible && visualPrimitiveBounds) ||
             PcbRenderedFootprintBoundsResolver.resolveMarkerBounds(
-                markup,
+                drawing.parts,
                 EcadPcbPartIdentity.renderedPart(documentModel, key),
                 viewBox
-            )
-        if (renderedBounds) {
-            return String(markup).replace(
-                /<\/svg>/,
-                PcbComponentSelectionMarkerRenderer.#renderBoundsMarker(
-                    key,
-                    renderedBounds
-                ) + '</svg>'
-            )
-        }
-
-        if (primitiveBounds) {
-            return String(markup).replace(
-                /<\/svg>/,
-                PcbComponentSelectionMarkerRenderer.#renderBoundsMarker(
-                    key,
-                    visualPrimitiveBounds || primitiveBounds
-                ) + '</svg>'
+            ) ||
+            visualPrimitiveBounds
+        if (bounds) {
+            return PcbComponentSelectionMarkerRenderer.#renderBoundsMarker(
+                key,
+                bounds
             )
         }
 
@@ -85,18 +66,15 @@ export class PcbComponentSelectionMarkerRenderer {
                 markup,
                 key
             )
-        if (!transform) return markup
+        if (!transform) return ''
 
-        const marker =
-            PcbComponentSelectionMarkerRenderer.#renderTransformMarker(
-                key,
-                transform,
-                PcbComponentSelectionMarkerRenderer.#resolveFallbackMarkerBox(
-                    componentRecord?.component || null
-                )
+        return PcbComponentSelectionMarkerRenderer.#renderTransformMarker(
+            key,
+            transform,
+            PcbComponentSelectionMarkerRenderer.#resolveFallbackMarkerBox(
+                componentRecord?.component || null
             )
-
-        return String(markup).replace(/<\/svg>/, marker + '</svg>')
+        )
     }
 
     /**
@@ -185,21 +163,26 @@ export class PcbComponentSelectionMarkerRenderer {
      * @returns {string}
      */
     static #resolveSelectedComponentTransform(markup, selectedComponentKey) {
-        const key = PcbComponentSelectionMarkerRenderer.#escapeRegExp(
+        const mark =
+            'data-component-key="' +
             PcbComponentSelectionMarkerRenderer.#escapeHtml(
                 selectedComponentKey
+            ) +
+            '"'
+        let found = markup.indexOf(mark)
+        while (found >= 0) {
+            const tag = markup.slice(
+                markup.lastIndexOf('<', found),
+                markup.indexOf('>', found)
             )
-        )
-        const match = String(markup).match(
-            new RegExp(
-                '<g\\b(?=[^>]*\\bdata-component-key="' +
-                    key +
-                    '")[^>]*\\btransform="([^"]+)"[^>]*>'
-            )
-        )
-        const transform = String(match?.[1] || '').trim()
-
-        return /\bNaN\b/.test(transform) ? '' : transform
+            const match = /^<g\b[^>]*\btransform="([^"]+)"/.exec(tag)
+            if (match) {
+                const transform = match[1].trim()
+                return /\bNaN\b/.test(transform) ? '' : transform
+            }
+            found = markup.indexOf(mark, found + mark.length)
+        }
+        return ''
     }
 
     /**
@@ -791,15 +774,6 @@ export class PcbComponentSelectionMarkerRenderer {
             .filter((value) => value !== undefined && value !== null)
             .join(' ')
             .toLowerCase()
-    }
-
-    /**
-     * Escapes text for use inside a regular expression.
-     * @param {string} value Raw text.
-     * @returns {string}
-     */
-    static #escapeRegExp(value) {
-        return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     }
 
     /**

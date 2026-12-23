@@ -1,26 +1,40 @@
 import { PcbComponentSelectionModel } from '../core/PcbComponentSelectionModel.mjs'
 import { AppViewSchematicContentReuseModel } from './AppViewSchematicContentReuseModel.mjs'
-import { SchematicComponentSelectionBinder } from './SchematicComponentSelectionBinder.mjs'
-import { SchematicSelectionMarkerBoundsResolver } from './SchematicSelectionMarkerBoundsResolver.mjs'
-import { SchematicViewRenderer } from './SchematicViewRenderer.mjs'
-import { SchematicViewportController } from './SchematicViewportController.mjs'
+import { SchematicViewController } from './SchematicViewController.mjs'
 import { SchematicViewportPreserver } from './SchematicViewportPreserver.mjs'
 
 /**
- * Renders schematic panel content and owns schematic-specific bindings.
+ * Mounts the schematic view from an AppView snapshot.
  */
 export class AppViewSchematicPanelRenderer {
     /**
-     * Returns whether mounted schematic content can be reused for a snapshot.
+     * Brings the mounted schematic view to the state of a snapshot.
      * @param {HTMLElement | null} contentNode Content mount node.
+     * @param {SchematicViewController | null} controller Active schematic controller.
      * @param {object} snapshot App state snapshot.
-     * @returns {boolean}
+     * @returns {boolean} False when the content has to be mounted anew.
      */
-    static shouldReuse(contentNode, snapshot) {
-        return AppViewSchematicContentReuseModel.shouldReuse(
-            contentNode,
-            snapshot
-        )
+    static show(contentNode, controller, snapshot) {
+        if (
+            AppViewSchematicContentReuseModel.shouldReuse(contentNode, snapshot)
+        ) {
+            return true
+        }
+        if (
+            !controller ||
+            !AppViewSchematicContentReuseModel.isSameView(
+                contentNode,
+                snapshot
+            ) ||
+            !controller.update(
+                AppViewSchematicPanelRenderer.#selection(snapshot)
+            )
+        ) {
+            return false
+        }
+
+        AppViewSchematicContentReuseModel.remember(contentNode, snapshot)
+        return true
     }
 
     /**
@@ -44,29 +58,23 @@ export class AppViewSchematicPanelRenderer {
     }
 
     /**
-     * Renders the schematic view and returns active interaction bindings.
-     * @param {{ contentNode: HTMLElement, snapshot: object, preservedViewBox: string, onComponentSelectionChange: (change: { documentId: string, componentKey: string, source?: string }) => void, onNetSelectionChange: ((change: { documentId: string, netName: string, source?: string }) => void) | null }} options Render options.
-     * @returns {{ svgViewportController: SchematicViewportController | null, selectionDisposer: (() => void) | null }}
+     * Mounts the schematic view and remembers what it shows.
+     * @param {{ contentNode: HTMLElement, snapshot: object, preservedViewBox: string, onComponentSelectionChange: (change: { documentId: string, componentKey: string, source?: string }, options?: { isFollowed?: boolean }) => void, onNetSelectionChange: ((change: { documentId: string, netName: string, source?: string }) => void) | null }} options Render options.
+     * @returns {SchematicViewController}
      */
     static render(options) {
-        const contentNode = options.contentNode
-        const snapshot = options.snapshot
+        const { contentNode, snapshot } = options
         const documentId = String(snapshot?.activeDocumentId || '')
-        // Symbols are known by their reference, also beside a board.
-        const selectedComponentKey =
-            PcbComponentSelectionModel.resolveReference(
-                snapshot?.documentModel,
-                snapshot?.selectedPcbComponents?.[documentId]
-            )
-        contentNode.innerHTML = SchematicViewRenderer.render(
-            snapshot.documentModel,
-            selectedComponentKey,
-            String(snapshot?.selectedNets?.[documentId] || '')
-        )
-
-        const restoredSchematicViewport = SchematicViewportPreserver.restore(
+        const controller = new SchematicViewController(
             contentNode,
-            options.preservedViewBox
+            snapshot.documentModel,
+            {
+                ...AppViewSchematicPanelRenderer.#selection(snapshot),
+                documentId,
+                preservedViewBox: options.preservedViewBox,
+                onComponentSelectionChange: options.onComponentSelectionChange,
+                onNetSelectionChange: options.onNetSelectionChange
+            }
         )
         SchematicViewportPreserver.remember(
             contentNode,
@@ -74,46 +82,24 @@ export class AppViewSchematicPanelRenderer {
             snapshot.documentModel
         )
         AppViewSchematicContentReuseModel.remember(contentNode, snapshot)
-
-        const svgViewportController =
-            AppViewSchematicPanelRenderer.#createViewportController(
-                contentNode.querySelector('.schematic-svg')
-            )
-        SchematicSelectionMarkerBoundsResolver.centerViewport(
-            svgViewportController,
-            contentNode.innerHTML,
-            selectedComponentKey,
-            restoredSchematicViewport
-        )
-
-        return {
-            svgViewportController,
-            selectionDisposer: SchematicComponentSelectionBinder.bind(
-                contentNode.querySelector('.schematic-svg'),
-                documentId,
-                options.onComponentSelectionChange,
-                options.onNetSelectionChange
-            )
-        }
+        return controller
     }
 
     /**
-     * Creates a viewport controller when the SVG node has the needed API.
-     * @param {any} svgNode Candidate SVG node.
-     * @returns {SchematicViewportController | null}
+     * Resolves the selection that the sheet of a snapshot shows.
+     * @param {object} snapshot App state snapshot.
+     * @returns {{ selectedComponentKey: string, selectedNetName: string }}
      */
-    static #createViewportController(svgNode) {
-        if (
-            !svgNode ||
-            typeof svgNode.getAttribute !== 'function' ||
-            typeof svgNode.setAttribute !== 'function' ||
-            typeof svgNode.getBoundingClientRect !== 'function' ||
-            typeof svgNode.addEventListener !== 'function' ||
-            typeof svgNode.removeEventListener !== 'function'
-        ) {
-            return null
-        }
+    static #selection(snapshot) {
+        const documentId = String(snapshot?.activeDocumentId || '')
 
-        return new SchematicViewportController(svgNode)
+        return {
+            // Symbols are known by their reference, also beside a board.
+            selectedComponentKey: PcbComponentSelectionModel.resolveReference(
+                snapshot?.documentModel,
+                snapshot?.selectedPcbComponents?.[documentId]
+            ),
+            selectedNetName: String(snapshot?.selectedNets?.[documentId] || '')
+        }
     }
 }

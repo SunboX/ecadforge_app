@@ -1,4 +1,4 @@
-import { PcbInteractionPrimitiveModel } from 'circuitjson-toolkit/extensions'
+import { EcadPcbPrimitives } from '../core/ecad/EcadPcbPrimitives.mjs'
 import { PcbMeasurementRenderer } from './PcbMeasurementRenderer.mjs'
 import { PcbViewSettingsRenderer } from './PcbViewSettingsRenderer.mjs'
 
@@ -22,7 +22,7 @@ export class PcbViewportToolbarRenderer {
         const documentModel = options?.documentModel || null
         const interactionModel =
             options?.interactionModel ??
-            (hidden ? null : PcbInteractionPrimitiveModel.build(documentModel))
+            (hidden ? null : EcadPcbPrimitives.resolve(documentModel))
         const traceLengths = interactionModel?.traceLengths || []
         // Keep the legacy delegated toggle target while controls are globally
         // hidden; determining whether traces exist must not force preparation.

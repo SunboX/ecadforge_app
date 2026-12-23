@@ -1,3 +1,6 @@
+import { SvgElementCursor } from './SvgElementCursor.mjs'
+import { SvgViewportPresenter } from './SvgViewportPresenter.mjs'
+
 const ZOOM_IN_FACTOR = 0.97
 const ZOOM_OUT_FACTOR = 1 / ZOOM_IN_FACTOR
 const MIN_SCALE_RATIO = 0.05
@@ -5,7 +8,7 @@ const MAX_SCALE_RATIO = 4
 const FOCUS_BOUNDS_PADDING_FACTOR = 8
 
 /**
- * Controls schematic SVG pan and zoom through direct viewBox updates.
+ * Controls pan and zoom of schematic and board drawings through their viewBox.
  */
 export class SchematicViewportController {
     /** @type {{ getAttribute: (name: string) => string | null, setAttribute: (name: string, value: string) => void, getBoundingClientRect: () => { left: number, top: number, width: number, height: number }, addEventListener: (type: string, listener: (event: any) => void, options?: any) => void, removeEventListener: (type: string, listener: (event: any) => void, options?: any) => void, classList?: { add: (...tokens: string[]) => void, remove: (...tokens: string[]) => void }, ownerDocument?: { addEventListener: (type: string, listener: (event: any) => void) => void, removeEventListener: (type: string, listener: (event: any) => void) => void, documentElement?: { classList?: { add: (...tokens: string[]) => void, remove: (...tokens: string[]) => void } } } }} */
@@ -26,33 +29,18 @@ export class SchematicViewportController {
     /** @type {number | null} */
     #animationFrame
 
-    /** @type {(() => void) | null} */
-    #onViewBoxChange
+    /** @type {SvgViewportPresenter} */
+    #presenter
 
-    /** @type {(event: any) => void} */
-    #boundWheel
+    /** @type {SvgElementCursor} */
+    #elementCursor
 
-    /** @type {(event: any) => void} */
-    #boundMouseDown
-
-    /** @type {(event: any) => void} */
-    #boundMouseMove
-
-    /** @type {(event: any) => void} */
-    #boundMouseUp
-
-    /** @type {(event: any) => void} */
-    #boundTouchStart
-
-    /** @type {(event: any) => void} */
-    #boundTouchMove
-
-    /** @type {(event: any) => void} */
-    #boundTouchEnd
+    /** @type {[node: any, type: string, listener: (event: any) => void, options?: object][]} */
+    #listeners
 
     /**
      * @param {{ getAttribute: (name: string) => string | null, setAttribute: (name: string, value: string) => void, getBoundingClientRect: () => { left: number, top: number, width: number, height: number }, addEventListener: (type: string, listener: (event: any) => void, options?: any) => void, removeEventListener: (type: string, listener: (event: any) => void, options?: any) => void, classList?: { add: (...tokens: string[]) => void, remove: (...tokens: string[]) => void }, ownerDocument?: { addEventListener: (type: string, listener: (event: any) => void) => void, removeEventListener: (type: string, listener: (event: any) => void) => void, documentElement?: { classList?: { add: (...tokens: string[]) => void, remove: (...tokens: string[]) => void } } } }} svgElement
-     * @param {{ defaultViewBox?: string, onViewBoxChange?: () => void }} [options] Viewport options.
+     * @param {{ defaultViewBox?: string, onViewBoxChange?: () => void, canMovePicture?: () => boolean }} [options] Viewport options. A heavy drawing is only moved as a picture during a gesture, unless `canMovePicture` returns false.
      */
     constructor(svgElement, options = {}) {
         this.#svg = svgElement
@@ -64,16 +52,24 @@ export class SchematicViewportController {
         this.#dragState = null
         this.#touchState = null
         this.#animationFrame = null
-        this.#onViewBoxChange = options.onViewBoxChange || null
-        this.#boundWheel = (event) => this.#handleWheel(event)
-        this.#boundMouseDown = (event) => this.#handleMouseDown(event)
-        this.#boundMouseMove = (event) => this.#handleMouseMove(event)
-        this.#boundMouseUp = (event) => this.#handleMouseUp(event)
-        this.#boundTouchStart = (event) => this.#handleTouchStart(event)
-        this.#boundTouchMove = (event) => this.#handleTouchMove(event)
-        this.#boundTouchEnd = (event) => this.#handleTouchEnd(event)
-        this.#bindEvents()
-        this.#applyViewBox()
+        this.#presenter = new SvgViewportPresenter(svgElement, {
+            canMovePicture: options.canMovePicture,
+            onDraw: options.onViewBoxChange
+        })
+        this.#elementCursor = new SvgElementCursor()
+        this.#listeners = this.#createListeners()
+        for (const [node, ...listener] of this.#listeners) {
+            node.addEventListener(...listener)
+        }
+        this.#presenter.show(this.#viewBox)
+    }
+
+    /**
+     * Tells whether a gesture is under way whose result is not drawn yet.
+     * @returns {boolean}
+     */
+    get isMoving() {
+        return this.#presenter.isMoving
     }
 
     /**
@@ -81,10 +77,13 @@ export class SchematicViewportController {
      * @returns {void}
      */
     dispose() {
-        this.#unbindEvents()
+        for (const [node, ...listener] of this.#listeners) {
+            node.removeEventListener(...listener)
+        }
         this.#cancelAnimation()
         this.#stopDragging()
         this.#stopTouchGesture()
+        this.#presenter.dispose()
     }
 
     /**
@@ -94,7 +93,7 @@ export class SchematicViewportController {
     resetViewBox() {
         this.#cancelAnimation()
         this.#viewBox = { ...this.#defaultViewBox }
-        this.#applyViewBox()
+        this.#presenter.show(this.#viewBox)
     }
 
     /**
@@ -174,54 +173,54 @@ export class SchematicViewportController {
     }
 
     /**
-     * Binds the viewport interaction listeners.
-     * @returns {void}
+     * Lists the listeners of all gestures.
+     * @returns {[node: any, type: string, listener: (event: any) => void, options?: object][]}
      */
-    #bindEvents() {
-        this.#svg.addEventListener('wheel', this.#boundWheel, {
-            passive: false
-        })
-        this.#svg.addEventListener('mousedown', this.#boundMouseDown)
-        this.#svg.addEventListener('touchstart', this.#boundTouchStart, {
-            passive: false
-        })
-        this.#svg.addEventListener('touchmove', this.#boundTouchMove, {
-            passive: false
-        })
-        this.#svg.addEventListener('touchend', this.#boundTouchEnd)
-        this.#svg.addEventListener('touchcancel', this.#boundTouchEnd)
-        this.#getOwnerDocument().addEventListener(
-            'mousemove',
-            this.#boundMouseMove
-        )
-        this.#getOwnerDocument().addEventListener('mouseup', this.#boundMouseUp)
-    }
+    #createListeners() {
+        const onTouchEnd = (event) => this.#handleTouchEnd(event)
+        const gestures = [
+            ['wheel', (event) => this.#handleWheel(event), { passive: false }],
+            ['mousedown', (event) => this.#handleMouseDown(event)],
+            [
+                'touchstart',
+                (event) => this.#handleTouchStart(event),
+                { passive: false }
+            ],
+            [
+                'touchmove',
+                (event) => this.#handleTouchMove(event),
+                { passive: false }
+            ],
+            ['touchend', onTouchEnd],
+            ['touchcancel', onTouchEnd]
+        ]
+        const page = this.#getOwnerDocument()
+        // A picture that was made smaller leaves room in its parent. A finger
+        // that is set down there belongs to the parent until it is lifted, and
+        // so does a gesture on a trackpad, even when the drawing is back.
+        const stage = this.#svg.parentElement
+        const stageGestures = stage?.addEventListener
+            ? gestures.map(([type, listener, ...options]) => [
+                  stage,
+                  type,
+                  (event) => {
+                      if (
+                          event.target === stage &&
+                          (this.#touchState || this.#presenter.fillsParent)
+                      ) {
+                          listener(event)
+                      }
+                  },
+                  ...options
+              ])
+            : []
 
-    /**
-     * Removes the viewport interaction listeners.
-     * @returns {void}
-     */
-    #unbindEvents() {
-        this.#svg.removeEventListener('wheel', this.#boundWheel, {
-            passive: false
-        })
-        this.#svg.removeEventListener('mousedown', this.#boundMouseDown)
-        this.#svg.removeEventListener('touchstart', this.#boundTouchStart, {
-            passive: false
-        })
-        this.#svg.removeEventListener('touchmove', this.#boundTouchMove, {
-            passive: false
-        })
-        this.#svg.removeEventListener('touchend', this.#boundTouchEnd)
-        this.#svg.removeEventListener('touchcancel', this.#boundTouchEnd)
-        this.#getOwnerDocument().removeEventListener(
-            'mousemove',
-            this.#boundMouseMove
-        )
-        this.#getOwnerDocument().removeEventListener(
-            'mouseup',
-            this.#boundMouseUp
-        )
+        return [
+            ...gestures.map((gesture) => [this.#svg, ...gesture]),
+            ...stageGestures,
+            [page, 'mousemove', (event) => this.#handleMouseMove(event)],
+            [page, 'mouseup', (event) => this.#handleMouseUp(event)]
+        ]
     }
 
     /**
@@ -262,8 +261,10 @@ export class SchematicViewportController {
     #handleMouseDown(event) {
         if (Number(event?.button) !== 0) return
 
+        // Clicks need the drawing where the user sees it.
+        this.#presenter.settle()
         const originViewBox = { ...this.#viewBox }
-        const viewport = this.#resolveViewportGeometry(originViewBox)
+        const viewport = this.#presenter.geometry(originViewBox)
         if (!viewport) return
 
         event?.preventDefault?.()
@@ -276,6 +277,10 @@ export class SchematicViewportController {
             viewport
         }
         this.#svg.classList?.add('is-panning')
+        this.#elementCursor.show(
+            event?.target,
+            this.#svg.style?.cursor || 'grabbing'
+        )
     }
 
     /**
@@ -317,7 +322,7 @@ export class SchematicViewportController {
             height: this.#dragState.originViewBox.height
         }
 
-        this.#applyViewBox()
+        this.#presenter.move(this.#viewBox)
     }
 
     /**
@@ -452,7 +457,7 @@ export class SchematicViewportController {
     #moveTouchPan(touch, event) {
         if (!this.#touchState || this.#touchState.mode !== 'pan') return
 
-        const viewport = this.#resolveViewportGeometry(
+        const viewport = this.#presenter.geometry(
             this.#touchState.originViewBox
         )
         if (!viewport) return
@@ -471,7 +476,7 @@ export class SchematicViewportController {
             height: this.#touchState.originViewBox.height
         }
 
-        this.#applyViewBox()
+        this.#presenter.move(this.#viewBox)
     }
 
     /**
@@ -524,8 +529,10 @@ export class SchematicViewportController {
      * @returns {void}
      */
     #stopDragging() {
+        this.#presenter.settle()
         this.#dragState = null
         this.#svg.classList?.remove('is-panning')
+        this.#elementCursor.clear()
         this.#unlockDocumentScroll()
     }
 
@@ -534,6 +541,7 @@ export class SchematicViewportController {
      * @returns {void}
      */
     #stopTouchGesture() {
+        this.#presenter.settle()
         this.#touchState = null
         this.#svg.classList?.remove('is-panning')
         this.#unlockDocumentScroll()
@@ -677,7 +685,7 @@ export class SchematicViewportController {
         }
 
         this.#viewBox = { ...nextViewBox }
-        this.#applyViewBox()
+        this.#presenter.show(this.#viewBox)
     }
 
     /**
@@ -702,11 +710,12 @@ export class SchematicViewportController {
                 nextViewBox,
                 eased
             )
-            this.#applyViewBox()
             if (progress < 1) {
+                this.#presenter.move(this.#viewBox)
                 this.#animationFrame = globalThis.requestAnimationFrame(step)
                 return
             }
+            this.#presenter.show(this.#viewBox)
             this.#animationFrame = null
         }
         this.#animationFrame = globalThis.requestAnimationFrame(step)
@@ -729,7 +738,7 @@ export class SchematicViewportController {
      * @returns {{ x: number, y: number } | null}
      */
     #projectClientPointToDocument(clientX, clientY) {
-        const viewport = this.#resolveViewportGeometry()
+        const viewport = this.#presenter.geometry(this.#viewBox)
         if (!viewport) {
             return null
         }
@@ -757,7 +766,7 @@ export class SchematicViewportController {
         nextWidth,
         nextHeight
     ) {
-        const viewport = this.#resolveViewportGeometry({
+        const viewport = this.#presenter.geometry({
             ...this.#viewBox,
             width: nextWidth,
             height: nextHeight
@@ -771,7 +780,7 @@ export class SchematicViewportController {
             height: nextHeight
         }
 
-        this.#applyViewBox()
+        this.#presenter.move(this.#viewBox)
     }
 
     /**
@@ -794,93 +803,6 @@ export class SchematicViewportController {
         const minimumHeight = this.#defaultViewBox.height * MIN_SCALE_RATIO
         const maximumHeight = this.#defaultViewBox.height * MAX_SCALE_RATIO
         return Math.min(Math.max(height, minimumHeight), maximumHeight)
-    }
-
-    /**
-     * Resolves the client-space geometry of the rendered SVG viewBox.
-     * @param {{ x: number, y: number, width: number, height: number }} [viewBox] ViewBox to measure.
-     * @returns {{ left: number, top: number, scaleX: number, scaleY: number } | null}
-     */
-    #resolveViewportGeometry(viewBox = this.#viewBox) {
-        const rect = this.#svg.getBoundingClientRect()
-        if (
-            rect.width <= 0 ||
-            rect.height <= 0 ||
-            viewBox.width <= 0 ||
-            viewBox.height <= 0
-        ) {
-            return null
-        }
-
-        const preserveAspectRatio =
-            SchematicViewportController.#parsePreserveAspectRatio(
-                this.#svg.getAttribute('preserveAspectRatio')
-            )
-        const scaleX = rect.width / viewBox.width
-        const scaleY = rect.height / viewBox.height
-
-        if (preserveAspectRatio.align === 'none') {
-            return {
-                left: rect.left,
-                top: rect.top,
-                scaleX,
-                scaleY
-            }
-        }
-
-        const scale =
-            preserveAspectRatio.meetOrSlice === 'slice'
-                ? Math.max(scaleX, scaleY)
-                : Math.min(scaleX, scaleY)
-        const renderedWidth = viewBox.width * scale
-        const renderedHeight = viewBox.height * scale
-
-        return {
-            left:
-                rect.left +
-                SchematicViewportController.#resolveAlignmentOffset(
-                    preserveAspectRatio.align,
-                    'x',
-                    rect.width,
-                    renderedWidth
-                ),
-            top:
-                rect.top +
-                SchematicViewportController.#resolveAlignmentOffset(
-                    preserveAspectRatio.align,
-                    'y',
-                    rect.height,
-                    renderedHeight
-                ),
-            scaleX: scale,
-            scaleY: scale
-        }
-    }
-
-    /**
-     * Writes the current viewBox back to the SVG element.
-     * @returns {void}
-     */
-    #applyViewBox() {
-        this.#svg.setAttribute(
-            'viewBox',
-            [
-                SchematicViewportController.#formatNumber(this.#viewBox.x),
-                SchematicViewportController.#formatNumber(this.#viewBox.y),
-                SchematicViewportController.#formatNumber(this.#viewBox.width),
-                SchematicViewportController.#formatNumber(this.#viewBox.height)
-            ].join(' ')
-        )
-        this.#onViewBoxChange?.()
-    }
-
-    /**
-     * Formats one viewBox number without noisy floating-point tails.
-     * @param {number} value
-     * @returns {string}
-     */
-    static #formatNumber(value) {
-        return String(Number(value.toFixed(4)))
     }
 
     /**
@@ -907,51 +829,6 @@ export class SchematicViewportController {
     static #positiveNumber(value) {
         const number = Number(value)
         return Number.isFinite(number) && number > 0 ? number : null
-    }
-
-    /**
-     * Parses SVG preserveAspectRatio values used for client-space projection.
-     * @param {unknown} value Attribute value.
-     * @returns {{ align: string, meetOrSlice: 'meet' | 'slice' }}
-     */
-    static #parsePreserveAspectRatio(value) {
-        const tokens = String(value || '')
-            .trim()
-            .split(/\s+/)
-            .filter(Boolean)
-            .filter((token) => token !== 'defer')
-        const align = tokens.find((token) =>
-            /^(?:none|x(?:Min|Mid|Max)Y(?:Min|Mid|Max))$/.test(token)
-        )
-        const meetOrSlice = tokens.includes('slice') ? 'slice' : 'meet'
-
-        return {
-            align: align || 'xMidYMid',
-            meetOrSlice
-        }
-    }
-
-    /**
-     * Resolves one axis offset from an SVG alignment keyword.
-     * @param {string} align SVG preserveAspectRatio alignment.
-     * @param {'x' | 'y'} axis Axis to resolve.
-     * @param {number} viewportSize SVG element client span.
-     * @param {number} renderedSize Rendered viewBox span.
-     * @returns {number}
-     */
-    static #resolveAlignmentOffset(align, axis, viewportSize, renderedSize) {
-        const maxSuffix = axis === 'x' ? 'xMax' : 'YMax'
-        const midSuffix = axis === 'x' ? 'xMid' : 'YMid'
-
-        if (align.includes(maxSuffix)) {
-            return viewportSize - renderedSize
-        }
-
-        if (align.includes(midSuffix)) {
-            return (viewportSize - renderedSize) / 2
-        }
-
-        return 0
     }
 
     /**

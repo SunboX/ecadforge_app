@@ -477,3 +477,32 @@ test('AppState preserves opaque session asset document scope identity', () => {
         documentScope
     )
 })
+
+test('AppState announces staged changes together with the next one', () => {
+    const state = new AppState()
+    const announced = []
+    state.subscribe((snapshot, paths) => {
+        if (paths) announced.push({ snapshot, paths: paths.flat().sort() })
+    })
+
+    state.stage({ activeSidebarTab: 'nets', locale: 'de' })
+
+    assert.deepEqual(announced, [])
+    assert.equal(state.hasStagedChange, true)
+    // The state itself has changed already.
+    assert.equal(state.getSnapshot().activeSidebarTab, 'nets')
+
+    state.setValue('activeView', '3d')
+
+    assert.equal(state.hasStagedChange, false)
+    assert.equal(announced.length, 1)
+    assert.deepEqual(announced[0].paths, [
+        'activeSidebarTab',
+        'activeView',
+        'locale'
+    ])
+    assert.equal(announced[0].snapshot.locale, 'de')
+
+    state.setValue('activeView', 'pcb')
+    assert.deepEqual(announced[1].paths, ['activeView'])
+})

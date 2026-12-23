@@ -1,3 +1,4 @@
+import { FrozenDocumentCache } from './FrozenDocumentCache.mjs'
 import { EcadRendererService } from './ecad/EcadRendererService.mjs'
 import { EcadDocumentType } from './ecad/EcadDocumentType.mjs'
 import { PcbTechnicalDrawingContent } from './PcbTechnicalDrawingContent.mjs'
@@ -6,6 +7,12 @@ import { PcbTechnicalDrawingContent } from './PcbTechnicalDrawingContent.mjs'
  * Resolves PCB layer visibility metadata shared by sidebar and PCB rendering.
  */
 export class PcbLayerVisibilityModel {
+    /** @type {FrozenDocumentCache} Layers of technical drawings. */
+    static #drawingKeys = new FrozenDocumentCache()
+
+    /** @type {FrozenDocumentCache} Layer groups. */
+    static #layerGroups = new FrozenDocumentCache()
+
     /**
      * Resolves layer records from supported PCB model shapes.
      * @param {any} documentModel Active document model.
@@ -17,11 +24,23 @@ export class PcbLayerVisibilityModel {
     }
 
     /**
-     * Resolves physical board layers and virtual render-control layers.
+     * Resolves physical board layers and virtual render-control layers. The
+     * lists of an opened document are shared, so they must not be changed.
      * @param {any} documentModel Active document model.
      * @returns {{ physicalLayers: any[], virtualLayers: any[] }}
      */
     static resolveLayerGroups(documentModel) {
+        return PcbLayerVisibilityModel.#layerGroups.resolve(documentModel, () =>
+            PcbLayerVisibilityModel.#findLayerGroups(documentModel)
+        )
+    }
+
+    /**
+     * Collects the layer groups of a document.
+     * @param {any} documentModel Active document model.
+     * @returns {{ physicalLayers: any[], virtualLayers: any[] }}
+     */
+    static #findLayerGroups(documentModel) {
         if (EcadDocumentType.isPcb(documentModel)) {
             const interactionGroups =
                 PcbLayerVisibilityModel.#resolveInteractionLayerGroups(
@@ -521,6 +540,19 @@ export class PcbLayerVisibilityModel {
      * @returns {string[]}
      */
     static resolveTechnicalDrawingLayerKeys(documentModel) {
+        return [
+            ...PcbLayerVisibilityModel.#drawingKeys.resolve(documentModel, () =>
+                PcbLayerVisibilityModel.#findDrawingLayerKeys(documentModel)
+            )
+        ]
+    }
+
+    /**
+     * Finds the populated drawing layers of a document.
+     * @param {any} documentModel Document model.
+     * @returns {string[]}
+     */
+    static #findDrawingLayerKeys(documentModel) {
         const drawingLayers = PcbLayerVisibilityModel.resolveLayers(
             documentModel
         )

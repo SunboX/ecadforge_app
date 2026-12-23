@@ -14,9 +14,10 @@ address these paths for all inputs:
   records. Custom worker factories retain the generic ownership checks; callers
   cannot opt out of validation with a flag.
   Adopting a result reads every property of its native extensions once, and only
-  the records of one slice are kept for comparison. The parser worker adopts a
-  document when it is built, and the page adopts the received copy again, so
-  both sides gain. A record may have any number of properties.
+  the records of one slice are kept for comparison. A record may have any number
+  of properties. The parser worker leaves the native data of a document open
+  (`transferResult`), and the page seals the copy that it receives in place
+  (`ownership: 'received'`), so each document is sealed once.
 - `altium-toolkit` builds pad ownership indexes once per scene operation and
   limits body identity scoring to spatially eligible candidates. Source order,
   surface preferences, fallback ownership, and mutable-input behavior remain
@@ -26,11 +27,18 @@ address these paths for all inputs:
   Every native document goes straight to the reader of its kind and is read once.
   Records that store the same field names share one index of their spellings, and
   wire ends that touch another wire are looked up by their place on the sheet.
+  The app asks for the view model of a document, which is its native model
+  without the reports that no view reads. Less data goes to the page that way.
+- `kicad-toolkit` reads files token by token without copying their text, and has
+  a view model as well. Its drawings leave out the data sidecar on request.
 - `pcb-scene3d-viewer` clips covered copper at occlusion boundaries instead of
   repeatedly subdividing triangles. It also indexes repeated-package ownership
   and avoids temporary arrays while filtering visible relief surfaces.
   Silkscreen batches share detached cutout preparation and spatial indexes for
   each side of one build, while retaining their existing yields and cancellation.
+  Pads and vias of one shape are drawn as instances, silkscreen bodies and the
+  meshes of a model are joined, and see-through texts are drawn in one pass. Its
+  `docs/rendering.md` tells more.
 
 The app keeps session-asset snapshots outside render-tracking proxies. These
 assets are replaced through app state and passed to asynchronous model loading
@@ -45,6 +53,68 @@ generated buffers; the original scene remains available for model placement and
 other detail stages. Disposing the runtime stops outstanding geometry work.
 Hosts that cannot create the worker retain the existing geometry factories as
 a fallback, which may still block the main thread on large boards.
+
+## Loading the 3D view ahead
+
+The 3D view needs about 2.5 MB of scripts and two workers. While somebody looks
+at a board, `Scene3dPreloadScheduler` fetches them in idle time, so a click on
+`3D` starts with the scene itself. This happens once per page, at the earliest
+1.5 seconds after the board was drawn, and never when the browser asks to save
+data. Many browsers remember a module that could not be loaded until the page is
+loaded anew, so the server first has to answer a small request (`HEAD`). The
+preparation worker receives a document without the native data of the other views
+(`EcadScene3dService.workerDocument`).
+
+## Drawings that stay in the page
+
+Parsing the markup of a large board into elements takes longer than any change
+of the view should. So a view consists of a drawing that depends on the document
+alone and of small parts that follow the state:
+
+- `PcbViewRenderer.prepare()` returns a `PcbViewMarkup`: the shared
+  `PcbBaseDrawing` of a board side, style rules for hidden layers, objects,
+  opacities, and the chosen net, and the marks of parts and measurements.
+  `PcbViewMount` keeps the drawing in the page and exchanges only the parts that
+  differ. It builds the drawing anew for another document, side, or language.
+- `SchematicViewRenderer.prepare()` and `SchematicViewMount` do the same for
+  sheets with `SchematicSheetDrawing`.
+- `MarkupUpdater` updates the sidebar in place. Rows that stay the same keep
+  their elements, their place, and the focus.
+- Results that depend on a document alone, such as sorted rows and layer lists,
+  are kept in a `FrozenDocumentCache`. Opened documents are frozen, so these
+  results stay valid. Documents that may still change are read again every time.
+
+One click may change several fields of the app state. They are staged and shown
+together, so a click causes one render. Nets and parts change their look at once:
+each step of a fade would paint the whole board again.
+
+## Moving and zooming
+
+With every new `viewBox` the browser lays out and paints a whole drawing. While
+a drawing with 3,000 or more elements is dragged or zoomed,
+`SvgViewportPresenter` moves and scales its finished picture on a layer of its
+own. The drawing is painted anew when the gesture rests, or when the picture
+would be enlarged or reduced more than twice. Smaller drawings are drawn at every
+step. Marks of a measurement keep their size, so the picture is not moved while
+the measuring tool is in use.
+
+Three costs of the browser grow with the page and not with the change:
+
+- An element with its own `transform` becomes a separate piece of paint. Thousands
+  of pads are sorted into layers one by one, unless something that is painted
+  before them covers all of them. `SvgPaintCover` puts an invisible shape first
+  into each group of such elements. It exists in the page only, never in saved
+  drawings.
+- Writing the address of the page restyles all elements. `BrowserAddress` lets
+  the address follow after a pause, at the latest when the window loses the focus
+  or the page is left. Code that needs the current address asks
+  `BrowserAddress.read()`.
+- A `cursor` on the drawing is inherited by all of its elements. `SvgElementCursor`
+  sets it on the element below the pointer.
+
+To measure any of this, use the production build (`npm run build:static`), a page
+in the foreground, and a file with tens of thousands of elements. A page in the
+background is drawn about once per second.
 
 Landing-preview work follows app state. Opening a design cancels queued preview
 callbacks and pending fetches. Parsing already in progress completes and caches
@@ -73,5 +143,6 @@ produce incompatible prepared-context and validation-proof identities in Node.
 The browser and static artifact already resolve these imports to one shared URL.
 
 The static artifact includes Earcut's ESM source at the URL emitted by the import
-rewriter, so copper triangulation works on static hosting without a development
-server dependency fallback.
+rewriter, so assembly exports work on static hosting without a development server
+dependency fallback. The board, its copper, and its silkscreen are triangulated by
+the viewer itself.

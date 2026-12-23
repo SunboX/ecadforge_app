@@ -1,6 +1,6 @@
-import { PcbInteractionPrimitiveModel } from 'circuitjson-toolkit/extensions'
 import { EcadCircuitJsonContext } from '../core/ecad/EcadCircuitJsonContext.mjs'
 import { EcadFormatRegistry } from '../core/ecad/EcadFormatRegistry.mjs'
+import { EcadPcbPrimitives } from '../core/ecad/EcadPcbPrimitives.mjs'
 
 /**
  * Prepares one PCB interaction model for all consumers in a view render.
@@ -20,7 +20,7 @@ export class PcbViewInteractionPreparation {
             : null
         return {
             context,
-            model: PcbInteractionPrimitiveModel.build(context || documentModel)
+            model: EcadPcbPrimitives.resolve(documentModel)
         }
     }
 

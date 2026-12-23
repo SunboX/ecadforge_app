@@ -9,14 +9,14 @@ const LAYERS_ATTRIBUTE = 'data-keepout-layers'
 export class PcbKeepoutLayerSelectors {
     /**
      * Returns the CSS selectors of the keepouts to hide.
-     * @param {string} markup PCB SVG markup.
+     * @param {{ includes: (text: string) => boolean }} drawing Drawing of the board side.
      * @param {object} documentModel Document model.
      * @param {string[]} hiddenLayers Hidden layer keys.
      * @returns {string[]}
      */
-    static resolve(markup, documentModel, hiddenLayers) {
+    static resolve(drawing, documentModel, hiddenLayers) {
         const hidden = new Set((hiddenLayers || []).map(String))
-        if (!hidden.size || !String(markup).includes(LAYERS_ATTRIBUTE + '=')) {
+        if (!hidden.size || !drawing.includes(LAYERS_ATTRIBUTE + '=')) {
             return []
         }
 

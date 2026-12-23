@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { SchematicViewportController } from '../../src/ui/SchematicViewportController.mjs'
+import { FakePage } from '../helpers/FakePage.mjs'
 
 /**
  * Minimal event target used by viewport controller tests.
@@ -569,5 +570,93 @@ test('SchematicViewportController releases the focus of a field', () => {
     assert.equal(released, 1)
     svg.dispatch('touchend', { touches: [] })
     assert.equal(released, 2)
+    controller.dispose()
+})
+
+/**
+ * Creates a drawing that is moved as a picture, because it holds an image.
+ * @returns {{ stage: any, svg: any, page: any, controller: SchematicViewportController }}
+ */
+const createPicture = () => {
+    const stage = FakePage.mount(
+        '<div><svg viewBox="0 0 100 100"><image/></svg></div>'
+    )
+    const svg = stage.firstElementChild
+    stage.box = svg.box = { left: 0, top: 0, width: 400, height: 400 }
+    const controller = new SchematicViewportController(svg)
+    return { stage, svg, page: stage.ownerDocument, controller }
+}
+
+/**
+ * Verifies a finger beside a reduced picture keeps its gesture when the
+ * drawing is back in its place.
+ */
+test('SchematicViewportController keeps fingers that rest beside a picture', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const { stage, svg, page, controller } = createPicture()
+    const finger = (clientX) => ({ clientX, clientY: 200 })
+    svg.dispatch('touchstart', { touches: [finger(140), finger(260)] })
+    for (const step of [8, 16, 24]) {
+        svg.dispatch('touchmove', {
+            touches: [finger(140 + step), finger(260 - step)]
+        })
+    }
+    assert.equal(controller.isMoving, true)
+
+    // The second finger is lifted and set down again beside the picture.
+    svg.dispatch('touchend', { touches: [finger(164)] })
+    stage.dispatch('touchstart', { touches: [finger(164), finger(390)] })
+    t.mock.timers.tick(200)
+    assert.equal(controller.isMoving, false)
+    svg.dispatch('touchend', { touches: [finger(390)] })
+    const [x] = svg.getAttribute('viewBox').split(' ').map(Number)
+    stage.dispatch('touchmove', { touches: [finger(350)] })
+    stage.dispatch('touchend', { touches: [] })
+
+    const [nextX, , width] = svg.getAttribute('viewBox').split(' ').map(Number)
+    assert.ok(Math.abs(nextX - x - (40 * width) / 400) < 0.001)
+    assert.equal(page.documentElement.getAttribute('class') || '', '')
+    controller.dispose()
+})
+
+/**
+ * Verifies a trackpad gesture beside a reduced picture goes on, although the
+ * browser sends all of its steps to the parent of the drawing.
+ */
+test('SchematicViewportController follows a trackpad beside a picture', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const { stage, svg, controller } = createPicture()
+    let prevented = 0
+    const step = (target) => {
+        target.dispatch('wheel', {
+            deltaY: 1,
+            clientX: 200,
+            clientY: 200,
+            preventDefault: () => (prevented += 1)
+        })
+    }
+    // The drawing gives its layer back some time after it came to rest.
+    const rest = () => {
+        t.mock.timers.tick(1000)
+        t.mock.timers.tick(10_000)
+        assert.equal(svg.getAttribute('style'), '')
+    }
+    for (let count = 0; count < 5; count += 1) step(svg)
+    assert.equal(controller.isMoving, true)
+
+    step(stage)
+    rest()
+    const before = Number(svg.getAttribute('viewBox').split(' ')[2])
+    for (let count = 0; count < 3; count += 1) step(stage)
+    rest()
+
+    assert.equal(prevented, 9)
+    const after = Number(svg.getAttribute('viewBox').split(' ')[2])
+    assert.ok(Math.abs(after / before - 0.97 ** -3) < 0.001)
+
+    // Room around a drawing that does not fill its parent stays with the page.
+    stage.box = { left: 0, top: 0, width: 400, height: 700 }
+    step(stage)
+    assert.equal(prevented, 9)
     controller.dispose()
 })

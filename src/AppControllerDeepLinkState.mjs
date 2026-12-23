@@ -1,4 +1,5 @@
 import { AppControllerDocumentSelection } from './AppControllerDocumentSelection.mjs'
+import { BrowserAddress } from './BrowserAddress.mjs'
 import { NetSelectionModel } from './core/NetSelectionModel.mjs'
 import { PcbComponentSelectionModel } from './core/PcbComponentSelectionModel.mjs'
 import { GitHubShareUrlWriter } from './GitHubShareUrlWriter.mjs'
@@ -12,10 +13,12 @@ export class AppControllerDeepLinkState {
      * Writes the current view and active document path into the browser URL.
      * @param {{ activeView: string, activeSidebarTab?: string, activeFileName: string, activeDocumentId?: string, selectedPcbComponents?: { [documentId: string]: string }, selectedNets?: { [documentId: string]: string } }} snapshot State snapshot.
      * @param {{ history?: History, location?: Location }} [environment] Browser environment.
+     * @param {{ canWait?: boolean }} [options] Whether the URL may follow after a pause, as for a selection.
      * @returns {void}
      */
-    static sync(snapshot, environment = globalThis) {
+    static sync(snapshot, environment = globalThis, options = {}) {
         ViewDeepLinkState.update(snapshot.activeView, environment, {
+            canWait: options.canWait,
             documentPath: snapshot.activeFileName,
             componentKey:
                 AppControllerDeepLinkState.#resolveActiveComponentKey(snapshot),
@@ -49,28 +52,19 @@ export class AppControllerDeepLinkState {
      * @returns {void}
      */
     static syncDemoShareUrl(demoId, snapshot, environment = globalThis) {
-        const browserHistory = environment?.history
-        const browserLocation = environment?.location
         const normalizedDemoId = String(demoId || '')
             .trim()
             .toLowerCase()
+        if (!normalizedDemoId) return
 
-        if (
-            !normalizedDemoId ||
-            typeof browserHistory?.replaceState !== 'function' ||
-            !browserLocation?.href
-        ) {
-            return
-        }
-
-        browserHistory.replaceState(
-            browserHistory.state || null,
-            '',
-            AppControllerDeepLinkState.#buildDemoShareUrl(
-                browserLocation.href,
-                normalizedDemoId,
-                snapshot
-            )
+        BrowserAddress.replace(
+            (href) =>
+                AppControllerDeepLinkState.#buildDemoShareUrl(
+                    href,
+                    normalizedDemoId,
+                    snapshot
+                ),
+            environment
         )
     }
 

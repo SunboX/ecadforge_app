@@ -1,4 +1,5 @@
-import { PcbInteractionPrimitiveModel } from 'circuitjson-toolkit/extensions'
+import { SvgElementEditor } from './SvgElementEditor.mjs'
+import { EcadPcbPrimitives } from '../core/ecad/EcadPcbPrimitives.mjs'
 import { PcbComponentSelectionModel } from '../core/PcbComponentSelectionModel.mjs'
 import { EcadDocumentComponents } from '../core/ecad/EcadDocumentComponents.mjs'
 
@@ -34,8 +35,7 @@ export class PcbComponentSideAttributeRenderer {
 
         PcbComponentSideAttributeRenderer.#appendInteractionSides(
             sideByKey,
-            interactionModel ??
-                PcbInteractionPrimitiveModel.build(documentModel)
+            interactionModel ?? EcadPcbPrimitives.resolve(documentModel)
         )
         return PcbComponentSideAttributeRenderer.#renderSides(
             renderedMarkup,
@@ -51,22 +51,15 @@ export class PcbComponentSideAttributeRenderer {
      * @returns {string}
      */
     static #renderSides(markup, sideByKey, unresolvedKeys = null) {
-        return String(markup).replace(
-            /<([a-zA-Z][a-zA-Z0-9:-]*)\b(?=[^>]*\bdata-component-key="([^"]+)")[^>]*>/g,
-            (match, _tagName, componentKey) => {
-                if (match.includes('data-pcb-component-side=')) return match
-
-                const key = String(componentKey || '')
+        return SvgElementEditor.addAttribute(
+            markup,
+            'data-component-key',
+            'data-pcb-component-side',
+            (value) => {
+                const key = SvgElementEditor.unescape(value)
                 const side = sideByKey.get(key)
-                if (!side) {
-                    unresolvedKeys?.add(key)
-                    return match
-                }
-
-                return match.replace(
-                    /^<([a-zA-Z][a-zA-Z0-9:-]*)\b/,
-                    '<$1 data-pcb-component-side="' + side + '"'
-                )
+                if (!side) unresolvedKeys?.add(key)
+                return side
             }
         )
     }

@@ -872,7 +872,7 @@ test('browser entrypoint initializes WebMCP runtime before registering tools', a
 test('3d runtime source resolves browser dependencies through deployed asset paths', async () => {
     const runtimeSource = await readFile(
         new URL(
-            'node_modules/pcb-scene3d-viewer/src/PcbScene3dRuntime.mjs',
+            'node_modules/pcb-scene3d-viewer/src/PcbScene3dRuntimeModules.mjs',
             root
         ),
         'utf8'

@@ -14,7 +14,7 @@ export class Scene3dControllerFactory {
      * @param {string} entryModuleUrl Module URL used for worker path resolution.
      * @param {() => string | number} [cacheKeyProvider] Runtime cache key source.
      * @param {{ modelSearchService?: EcadMissingModelSearchService | null, modelSource?: object }} [options] Factory options.
-     * @returns {(viewportNode: HTMLElement, documentModel: any, options?: object) => LazyScene3dController}
+     * @returns {((viewportNode: HTMLElement, documentModel: any, options?: object) => LazyScene3dController) & { preload: () => Promise<void> }} Creates a controller; `preload` loads its modules and workers before.
      */
     static create(
         entryModuleUrl,
@@ -30,21 +30,25 @@ export class Scene3dControllerFactory {
                 ? options
                 : cacheKeyProvider || {}
         let runtimeFactoryPromise = null
+        let hasOpened = false
         const loadRuntimeFactory = () => {
-            if (!runtimeFactoryPromise) {
-                runtimeFactoryPromise =
-                    Scene3dControllerFactory.#loadRuntimeFactory(
-                        entryModuleUrl,
-                        normalizedCacheKeyProvider,
-                        factoryOptions
-                    )
-            }
+            runtimeFactoryPromise ??=
+                Scene3dControllerFactory.#loadRuntimeFactory(
+                    entryModuleUrl,
+                    normalizedCacheKeyProvider,
+                    factoryOptions
+                ).catch((error) => {
+                    // The next attempt loads the modules again.
+                    runtimeFactoryPromise = null
+                    throw error
+                })
 
             return runtimeFactoryPromise
         }
 
-        return (viewportNode, documentModel, options = {}) =>
-            new LazyScene3dController(
+        const create = (viewportNode, documentModel, options = {}) => {
+            hasOpened = true
+            return new LazyScene3dController(
                 viewportNode,
                 documentModel,
                 options.documentId && factoryOptions.activity
@@ -52,6 +56,14 @@ export class Scene3dControllerFactory {
                     : options,
                 loadRuntimeFactory
             )
+        }
+        create.preload = async () => {
+            // An opened view already loads all of this.
+            if (hasOpened) return
+            const runtimeFactory = await loadRuntimeFactory()
+            if (!hasOpened) await runtimeFactory.prepare()
+        }
+        return create
     }
 
     /**
@@ -75,7 +87,7 @@ export class Scene3dControllerFactory {
      * @param {string} entryModuleUrl Module URL used for worker path resolution.
      * @param {() => string | number} cacheKeyProvider Runtime cache key source.
      * @param {{ modelSearchService?: EcadMissingModelSearchService | null, modelSource?: object }} factoryOptions Factory options.
-     * @returns {Promise<(viewportNode: HTMLElement, documentModel: any, options?: object) => any>}
+     * @returns {Promise<((viewportNode: HTMLElement, documentModel: any, options?: object) => any) & { prepare: () => Promise<void> }>} Creates a controller; `prepare` starts the workers of the next one.
      */
     static async #loadRuntimeFactory(
         entryModuleUrl,
@@ -93,18 +105,30 @@ export class Scene3dControllerFactory {
             cacheKeyProvider()
         )
         const { EcadScene3dService } = sceneModule
-        const { PcbScene3dController, PcbScene3dWorkerClient } =
-            sceneRuntimeModule
+        const {
+            PcbScene3dController,
+            PcbScene3dPreloader,
+            PcbScene3dWorkerClient
+        } = sceneRuntimeModule
         const modelSearchService =
             Scene3dControllerFactory.#resolveModelSearchService(
                 factoryOptions,
                 toolkitModule.SourceComponentClient
             )
 
-        return (viewportNode, documentModel, options = {}) => {
-            const workerClient = new PcbScene3dWorkerClient(
+        const startWorkerClient = () =>
+            new PcbScene3dWorkerClient(
                 () => new Worker(scene3dWorkerUrl, { type: 'module' })
             )
+        let preparedClient = null
+
+        const createController = (
+            viewportNode,
+            documentModel,
+            options = {}
+        ) => {
+            const workerClient = preparedClient || startWorkerClient()
+            preparedClient = null
 
             return new PcbScene3dController(viewportNode, documentModel, {
                 ...options,
@@ -127,6 +151,11 @@ export class Scene3dControllerFactory {
                     )
             })
         }
+        createController.prepare = async () => {
+            preparedClient ??= startWorkerClient()
+            await PcbScene3dPreloader.preload()
+        }
+        return createController
     }
 
     /**
@@ -160,7 +189,8 @@ export class Scene3dControllerFactory {
 
                 try {
                     return await workerClient.prepareScene(
-                        documentModel,
+                        sceneService.workerDocument?.(documentModel) ||
+                            documentModel,
                         resolvedAssets,
                         options.onProgress
                     )

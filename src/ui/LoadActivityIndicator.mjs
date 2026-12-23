@@ -82,8 +82,14 @@ export class LoadActivityIndicator {
         }
     }
 
-    /** Places the indicator beside the active loading message, or in the viewer toolbar during background work. */
+    /** Moves the visible indicator beside the active loading message, or into the viewer toolbar during background work. */
     place() {
+        // The search passes every element of a drawing.
+        if (!this.#node.hidden) this.#place()
+    }
+
+    /** Puts the indicator into its current place. */
+    #place() {
         if (!this.#content) return
         const host =
             this.#content.querySelector(
@@ -157,7 +163,7 @@ export class LoadActivityIndicator {
         const job = [...this.#jobs.values()].at(-1)
         const label = job ? this.#translate(job.key) : this.#fallback
         if (label && (this.#node.hidden || !this.#node.isConnected))
-            this.place()
+            this.#place()
         this.#node.hidden = !label
         if (!label) return
         if (this.#label.textContent !== label) this.#label.textContent = label

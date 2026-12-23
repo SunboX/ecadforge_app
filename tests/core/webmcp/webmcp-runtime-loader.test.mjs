@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { WebMcpRuntimeLoader } from '../../../src/core/webmcp/WebMcpRuntimeLoader.mjs'
+import { FakeBrowserRealm } from '../../helpers/FakeBrowserRealm.mjs'
+
+const RUNTIME_URL = new URL(
+    '../../../node_modules/@mcp-b/global/dist/index.iife.js',
+    import.meta.url
+)
 
 /**
  * Builds an isolated browser-like environment for WebMCP runtime tests.
@@ -115,6 +122,55 @@ test('WebMcpRuntimeLoader configures same-origin runtime options before package 
         available: true,
         imported: true
     })
+})
+
+/**
+ * Verifies that the packaged runtime does not watch the page. Its search for
+ * tool forms would pass every element of a drawing after each change.
+ */
+test('WebMcpRuntimeLoader starts the packaged runtime without a watch on the page', async () => {
+    const runtime = await readFile(RUNTIME_URL, 'utf8')
+    const watching = new FakeBrowserRealm()
+    watching.run(runtime)
+    assert.equal(watching.observed.length, 1, 'the package itself watches')
+    assert.equal(watching.observed[0].target, watching.document)
+
+    const realm = new FakeBrowserRealm()
+    const events = realm.window.SubmitEvent.prototype
+    const result = await WebMcpRuntimeLoader.initialize(realm, {
+        importer: async () => realm.run(runtime)
+    })
+
+    assert.deepEqual(result, { available: true, imported: true })
+    assert.deepEqual(realm.observed, [])
+    assert.equal(realm.searches, 0)
+    assert.equal('agentInvoked' in events, false)
+    assert.equal('respondWith' in events, false)
+})
+
+/** Verifies that tool forms of the browser itself stay as they are. */
+test('WebMcpRuntimeLoader keeps the tool forms of a browser', async () => {
+    const environment = createBrowserEnvironment()
+    const respondWith = () => {}
+    environment.window.SubmitEvent = class {
+        /** @returns {boolean} Whether an agent sent the form. */
+        get agentInvoked() {
+            return true
+        }
+    }
+    environment.window.SubmitEvent.prototype.respondWith = respondWith
+
+    await assert.doesNotReject(
+        WebMcpRuntimeLoader.initialize(environment, {
+            importer: async () => {
+                throw new Error('not reachable')
+            }
+        })
+    )
+
+    const event = new environment.window.SubmitEvent()
+    assert.equal(event.agentInvoked, true)
+    assert.equal(event.respondWith, respondWith)
 })
 
 /** Verifies that a successful import can still leave registration unavailable. */

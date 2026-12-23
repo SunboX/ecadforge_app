@@ -72,6 +72,15 @@
   would otherwise move the focus to the start of the page. A control is found
   again by `data-focus-key`, else by its `id` and `data-*` attributes, of which
   one value may have changed
+- `src/ui/PcbViewMount.mjs`, `src/ui/SchematicViewMount.mjs`, and
+  `src/ui/MarkupUpdater.mjs`: keep the drawings and the sidebar in the page and
+  exchange only what differs in the next state. `docs/performance.md` tells how
+  views are split for this and what to look out for
+- `src/ui/SvgViewportPresenter.mjs`: moves the finished picture of a large
+  drawing while it is dragged or zoomed
+- `src/ui/Scene3dPreloadScheduler.mjs`: loads the scripts and workers of the 3D
+  view in idle time while a board is in view
+- `src/BrowserAddress.mjs`: writes the address of the page once a visitor pauses
 - `src/ui/SimulationResultPanelRenderer.mjs` and
   `src/ui/SimulationGraphGeometry.mjs`: the simulations of an opened CircuitJSON
   document in the `Info` panel. Graphs keep their real range of time and value,
@@ -199,9 +208,16 @@ File intake and parsing share one overall progress bar, and scene preparation th
    consumers receive real bytes. The app owns this single outer parser worker
    and disables toolkit worker nesting only inside
    `ecad-parser.worker.mjs`; direct service and hero-preview callers retain the
-   common toolkit `worker: 'auto'` behavior. KiCad requests include the public
-   `kicad.native-model` extension so the same returned document supports both
-   common services and exact native rendering.
+   common toolkit `worker: 'auto'` behavior. KiCad and Altium requests include
+   the public `kicad.view-model` and `altium.view-model` extensions, so the same
+   returned document supports both common services and exact native rendering.
+   These models lack the reports of the toolkits, which nothing in the app
+   reads. A feature that needs one of them has to select the native model.
+
+    The worker asks for `transferResult: true`, so the toolkits validate and
+    freeze the canonical model but leave the native data open. The page seals its
+    copy with `ownership: 'received'` when the message arrives. Each document is
+    sealed once that way instead of twice.
 
     An archive has no format of its own. `EcadProjectRouter` hands it unopened to
     every toolkit whose `ProjectLoader.supports()` finds a file of its format

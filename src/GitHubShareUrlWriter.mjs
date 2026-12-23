@@ -1,3 +1,4 @@
+import { BrowserAddress } from './BrowserAddress.mjs'
 import { ViewDeepLinkState } from './ViewDeepLinkState.mjs'
 
 /**
@@ -12,21 +13,11 @@ export class GitHubShareUrlWriter {
      * @returns {void}
      */
     static update(sourceUrl, environment = globalThis, options = {}) {
-        const browserHistory = environment?.history
-        const browserLocation = environment?.location
+        if (!sourceUrl) return
 
-        if (
-            !sourceUrl ||
-            typeof browserHistory?.replaceState !== 'function' ||
-            !browserLocation?.href
-        ) {
-            return
-        }
-
-        browserHistory.replaceState(
-            browserHistory.state || null,
-            '',
-            GitHubShareUrlWriter.build(browserLocation.href, sourceUrl, options)
+        BrowserAddress.replace(
+            (href) => GitHubShareUrlWriter.build(href, sourceUrl, options),
+            environment
         )
     }
 

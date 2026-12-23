@@ -61,10 +61,42 @@ export class EcadCircuitJsonContext {
     }
 
     /**
+     * Adopts the element rows of a document that belongs to the caller alone,
+     * as the copy of a message does. The retained data of the source format
+     * is by far the largest part of such a document. It stays outside of the
+     * context, because rows are all that indexes and projections read.
+     * @param {unknown} documentModel Exclusively owned CircuitJSON document.
+     * @param {{ indexes?: string[] }} [options] Requested shared indexes.
+     * @returns {CircuitJsonDocumentContext}
+     */
+    static adoptElements(documentModel, options = {}) {
+        if (
+            !EcadFormatRegistry.isCanonicalDocument(documentModel) ||
+            EcadCircuitJsonContext.#contexts.has(documentModel)
+        ) {
+            return EcadCircuitJsonContext.adoptStructuredClone(
+                documentModel,
+                options
+            )
+        }
+        EcadCircuitJsonContext.#throwIfSharedPreparationUnavailable(
+            documentModel
+        )
+
+        const context = CircuitJsonDocumentContext.prepareStructuredClone({
+            ...documentModel,
+            extensions: {}
+        })
+        EcadCircuitJsonContext.#contexts.set(documentModel, context)
+        EcadCircuitJsonContext.#contexts.set(context, context)
+        return CircuitJsonDocumentContext.prepare(context, options)
+    }
+
+    /**
      * Cooperatively adopts one parser-worker document and caches the exact
      * context shared by subsequent synchronous app services.
      * @param {unknown} documentModel Structured-cloned CircuitJSON document.
-     * @param {{ indexes?: string[], yield?: () => Promise<void> | void, signal?: AbortSignal }} [options] Requested indexes, host scheduler, and caller cancellation.
+     * @param {{ indexes?: string[], yield?: () => Promise<void> | void, signal?: AbortSignal, isReceived?: boolean }} [options] Requested indexes, host scheduler, caller cancellation, and whether the document is the data of a message from the parser worker, which has validated it.
      * @returns {Promise<CircuitJsonDocumentContext>} Prepared shared context.
      */
     static async adoptStructuredCloneAsync(documentModel, options = {}) {
@@ -88,7 +120,7 @@ export class EcadCircuitJsonContext {
             EcadCircuitJsonContext.#pendingContexts.set(documentModel, pending)
             void EcadCircuitJsonContext.#runPendingContext(
                 documentModel,
-                options?.yield,
+                options,
                 pending
             )
         }
@@ -133,19 +165,22 @@ export class EcadCircuitJsonContext {
      * Runs one non-interruptible preparation after its shared promise has been
      * published, then caches either the completed context or terminal failure.
      * @param {object} documentModel Structured-cloned CircuitJSON document.
-     * @param {(() => Promise<void> | void) | undefined} yieldControl Host scheduler from the first consumer.
+     * @param {{ yield?: () => Promise<void> | void, isReceived?: boolean }} options Host scheduler and origin stated by the first consumer.
      * @param {{ promise: Promise<CircuitJsonDocumentContext>, resolve: (context: CircuitJsonDocumentContext) => void, reject: (error: unknown) => void, status: 'pending' | 'rejected', error: unknown }} pending Published preparation.
      * @returns {Promise<void>}
      */
-    static async #runPendingContext(documentModel, yieldControl, pending) {
+    static async #runPendingContext(documentModel, options, pending) {
         try {
             const context =
                 await CircuitJsonDocumentContext.prepareStructuredCloneAsync(
                     documentModel,
                     {
-                        ownership: 'exclusive',
+                        ownership:
+                            options?.isReceived === true
+                                ? 'received'
+                                : 'exclusive',
                         yield: EcadCircuitJsonContext.#createSharedYield(
-                            yieldControl
+                            options?.yield
                         )
                     }
                 )

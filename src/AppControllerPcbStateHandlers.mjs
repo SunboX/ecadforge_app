@@ -24,10 +24,11 @@ export class AppControllerPcbStateHandlers {
         view.bindPcbObjectVisibilityChange?.((change) => {
             AppControllerPcbStateHandlers.handleObjectVisibility(state, change)
         })
-        view.bindPcbComponentSelectionChange?.((change) => {
+        view.bindPcbComponentSelectionChange?.((change, options) => {
             AppControllerPcbStateHandlers.handleComponentSelection(
                 state,
-                change
+                change,
+                options
             )
         })
         view.bindPcbNetSelectionChange?.((change) => {
@@ -138,9 +139,10 @@ export class AppControllerPcbStateHandlers {
      * Applies one PCB component selection from the sidebar or rendered view.
      * @param {import('./core/AppState.mjs').AppState} state App state.
      * @param {{ documentId?: string, componentKey?: string, source?: string }} change Selection event.
+     * @param {{ isFollowed?: boolean }} [options] Whether the net selection of the same click follows at once.
      * @returns {void}
      */
-    static handleComponentSelection(state, change) {
+    static handleComponentSelection(state, change, options = {}) {
         const snapshot = state.getSnapshot()
         const documentId = AppControllerPcbStateHandlers.#documentId(
             snapshot,
@@ -159,6 +161,8 @@ export class AppControllerPcbStateHandlers {
         )
         const nextComponentKey =
             componentKey && componentKey === selectedKey ? '' : componentKey
+        if (!nextComponentKey && !selectedKey) return
+
         const nextSelection = PcbComponentSelectionModel.withSessionSelection(
             snapshot.selectedPcbComponents,
             snapshot.documents,
@@ -179,8 +183,14 @@ export class AppControllerPcbStateHandlers {
             schematic: 'components'
         }[String(change?.source || '')]
         if (nextSelectedKey && sourceTab) patch.activeSidebarTab = sourceTab
+        if (options.isFollowed) {
+            state.stage(patch)
+            return
+        }
 
-        AppControllerDeepLinkState.sync(state.patch(patch))
+        AppControllerDeepLinkState.sync(state.patch(patch), globalThis, {
+            canWait: true
+        })
     }
 
     /**
@@ -201,6 +211,8 @@ export class AppControllerPcbStateHandlers {
             documentId
         )
         const nextNetName = netName && netName === selectedKey ? '' : netName
+        if (!nextNetName && !selectedKey && !state.hasStagedChange) return
+
         const nextSelection = NetSelectionModel.withSessionSelection(
             snapshot.selectedNets,
             snapshot.documents,
@@ -217,7 +229,9 @@ export class AppControllerPcbStateHandlers {
         )
         if (nextSelectedKey) patch.activeSidebarTab = 'nets'
 
-        AppControllerDeepLinkState.sync(state.patch(patch))
+        AppControllerDeepLinkState.sync(state.patch(patch), globalThis, {
+            canWait: true
+        })
     }
 
     /**

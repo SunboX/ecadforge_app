@@ -10,7 +10,7 @@ export class SchematicComponentSelectionBinder {
      * for schematic background hits.
      * @param {SVGElement | null} svgNode Rendered schematic SVG.
      * @param {string} documentId Active document id.
-     * @param {((change: { documentId: string, componentKey: string, source: string }) => void) | null} componentCallback Component selection callback.
+     * @param {((change: { documentId: string, componentKey: string, source: string }, options: { isFollowed: boolean }) => void) | null} componentCallback Component selection callback. The options tell whether the net selection of the same click follows at once.
      * @param {((change: { documentId: string, netName: string, source: string }) => void) | null} [netCallback] Net selection callback.
      * @returns {() => void} Function that removes the bound listeners.
      */
@@ -82,7 +82,7 @@ export class SchematicComponentSelectionBinder {
      * Emits schematic component and net selection changes from one hit target.
      * @param {{ target?: any }} event Selection event.
      * @param {string} documentId Active document id.
-     * @param {((change: { documentId: string, componentKey: string, source: string }) => void) | null} componentCallback Component selection callback.
+     * @param {((change: { documentId: string, componentKey: string, source: string }, options: { isFollowed: boolean }) => void) | null} componentCallback Component selection callback.
      * @param {((change: { documentId: string, netName: string, source: string }) => void) | null} netCallback Net selection callback.
      * @returns {void}
      */
@@ -92,14 +92,17 @@ export class SchematicComponentSelectionBinder {
             '[data-schematic-component-key]'
         )
         if (typeof componentCallback === 'function') {
-            componentCallback({
-                documentId,
-                componentKey:
-                    componentNode?.getAttribute?.(
-                        'data-schematic-component-key'
-                    ) || '',
-                source: 'schematic'
-            })
+            componentCallback(
+                {
+                    documentId,
+                    componentKey:
+                        componentNode?.getAttribute?.(
+                            'data-schematic-component-key'
+                        ) || '',
+                    source: 'schematic'
+                },
+                { isFollowed: typeof netCallback === 'function' }
+            )
         }
         if (typeof netCallback === 'function') {
             netCallback({

@@ -1,3 +1,4 @@
+import { NaturalTextOrder } from '../NaturalTextOrder.mjs'
 import { EcadBomValueClassifier } from './EcadBomValueClassifier.mjs'
 
 /**
@@ -119,7 +120,7 @@ export class EcadBomRowSorter {
         }
         // Rows without text close the list in both directions.
         if (!left !== !right) return left ? -1 : 1
-        return EcadBomRowSorter.#compareText(left, right) * direction
+        return NaturalTextOrder.compare(left, right) * direction
     }
 
     /**
@@ -132,26 +133,10 @@ export class EcadBomRowSorter {
     static #compareDesignators(left, right) {
         const length = Math.min(left.length, right.length)
         for (let index = 0; index < length; index += 1) {
-            const order = EcadBomRowSorter.#compareText(
-                left[index],
-                right[index]
-            )
+            const order = NaturalTextOrder.compare(left[index], right[index])
             if (order) return order
         }
         return left.length - right.length
-    }
-
-    /**
-     * Compares text with numbers in natural order, so R2 precedes R10.
-     * @param {string} left Left text.
-     * @param {string} right Right text.
-     * @returns {number}
-     */
-    static #compareText(left, right) {
-        return left.localeCompare(right, undefined, {
-            numeric: true,
-            sensitivity: 'base'
-        })
     }
 
     /**

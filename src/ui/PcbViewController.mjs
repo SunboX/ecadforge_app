@@ -6,6 +6,7 @@ import {
 } from 'circuitjson-toolkit/extensions'
 import { PcbBoardClickGuard } from './PcbBoardClickGuard.mjs'
 import { PcbDiagnosticNavigationController } from './PcbDiagnosticNavigationController.mjs'
+import { PcbEmbeddedFonts } from './PcbEmbeddedFonts.mjs'
 import { PcbGerberRenderSelectionModel } from './PcbGerberRenderSelectionModel.mjs'
 import { PcbBoardFrame } from '../core/PcbBoardFrame.mjs'
 import { PcbDrawingFrame } from '../core/PcbDrawingFrame.mjs'
@@ -16,14 +17,15 @@ import { PcbMeasurementInteractionController } from './PcbMeasurementInteraction
 import { PcbMeasurementLayout } from './PcbMeasurementLayout.mjs'
 import { PcbSelectionMarkerBoundsResolver } from './PcbSelectionMarkerBoundsResolver.mjs'
 import { PcbTraceLengthToggleController } from './PcbTraceLengthToggleController.mjs'
+import { PcbViewMount } from './PcbViewMount.mjs'
 import { PcbViewRenderer } from './PcbViewRenderer.mjs'
 import { PcbViewSideModel } from './PcbViewSideModel.mjs'
 import { PcbViewportToolbarController } from './PcbViewportToolbarController.mjs'
-import { RenderedFocusKeeper } from './RenderedFocusKeeper.mjs'
 import { PcbViewportPreservation } from './PcbViewportPreservation.mjs'
 import { PcbLayerShortcutController } from './PcbLayerShortcutController.mjs'
 import { SchematicViewportController } from './SchematicViewportController.mjs'
 import { SvgClientBoundsGuard } from './SvgClientBoundsGuard.mjs'
+import { SvgElementCursor } from './SvgElementCursor.mjs'
 import { PcbSvgPointResolver } from './PcbSvgPointResolver.mjs'
 import { TouchTapSelectionGuard } from './TouchTapSelectionGuard.mjs'
 import { ViewportInteractionGateController } from './ViewportInteractionGateController.mjs'
@@ -32,6 +34,8 @@ import { ViewportInteractionGateController } from './ViewportInteractionGateCont
  */
 export class PcbViewController {
     #contentNode
+    #mount
+    #elementCursor = new SvgElementCursor()
     #documentModel
     #documentId
     #side
@@ -78,10 +82,9 @@ export class PcbViewController {
      */
     constructor(contentNode, documentModel, options = {}) {
         this.#contentNode = contentNode
+        this.#mount = new PcbViewMount(contentNode)
         this.#documentModel = documentModel
         this.#documentId = String(options.documentId || '')
-        this.#selectedComponentKey = String(options.selectedComponentKey || '')
-        this.#selectedNetName = String(options.selectedNetName || '')
         this.#hoveredNetName = ''
         this.#focusedDiagnosticId = ''
         this.#traceLengthToggle = new PcbTraceLengthToggleController({
@@ -102,38 +105,12 @@ export class PcbViewController {
                     preserveViewport: true
                 })
         })
-        this.#gerberLayerIds = PcbGerberRenderSelectionModel.resolveLayerIds(
-            documentModel,
-            options.gerberLayerIds,
-            options.gerberLayerId
-        )
-        this.#gerberLayerId = this.#gerberLayerIds[0] || ''
-        this.#gerberRenderMode =
-            PcbGerberRenderSelectionModel.resolveRenderMode(
-                options.gerberRenderMode,
-                this.#gerberLayerIds
-            )
+        this.#applyState(options)
         this.#side = PcbViewSideModel.initialSide(
             documentModel,
             options.side,
             this.#selectedComponentKey
         )
-        this.#hiddenLayers = Array.isArray(options.hiddenLayers)
-            ? options.hiddenLayers.map(String)
-            : []
-        this.#viewportBoundsKey = PcbViewportPreservation.boundsKey(
-            this.#documentModel,
-            this.#hiddenLayers
-        )
-        this.#hiddenObjects = Array.isArray(options.hiddenObjects)
-            ? options.hiddenObjects.map(String)
-            : []
-        this.#objectOpacities =
-            options.objectOpacities &&
-            typeof options.objectOpacities === 'object' &&
-            !Array.isArray(options.objectOpacities)
-                ? { ...options.objectOpacities }
-                : {}
         this.#onComponentSelectionChange =
             typeof options.onComponentSelectionChange === 'function'
                 ? options.onComponentSelectionChange
@@ -157,7 +134,7 @@ export class PcbViewController {
             this.#resolvePcbSvgNode(target)
         )
         this.#touchTapGuard = new TouchTapSelectionGuard({
-            readState: () => this.#readActiveSvgViewBox()
+            readState: () => PcbViewportPreservation.read(this.#contentNode)
         })
         this.#measurementLayout = new PcbMeasurementLayout(this.#contentNode)
         this.#measurement = new PcbMeasurementInteractionController({
@@ -220,6 +197,65 @@ export class PcbViewController {
         return this.#side
     }
     /**
+     * Shows another state of the same document. The drawing stays in the page
+     * as long as only its styles and marks differ.
+     * @param {{ hiddenLayers?: string[], hiddenObjects?: string[], objectOpacities?: { [objectKey: string]: number }, selectedComponentKey?: string, selectedNetName?: string, gerberRenderMode?: string, gerberLayerId?: string, gerberLayerIds?: string[] }} state View state.
+     * @returns {void}
+     */
+    update(state) {
+        const previousComponentKey = this.#selectedComponentKey
+        const previousBoundsKey = this.#viewportBoundsKey
+        this.#applyState(state)
+        this.#layerShortcuts.hiddenLayers = this.#hiddenLayers
+        const side = PcbViewSideModel.initialSide(
+            this.#documentModel,
+            this.#side,
+            this.#selectedComponentKey
+        )
+        const keepsViewport =
+            side === this.#side && this.#viewportBoundsKey === previousBoundsKey
+        this.#renderSide(side, {
+            preserveViewport: keepsViewport,
+            centeredComponentKey: keepsViewport ? previousComponentKey : ''
+        })
+    }
+    /**
+     * Takes over the state that the view shows.
+     * @param {{ hiddenLayers?: string[], hiddenObjects?: string[], objectOpacities?: { [objectKey: string]: number }, selectedComponentKey?: string, selectedNetName?: string, gerberRenderMode?: string, gerberLayerId?: string, gerberLayerIds?: string[] }} state View state.
+     * @returns {void}
+     */
+    #applyState(state) {
+        this.#selectedComponentKey = String(state.selectedComponentKey || '')
+        this.#selectedNetName = String(state.selectedNetName || '')
+        this.#gerberLayerIds = PcbGerberRenderSelectionModel.resolveLayerIds(
+            this.#documentModel,
+            state.gerberLayerIds,
+            state.gerberLayerId
+        )
+        this.#gerberLayerId = this.#gerberLayerIds[0] || ''
+        this.#gerberRenderMode =
+            PcbGerberRenderSelectionModel.resolveRenderMode(
+                state.gerberRenderMode,
+                this.#gerberLayerIds
+            )
+        this.#hiddenLayers = Array.isArray(state.hiddenLayers)
+            ? state.hiddenLayers.map(String)
+            : []
+        this.#viewportBoundsKey = PcbViewportPreservation.boundsKey(
+            this.#documentModel,
+            this.#hiddenLayers
+        )
+        this.#hiddenObjects = Array.isArray(state.hiddenObjects)
+            ? state.hiddenObjects.map(String)
+            : []
+        this.#objectOpacities =
+            state.objectOpacities &&
+            typeof state.objectOpacities === 'object' &&
+            !Array.isArray(state.objectOpacities)
+                ? { ...state.objectOpacities }
+                : {}
+    }
+    /**
      * Applies Gerber stack/file selection from external viewer chrome.
      * @param {{ renderMode?: string, layerId?: string, layerIds?: string[] }} selection Selection details.
      * @returns {void}
@@ -263,6 +299,7 @@ export class PcbViewController {
      * @returns {void}
      */
     dispose() {
+        this.#disposeSvgViewportController()
         PcbViewportPreservation.capture(this.#contentNode, {
             documentModel: this.#documentModel,
             side: this.#side,
@@ -296,14 +333,13 @@ export class PcbViewController {
             'touchcancel',
             this.#handleTouchEnd
         )
-        this.#clearClickableCursor()
+        this.#clearCursor()
         this.#boardClickGuard.reset()
         this.#touchTapGuard.reset()
         this.#diagnosticNavigation.dispose()
         this.#layerShortcuts.dispose()
         this.#interactionGate.dispose()
         this.#renderGeneration += 1
-        this.#disposeSvgViewportController()
     }
     /**
      * Handles PCB panel clicks.
@@ -442,9 +478,13 @@ export class PcbViewController {
      * @returns {void}
      */
     #handleMeasurementAction(change) {
+        const mount = this.#mount
         PcbMeasurementActionHandler.handle(change, {
             documentModel: this.#documentModel,
-            markup: this.#contentNode.innerHTML,
+            // Only files need it, and it takes long for large drawings.
+            get markup() {
+                return mount.svgMarkup
+            },
             documentRef: this.#contentNode.ownerDocument || null,
             drawing: this.#contentNode.querySelector?.('.pcb-svg') || null,
             side: this.#side,
@@ -511,7 +551,7 @@ export class PcbViewController {
         const hit = this.#resolveBoardHit(event)
         if (!hit) {
             if (SvgClientBoundsGuard.isInteractiveSvg(event.target)) {
-                this.#emitComponentSelection(null)
+                this.#emitComponentSelection(null, true)
                 this.#emitNetSelection(null)
             }
             return
@@ -531,7 +571,7 @@ export class PcbViewController {
             selectedCandidate,
             'click'
         )
-        this.#emitComponentSelection(componentCandidate)
+        this.#emitComponentSelection(componentCandidate, true)
         this.#emitNetSelection(componentCandidate ? null : netCandidate)
     }
     /**
@@ -541,14 +581,15 @@ export class PcbViewController {
      */
     #handlePointerMoveEvent(event) {
         if (Number(event?.buttons || 0) !== 0) return
+        if (this.#svgViewportController?.isMoving) return
         if (this.#measurement.isActive()) {
             this.#setHoveredNetName('')
-            this.#setMeasurementCursor(true)
+            this.#setCursor('crosshair', event.target)
             return
         }
         const svgNode = this.#resolvePcbSvgNode(event.target)
         if (SvgClientBoundsGuard.isOutside(svgNode, event)) {
-            this.#setClickableCursor(false)
+            this.#clearCursor()
             this.#setHoveredNetName('')
             this.#emitInteractionCandidates({ x: 0, y: 0 }, [], null, 'hover')
             return
@@ -584,11 +625,11 @@ export class PcbViewController {
                 selectedCandidate
             )
         }
-        this.#setClickableCursor(clickable)
+        this.#setCursor(clickable ? 'pointer' : '', event.target)
     }
     /** Handles pointer exit from the PCB view. @returns {void} */
     #handlePointerLeaveEvent() {
-        this.#clearClickableCursor()
+        this.#clearCursor()
         this.#setHoveredNetName('')
         this.#emitInteractionCandidates({ x: 0, y: 0 }, [], null, 'hover')
     }
@@ -624,38 +665,26 @@ export class PcbViewController {
         }
     }
     /**
-     * Sets the clickable cursor on the active PCB SVG.
-     * @param {boolean} clickable Whether a component-backed hit is present.
+     * Sets the look of the pointer over the active PCB SVG.
+     * @param {string} cursor CSS cursor, or an empty text for the usual one.
+     * @param {unknown} target Element below the pointer.
      * @returns {void}
      */
-    #setClickableCursor(clickable) {
+    #setCursor(cursor, target) {
         const svgNode = this.#contentNode.querySelector('.pcb-svg')
         if (!svgNode?.style) {
             return
         }
 
-        svgNode.style.cursor = clickable ? 'pointer' : ''
+        if (svgNode.style.cursor !== cursor) svgNode.style.cursor = cursor
+        this.#elementCursor.show(target, cursor)
     }
     /**
-     * Sets the measurement cursor on the active PCB SVG.
-     * @param {boolean} active Whether measurement is active.
+     * Gives the active PCB SVG its usual cursor back.
      * @returns {void}
      */
-    #setMeasurementCursor(active) {
-        const svgNode = this.#contentNode.querySelector('.pcb-svg')
-        if (!svgNode?.style) {
-            return
-        }
-
-        svgNode.style.cursor = active ? 'crosshair' : ''
-    }
-    /**
-     * Clears the clickable cursor from the active PCB SVG.
-     * @returns {void}
-     */
-    #clearClickableCursor() {
-        this.#setMeasurementCursor(false)
-        this.#setClickableCursor(false)
+    #clearCursor() {
+        this.#setCursor('', null)
     }
     /**
      * Stores the hovered net name and re-renders the view when it changes.
@@ -680,14 +709,6 @@ export class PcbViewController {
             refreshFonts: false,
             preserveViewport: true
         })
-    }
-    /**
-     * Reads the active PCB SVG viewBox for tap invalidation.
-     * @returns {string}
-     */
-    #readActiveSvgViewBox() {
-        const svgNode = this.#contentNode.querySelector('.pcb-svg')
-        return String(svgNode?.getAttribute?.('viewBox') || '')
     }
     /**
      * Emits overlap candidate data when a listener is configured.
@@ -718,22 +739,22 @@ export class PcbViewController {
     /**
      * Emits component selection or an empty key when no component is available.
      * @param {object | null} selectedCandidate Component-backed candidate.
+     * @param {boolean} [isFollowed] Whether the net selection of the same click follows at once.
      * @returns {void}
      */
-    #emitComponentSelection(selectedCandidate) {
+    #emitComponentSelection(selectedCandidate, isFollowed = false) {
         const componentKey = String(
             selectedCandidate?.componentKey || ''
         ).trim()
         this.#selectedComponentKey = componentKey
-        if (!this.#onComponentSelectionChange) {
-            return
-        }
-
-        this.#onComponentSelectionChange({
-            documentId: this.#documentId,
-            componentKey,
-            source: 'pcb-board'
-        })
+        this.#onComponentSelectionChange?.(
+            {
+                documentId: this.#documentId,
+                componentKey,
+                source: 'pcb-board'
+            },
+            { isFollowed }
+        )
     }
     /**
      * Emits net selection or an empty name when no net is available.
@@ -742,11 +763,7 @@ export class PcbViewController {
      */
     #emitNetSelection(selectedCandidate) {
         const netName = PcbCandidateSelectionModel.netName(selectedCandidate)
-        if (!this.#onNetSelectionChange) {
-            return
-        }
-
-        this.#onNetSelectionChange({
+        this.#onNetSelectionChange?.({
             documentId: this.#documentId,
             netName,
             source: 'pcb-board'
@@ -796,20 +813,17 @@ export class PcbViewController {
         return PcbSvgPointResolver.resolve(svgNode, event)
     }
     /**
-     * Replaces the PCB view with the selected board side.
+     * Shows the selected board side in the current state.
      * @param {'top' | 'bottom'} side Requested side.
-     * @param {{ refreshFonts?: boolean, preserveViewport?: boolean }} [options] Render options.
+     * @param {{ refreshFonts?: boolean, preserveViewport?: boolean, centeredComponentKey?: string }} [options] Render options.
      * @returns {void}
      */
     #renderSide(side, options = {}) {
         this.#side = PcbViewSideModel.normalize(side)
-        const preservedViewBox = options.preserveViewport
-            ? PcbViewportPreservation.read(this.#contentNode)
-            : ''
-        const generation = this.#renderGeneration + 1
-        this.#renderGeneration = generation
-        this.#disposeSvgViewportController()
-        const markup = PcbViewRenderer.render(
+        const centeredComponentKey =
+            options.centeredComponentKey ??
+            (options.preserveViewport ? this.#selectedComponentKey : '')
+        const view = PcbViewRenderer.prepare(
             this.#documentModel,
             this.#side,
             this.#translate,
@@ -830,9 +844,24 @@ export class PcbViewController {
                 focusedDiagnosticId: this.#focusedDiagnosticId
             }
         )
-        RenderedFocusKeeper.keep(this.#contentNode, () => {
-            this.#contentNode.innerHTML = markup
-        })
+        if (options.preserveViewport && this.#mount.update(view)) {
+            PcbHoveredNetHighlighter.update(
+                this.#contentNode,
+                this.#selectedNetName,
+                this.#hoveredNetName
+            )
+            this.#measurementLayout.update()
+            this.#centerSelectedComponent(view.marks, centeredComponentKey)
+            return
+        }
+
+        this.#disposeSvgViewportController()
+        const preservedViewBox = options.preserveViewport
+            ? PcbViewportPreservation.read(this.#contentNode)
+            : ''
+        const generation = this.#renderGeneration + 1
+        this.#renderGeneration = generation
+        this.#mount.replace(view)
         PcbHoveredNetHighlighter.update(
             this.#contentNode,
             this.#selectedNetName,
@@ -854,7 +883,10 @@ export class PcbViewController {
         }
         this.#attachSvgViewportController(renderedDefaultViewBox)
         this.#interactionGate.sync()
-        this.#centerSelectedComponent(restoredViewport.selectedComponentKey)
+        this.#centerSelectedComponent(
+            view.marks,
+            restoredViewport.selectedComponentKey || centeredComponentKey
+        )
 
         if (options.refreshFonts !== false && !this.#fontRefreshCompleted) {
             this.#refreshAfterFontsReady(generation)
@@ -866,11 +898,11 @@ export class PcbViewController {
      * @returns {void}
      */
     #refreshAfterFontsReady(generation) {
-        if (!this.#hasEmbeddedPcbFonts()) {
+        if (!PcbEmbeddedFonts.isPresent(this.#documentModel)) {
             return
         }
 
-        this.#waitForFontsReady()
+        PcbEmbeddedFonts.whenReady()
             .then(() => {
                 if (generation !== this.#renderGeneration) {
                     return
@@ -885,27 +917,6 @@ export class PcbViewController {
             .catch(() => {})
     }
     /**
-     * Waits until the browser has had a chance to register inline SVG fonts.
-     * @returns {Promise<void>}
-     */
-    async #waitForFontsReady() {
-        await Promise.resolve()
-        const ready = globalThis.document?.fonts?.ready
-        if (ready && typeof ready.then === 'function') {
-            await ready
-        }
-    }
-    /**
-     * Checks whether the active PCB model has embedded font faces.
-     * @returns {boolean}
-     */
-    #hasEmbeddedPcbFonts() {
-        return Boolean(
-            Array.isArray(this.#documentModel?.pcb?.embeddedFonts) &&
-            this.#documentModel.pcb.embeddedFonts.length
-        )
-    }
-    /**
      * Attaches pan and zoom to the active PCB SVG.
      * @returns {void}
      */
@@ -917,16 +928,19 @@ export class PcbViewController {
 
         this.#svgViewportController = new SchematicViewportController(svgNode, {
             defaultViewBox,
-            onViewBoxChange: () => this.#measurementLayout.update()
+            onViewBoxChange: () => this.#measurementLayout.update(),
+            // Marks of the measuring tool keep their size at every step.
+            canMovePicture: () => !this.#measurement.isVisible()
         })
         this.#measurementLayout.observe(svgNode)
     }
     /**
      * Centers the active PCB viewport on a newly selected component marker.
+     * @param {string} marks Markup of the marks over the drawing.
      * @param {string} previousSelectedComponentKey Component key from the preserved viewport.
      * @returns {void}
      */
-    #centerSelectedComponent(previousSelectedComponentKey) {
+    #centerSelectedComponent(marks, previousSelectedComponentKey) {
         const selectedKey = String(this.#selectedComponentKey || '').trim()
         if (
             !selectedKey ||
@@ -936,10 +950,7 @@ export class PcbViewController {
         }
 
         this.#svgViewportController?.centerBounds(
-            PcbSelectionMarkerBoundsResolver.resolve(
-                this.#contentNode.innerHTML,
-                selectedKey
-            )
+            PcbSelectionMarkerBoundsResolver.resolve(marks, selectedKey)
         )
     }
     /**

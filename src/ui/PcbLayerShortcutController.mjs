@@ -42,6 +42,14 @@ export class PcbLayerShortcutController {
     }
 
     /**
+     * Takes over which layers are hidden now.
+     * @param {string[]} layerKeys Hidden layer keys.
+     */
+    set hiddenLayers(layerKeys) {
+        this.#hiddenLayers = layerKeys
+    }
+
+    /**
      * Removes keyboard listeners.
      * @returns {void}
      */

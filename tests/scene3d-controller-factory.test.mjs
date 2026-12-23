@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Scene3dControllerFactory } from '../src/Scene3dControllerFactory.mjs'
+import { FakeViewerPage } from './helpers/FakeViewerPage.mjs'
 
 /**
  * Minimal browser worker for lazy 3D factory tests.
@@ -8,12 +9,20 @@ import { Scene3dControllerFactory } from '../src/Scene3dControllerFactory.mjs'
 class FakeSceneWorker {
     #listeners
 
+    /** @type {string[]} */
+    static startedUrls = []
+
     static postedSessionAssets = []
+
+    /** @type {any} */
+    static postedDocument = null
 
     /**
      * Creates a fake worker.
+     * @param {URL | string} url Address of the worker module.
      */
-    constructor() {
+    constructor(url) {
+        FakeSceneWorker.startedUrls.push(String(url))
         this.#listeners = new Map()
     }
 
@@ -31,6 +40,7 @@ class FakeSceneWorker {
      * @returns {void}
      */
     postMessage(message) {
+        FakeSceneWorker.postedDocument = message.documentModel
         FakeSceneWorker.postedSessionAssets = Array.isArray(
             message.sessionAssets
         )
@@ -294,4 +304,91 @@ test('Scene3dControllerFactory filters scoped assets when model search is disabl
     assert.equal(resolutionCalls[0].documentModel, documentModel)
     assert.equal(resolutionCalls[0].options.enabled, false)
     assert.deepEqual(FakeSceneWorker.postedSessionAssets, [localAsset])
+})
+
+test('Scene3dControllerFactory sends only what the scene needs to the worker', async () => {
+    const [{ documentModel }] = await FakeViewerPage.open({
+        'made/board.kicad_pcb': FakeViewerPage.BOARD
+    })
+    const reports = []
+    const restore = installBrowserGlobals(async () =>
+        Promise.resolve(new Response('missing', { status: 404 }))
+    )
+
+    try {
+        Scene3dControllerFactory.create(
+            'http://localhost:3000/src/main.mjs',
+            () => 'test',
+            {
+                modelSearchService: {
+                    resolveSessionAssets: async (document) => {
+                        reports.push(document)
+                        return []
+                    }
+                }
+            }
+        )(createViewport(), documentModel, {
+            createRuntime: () => ({ whenReady: async () => {} }),
+            setLoadingVisible: () => {}
+        })
+        await waitForAssertion(() => assert.equal(reports.length, 1))
+        await waitForAssertion(() => assert.ok(FakeSceneWorker.postedDocument))
+    } finally {
+        restore()
+    }
+
+    const posted = FakeSceneWorker.postedDocument
+    assert.equal(posted.model, documentModel.model)
+    assert.ok(
+        JSON.stringify(posted).length < JSON.stringify(documentModel).length
+    )
+    // All others keep the complete document.
+    assert.equal(reports[0], documentModel)
+})
+
+test('Scene3dControllerFactory starts the worker of the first view ahead', async () => {
+    const restore = installBrowserGlobals(async () =>
+        Promise.resolve(new Response('missing', { status: 404 }))
+    )
+    FakeSceneWorker.startedUrls = []
+    /** @returns {number} Workers started for scenes. */
+    const sceneWorkers = () =>
+        FakeSceneWorker.startedUrls.filter((url) =>
+            url.endsWith('/workers/pcb-scene3d.worker.mjs?v=test')
+        ).length
+    let runtimes = 0
+    const options = {
+        createRuntime: () => {
+            runtimes += 1
+            return { whenReady: async () => {} }
+        },
+        setLoadingVisible: () => {}
+    }
+
+    try {
+        const createController = Scene3dControllerFactory.create(
+            'http://localhost:3000/src/main.mjs',
+            () => 'test',
+            { modelSearchService: null }
+        )
+        // Node.js has no Three.js at the address of the page, so the loading
+        // fails after the workers started.
+        await assert.rejects(createController.preload())
+        await assert.rejects(createController.preload())
+        assert.equal(sceneWorkers(), 1)
+
+        createController(createViewport(), createKicadDocument(), options)
+        await waitForAssertion(() => assert.equal(runtimes, 1))
+        assert.equal(sceneWorkers(), 1)
+
+        // The first view ends with its worker, so the next one starts another.
+        createController(createViewport(), createKicadDocument(), options)
+        await waitForAssertion(() => assert.equal(runtimes, 2))
+        assert.equal(sceneWorkers(), 2)
+
+        await createController.preload()
+        assert.equal(sceneWorkers(), 2)
+    } finally {
+        restore()
+    }
 })

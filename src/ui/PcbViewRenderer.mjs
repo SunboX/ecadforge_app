@@ -7,6 +7,7 @@ import { PcbLayerVisibilityModel } from '../core/PcbLayerVisibilityModel.mjs'
 import { PcbObjectOpacityCssRenderer } from '../core/PcbObjectOpacityCssRenderer.mjs'
 import { PcbComponentSideAttributeRenderer } from './PcbComponentSideAttributeRenderer.mjs'
 import { PcbComponentSelectionMarkerRenderer } from './PcbComponentSelectionMarkerRenderer.mjs'
+import { PcbBaseDrawing } from './PcbBaseDrawing.mjs'
 import { PcbBaseSvgCacheKey } from './PcbBaseSvgCacheKey.mjs'
 import { PcbDiagnosticFocusRenderer } from './PcbDiagnosticFocusRenderer.mjs'
 import { PcbMechanicalDrawingsToggleRenderer } from './PcbMechanicalDrawingsToggleRenderer.mjs'
@@ -15,7 +16,9 @@ import { PcbMeasurementRenderer } from './PcbMeasurementRenderer.mjs'
 import { PcbNetHighlightCssRenderer } from './PcbNetHighlightCssRenderer.mjs'
 import { PcbViewGerberLayerSelection } from './PcbViewGerberLayerSelection.mjs'
 import { PcbViewInteractionPreparation } from './PcbViewInteractionPreparation.mjs'
+import { PcbViewMarkup } from './PcbViewMarkup.mjs'
 import { PcbViewportToolbarRenderer } from './PcbViewportToolbarRenderer.mjs'
+import { SvgElementEditor } from './SvgElementEditor.mjs'
 import { SvgPanelChromeStripper } from './SvgPanelChromeStripper.mjs'
 import { UiText } from './UiText.mjs'
 import { ViewportInteractionGateRenderer } from './ViewportInteractionGateRenderer.mjs'
@@ -27,11 +30,21 @@ const PCB_VIEWPORT_TOOLBAR_CONTROLS_VISIBLE = false
  * Renders the 2D PCB viewer chrome around the format-specific SVG.
  */
 export class PcbViewRenderer {
-    /** @type {WeakMap<object, Map<string, string>>} */
-    static #sideSvgCache = new WeakMap()
+    /** @type {WeakMap<object, Map<string, PcbBaseDrawing>>} */
+    static #sideDrawings = new WeakMap()
 
     /**
      * Renders the PCB side toolbar and active board-side SVG.
+     * @param {Parameters<typeof PcbViewRenderer.prepare>} options Document and view state as for `prepare`.
+     * @returns {string}
+     */
+    static render(...options) {
+        return PcbViewRenderer.prepare(...options).toString()
+    }
+
+    /**
+     * Renders the parts of the PCB view. Views of one document that show the
+     * same drawing share it, so that a mounted view can keep it.
      * @param {object} documentModel Document model.
      * @param {'top' | 'bottom'} [side] Active board side.
      * @param {((key: string) => string) | null} [translate] Translation lookup.
@@ -41,9 +54,9 @@ export class PcbViewRenderer {
      * @param {{ [objectKey: string]: number }} [objectOpacities] Object opacity map.
      * @param {string} [selectedNetName] Selected net name.
      * @param {{ documentId?: string, gerberRenderMode?: string, gerberLayerId?: string, gerberLayerIds?: string[], measurement?: object, hoveredNetName?: string, showTraceLengths?: boolean, hoverFocusEnabled?: boolean, focusedDiagnosticId?: string }} [viewerOptions] Format-specific PCB view options.
-     * @returns {string}
+     * @returns {PcbViewMarkup}
      */
-    static render(
+    static prepare(
         documentModel,
         side = 'top',
         translate = null,
@@ -80,45 +93,40 @@ export class PcbViewRenderer {
             }
         )
 
-        return (
-            '<section class="pcb-view" data-pcb-view-active-side="' +
-            normalizedSide +
-            '" data-pcb-view-gerber-render-mode="' +
-            PcbViewRenderer.#escapeHtml(gerberOptions.renderMode) +
-            '" data-pcb-hover-net-name="' +
-            PcbViewRenderer.#escapeHtml(hoveredNetName) +
-            '" data-pcb-trace-length-visible="' +
-            (showTraceLengths ? 'true' : 'false') +
-            '" data-pcb-hover-focus-visible="' +
-            (hoverFocusEnabled ? 'true' : 'false') +
-            '" data-pcb-focused-diagnostic-id="' +
-            PcbViewRenderer.#escapeHtml(focusedDiagnosticId) +
-            '">' +
-            '<div class="scene-3d__toolbar pcb-view__toolbar" aria-label="' +
-            PcbViewRenderer.#escapeHtml(t('pcbView.boardSideAria')) +
-            '">' +
-            PcbViewRenderer.#renderSideButton('top', normalizedSide, t) +
-            PcbViewRenderer.#renderSideButton('bottom', normalizedSide, t) +
-            PcbMechanicalDrawingsToggleRenderer.render(
-                documentModel,
-                hiddenLayers,
-                viewerOptions.documentId,
-                t
-            ) +
-            PcbViewportToolbarRenderer.renderControls({
-                documentModel,
-                interactionModel: interaction?.model,
-                hiddenObjects,
-                measurementMode: measurement.mode,
-                showTraceLengths,
-                hoverFocusEnabled,
-                focusedDiagnosticId,
-                hidden: toolbarControlsHidden,
-                translate: t
-            }) +
-            '</div>' +
-            '<div class="pcb-view__content">' +
-            PcbViewRenderer.#renderPcbSvg(
+        return new PcbViewMarkup({
+            attributes: {
+                'data-pcb-view-active-side': normalizedSide,
+                'data-pcb-view-gerber-render-mode': gerberOptions.renderMode,
+                'data-pcb-hover-net-name': hoveredNetName,
+                'data-pcb-trace-length-visible': String(showTraceLengths),
+                'data-pcb-hover-focus-visible': String(hoverFocusEnabled),
+                'data-pcb-focused-diagnostic-id': focusedDiagnosticId
+            },
+            toolbar:
+                '<div class="scene-3d__toolbar pcb-view__toolbar" aria-label="' +
+                PcbViewRenderer.#escapeHtml(t('pcbView.boardSideAria')) +
+                '">' +
+                PcbViewRenderer.#renderSideButton('top', normalizedSide, t) +
+                PcbViewRenderer.#renderSideButton('bottom', normalizedSide, t) +
+                PcbMechanicalDrawingsToggleRenderer.render(
+                    documentModel,
+                    hiddenLayers,
+                    viewerOptions.documentId,
+                    t
+                ) +
+                PcbViewportToolbarRenderer.renderControls({
+                    documentModel,
+                    interactionModel: interaction?.model,
+                    hiddenObjects,
+                    measurementMode: measurement.mode,
+                    showTraceLengths,
+                    hoverFocusEnabled,
+                    focusedDiagnosticId,
+                    hidden: toolbarControlsHidden,
+                    translate: t
+                }) +
+                '</div>',
+            ...PcbViewRenderer.#renderDrawingParts(
                 documentModel,
                 normalizedSide,
                 hiddenLayers,
@@ -131,13 +139,11 @@ export class PcbViewRenderer {
                 focusedDiagnosticId,
                 t,
                 interaction
-            ) +
-            ViewportInteractionGateRenderer.render(
+            ),
+            gate: ViewportInteractionGateRenderer.render(
                 t('viewport.interactWithView')
-            ) +
-            '</div>' +
-            '</section>'
-        )
+            )
+        })
     }
 
     /**
@@ -154,7 +160,7 @@ export class PcbViewRenderer {
     }
 
     /**
-     * Renders the PCB SVG with visibility styles applied.
+     * Renders the drawing and the styles and marks that follow the state.
      * @param {object} documentModel Document model.
      * @param {'top' | 'bottom'} side Active board side.
      * @param {string[]} hiddenLayers Hidden layer keys.
@@ -167,9 +173,9 @@ export class PcbViewRenderer {
      * @param {string} focusedDiagnosticId Focused diagnostic id.
      * @param {(key: string) => string} translate Translation lookup.
      * @param {{ context: object | null, model: object } | null} interaction Prepared interaction data.
-     * @returns {string}
+     * @returns {{ drawing: PcbBaseDrawing, styles: { name: string, rules: string, attributes?: { [name: string]: string } }[], marks: string, tools: string }}
      */
-    static #renderPcbSvg(
+    static #renderDrawingParts(
         documentModel,
         side,
         hiddenLayers,
@@ -192,7 +198,7 @@ export class PcbViewRenderer {
             hiddenLayers,
             renderSide
         )
-        const componentMarkup = PcbViewRenderer.#renderBasePcbSvg(
+        const drawing = PcbViewRenderer.#resolveDrawing(
             documentModel,
             renderSide,
             gerberOptions,
@@ -201,94 +207,102 @@ export class PcbViewRenderer {
         )
         layerTargets.selectors.push(
             ...PcbKeepoutLayerSelectors.resolve(
-                componentMarkup,
+                drawing,
                 documentModel,
                 hiddenLayers
             )
         )
-        const layerMarkup = PcbViewRenderer.#injectLayerVisibilityStyle(
-            componentMarkup,
-            layerTargets
-        )
-        const emphasizedMarkup =
-            PcbViewRenderer.#injectInternalLayerEmphasisStyle(
-                layerMarkup,
-                PcbViewRenderer.#resolveInternalLayerEmphasis(
-                    documentModel,
-                    hiddenLayers,
-                    renderSide
-                )
-            )
-        const visibleMarkup = PcbViewRenderer.#injectObjectOpacityStyle(
-            emphasizedMarkup,
-            hiddenObjects,
-            objectOpacities
-        )
-        const highlightedMarkup =
-            PcbViewRenderer.#injectComponentHighlightStyle(
-                visibleMarkup,
-                documentModel,
-                selectedComponentKey
-            )
-        const netHighlightedMarkup =
-            PcbViewRenderer.#injectNetHighlightStyle(highlightedMarkup)
-        const traceLengthMarkup =
-            PcbViewRenderer.#injectTraceLengthVisibilityStyle(
-                netHighlightedMarkup,
-                showTraceLengths
-            )
-        const markedMarkup = PcbComponentSelectionMarkerRenderer.render(
-            traceLengthMarkup,
-            documentModel,
-            selectedComponentKey,
-            renderSide
-        )
-
-        const measuredMarkup = PcbMeasurementRenderer.injectOverlay(
-            markedMarkup,
+        const measurementParts = PcbMeasurementRenderer.renderParts(
+            drawing.markup,
             measurement,
             documentModel,
             translate,
             interaction?.model ?? null
         )
-        return PcbDiagnosticFocusRenderer.inject(
-            measuredMarkup,
-            documentModel,
-            focusedDiagnosticId,
-            interaction
-        )
+
+        return {
+            drawing,
+            // Later styles win over earlier ones of the same weight.
+            styles: [
+                PcbDiagnosticFocusRenderer.style(
+                    documentModel,
+                    focusedDiagnosticId,
+                    interaction
+                ),
+                PcbViewRenderer.#traceLengthVisibilityStyle(
+                    drawing,
+                    showTraceLengths
+                ),
+                {
+                    name: 'pcb-net-highlight-style',
+                    rules: PcbNetHighlightCssRenderer.render()
+                },
+                PcbViewRenderer.#componentHighlightStyle(
+                    documentModel,
+                    selectedComponentKey
+                ),
+                {
+                    name: 'pcb-object-opacity-style',
+                    rules: PcbViewRenderer.renderObjectOpacityCss(
+                        hiddenObjects,
+                        objectOpacities
+                    )
+                },
+                PcbViewRenderer.#internalLayerEmphasisStyle(
+                    PcbViewRenderer.#resolveInternalLayerEmphasis(
+                        documentModel,
+                        hiddenLayers,
+                        renderSide
+                    )
+                ),
+                {
+                    name: 'pcb-layer-visibility-style',
+                    rules: PcbLayerVisibilityCssRenderer.render(layerTargets)
+                }
+            ].filter((style) => style?.rules),
+            marks:
+                PcbComponentSelectionMarkerRenderer.render(
+                    drawing,
+                    documentModel,
+                    selectedComponentKey,
+                    renderSide
+                ) + measurementParts.marks,
+            tools: measurementParts.tools
+        }
     }
 
     /**
-     * Renders or reuses the state-independent PCB SVG for one document side.
+     * Renders or reuses the state-independent drawing of one document side.
      * @param {object} documentModel Document model.
      * @param {'top' | 'bottom'} side Active board side.
      * @param {{ renderMode: string, layerId: string, layerIds: string[], side?: string }} gerberOptions Gerber render options.
      * @param {object | null} [interactionModel] Prepared interaction model.
      * @param {string[]} [hiddenLayerAliases] Renderer layer aliases excluded from viewport bounds.
-     * @returns {string}
+     * @returns {PcbBaseDrawing}
      */
-    static #renderBasePcbSvg(
+    static #resolveDrawing(
         documentModel,
         side,
         gerberOptions,
         interactionModel = null,
         hiddenLayerAliases = []
     ) {
-        if (!PcbViewRenderer.#canCacheDocument(documentModel)) {
-            return PcbViewRenderer.#createBasePcbSvg(
-                documentModel,
-                side,
-                gerberOptions,
-                interactionModel,
-                hiddenLayerAliases
+        const create = () =>
+            new PcbBaseDrawing(
+                PcbViewRenderer.#createBasePcbSvg(
+                    documentModel,
+                    side,
+                    gerberOptions,
+                    interactionModel,
+                    hiddenLayerAliases
+                )
             )
-        }
+        if (!PcbViewRenderer.#canCacheDocument(documentModel)) return create()
 
-        let sideCache = PcbViewRenderer.#sideSvgCache.get(documentModel)
-        if (!sideCache) {
-            sideCache = new Map()
-            PcbViewRenderer.#sideSvgCache.set(documentModel, sideCache)
+        let drawings = PcbViewRenderer.#sideDrawings.get(documentModel)
+        if (!drawings) {
+            drawings = new Map()
+            PcbViewRenderer.#sideDrawings.set(documentModel, drawings)
         }
 
         const cacheKey = PcbBaseSvgCacheKey.resolve(
@@ -296,18 +310,8 @@ export class PcbViewRenderer {
             gerberOptions,
             hiddenLayerAliases
         )
-        const cachedMarkup = sideCache.get(cacheKey)
-        if (cachedMarkup !== undefined) return cachedMarkup
-
-        const markup = PcbViewRenderer.#createBasePcbSvg(
-            documentModel,
-            side,
-            gerberOptions,
-            interactionModel,
-            hiddenLayerAliases
-        )
-        sideCache.set(cacheKey, markup)
-        return markup
+        if (!drawings.has(cacheKey)) drawings.set(cacheKey, create())
+        return drawings.get(cacheKey)
     }
 
     /**
@@ -364,24 +368,6 @@ export class PcbViewRenderer {
             documentModel !== null &&
             (typeof documentModel === 'object' ||
                 typeof documentModel === 'function')
-        )
-    }
-
-    /**
-     * Injects SVG-local CSS rules for hidden data-layer values.
-     * @param {string} markup Renderer-owned SVG markup.
-     * @param {{ aliases: string[], drillCarrierAliases?: string[], selectors: string[] }} hiddenLayerTargets Layer targets to hide.
-     * @returns {string}
-     */
-    static #injectLayerVisibilityStyle(markup, hiddenLayerTargets) {
-        const rules = PcbLayerVisibilityCssRenderer.render(hiddenLayerTargets)
-        if (!rules) return markup
-
-        return String(markup).replace(
-            /(<svg\b[^>]*>)/,
-            '$1<style class="pcb-layer-visibility-style">' +
-                PcbViewRenderer.#escapeHtml(rules) +
-                '</style>'
         )
     }
 
@@ -461,34 +447,30 @@ export class PcbViewRenderer {
     }
 
     /**
-     * Injects SVG-local contrast overrides for isolated internal copper views.
-     * @param {string} markup Renderer-owned SVG markup.
+     * Creates SVG-local contrast overrides for isolated internal copper views.
      * @param {{ visibleCount: number, opacity: string, trackAlpha: string, fillAlpha: string } | null} emphasis Internal layer emphasis.
-     * @returns {string}
+     * @returns {{ name: string, rules: string, attributes: { [name: string]: string } } | null}
      */
-    static #injectInternalLayerEmphasisStyle(markup, emphasis) {
-        if (!emphasis) return markup
+    static #internalLayerEmphasisStyle(emphasis) {
+        if (!emphasis) return null
 
-        const rules =
-            '.pcb-svg { --pcb-subsurface-track-color: rgba(112, 84, 62, ' +
-            emphasis.trackAlpha +
-            '); --pcb-subsurface-fill: rgba(114, 84, 62, ' +
-            emphasis.fillAlpha +
-            '); --pcb-subsurface-copper-fill: rgba(114, 84, 62, ' +
-            emphasis.fillAlpha +
-            '); }' +
-            '.pcb-svg .pcb-copper--subsurface { opacity: ' +
-            emphasis.opacity +
-            '; }'
-
-        return String(markup).replace(
-            /(<svg\b[^>]*>)/,
-            '$1<style class="pcb-internal-layer-emphasis-style" data-visible-internal-layers="' +
-                PcbViewRenderer.#escapeHtml(String(emphasis.visibleCount)) +
-                '">' +
-                PcbViewRenderer.#escapeHtml(rules) +
-                '</style>'
-        )
+        return {
+            name: 'pcb-internal-layer-emphasis-style',
+            attributes: {
+                'data-visible-internal-layers': String(emphasis.visibleCount)
+            },
+            rules:
+                '.pcb-svg { --pcb-subsurface-track-color: rgba(112, 84, 62, ' +
+                emphasis.trackAlpha +
+                '); --pcb-subsurface-fill: rgba(114, 84, 62, ' +
+                emphasis.fillAlpha +
+                '); --pcb-subsurface-copper-fill: rgba(114, 84, 62, ' +
+                emphasis.fillAlpha +
+                '); }' +
+                '.pcb-svg .pcb-copper--subsurface { opacity: ' +
+                emphasis.opacity +
+                '; }'
+        }
     }
 
     /**
@@ -707,47 +689,18 @@ export class PcbViewRenderer {
     }
 
     /**
-     * Injects SVG-local CSS rules for object opacity categories.
-     * @param {string} markup Renderer-owned SVG markup.
-     * @param {string[]} hiddenObjectKeys Hidden object category keys.
-     * @param {{ [objectKey: string]: number }} objectOpacities Object opacity map.
-     * @returns {string}
-     */
-    static #injectObjectOpacityStyle(
-        markup,
-        hiddenObjectKeys,
-        objectOpacities
-    ) {
-        const rules = PcbViewRenderer.renderObjectOpacityCss(
-            hiddenObjectKeys,
-            objectOpacities
-        )
-        if (!rules) return markup
-
-        return String(markup).replace(
-            /(<svg\b[^>]*>)/,
-            '$1<style class="pcb-object-opacity-style">' +
-                PcbViewRenderer.#escapeHtml(rules) +
-                '</style>'
-        )
-    }
-
-    /**
-     * Injects SVG-local CSS for the optional trace length overlay.
-     * @param {string} markup Renderer-owned SVG markup.
+     * Creates SVG-local CSS for the optional trace length overlay.
+     * @param {PcbBaseDrawing} drawing Drawing of the board side.
      * @param {boolean} visible Whether trace length labels should be visible.
-     * @returns {string}
+     * @returns {{ name: string, rules: string } | null}
      */
-    static #injectTraceLengthVisibilityStyle(markup, visible) {
-        const renderedMarkup = String(markup)
-        if (visible || !renderedMarkup.includes('pcb-trace-lengths')) {
-            return renderedMarkup
-        }
+    static #traceLengthVisibilityStyle(drawing, visible) {
+        if (visible || !drawing.includes('pcb-trace-lengths')) return null
 
-        return renderedMarkup.replace(
-            /(<svg\b[^>]*>)/,
-            '$1<style class="pcb-trace-length-visibility-style">.pcb-svg .pcb-trace-lengths { display: none; }</style>'
-        )
+        return {
+            name: 'pcb-trace-length-visibility-style',
+            rules: '.pcb-svg .pcb-trace-lengths { display: none; }'
+        }
     }
 
     /**
@@ -786,58 +739,29 @@ export class PcbViewRenderer {
      * @returns {string}
      */
     static #tagNetElements(markup) {
-        return String(markup).replace(
-            /<([a-zA-Z][a-zA-Z0-9:-]*)\b(?=[^>]*\bdata-net="([^"]+)")[^>]*>/g,
-            (match, _tagName, netName) => {
-                if (match.includes('data-pcb-net-name=')) return match
-                return match.replace(
-                    /^<([a-zA-Z][a-zA-Z0-9:-]*)\b/,
-                    '<$1 data-pcb-net-name="' +
-                        PcbViewRenderer.#escapeHtml(netName) +
-                        '"'
-                )
-            }
+        return SvgElementEditor.addAttribute(
+            markup,
+            'data-net',
+            'data-pcb-net-name',
+            (netName) => netName
         )
     }
 
     /**
-     * Injects SVG-local CSS rules for selected net highlighting.
-     * @param {string} markup Renderer-owned SVG markup.
-     * @returns {string}
-     */
-    static #injectNetHighlightStyle(markup) {
-        return String(markup).replace(
-            /(<svg\b[^>]*>)/,
-            '$1<style class="pcb-net-highlight-style">' +
-                PcbViewRenderer.#escapeHtml(
-                    PcbNetHighlightCssRenderer.render()
-                ) +
-                '</style>'
-        )
-    }
-
-    /**
-     * Injects SVG-local CSS rules for selected component highlighting.
-     * @param {string} markup Renderer-owned SVG markup.
+     * Creates SVG-local CSS rules for selected component highlighting.
      * @param {object} documentModel Document model.
      * @param {string} selectedComponentKey Selected component key.
-     * @returns {string}
+     * @returns {{ name: string, rules: string } | null}
      */
-    static #injectComponentHighlightStyle(
-        markup,
-        documentModel,
-        selectedComponentKey
-    ) {
+    static #componentHighlightStyle(documentModel, selectedComponentKey) {
         const key = String(selectedComponentKey || '').trim()
-        if (!key) return markup
+        if (!key) return null
 
         const componentKey = PcbViewRenderer.#escapeCssString(key)
         const footprint = PcbViewRenderer.#footprintIdCondition(
             EcadPcbPartIdentity.renderedPart(documentModel, key)
         )
         const rules =
-            '.pcb-svg [data-footprint-id], .pcb-svg [data-component-key] {' +
-            ' transition: opacity 120ms ease, filter 120ms ease; }' +
             '.pcb-svg [data-footprint-id]:not(' +
             footprint +
             "), .pcb-svg [data-component-key]:not([data-component-key='" +
@@ -852,12 +776,7 @@ export class PcbViewRenderer {
             '.pcb-svg .pcb-component-selection-marker__outline { fill: none; stroke: transparent; stroke-width: 0; }' +
             '.pcb-svg .pcb-component-selection-marker__fill { fill: rgba(27, 191, 227, 0.52); stroke: transparent; stroke-width: 0; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 1.4px rgba(27, 191, 227, 0.62)); }'
 
-        return String(markup).replace(
-            /(<svg\b[^>]*>)/,
-            '$1<style class="pcb-component-highlight-style">' +
-                PcbViewRenderer.#escapeHtml(rules) +
-                '</style>'
-        )
+        return { name: 'pcb-component-highlight-style', rules }
     }
 
     /**

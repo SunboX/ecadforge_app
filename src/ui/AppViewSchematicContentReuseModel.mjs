@@ -28,6 +28,24 @@ export class AppViewSchematicContentReuseModel {
     }
 
     /**
+     * Returns true when the mounted sheet is the one of a snapshot, no matter
+     * what is selected on it.
+     * @param {HTMLElement | null} contentNode Schematic content mount.
+     * @param {object} snapshot App state snapshot.
+     * @returns {boolean}
+     */
+    static isSameView(contentNode, snapshot) {
+        const previous = contentNode?.[SCHEMATIC_CONTENT_SIGNATURE_KEY]
+        if (!previous) return false
+
+        return AppViewSchematicContentReuseModel.#matches(previous, {
+            ...AppViewSchematicContentReuseModel.#createSignature(snapshot),
+            selectedComponentKey: previous.selectedComponentKey,
+            selectedNetName: previous.selectedNetName
+        })
+    }
+
+    /**
      * Stores the signature for the mounted schematic content.
      * @param {HTMLElement | null} contentNode Schematic content mount.
      * @param {object} snapshot App state snapshot.

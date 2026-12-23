@@ -6,8 +6,24 @@ import { EcadFormatRegistry } from './EcadFormatRegistry.mjs'
  * Projects canonical source and placement elements into sidebar component rows.
  */
 export class EcadDocumentComponents {
+    static #ELEMENT_TYPES = new Set([
+        'pcb_component',
+        'schematic_component',
+        'schematic_symbol',
+        'source_component'
+    ])
+
     /** @type {WeakMap<object[], { length: number, rows: object[] }>} */
     static #distinctRows = new WeakMap()
+
+    /**
+     * Tells whether component rows are read from an element.
+     * @param {object} element CircuitJSON element.
+     * @returns {boolean}
+     */
+    static isComponentElement(element) {
+        return EcadDocumentComponents.#ELEMENT_TYPES.has(element?.type)
+    }
 
     /**
      * Returns component rows appropriate for the document's primary view.

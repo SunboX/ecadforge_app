@@ -124,3 +124,42 @@ test('progress moves alongside the active loading message and into the toolbar a
     job.finish()
     assert.equal(node.hidden, true)
 })
+
+test('a hidden indicator is not searched a place for', () => {
+    let searches = 0
+    const nodes = {
+        '[data-load-label]': {},
+        '[data-load-count]': {},
+        progress: {}
+    }
+    const host = { appendChild: (child) => (child.parentElement = host) }
+    const content = {
+        querySelector() {
+            searches += 1
+            return host
+        }
+    }
+    const node = {
+        hidden: true,
+        isConnected: true,
+        parentElement: {},
+        ownerDocument: { getElementById: () => content },
+        querySelector: (key) => nodes[key]
+    }
+    const activity = new LoadActivityIndicator(node, (key) => key)
+
+    activity.place()
+    assert.equal(searches, 0)
+
+    const job = activity.start('parsing')
+    assert.ok(searches > 0)
+    assert.equal(node.parentElement, host)
+    searches = 0
+    activity.place()
+    assert.ok(searches > 0)
+
+    job.finish()
+    searches = 0
+    activity.place()
+    assert.equal(searches, 0)
+})

@@ -104,7 +104,7 @@ export class ViewerSidebarEventBinder {
      * Binds PCB object opacity changes.
      * @param {HTMLElement | null} mount Sidebar mount node.
      * @param {(change: { documentId: string, objectKey: string, opacity: number, preview?: boolean }) => void} callback Opacity callback.
-     * @param {{ preview?: Function } | null} [previewScheduler] Live preview scheduler.
+     * @param {{ preview?: Function, end?: Function } | null} [previewScheduler] Live preview scheduler.
      * @returns {void}
      */
     static bindPcbObjectOpacityChange(
@@ -125,6 +125,8 @@ export class ViewerSidebarEventBinder {
             const opacity = Number(input.value || 100)
             if (event.type === 'input') {
                 previewScheduler?.preview?.(mount, input, objectKey, opacity)
+            } else {
+                previewScheduler?.end?.(mount)
             }
 
             callback({

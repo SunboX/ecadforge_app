@@ -74,7 +74,7 @@ export class EcadParserService {
 
         if (role.sourceFormat === 'kicad') {
             return this.#parse(this.#kicadParser, fileName, buffer, {
-                extensions: ['kicad.native-model'],
+                extensions: ['kicad.view-model'],
                 decodeAssets: 'full'
             })
         }
@@ -88,7 +88,7 @@ export class EcadParserService {
         }
 
         return this.#parse(this.#altiumParser, fileName, buffer, {
-            extensions: ['altium.native-model'],
+            extensions: ['altium.view-model'],
             decodeAssets: 'full'
         })
     }
@@ -96,11 +96,13 @@ export class EcadParserService {
     /**
      * Parses a selected batch of source entries.
      * @param {{ name: string, buffer: ArrayBuffer }[]} entries Source entries.
-     * @param {{ worker?: boolean | 'auto', onProgress?: (row: { key: string, completed: number, total: number }) => void }} [options] Toolkit execution options.
+     * @param {{ worker?: boolean | 'auto', transferResult?: boolean, onProgress?: (row: { key: string, completed: number, total: number }) => void }} [options] Toolkit execution options. A caller that sends the result to another context at once sets `transferResult`, so that only the receiver seals the source data.
      * @returns {Promise<{ documents: object[], diagnostics: object[], assets: object[], project: object | null }>}
      */
     async parseEntries(entries, options = {}) {
         const workerMode = EcadParserService.#resolveWorkerMode(options.worker)
+        const transfer =
+            options.transferResult === true ? { transferResult: true } : {}
         const { projects, diagnostics: unroutedFiles } =
             EcadProjectRouter.route(this.#normalizeEntries(entries), {
                 altium: this.#altiumProjectLoader,
@@ -118,9 +120,10 @@ export class EcadParserService {
                 projects.altium,
                 'Altium project',
                 {
-                    extensions: ['altium.native-model'],
+                    extensions: ['altium.view-model'],
                     decodeAssets: 'full',
-                    worker: workerMode
+                    worker: workerMode,
+                    ...transfer
                 }
             ],
             [
@@ -143,9 +146,10 @@ export class EcadParserService {
                 projects.kicad,
                 'KiCad project',
                 {
-                    extensions: ['kicad.native-model'],
+                    extensions: ['kicad.view-model'],
                     decodeAssets: 'full',
-                    worker: workerMode
+                    worker: workerMode,
+                    ...transfer
                 }
             ]
         ]

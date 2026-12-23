@@ -3,6 +3,9 @@ import test from 'node:test'
 import { AppController } from '../src/AppController.mjs'
 import { AppState } from '../src/core/AppState.mjs'
 
+// Longer than the pause after which the URL follows a selection.
+const LONG_WAIT_MS = 5000
+
 /**
  * Minimal view fake for cross-view component selection tests.
  */
@@ -565,7 +568,8 @@ test('AppController ignores startup net state that is missing from the active do
     assert.equal(snapshot.activeSidebarTab, 'project')
 })
 
-test('AppController writes selected component state into the URL', async () => {
+test('AppController writes selected component state into the URL after a pause', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
     const originalHistory = globalThis.history
     const originalLocation = globalThis.location
     const replaceCalls = []
@@ -577,6 +581,7 @@ test('AppController writes selected component state into the URL', async () => {
                 state: { active: true },
                 replaceState(...args) {
                     replaceCalls.push(args)
+                    globalThis.location.href = args[2]
                 }
             }
         })
@@ -611,6 +616,8 @@ test('AppController writes selected component state into the URL', async () => {
             source: 'schematic'
         })
 
+        assert.equal(replaceCalls.length, 0)
+        t.mock.timers.tick(LONG_WAIT_MS)
         assert.equal(replaceCalls.length, 1)
         let writtenUrl = new URL(replaceCalls.at(-1)[2])
         assert.equal(writtenUrl.searchParams.get('component'), 'U1')
@@ -621,6 +628,7 @@ test('AppController writes selected component state into the URL', async () => {
             source: 'schematic'
         })
 
+        t.mock.timers.tick(LONG_WAIT_MS)
         writtenUrl = new URL(replaceCalls.at(-1)[2])
         assert.equal(writtenUrl.searchParams.has('component'), false)
     } finally {
@@ -629,7 +637,8 @@ test('AppController writes selected component state into the URL', async () => {
     }
 })
 
-test('AppController writes selected net state into the URL', async () => {
+test('AppController writes selected net state into the URL after a pause', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
     const originalHistory = globalThis.history
     const originalLocation = globalThis.location
     const replaceCalls = []
@@ -641,6 +650,7 @@ test('AppController writes selected net state into the URL', async () => {
                 state: { active: true },
                 replaceState(...args) {
                     replaceCalls.push(args)
+                    globalThis.location.href = args[2]
                 }
             }
         })
@@ -675,6 +685,8 @@ test('AppController writes selected net state into the URL', async () => {
             source: 'schematic'
         })
 
+        assert.equal(replaceCalls.length, 0)
+        t.mock.timers.tick(LONG_WAIT_MS)
         assert.equal(replaceCalls.length, 1)
         let writtenUrl = new URL(replaceCalls.at(-1)[2])
         assert.equal(writtenUrl.searchParams.get('net'), 'SENSE_A')
@@ -685,6 +697,7 @@ test('AppController writes selected net state into the URL', async () => {
             source: 'schematic'
         })
 
+        t.mock.timers.tick(LONG_WAIT_MS)
         writtenUrl = new URL(replaceCalls.at(-1)[2])
         assert.equal(writtenUrl.searchParams.has('net'), false)
     } finally {

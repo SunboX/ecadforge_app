@@ -327,7 +327,7 @@ export class AppControllerParserData {
     /**
      * Cooperatively adopts canonical documents from a completed worker clone,
      * yielding between validation, sealing, batch items, and UI rendering.
-     * @param {object} result Parser worker result.
+     * @param {object} result Data of a message from the parser worker.
      * @param {{ yield?: () => Promise<void> | void, signal?: AbortSignal }} [options] Host scheduler and cancellation signal.
      * @returns {Promise<{ documents: object[], assets: object[], diagnostics: object[], project: object | null }>} Normalized parse result.
      */
@@ -349,6 +349,7 @@ export class AppControllerParserData {
             await EcadCircuitJsonContext.adoptStructuredCloneAsync(
                 documentModel,
                 {
+                    isReceived: true,
                     yield: yieldToHost,
                     signal: options?.signal
                 }

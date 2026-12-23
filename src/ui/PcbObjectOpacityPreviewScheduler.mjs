@@ -90,7 +90,7 @@ export class PcbObjectOpacityPreviewScheduler {
         PcbObjectOpacityPreviewScheduler.#updateOpacityLabel(input, opacity)
         if (this.#mode === MODE_COMMIT_ONLY) return
 
-        const svg = mount?.ownerDocument?.querySelector?.('.pcb-view .pcb-svg')
+        const svg = PcbObjectOpacityPreviewScheduler.#findDrawing(mount)
         if (!svg || typeof svg.querySelector !== 'function') return
 
         const normalizedObjectKey = String(objectKey || '')
@@ -103,6 +103,20 @@ export class PcbObjectOpacityPreviewScheduler {
             svg
         }
         this.#scheduleFrame()
+    }
+
+    /**
+     * Ends the preview of a slider, so the drawing shows the stored value again.
+     * A preview that is still on its way must not cover it later.
+     * @param {HTMLElement | null} mount Sidebar mount node.
+     * @returns {void}
+     */
+    end(mount) {
+        this.#pendingPreview = null
+        this.#workerTargets.clear()
+        PcbObjectOpacityPreviewScheduler.#findDrawing(mount)
+            ?.querySelector?.('style.' + OBJECT_OPACITY_PREVIEW_STYLE_CLASS)
+            ?.remove?.()
     }
 
     /**
@@ -252,6 +266,15 @@ export class PcbObjectOpacityPreviewScheduler {
         this.#workerTargets.clear()
         this.#worker?.terminate?.()
         this.#worker = null
+    }
+
+    /**
+     * Finds the shown board drawing.
+     * @param {HTMLElement | null} mount Sidebar mount node.
+     * @returns {any}
+     */
+    static #findDrawing(mount) {
+        return mount?.ownerDocument?.querySelector?.('.pcb-view .pcb-svg')
     }
 
     /**

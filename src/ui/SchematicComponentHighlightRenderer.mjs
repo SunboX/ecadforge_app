@@ -6,6 +6,7 @@ import { SchematicCoordinateProjector } from './SchematicCoordinateProjector.mjs
 import { SchematicHighlightBoundsPolicy } from './SchematicHighlightBoundsPolicy.mjs'
 import { SchematicMarkupTools } from './SchematicMarkupTools.mjs'
 import { SchematicSelectionScale } from './SchematicSelectionScale.mjs'
+import { SchematicSheetDrawing } from './SchematicSheetDrawing.mjs'
 
 const OWNER_ID_FIELDS = [
     'ownerIndex',
@@ -17,7 +18,7 @@ const OWNER_ID_FIELDS = [
 ]
 
 /**
- * Adds schematic symbol hit targets and selected-symbol overlays.
+ * Renders the hit targets of schematic symbols and the marks of selected ones.
  */
 export class SchematicComponentHighlightRenderer {
     /**
@@ -28,20 +29,28 @@ export class SchematicComponentHighlightRenderer {
      * @returns {string}
      */
     static inject(markup, documentModel, selectedComponentKey = '') {
+        return new SchematicSheetDrawing(markup, {
+            symbols: this.resolve(markup, documentModel)
+        })
+            .select(selectedComponentKey)
+            .toString()
+    }
+
+    /**
+     * Resolves the selectable symbols of a sheet.
+     * @param {string} markup Rendered schematic markup.
+     * @param {object} documentModel Document model.
+     * @returns {import('./SchematicSheetDrawing.mjs').SchematicOverlay | null} `null` for a sheet without symbols.
+     */
+    static resolve(markup, documentModel) {
         if (EcadFormatRegistry.isCircuitJsonDocument(documentModel)) {
-            return this.#injectCanonical(
-                markup,
-                documentModel,
-                selectedComponentKey
-            )
+            return this.#resolveCanonical(markup, documentModel)
         }
 
         const schematic = documentModel?.schematic
         const components = Array.isArray(schematic?.components)
             ? schematic.components
             : []
-        if (!components.length) return markup
-
         const isKicad =
             EcadFormatRegistry.sourceFormatForDocument(documentModel) ===
             'kicad'
@@ -55,34 +64,17 @@ export class SchematicComponentHighlightRenderer {
                 )
             )
             .filter(Boolean)
-        if (!targets.length) return markup
 
-        const selectedKey = String(selectedComponentKey || '').trim()
-        let renderedMarkup = this.#injectHighlightStyle(markup)
-        targets
-            .filter((target) => selectedKey && target.key === selectedKey)
-            .forEach((target) => {
-                renderedMarkup = this.#injectHighlightMarkup(
-                    renderedMarkup,
-                    this.#renderHighlight(target.key, target.box),
-                    target.anchorBoundsList
-                )
-            })
-
-        return this.#injectHighlightMarkup(
-            renderedMarkup,
-            this.#renderHitTargets(targets)
-        )
+        return this.#createOverlay(targets, targets)
     }
 
     /**
-     * Adds targets in the coordinates of the drawing for canonical CircuitJSON components.
+     * Resolves targets in the coordinates of the drawing for canonical CircuitJSON components.
      * @param {string} markup Rendered schematic markup.
      * @param {object} documentModel Canonical document.
-     * @param {string} selectedComponentKey Selected component key.
-     * @returns {string} Highlighted markup.
+     * @returns {import('./SchematicSheetDrawing.mjs').SchematicOverlay | null}
      */
-    static #injectCanonical(markup, documentModel, selectedComponentKey) {
+    static #resolveCanonical(markup, documentModel) {
         const elements = SchematicDrawingFrame.rows(
             markup,
             EcadFormatRegistry.circuitJsonElementsForDocument(documentModel)
@@ -91,24 +83,33 @@ export class SchematicComponentHighlightRenderer {
         const margins = SchematicSelectionScale.resolve(elements, areas)
         const targets = areas.map((area) => ({
             ...area,
-            box: this.#growBounds(area.bounds, margins)
+            box: this.#growBounds(area.bounds, margins),
+            anchorBoundsList: area.bodies
         }))
-        if (!targets.length) return markup
 
-        const selectedKey = String(selectedComponentKey || '').trim()
-        let renderedMarkup = this.#injectHighlightStyle(markup)
-        for (const target of targets) {
-            if (!selectedKey || target.key !== selectedKey) continue
-            renderedMarkup = this.#injectHighlightMarkup(
-                renderedMarkup,
-                this.#renderHighlight(target.key, target.box),
-                target.bodies
-            )
+        return this.#createOverlay(targets, this.#stackTargets(targets))
+    }
+
+    /**
+     * Describes the symbols as an overlay of the drawing.
+     * @param {{ key: string, box: { x: number, y: number, width: number, height: number, radius: number }, anchorBoundsList: { minX: number, minY: number, maxX: number, maxY: number }[] }[]} targets Component targets.
+     * @param {{ key: string, box: { x: number, y: number, width: number, height: number, radius: number } }[]} hitTargets Areas that take clicks, from the bottom to the top.
+     * @returns {import('./SchematicSheetDrawing.mjs').SchematicOverlay | null}
+     */
+    static #createOverlay(targets, hitTargets) {
+        if (!targets.length) return null
+
+        return {
+            style: this.#renderHighlightStyle(),
+            targets: this.#renderHitTargets(hitTargets),
+            marks: (key) =>
+                targets
+                    .filter((target) => target.key === key)
+                    .map((target) => ({
+                        markup: this.#renderHighlight(target.key, target.box),
+                        anchors: target.anchorBoundsList
+                    }))
         }
-        return this.#injectHighlightMarkup(
-            renderedMarkup,
-            this.#renderHitTargets(this.#stackTargets(targets))
-        )
     }
 
     /**
@@ -832,11 +833,10 @@ export class SchematicComponentHighlightRenderer {
     }
 
     /**
-     * Injects SVG-local highlight CSS.
-     * @param {string} markup Rendered markup.
+     * Renders the SVG-local highlight CSS.
      * @returns {string}
      */
-    static #injectHighlightStyle(markup) {
+    static #renderHighlightStyle() {
         const rules =
             '.schematic-svg .schematic-symbol-highlight {' +
             'pointer-events: visiblePainted;cursor: pointer;}' +
@@ -854,53 +854,10 @@ export class SchematicComponentHighlightRenderer {
             '.schematic-svg .schematic-symbol-hit-target__area {' +
             'fill: transparent;stroke: transparent;pointer-events: all;}'
 
-        return String(markup).replace(
-            /(<svg\b[^>]*>)/,
-            '$1<style class="schematic-component-highlight-style">' +
-                SchematicMarkupTools.escapeHtml(rules) +
-                '</style>'
+        return (
+            '<style class="schematic-component-highlight-style">' +
+            SchematicMarkupTools.escapeHtml(rules) +
+            '</style>'
         )
-    }
-
-    /**
-     * Injects highlight markup into the main schematic coordinate group.
-     * @param {string} markup Rendered markup.
-     * @param {string} highlight Highlight SVG markup.
-     * @param {{ minX: number, minY: number, maxX: number, maxY: number }[]} [anchorBoundsList] Body bounds anchors.
-     * @returns {string}
-     */
-    static #injectHighlightMarkup(markup, highlight, anchorBoundsList = []) {
-        const renderedMarkup = String(markup)
-        for (const anchorBounds of anchorBoundsList) {
-            const anchorEndIndex = SchematicMarkupTools.findRectEndIndex(
-                renderedMarkup,
-                anchorBounds
-            )
-            if (anchorEndIndex !== null) {
-                return (
-                    renderedMarkup.slice(0, anchorEndIndex) +
-                    highlight +
-                    renderedMarkup.slice(anchorEndIndex)
-                )
-            }
-        }
-
-        const groupEndIndex =
-            SchematicMarkupTools.findGroupEndIndex(
-                renderedMarkup,
-                'schematic-scene'
-            ) ??
-            SchematicMarkupTools.findGroupEndIndex(
-                renderedMarkup,
-                'schematic-content'
-            )
-        if (groupEndIndex !== null) {
-            return (
-                renderedMarkup.slice(0, groupEndIndex) +
-                highlight +
-                renderedMarkup.slice(groupEndIndex)
-            )
-        }
-        return renderedMarkup.replace(/(<\/svg>)/, highlight + '$1')
     }
 }

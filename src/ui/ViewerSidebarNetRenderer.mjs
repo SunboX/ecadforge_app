@@ -1,4 +1,7 @@
+import { FrozenDocumentCache } from '../core/FrozenDocumentCache.mjs'
+import { NaturalTextOrder } from '../core/NaturalTextOrder.mjs'
 import { NetSelectionModel } from '../core/NetSelectionModel.mjs'
+import { EcadCircuitJsonContext } from '../core/ecad/EcadCircuitJsonContext.mjs'
 import { EcadDocumentConnectivity } from '../core/ecad/EcadDocumentConnectivity.mjs'
 import { EcadDocumentType } from '../core/ecad/EcadDocumentType.mjs'
 import { EcadFormatRegistry } from '../core/ecad/EcadFormatRegistry.mjs'
@@ -8,6 +11,9 @@ import { UiText } from './UiText.mjs'
  * Renders the sidebar net browser.
  */
 export class ViewerSidebarNetRenderer {
+    /** @type {FrozenDocumentCache} Sorted nets by document. */
+    static #nets = new FrozenDocumentCache()
+
     /**
      * Renders net rows for one viewer snapshot.
      * @param {{ activeDocumentId?: string, selectedNets?: { [documentId: string]: string }, documentModel?: any }} snapshot Viewer snapshot.
@@ -73,7 +79,45 @@ export class ViewerSidebarNetRenderer {
             documentId
         )
         const showDetail = !EcadDocumentType.isPcb(documentModel)
-        const pinsByNetId = showDetail
+
+        return ViewerSidebarNetRenderer.#nets
+            .resolve(documentModel, () =>
+                ViewerSidebarNetRenderer.#findNets(documentModel, showDetail)
+            )
+            .map(({ color, key, pinCount }) => {
+                const detail =
+                    pinCount === undefined
+                        ? ''
+                        : UiText.formatCount(
+                              translate,
+                              pinCount,
+                              'sidebar.pinCountOne',
+                              'sidebar.pinCountOther'
+                          )
+                return {
+                    color,
+                    detail,
+                    documentId,
+                    key,
+                    label: key,
+                    preview: Boolean(previewKey && key === previewKey),
+                    search: [key, detail]
+                        .filter(Boolean)
+                        .join(' ')
+                        .toLowerCase(),
+                    selected: Boolean(selectedKey && key === selectedKey)
+                }
+            })
+    }
+
+    /**
+     * Collects the nets of a document, sorted by name.
+     * @param {any} documentModel Active document model.
+     * @param {boolean} countsPins Whether the connected pins are counted.
+     * @returns {{ color: string, key: string, pinCount: number | undefined }[]}
+     */
+    static #findNets(documentModel, countsPins) {
+        const pinsByNetId = countsPins
             ? ViewerSidebarNetRenderer.#connectedPins(documentModel)
             : new Map()
         const netsByKey = new Map()
@@ -87,33 +131,15 @@ export class ViewerSidebarNetRenderer {
         )
 
         return [...netsByKey]
-            .map(([key, nets]) => {
-                const detail = showDetail
-                    ? ViewerSidebarNetRenderer.#formatNetDetail(
-                          nets,
-                          pinsByNetId,
-                          translate
-                      )
-                    : ''
-                return {
-                    color: ViewerSidebarNetRenderer.#netColor(nets[0]),
-                    detail,
-                    documentId,
-                    key,
-                    label: key,
-                    preview: Boolean(previewKey && key === previewKey),
-                    search: [key, detail]
-                        .filter(Boolean)
-                        .join(' ')
-                        .toLowerCase(),
-                    selected: Boolean(selectedKey && key === selectedKey)
-                }
-            })
+            .map(([key, nets]) => ({
+                color: ViewerSidebarNetRenderer.#netColor(nets[0]),
+                key,
+                pinCount: countsPins
+                    ? ViewerSidebarNetRenderer.#pinCount(nets, pinsByNetId)
+                    : undefined
+            }))
             .sort((left, right) =>
-                left.label.localeCompare(right.label, undefined, {
-                    numeric: true,
-                    sensitivity: 'base'
-                })
+                NaturalTextOrder.compare(left.key, right.key)
             )
     }
 
@@ -173,20 +199,18 @@ export class ViewerSidebarNetRenderer {
      * @returns {any[]}
      */
     static #circuitJsonNetEntries(documentModel) {
-        const elements = ViewerSidebarNetRenderer.#elements(documentModel)
         const sourceById = new Map(
-            elements
-                .filter((element) => element?.type === 'source_net')
+            ViewerSidebarNetRenderer.#elements(documentModel, 'source_net')
                 .map((element) => [
                     String(element.source_net_id || '').trim(),
                     element
                 ])
                 .filter(([id]) => id)
         )
-        const pcbNets = elements.filter(
-            (element) => element?.type === 'pcb_net'
+        const entries = ViewerSidebarNetRenderer.#elements(
+            documentModel,
+            'pcb_net'
         )
-        const entries = pcbNets
             .map((pcbNet) =>
                 ViewerSidebarNetRenderer.#circuitJsonNetEntry(
                     sourceById.get(String(pcbNet.source_net_id || '').trim()),
@@ -242,38 +266,41 @@ export class ViewerSidebarNetRenderer {
     }
 
     /**
-     * Reads element rows from document wrappers.
+     * Reads the elements of one type from document wrappers.
      * @param {any} documentModel Active document model.
+     * @param {string} type Element type.
      * @returns {any[]}
      */
-    static #elements(documentModel) {
-        return EcadFormatRegistry.circuitJsonElementsForDocument(documentModel)
+    static #elements(documentModel, type) {
+        if (EcadFormatRegistry.isCircuitJsonDocument(documentModel)) {
+            return (
+                EcadCircuitJsonContext.prepare(documentModel)
+                    .getIndex('elements')
+                    .elementsByType.get(type) || []
+            )
+        }
+        return EcadFormatRegistry.circuitJsonElementsForDocument(
+            documentModel
+        ).filter((element) => element?.type === type)
     }
 
     /**
-     * Formats the detail string of all nets that share one name. A document
-     * that does not tell which pins a net connects gets no number.
+     * Counts the pins of all nets that share one name. A document that does not
+     * tell which pins a net connects gets no number.
      * @param {any[]} nets Net metadata rows.
      * @param {Map<string, string[]>} pinsByNetId Pin ids by source net id.
-     * @param {(key: string) => string} translate Translation lookup.
-     * @returns {string}
+     * @returns {number | undefined}
      */
-    static #formatNetDetail(nets, pinsByNetId, translate) {
+    static #pinCount(nets, pinsByNetId) {
         const connected = nets
             .map((net) => pinsByNetId.get(String(net?.sourceNetId || '')))
             .filter(Boolean)
-        const count = connected.length
+
+        return connected.length
             ? new Set(connected.flat()).size
             : nets
                   .map((net) => ViewerSidebarNetRenderer.#ownPinCount(net))
                   .find((value) => value !== undefined)
-        if (count === undefined) return ''
-        return UiText.formatCount(
-            translate,
-            count,
-            'sidebar.pinCountOne',
-            'sidebar.pinCountOther'
-        )
     }
 
     /**
