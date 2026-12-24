@@ -355,9 +355,14 @@ File intake and parsing share one overall progress bar, and scene preparation th
    of a key, takes a reference from an older link for the first part that carries
    it, and finds the counterpart of a part in another document. Board and sheet
    are linked by the reference, unless both hold several parts with it.
-   A change of the view keeps the open document whenever it can show the view;
-   only otherwise `AppControllerDocumentSelection` opens the first document that
-   holds the selected part.
+   A change of the view keeps the open document whenever it can show the view.
+   Otherwise `AppControllerDocumentSelection` opens the one that was opened or
+   shown last, in the order that `AppControllerRecentDocuments` records: first
+   what was opened behind the current view, then what holds the selected part,
+   then any other. Documents opened together count alike, so among them
+   `DocumentViewCompatibility` still picks designs before libraries and the
+   project root before its subfolders. A file the current view cannot show
+   leaves the open document in place.
    `EcadPcbPartIdentity` connects the rows with the parts of the native KiCad or
    Altium model, which stand in the same order: it names the part behind a click
    and tells `PcbViewRenderer` and `PcbComponentSelectionMarkerRenderer` which

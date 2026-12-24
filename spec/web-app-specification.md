@@ -173,6 +173,7 @@ remains accessible when JavaScript or WebMCP is unavailable.
 19. The SPICE simulation worker accepts local netlist text, returns complete CircuitJSON simulation experiment output plus graph-only voltage/current elements, preserves probe, source endpoint, model/subcircuit mapping, and AC/DC source metadata when present, provides deterministic setup and graph summaries, and reports failures as diagnostics or worker errors.
 20. The `Nets` panel shows how many pins each schematic net connects and counts every pin once; a net with several names appears once, and board nets show no number. The `BOM` tab and the component list contain parts only, no sheet symbols and no power symbols.
 21. The UI opens the Altium, KiCad, Gerber, and CircuitJSON documents of a ZIP archive, also when it mixes these formats, and shows a schematic or board of it first, not a project file or a library. It names every file of the archive that did not open, and says why an archive without a design or with a damaged directory does not open. Boards find the 3D models of their archive in every folder of it, as with files that are opened one by one.
+22. With several designs open, a viewer tab keeps the current document if it can show it, and otherwise comes up with the board or schematic that was opened or shown last. Opening a file that the current tab cannot show leaves the document on display in place.
 
 ## WebMCP observability acceptance
 

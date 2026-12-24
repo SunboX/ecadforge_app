@@ -2,6 +2,7 @@ import { ImportActivityProgress } from './ui/ImportActivityProgress.mjs'
 import { EcadFormatRegistry } from './core/ecad/EcadFormatRegistry.mjs'
 import { EcadParserService } from './core/ecad/EcadParserService.mjs'
 import { AppControllerDocumentSelection } from './AppControllerDocumentSelection.mjs'
+import { AppControllerRecentDocuments } from './AppControllerRecentDocuments.mjs'
 import { AppControllerModelSearchPreferenceHandler } from './AppControllerModelSearchPreferenceHandler.mjs'
 import { AppControllerMessages } from './AppControllerMessages.mjs'
 import { AppControllerViewChoice } from './AppControllerViewChoice.mjs'
@@ -54,6 +55,7 @@ export class AppController {
     /** @type {AppControllerLifecycle} */
     #lifecycle
     #viewChoice = new AppControllerViewChoice()
+    #recentDocuments = new AppControllerRecentDocuments()
 
     /** @type {(url: string) => Promise<Response>} */
     #fetcher
@@ -131,6 +133,7 @@ export class AppController {
      */
     async init() {
         this.#state.subscribe((snapshot, changedPaths) => {
+            this.#recentDocuments.show(snapshot.activeDocumentId)
             this.#view.render(snapshot, changedPaths)
             this.#activity?.place?.()
             this.#activity?.follow?.(snapshot)
@@ -149,7 +152,8 @@ export class AppController {
             const snapshot = this.#state.patch(
                 AppControllerDocumentSelection.buildCompatibleViewPatch(
                     viewName,
-                    this.#state.getSnapshot()
+                    this.#state.getSnapshot(),
+                    this.#recentDocuments
                 )
             )
             this.#trackViewOpened(snapshot.activeView)
@@ -499,7 +503,11 @@ export class AppController {
                 source.deferredSource ||
                 (parsePlan.prioritized ? parsePlan.deferredEntries : null)
             if (deferredEntries) {
-                this.#scheduleDeferredGitHubEntries(source, deferredEntries)
+                this.#scheduleDeferredGitHubEntries(
+                    source,
+                    deferredEntries,
+                    snapshotAfterLoad.documents.at(-1).id
+                )
             }
         } catch (error) {
             if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
@@ -515,16 +523,18 @@ export class AppController {
      * Schedules non-critical GitHub project parsing after first paint.
      * @param {object} source GitHub source descriptor.
      * @param {{ name: string, buffer: ArrayBuffer }[] | Promise<object>} entries Deferred entries.
+     * @param {string} openedWith Id of a document of the project that is open already.
      * @returns {void}
      */
-    #scheduleDeferredGitHubEntries(source, entries) {
+    #scheduleDeferredGitHubEntries(source, entries, openedWith) {
         if (!entries?.length && typeof entries?.then !== 'function') return
         const runDeferredParse = async () => {
             const deferred = await Promise.resolve(entries)
             const batch = Array.isArray(deferred) ? deferred : deferred.entries
             await this.#loadDeferredGitHubEntries(
                 Array.isArray(deferred) ? source : { ...source, ...deferred },
-                batch
+                batch,
+                openedWith
             )
         }
         if (typeof globalThis.requestIdleCallback === 'function') {
@@ -539,9 +549,10 @@ export class AppController {
      * has painted.
      * @param {object} source GitHub source descriptor.
      * @param {{ name: string, buffer: ArrayBuffer }[]} entries Deferred entries.
+     * @param {string} openedWith Id of a document of the project that is open already.
      * @returns {Promise<void>}
      */
-    async #loadDeferredGitHubEntries(source, entries) {
+    async #loadDeferredGitHubEntries(source, entries, openedWith) {
         const lifecycleGeneration = this.#lifecycle.capture()
         if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
         try {
@@ -556,6 +567,7 @@ export class AppController {
             )
             this.#applyParseResult(filteredResult, {
                 allowEmptyDocuments: true,
+                openedWith,
                 preserveActiveDocument: true,
                 statusMessage: this.#translate('status.loadedGithub')
             })
@@ -688,7 +700,7 @@ export class AppController {
     /**
      * Applies parser assets and documents to state.
      * @param {{ documents: object[], assets: object[], diagnostics?: object[] }} parseResult Parse result.
-     * @param {{ adoptPreferredView?: boolean, chosenView?: string, allowEmptyDocuments?: boolean, preserveActiveDocument?: boolean, preferredDocument?: string, preferredView?: string, statusMessage?: string }} options
+     * @param {{ adoptPreferredView?: boolean, chosenView?: string, allowEmptyDocuments?: boolean, openedWith?: string, preserveActiveDocument?: boolean, preferredDocument?: string, preferredView?: string, statusMessage?: string }} options
      * @returns {{ activeView: string, locale: string, parseStatus: string, statusMessage: string, documents: { id: string, documentModel: object }[], activeDocumentId: string, sessionAssets: { name: string, relativePath: string, file: any, format: string }[], activeFileName: string, documentModel: object | null }}
      */
     #applyParseResult(parseResult, options = {}) {
@@ -856,7 +868,7 @@ export class AppController {
     /**
      * Applies parsed documents to state, with the files that did not open.
      * @param {{ documents: object[], diagnostics?: object[] }} parseResult Parse result.
-     * @param {{ adoptPreferredView?: boolean, chosenView?: string, preserveActiveDocument?: boolean, preferredDocument?: string, preferredView?: string, statusMessage?: string }} [options]
+     * @param {{ adoptPreferredView?: boolean, chosenView?: string, openedWith?: string, preserveActiveDocument?: boolean, preferredDocument?: string, preferredView?: string, statusMessage?: string }} [options]
      * @returns {{ activeView: string, locale: string, parseStatus: string, statusMessage: string, documents: { id: string, documentModel: object }[], activeDocumentId: string, sessionAssets: { name: string, relativePath: string, file: any, format: string }[], activeFileName: string, documentModel: object | null }}
      */
     #handleParsedDocuments(parseResult, options = {}) {
@@ -883,6 +895,7 @@ export class AppController {
                   nextActiveView,
                   options
               )
+        this.#recentDocuments.open(appendedDocuments, options.openedWith)
         const patch = {
             documents: nextDocuments,
             hiddenPcbLayers:
@@ -893,7 +906,8 @@ export class AppController {
             activeDocumentId: AppControllerDocumentSelection.resolveDocumentId(
                 nextDocuments,
                 nextActiveView,
-                preferredDocumentId
+                preferredDocumentId,
+                this.#recentDocuments
             ),
             ...AppControllerParseStatus.loaded(options, parseResult, this.#i18n)
         }

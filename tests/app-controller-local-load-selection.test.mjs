@@ -373,11 +373,11 @@ test('AppController shows a project that is opened beside another document', asy
         active.push(snapshot.activeFileName)
     }
 
-    // The current view cannot show the last file, so a sheet stays open.
+    // The current view cannot show the last file, so its sheet stays open.
     assert.deepEqual(active, [
         'first.kicad_sch',
         'project/two.kicad_sch',
-        'first.kicad_sch'
+        'project/two.kicad_sch'
     ])
 })
 

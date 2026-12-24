@@ -72,9 +72,15 @@ export class DocumentViewCompatibility {
      * @param {{ id: string, documentModel: object }[]} documents Loaded docs.
      * @param {string} viewName Requested view id.
      * @param {string} preferredDocumentId Preferred current document id.
+     * @param {import('./AppControllerRecentDocuments.mjs').AppControllerRecentDocuments} [recentDocuments] Order in which the documents were used. The one used last stands in for a preferred one that does not fit.
      * @returns {string}
      */
-    static resolveDocumentId(documents, viewName, preferredDocumentId) {
+    static resolveDocumentId(
+        documents,
+        viewName,
+        preferredDocumentId,
+        recentDocuments
+    ) {
         const preferredDocument = documents.find(
             (entry) => entry.id === preferredDocumentId
         )
@@ -88,9 +94,14 @@ export class DocumentViewCompatibility {
             return preferredDocument.id
         }
 
-        const compatibleDocument = DocumentViewCompatibility.#bestCompatible(
-            documents,
-            viewName
+        const compatible = documents.filter((entry) =>
+            DocumentViewCompatibility.supportsView(
+                entry.documentModel,
+                viewName
+            )
+        )
+        const compatibleDocument = DocumentViewCompatibility.#bestDocument(
+            recentDocuments?.latest(compatible) || compatible
         )
         if (compatibleDocument) {
             return compatibleDocument.id
@@ -100,25 +111,16 @@ export class DocumentViewCompatibility {
     }
 
     /**
-     * Picks the compatible document a user most likely means: design documents
-     * before part libraries, then the shallowest source path (project root
-     * before nested copies), then load order.
-     * @param {{ id: string, documentModel: object }[]} documents Loaded docs.
-     * @param {string} viewName Requested view id.
+     * Picks the document a user most likely means: design documents before
+     * part libraries, then the shallowest source path (project root before
+     * nested copies), then load order.
+     * @param {{ id: string, documentModel: object }[]} documents Documents to choose from.
      * @returns {{ id: string, documentModel: object } | null}
      */
-    static #bestCompatible(documents, viewName) {
+    static #bestDocument(documents) {
         let best = null
         let bestRank = null
         for (const entry of documents) {
-            if (
-                !DocumentViewCompatibility.supportsView(
-                    entry.documentModel,
-                    viewName
-                )
-            ) {
-                continue
-            }
             const rank = [
                 EcadDocumentType.isLibrary(entry.documentModel) ? 1 : 0,
                 EcadDocumentType.pathDepth(entry.documentModel)

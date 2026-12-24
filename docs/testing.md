@@ -511,6 +511,9 @@ npm run build:static
 - `tests/app-controller-component-selection.test.mjs`: the selected part goes along when the
   view changes, and the open board or sheet stays, also if another one has a part with the
   same designator
+- `tests/app-controller-recent-documents.test.mjs`: a view that cannot show the open document
+  comes up with the one that was opened or shown last, also with a selected part, with
+  libraries, and while the rest of a Git project arrives
 - `tests/ui/pcb-selection-frame.test.mjs`: the frame of a selected part surrounds all its
   pads with an even margin on opened KiCad, Altium, and CircuitJSON boards, on both sides,
   for turned parts, drilled pads, and pads of own shape; `tests/ui/svg-shape-bounds.test.mjs`

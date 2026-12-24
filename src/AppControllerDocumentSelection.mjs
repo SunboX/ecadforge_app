@@ -1,3 +1,4 @@
+import { AppControllerRecentDocuments } from './AppControllerRecentDocuments.mjs'
 import { DocumentViewCompatibility } from './DocumentViewCompatibility.mjs'
 import { DocumentPreferredViewResolver } from './DocumentPreferredViewResolver.mjs'
 import { EcadFormatRegistry } from './core/ecad/EcadFormatRegistry.mjs'
@@ -71,13 +72,20 @@ export class AppControllerDocumentSelection {
      * @param {{ id: string, documentModel: object }[]} documents Loaded docs.
      * @param {string} viewName Requested view.
      * @param {string} preferredDocumentId Preferred document id.
+     * @param {AppControllerRecentDocuments} [recentDocuments] Order in which the documents were used.
      * @returns {string}
      */
-    static resolveDocumentId(documents, viewName, preferredDocumentId) {
+    static resolveDocumentId(
+        documents,
+        viewName,
+        preferredDocumentId,
+        recentDocuments
+    ) {
         return DocumentViewCompatibility.resolveDocumentId(
             documents,
             viewName,
-            preferredDocumentId
+            preferredDocumentId,
+            recentDocuments
         )
     }
 
@@ -109,22 +117,22 @@ export class AppControllerDocumentSelection {
      * compatible with the selected view whenever possible.
      * @param {string} viewName Requested view.
      * @param {{ activeDocumentId: string, documents: { id: string, documentModel: object }[], selectedPcbComponents?: { [documentId: string]: string } }} snapshot Current state snapshot.
+     * @param {AppControllerRecentDocuments} [recentDocuments] Order in which the documents were used.
      * @returns {{ activeView: string, activeDocumentId?: string }}
      */
-    static buildCompatibleViewPatch(viewName, snapshot) {
+    static buildCompatibleViewPatch(
+        viewName,
+        snapshot,
+        recentDocuments = new AppControllerRecentDocuments()
+    ) {
         const patch = {
             activeView: viewName
         }
         const compatibleDocumentId =
-            AppControllerDocumentSelection.#resolveSelectedComponentDocumentId(
-                snapshot.documents,
+            AppControllerDocumentSelection.#resolveViewDocumentId(
                 viewName,
-                snapshot
-            ) ||
-            AppControllerDocumentSelection.resolveDocumentId(
-                snapshot.documents,
-                viewName,
-                snapshot.activeDocumentId
+                snapshot,
+                recentDocuments
             )
 
         if (compatibleDocumentId) {
@@ -202,24 +210,17 @@ export class AppControllerDocumentSelection {
     }
 
     /**
-     * Resolves a view-compatible document that contains the active selected
-     * component, which is the active document whenever it can show the view.
-     * @param {{ id: string, documentModel: object }[]} documents Loaded docs.
+     * Resolves the document that a requested view shows.
      * @param {string} viewName Requested view.
-     * @param {{ activeDocumentId?: string, selectedPcbComponents?: { [documentId: string]: string } }} snapshot Current state snapshot.
+     * @param {{ activeDocumentId?: string, documents?: { id: string, documentModel: object }[], selectedPcbComponents?: { [documentId: string]: string } }} snapshot Current state snapshot.
+     * @param {AppControllerRecentDocuments} recentDocuments Order in which the documents were used.
      * @returns {string}
      */
-    static #resolveSelectedComponentDocumentId(documents, viewName, snapshot) {
-        const activeDocumentId = String(snapshot?.activeDocumentId || '')
-        const selectedKey = PcbComponentSelectionModel.resolveSelectedKey(
-            snapshot?.selectedPcbComponents,
-            activeDocumentId
-        )
-        if (!selectedKey) {
-            return ''
-        }
-        const activeModel = (documents || []).find(
-            (entry) => String(entry?.id || '') === activeDocumentId
+    static #resolveViewDocumentId(viewName, snapshot, recentDocuments) {
+        const documents = snapshot.documents || []
+        const activeDocumentId = String(snapshot.activeDocumentId || '')
+        const activeModel = documents.find(
+            (entry) => entry.id === activeDocumentId
         )?.documentModel
         // Several boards or sheets can hold a part with the same designator.
         // The open one stays as long as it can show the view.
@@ -227,20 +228,54 @@ export class AppControllerDocumentSelection {
             return activeDocumentId
         }
 
-        const matchedDocument = (documents || []).find(
-            (entry) =>
-                DocumentViewCompatibility.supportsView(
-                    entry?.documentModel,
-                    viewName
-                ) &&
-                PcbComponentSelectionModel.documentsShareComponent(
-                    activeModel,
-                    selectedKey,
-                    entry?.documentModel
-                )
+        const compatible = documents.filter((entry) =>
+            DocumentViewCompatibility.supportsView(
+                entry.documentModel,
+                viewName
+            )
+        )
+        // Files opened behind the open one are what the user waits to see,
+        // also when the selected part is only in an older document.
+        const waiting = recentDocuments.waiting(compatible)
+        const candidates = waiting.length ? waiting : compatible
+        const holders = AppControllerDocumentSelection.#withSelectedComponent(
+            candidates,
+            activeModel,
+            snapshot
         )
 
-        return matchedDocument?.id || ''
+        return (
+            AppControllerDocumentSelection.resolveDocumentId(
+                recentDocuments.latest(holders.length ? holders : candidates),
+                viewName,
+                ''
+            ) || activeDocumentId
+        )
+    }
+
+    /**
+     * Keeps the documents that hold the component selected in the open one.
+     * @param {{ id: string, documentModel: object }[]} documents Documents to choose from.
+     * @param {object | undefined} activeModel Open document model.
+     * @param {{ activeDocumentId?: string, selectedPcbComponents?: { [documentId: string]: string } }} snapshot Current state snapshot.
+     * @returns {{ id: string, documentModel: object }[]}
+     */
+    static #withSelectedComponent(documents, activeModel, snapshot) {
+        const selectedKey = PcbComponentSelectionModel.resolveSelectedKey(
+            snapshot.selectedPcbComponents,
+            String(snapshot.activeDocumentId || '')
+        )
+        if (!selectedKey) {
+            return []
+        }
+
+        return documents.filter((entry) =>
+            PcbComponentSelectionModel.documentsShareComponent(
+                activeModel,
+                selectedKey,
+                entry.documentModel
+            )
+        )
     }
 
     /**
