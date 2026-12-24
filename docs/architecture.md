@@ -10,6 +10,10 @@
   reloads itself, a page with open files stays and offers the new version through
   `src/ui/AppUpdateNoticeController.mjs` in the footer
 - `src/AppController.mjs`: file intake, worker coordination, state transitions
+- `src/AppControllerParserClient.mjs`: talks to the parser worker and reads in the
+  page where there is none
+- `src/AppControllerEarlyDrawing.mjs`: the drawing that the parser worker sends ahead
+  of its documents, one per load
 - `src/AnalyticsTrackerLoader.mjs`: deployed-origin analytics tracker loader that disables production-key analytics on local/private dev origins and synchronizes retained host context when the remote tracker loads
 - `src/StartupSourceResolver.mjs`: route and query-string startup source detection
 - `src/DemoProjectRegistry.mjs`: bundled demo metadata, source URLs, and license metadata
@@ -76,6 +80,9 @@
   `src/ui/MarkupUpdater.mjs`: keep the drawings and the sidebar in the page and
   exchange only what differs in the next state. `docs/performance.md` tells how
   views are split for this and what to look out for
+- `src/workers/EarlyDrawingBuilder.mjs`, `src/ui/EarlyDrawing.mjs`, and
+  `src/ui/AppViewEarlyDrawingPanel.mjs`: draw the first board or sheet in the
+  parser worker, hand it to its document, and show it until then
 - `src/ui/SvgViewportPresenter.mjs`: moves the finished picture of a large
   drawing while it is dragged or zoomed
 - `src/ui/Scene3dPreloadScheduler.mjs`: loads the scripts and workers of the 3D
@@ -234,6 +241,21 @@ File intake and parsing share one overall progress bar, and scene preparation th
     suffix, and every toolkit finds a 3D model by the last part of that name.
     Hidden files are left out, and a file that also lies unpacked beside the
     archive opens once. An archive inside an archive stays closed.
+
+    While the files are still being read, the worker draws the board or the sheet
+    that the page will show first and sends it ahead (`parser:drawing`). The page
+    passes along what it knows about that view (`firstDrawing`), and
+    `EarlyDrawingBuilder` chooses the document by the rules of the page
+    (`AppControllerDocumentSelection`) from the names of the files alone. The
+    toolkits read this file before all others and hand over its native model as
+    soon as it is complete (`firstDocument`). The drawing is the one that the page
+    would build from the finished document, down to the last character, so
+    `EarlyDrawing.finish()` gives it to that document and nothing is drawn twice.
+    The worker does not know the language of the page. `LateTexts` marks the keys
+    of its texts, which the page fills in. Gerber files, CircuitJSON files, and
+    libraries have no early drawing, nor do Altium and KiCad files that are opened
+    together. The page does not show it when somebody has chosen another view
+    meanwhile. A drawing beside open documents waits for its document.
 
 4. The document model, including diagnostics and additive connectivity
    metadata, is posted back to the main thread; canonical envelopes keep

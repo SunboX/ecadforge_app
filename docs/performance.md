@@ -54,6 +54,24 @@ other detail stages. Disposing the runtime stops outstanding geometry work.
 Hosts that cannot create the worker retain the existing geometry factories as
 a fallback, which may still block the main thread on large boards.
 
+## The first picture
+
+Reading a file takes longer than drawing it, and only a part of the reading is
+needed for the first picture. The parser worker therefore draws the board or the
+sheet that comes first as soon as its native model is complete, before it builds
+the CircuitJSON model, validates it, and reads the other files.
+`docs/architecture.md` describes the way of this drawing. What to look out for:
+
+- A drawing must come out the same in a worker and in a page. Code that draws may
+  ask neither the document nor the window for anything. Letters are measured with
+  the canvas of the worker (`OffscreenCanvas`).
+- The view can be moved and zoomed at once. Everything else follows with the
+  document: clicks on parts and nets, layers, the sidebar, and the other tabs. Until
+  then the buttons of the toolbar are `inert`.
+- The page keeps the elements of the early drawing when the document arrives. It adds
+  the click targets and leaves the visible part, the scroll position, and the focus
+  alone.
+
 ## Loading the 3D view ahead
 
 The 3D view needs about 2.5 MB of scripts and two workers. While somebody looks

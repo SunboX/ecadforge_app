@@ -246,6 +246,17 @@ remains accessible when JavaScript or WebMCP is unavailable.
   visitor chooses it there.
 - The offer disappears when the server returns to the loaded version.
 
+## The first picture while files are being read
+
+- The board or the sheet that a load shows first appears before the load has ended,
+  when all design files come from Altium Designer or from KiCad.
+- It is the finished drawing. When the documents are ready, nothing in it moves,
+  flashes, or changes, and a part of it that somebody has moved or zoomed to stays in
+  view.
+- Until then the progress of the load stays visible, and controls that need the
+  documents cannot be used.
+- A load that fails takes its picture away again and leaves the message.
+
 ## Status messages over an open document
 
 - While a document is open, every status message is visible over the viewer in
