@@ -38,7 +38,7 @@ class PcbScene3dWorkerRuntime {
             globalThis.postMessage({
                 type: 'scene3d:success',
                 requestId,
-                sceneDescription
+                sceneDescription: EcadScene3dService.viewScene(sceneDescription)
             })
         } catch (error) {
             globalThis.postMessage({

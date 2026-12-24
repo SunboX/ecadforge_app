@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readdir, readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { EcadCircuitJsonContext } from '../../src/core/ecad/EcadCircuitJsonContext.mjs'
 import { EcadScene3dService } from '../../src/core/ecad/EcadScene3dService.mjs'
@@ -104,6 +105,66 @@ for (const [format, files] of Object.entries(FILES)) {
         assert.equal(JSON.stringify(message).length < before.length, retains)
     })
 }
+
+test('A view gets the whole scene, except for notes that it never looks at', async () => {
+    const [{ documentModel }] = await FakePartDocuments.open(FILES.Altium)
+    const { scene } = await prepareInWorker(documentModel)
+    // What the reader writes about the pads and vias of native boards.
+    Object.assign(scene.detail.pads[0], {
+        cornerRadiusByLayer: [0, 0],
+        fullStackLayerEntries: [{ layer: 1 }],
+        holeGeometry: { shape: 'round' },
+        innerLayerShapes: [1, 1],
+        innerLayerSizes: [{ x: 40, y: 40 }],
+        layerOffsets: [{ x: 0, y: 0 }],
+        layerShapes: [1, 1],
+        maskExpansion: { solder: 4 },
+        middleLayerPads: [{ layer: 2 }],
+        padCache: { planes: 1 },
+        padShapeNames: { top: 'round' }
+    })
+    scene.detail.vias = [{ x: 700, y: 500, diameterByLayer: [24, 24] }]
+
+    const message = EcadScene3dService.viewScene(structuredClone(scene))
+
+    const leftOut = new Set()
+    for (const list of ['pads', 'vias']) {
+        for (const [index, row] of scene.detail[list].entries()) {
+            const sent = message.detail[list][index]
+            for (const [name, value] of Object.entries(row)) {
+                if (sent[name] !== undefined || value === undefined) continue
+                leftOut.add(name)
+                sent[name] = value
+            }
+        }
+    }
+    assert.deepEqual(message, scene)
+    assert.ok(leftOut.has('padCache'))
+    assert.ok(leftOut.has('diameterByLayer'))
+    const folder = new URL(
+        '../../node_modules/pcb-scene3d-viewer/src/',
+        import.meta.url
+    )
+    for (const file of await readdir(folder)) {
+        const code = file.endsWith('.mjs')
+            ? await readFile(new URL(file, folder), 'utf8')
+            : ''
+        for (const name of leftOut) {
+            assert.ok(!code.includes(name), `${file} reads ${name}`)
+        }
+    }
+})
+
+test('Scenes of other formats reach a view as they are', async () => {
+    for (const format of ['KiCad', 'Gerber', 'CircuitJSON']) {
+        const [{ documentModel }] = await FakePartDocuments.open(FILES[format])
+        const scene = await EcadScene3dService.prepare(documentModel)
+        assert.deepEqual(
+            EcadScene3dService.viewScene(structuredClone(scene)),
+            scene
+        )
+    }
+})
 
 test('Documents of older sessions reach the 3D worker as they are', async () => {
     for (const documentModel of [

@@ -29,6 +29,21 @@ import { EcadScene3dComponentKeys } from './EcadScene3dComponentKeys.mjs'
  */
 export class EcadScene3dService {
     /**
+     * What the reader of Altium boards notes about each layer of a pad or via.
+     * It is the larger part of a scene, and no view looks at it.
+     */
+    static #LAYER_NOTES = Object.freeze([
+        'cornerRadiusByLayer',
+        'diameterByLayer',
+        'innerLayerShapes',
+        'innerLayerSizes',
+        'layerShapes',
+        'maskExpansion',
+        'middleLayerPads',
+        'padCache'
+    ])
+
+    /**
      * Builds a scene description.
      * @param {object} documentModel Document model.
      * @param {object} [options] Scene options.
@@ -112,6 +127,23 @@ export class EcadScene3dService {
             return { ...documentModel, model: [] }
         }
         return { ...documentModel, extensions: {} }
+    }
+
+    /**
+     * Leaves out the parts of a scene that no view looks at. Messages from a
+     * worker are copied, and the page cannot do anything else meanwhile.
+     * @param {object} sceneDescription Scene that belongs to the caller alone.
+     * @returns {object} The same scene.
+     */
+    static viewScene(sceneDescription) {
+        const { pads = [], vias = [] } = sceneDescription?.detail || {}
+        for (const row of [...pads, ...vias]) {
+            for (const name of EcadScene3dService.#LAYER_NOTES) {
+                // Rows without a field are much slower than rows without a value.
+                if (row[name]) row[name] = undefined
+            }
+        }
+        return sceneDescription
     }
 
     /**
