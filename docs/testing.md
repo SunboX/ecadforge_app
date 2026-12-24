@@ -545,6 +545,14 @@ npm run build:static
 - `tests/ui/gerber-layer-list.test.mjs`: layer list, presets, number keys, and opacities of
   such a package, also while single files are chosen; the packages come from
   `tests/helpers/FakeGerberPackage.mjs`, which writes invented files for the real parser
+- `tests/ui/gerber-drawing-paint.test.mjs`: filling, line, width, and opacity of the shapes of
+  opened Gerber packages: bends, rings, areas, holes, and slots, and the switches and sliders
+  of silkscreen, solder mask, and paste. `tests/helpers/SvgPaint.mjs` decides between the
+  rules of the page and those of the drawing like a browser
+- `tests/ui/gerber-clicks.test.mjs`: clicks go through hidden files and objects of a Gerber
+  package and hit bends and slots where they are drawn
+- `tests/core/ecad-gerber-round-boards.test.mjs`: drill files in the Excellon and in the Gerber
+  format give the same holes, drawing, and 3D scene, and a round board has a surface
 - `tests/ui/pcb-board-side-clicks.test.mjs`: clicks on both sides of opened KiCad, Altium,
   and Gerber boards meet what is drawn there, also in a zoomed section and with two
   Altium parts on top of each other
@@ -665,6 +673,13 @@ both sides, and one whose file names tell nothing about the layers. Click every 
 both sides of the board: layer, side, and the marked row have to match, and nothing may move
 on the screen. Zoom in, switch files, and turn the board over. Repeat this with a board of
 20,000 tracks, where every click has to answer at once.
+
+After changes to the drawing of Gerber files, open two made-up packages of one round board with
+bends, rings, slots, and a round cutout: one with Excellon drill files and one with drill files
+in the Gerber format. `kicad-cli pcb export drill --format gerber` writes such files. Both have to
+look the same in the board view, with single files, and in 3D. Compare them with
+`kicad-cli pcb export svg`. Hide and fade silkscreen, solder mask, and paste, and click where
+something is hidden.
 
 After changes to the direction of schematics, open a made-up CircuitJSON sheet that names
 no KiCad or Altium tool, with parts, nets, a table, and an arc. High `y` has to be at the

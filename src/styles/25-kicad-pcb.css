@@ -225,6 +225,12 @@
     stroke-opacity: 0.94;
 }
 
+/* Lines and arcs follow a way. The area inside of a bend stays empty. */
+.pcb-svg--gerber
+    .pcb-drawing--silk.gerber-polarity-dark:is(.gerber-line, .gerber-arc) {
+    fill: none;
+}
+
 .pcb-svg--kicad :is(circle, rect).pcb-pad {
     fill: var(--pcb-copper-solid-fill);
     stroke: var(--pcb-surface-track-color);
@@ -374,6 +380,11 @@
 .pcb-svg--gerber .pcb-via-drill {
     fill: var(--pcb-via-hole-fill);
     stroke: rgba(255, 255, 255, 0.72);
+}
+
+/* A slot is a line as wide as its tool. Only round holes have an edge. */
+.pcb-svg--gerber .pcb-via-drill.gerber-slot {
+    stroke: var(--pcb-via-hole-fill);
 }
 
 .pcb-svg--gerber .gerber-layer .gerber-polarity-clear,

@@ -587,7 +587,12 @@ and the sheets hold the symbol.
   their files.
 - The role and the side of a Gerber file come from `gerber-toolkit`, which reads the X2 file
   function first and the file name otherwise. `EcadGerberFabrication` finds these layers in
-  parsed documents, where they lie under `extensions.gerber.native`.
+  parsed documents, where they lie under `extensions.gerber.native`. Drill files hold holes
+  and slots there, no matter whether they are in the Excellon or in the Gerber format.
+- The drawing of a Gerber file has the classes that `PcbObjectOpacityCssRenderer` fades and
+  hides: those of copper and holes at their shapes, and those of silkscreen, solder mask,
+  and paste at their layers. The hit test gets the hidden layers and objects as well, so
+  clicks and hovering reach nothing that is hidden.
 - The drawing of a schematic that counts `y` up states `data-schematic-y-sum` in the
   same way. `SchematicDrawingFrame` hands the click areas, the selection frame, and the
   nets the rows at their drawn places, which `circuitjson-toolkit` computes with the

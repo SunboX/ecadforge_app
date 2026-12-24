@@ -22,6 +22,50 @@ export class FakeSelector {
     }
 
     /**
+     * Tells how much a selector list weighs for an element, which decides
+     * between the rules of a style sheet.
+     * @param {any} element Fake element.
+     * @param {string} selector Selector list.
+     * @returns {number} Weight of the heaviest matching selector, or -1 when none matches.
+     */
+    static weight(element, selector) {
+        const weights = FakeSelector.#split(selector, ',')
+            .filter((part) => FakeSelector.matches(element, part))
+            .map((part) => FakeSelector.#specificity(part))
+        return Math.max(-1, ...weights)
+    }
+
+    /**
+     * Counts the ids, classes, and names of a selector. Classes weigh a hundred
+     * times as much as names, and ids a hundred times as much as classes.
+     * @param {string} selector Selector without commas at its top level.
+     * @returns {number}
+     */
+    static #specificity(selector) {
+        let weight = 0
+        for (const { compound } of FakeSelector.#steps(selector)) {
+            let rest = compound
+            while (rest) {
+                const simple = FakeSelector.#firstSimple(rest)
+                rest = rest.slice(simple.length)
+                const [, pseudo, list] =
+                    /^:([\w-]+)\((.*)\)$/s.exec(simple) || []
+                if (simple === '*' || pseudo === 'where') continue
+                if (pseudo) {
+                    // `:is()` and `:not()` weigh as much as what they hold.
+                    weight += Math.max(
+                        ...FakeSelector.#split(list, ',').map((part) =>
+                            FakeSelector.#specificity(part)
+                        )
+                    )
+                } else if (simple.startsWith('#')) weight += 10000
+                else weight += /^[.[:]/.test(simple) ? 100 : 1
+            }
+        }
+        return weight
+    }
+
+    /**
      * Splits a selector into compounds and the combinators in front of them.
      * @param {string} selector Selector without commas at its top level.
      * @returns {{ compound: string, isChild: boolean }[]}
@@ -143,8 +187,8 @@ export class FakeSelector {
      * @returns {boolean}
      */
     static #matchesAttribute(element, simple) {
-        const [, name, operator, quoted, plain] =
-            /^\[\s*([\w:-]+)\s*(?:([~^$*]?=)\s*(?:"([^"]*)"|([^\]"]*)))?\s*\]$/.exec(
+        const [, name, operator, , quoted, plain] =
+            /^\[\s*([\w:-]+)\s*(?:([~^$*]?=)\s*(?:(["'])(.*)\3|([^\]"']*)))?\s*\]$/.exec(
                 simple
             )
         const value = element.getAttribute(name)
@@ -167,12 +211,13 @@ export class FakeSelector {
     static #split(text, separator) {
         const parts = ['']
         let depth = 0
-        let isQuoted = false
+        let quote = ''
         for (const character of String(text).replace(/\s+/g, ' ')) {
-            if (character === '"') isQuoted = !isQuoted
-            if (!isQuoted && '[('.includes(character)) depth += 1
-            if (!isQuoted && '])'.includes(character)) depth -= 1
-            if (character === separator && !depth && !isQuoted) parts.push('')
+            if (quote) quote = character === quote ? '' : quote
+            else if (`"'`.includes(character)) quote = character
+            else if ('[('.includes(character)) depth += 1
+            else if ('])'.includes(character)) depth -= 1
+            if (character === separator && !depth && !quote) parts.push('')
             else parts[parts.length - 1] += character
         }
         return parts.map((part) => part.trim()).filter(Boolean)

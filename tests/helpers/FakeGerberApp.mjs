@@ -201,6 +201,35 @@ export class FakeGerberApp {
     }
 
     /**
+     * Clicks a place of the board.
+     * @param {number} x Place in millimeters.
+     * @param {number} y Place in millimeters.
+     * @returns {string} Kinds of the objects that the sidebar lists for the click.
+     */
+    click(x, y) {
+        const { drawing } = this
+        const { minX, minY, width, height } = SvgViewBoxParser.parse(
+            drawing.getAttribute('viewBox')
+        )
+        const place = PcbBoardFrame.resolve(
+            drawing,
+            this.#state.getSnapshot().documentModel
+        ).toDrawing({ x, y })
+        // Ten pixels are a millimeter.
+        const box = { left: 0, top: 0, width: 10 * width, height: 10 * height }
+        drawing.box = box
+        drawing.dispatch('click', {
+            button: 0,
+            clientX: 10 * (place.x - minX),
+            clientY: 10 * (place.y - minY)
+        })
+        return this.#viewer.rail
+            .querySelectorAll('[data-pcb-interaction-candidate] strong')
+            .map((kind) => kind.textContent)
+            .join(' ')
+    }
+
+    /**
      * Zooms into a place of the drawing until it is about three times as large.
      * @returns {void}
      */

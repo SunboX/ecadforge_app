@@ -87,14 +87,72 @@ export class FakeGerberPackage {
                 return purpose
                     ? [
                           `made/board-${index + 1}.gbr`,
-                          content.replace(
-                              '%MOMM*%',
-                              `%MOMM*%\n%TF.FileFunction,${purpose}*%`
-                          )
+                          FakeGerberPackage.#stating(purpose, content)
                       ]
                     : [path, content]
             })
         )
+    }
+
+    /**
+     * Returns the files of a round board with bends, a ring, and a slot. It
+     * measures 30 mm, and its middle lies at 20, 15.
+     * @param {'Excellon' | 'Gerber'} [drillFormat] Format of the drill files.
+     * @returns {{ [path: string]: string }}
+     */
+    static round(drillFormat = 'Excellon') {
+        return {
+            'made/board-F_Cu.gtl': FakeGerberPackage.#layer([
+                ...FakeGerberPackage.#arc('C,0.5', [30, 15], [10, 15]),
+                ...FakeGerberPackage.#pads('C,1.6', [10, 15], [30, 15])
+            ]),
+            'made/board-F_SilkS.gto': FakeGerberPackage.#layer([
+                ...FakeGerberPackage.#arc('C,0.2', [24, 15], [24, 15]),
+                ...FakeGerberPackage.#arc('C,0.2', [26, 15], [14, 15]),
+                ...FakeGerberPackage.#line('C,0.2', [14, 13], [26, 13]),
+                ...FakeGerberPackage.#area([19, 18], [21, 18], [20, 20]),
+                ...FakeGerberPackage.#pads('C,0.6', [20, 21])
+            ]),
+            'made/board-Edge_Cuts.gm1': FakeGerberPackage.#layer(
+                FakeGerberPackage.#arc('C,0.1', [35, 15], [35, 15])
+            ),
+            ...(drillFormat === 'Gerber'
+                ? {
+                      'made/board-PTH-drl.gbr': FakeGerberPackage.#stating(
+                          'Plated,1,2,PTH,Drill',
+                          FakeGerberPackage.#layer([
+                              ...FakeGerberPackage.#pads(
+                                  'C,0.8',
+                                  [10, 15],
+                                  [30, 15]
+                              ),
+                              ...FakeGerberPackage.#line(
+                                  'C,0.8',
+                                  [18, 7],
+                                  [22, 7]
+                              )
+                          ])
+                      ),
+                      'made/board-NPTH-drl.gbr': FakeGerberPackage.#stating(
+                          'NonPlated,1,2,NPTH,Drill',
+                          FakeGerberPackage.#layer(
+                              FakeGerberPackage.#pads('C,3.2', [20, 26])
+                          )
+                      )
+                  }
+                : {
+                      'made/board-PTH.drl': FakeGerberPackage.#holes(
+                          0.8,
+                          [10, 15],
+                          [30, 15],
+                          [18, 7, 22, 7]
+                      ),
+                      'made/board-NPTH.drl': FakeGerberPackage.#holes(
+                          3.2,
+                          [20, 26]
+                      )
+                  })
+        }
     }
 
     /**
@@ -107,6 +165,19 @@ export class FakeGerberPackage {
         return EcadGerberFabrication.layers(documentModel).find(
             ({ fileName }) => fileName.includes(`board-${name}.`)
         ).id
+    }
+
+    /**
+     * Lets a file state what it is for.
+     * @param {string} purpose X2 file function.
+     * @param {string} content Layer file.
+     * @returns {string}
+     */
+    static #stating(purpose, content) {
+        return content.replace(
+            '%MOMM*%',
+            `%MOMM*%\n%TF.FileFunction,${purpose}*%`
+        )
     }
 
     /**
@@ -143,6 +214,27 @@ export class FakeGerberPackage {
      */
     static #line(aperture, ...points) {
         return [`%${aperture}*%`, ...FakeGerberPackage.#path(points)]
+    }
+
+    /**
+     * Draws a bend against the clock around the middle of the round board. It
+     * is a whole ring when it ends where it starts.
+     * @param {string} aperture Aperture.
+     * @param {number[]} from Start in millimeters.
+     * @param {number[]} to End in millimeters.
+     * @returns {string[]}
+     */
+    static #arc(aperture, from, to) {
+        const [i, j] = [20 - from[0], 15 - from[1]]
+        return [
+            `%${aperture}*%`,
+            FakeGerberPackage.#point(from, 2),
+            'G75*',
+            FakeGerberPackage.#point(to, 1)
+                .replace('X', 'G03X')
+                .replace('D', `I${i * 10000}J${j * 10000}D`),
+            'G01*'
+        ]
     }
 
     /**
@@ -195,7 +287,7 @@ export class FakeGerberPackage {
     /**
      * Writes a drill file with one tool.
      * @param {number} diameter Diameter in millimeters.
-     * @param {number[][]} points Points in millimeters.
+     * @param {number[][]} points Points in millimeters. Two in a row are the ends of a slot.
      * @returns {string}
      */
     static #holes(diameter, ...points) {
@@ -206,7 +298,12 @@ export class FakeGerberPackage {
             '%',
             'G90',
             'T1',
-            ...points.map(([x, y]) => `X${x.toFixed(1)}Y${y.toFixed(1)}`),
+            ...points.map(([x, y, ...end]) =>
+                [[x, y], end]
+                    .filter((point) => point.length)
+                    .map(([x, y]) => `X${x.toFixed(1)}Y${y.toFixed(1)}`)
+                    .join('G85')
+            ),
             'M30',
             ''
         ].join('\n')

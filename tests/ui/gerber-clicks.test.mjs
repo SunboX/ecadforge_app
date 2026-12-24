@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { FakeGerberApp } from '../helpers/FakeGerberApp.mjs'
+import { FakeGerberPackage } from '../helpers/FakeGerberPackage.mjs'
+
+/** Places with a track of the top, a track of the bottom, and a hole. */
+const PLACES = [
+    [12, 5],
+    [14, 22],
+    [36, 4]
+]
+
+/**
+ * Clicks several places of the board.
+ * @param {FakeGerberApp} app Operated app.
+ * @param {number[][]} [places] Places in millimeters.
+ * @returns {string[]} Kinds of the objects that the sidebar lists.
+ */
+const clicks = (app, places = PLACES) => places.map(([x, y]) => app.click(x, y))
+
+test('Clicks go through hidden files of a Gerber package', async () => {
+    const app = await FakeGerberApp.open()
+    assert.deepEqual(clicks(app), ['line', 'line', 'drill'])
+
+    app.pressLayer('toggle', 'F_Cu')
+    assert.deepEqual(clicks(app), ['', 'line', 'drill'])
+    app.pressLayer('toggle', 'NPTH')
+    assert.deepEqual(clicks(app), ['', 'line', ''])
+    app.turn('bottom')
+    assert.deepEqual(clicks(app), ['', 'line', ''])
+
+    // A chosen file is drawn, even if it is hidden on the board.
+    app.choose('F_Cu')
+    assert.deepEqual(clicks(app), ['line', '', ''])
+    app.chooseBoard()
+    assert.deepEqual(clicks(app), ['', 'line', ''])
+
+    app.pressPreset('all')
+    assert.deepEqual(clicks(app), ['line', 'line', 'drill'])
+})
+
+test('Clicks go through hidden objects of a Gerber package', async () => {
+    const app = await FakeGerberApp.open()
+    // Two pads and the end of a track lie around this hole.
+    const places = [...PLACES, [10, 22]]
+
+    for (const [hidden, expected] of [
+        [[], ['line', 'line', 'drill', 'flash line flash drill']],
+        [['tracks'], ['', '', 'drill', 'flash flash drill']],
+        [['pads'], ['line', 'line', 'drill', 'line drill']],
+        [
+            ['holes', 'pads'],
+            ['line', 'line', '', 'line']
+        ]
+    ]) {
+        app.set({ hiddenPcbObjects: { board: hidden } })
+        assert.deepEqual(clicks(app, places), expected, hidden.join(' '))
+    }
+})
+
+test('Clicks hit bends and slots of a Gerber package where they are drawn', async () => {
+    for (const format of ['Excellon', 'Gerber']) {
+        const app = await FakeGerberApp.open({
+            board: FakeGerberPackage.round(format)
+        })
+
+        assert.deepEqual(
+            clicks(app, [
+                // On the bend, and halfway between its ends.
+                [27.07, 22.07],
+                [20, 15],
+                // In the slot, at its round end, and beside it.
+                [20, 7.3],
+                [22.3, 7],
+                [20, 7.7]
+            ]),
+            ['arc', '', 'slot', 'slot', ''],
+            format
+        )
+    }
+})
