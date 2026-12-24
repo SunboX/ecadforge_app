@@ -437,6 +437,9 @@ test('an Altium part export keeps the fills and colors of the symbol', async () 
         triangle(line, '(type none)'),
         `(circle (center 0 0) (radius 1.27) ${line} (fill (type background)))`,
         `(circle (center 0 0) (radius 2.54) ${line} (fill (type none)))`,
+        `(rectangle (start 0 0) (end 2.54 2.54) ${line} (fill (type none)))`,
+        `(arc (start 0 0) (mid 1 1) (end 2 0) ${line} (fill (type none)))`,
+        '(text "NOTE" (at 0 0 0) (effects (font (size 1.27 1.27))))',
         `(rectangle (start 0 0) (end 5.08 2.54) ${red}
             (fill (type color) (color 40 160 60 1)))`
     ].join(' ')
@@ -462,16 +465,19 @@ test('an Altium part export keeps the fills and colors of the symbol', async () 
             )
 
     // Altium Designer counts colors as blue, green, and red. Lines without a
-    // color of their own get the usual blue, areas the usual yellow.
+    // color of their own are dark red as in KiCad, areas get the usual yellow.
     assert.deepEqual(looks('7').sort(), [
         '1e1ec8 1e1ec8 T',
-        'ff0000 3ca028 T',
-        'ff0000 b0ffff T',
-        'ff0000 e4b280 T',
-        'ff0000 ff0000 T'
+        '80 3ca028 T',
+        '80 80 T',
+        '80 b0ffff T',
+        '80 e4b280 T'
     ])
-    assert.deepEqual(looks('8').sort(), ['ff0000 b0ffff F', 'ff0000 b0ffff T'])
-    assert.deepEqual(looks('14'), ['1e1ec8 3ca028 T'])
+    assert.deepEqual(looks('8').sort(), ['80 b0ffff F', '80 b0ffff T'])
+    assert.deepEqual(looks('14').sort(), ['1e1ec8 3ca028 T', '80 b0ffff F'])
     // The empty triangle consists of lines.
-    assert.equal(records.filter(({ RECORD }) => RECORD === '13').length, 2)
+    const colors = (kind) => looks(kind).map((look) => look.split(' ')[0])
+    assert.deepEqual(colors('13'), ['80', '80'])
+    assert.deepEqual(colors('12'), ['80'])
+    assert.deepEqual(colors('4'), ['80'])
 })
