@@ -30,6 +30,8 @@
     fill: var(--pcb-subsurface-track-color);
 }
 
+/* These pads keep their strength while another part is chosen. Pads of own shape
+   are groups, which fade through `opacity`, so it has to be stated as well. */
 .pcb-svg--kicad.pcb-svg--top .pcb-pad[data-pad-type='smd'][data-layer-id='31'],
 .pcb-svg--kicad.pcb-svg--bottom
     .pcb-pad[data-pad-type='smd'][data-layer-id='0'],
@@ -41,6 +43,7 @@
     ) {
     fill: var(--pcb-subsurface-track-color);
     stroke: var(--pcb-subsurface-track-color);
+    opacity: 1;
     fill-opacity: var(--pcb-opposite-pad-opacity);
     stroke-opacity: var(--pcb-opposite-pad-opacity);
 }
