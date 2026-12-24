@@ -27,7 +27,7 @@ export class EcadFirstDocument {
      * Resolves the options of the toolkits. Several toolkits read at the same
      * time and finish in any order, so only one of them may hold designs.
      * Fabrication files may lie beside them.
-     * @param {{ select: (outlines: object[]) => string, onNativeModel: (native: object, fileName: string) => void } | undefined} viewer Wishes of the viewer.
+     * @param {{ select: (outlines: object[]) => string, onNativeModel: (native: object, fileName: string, sourceNets?: object[]) => void } | undefined} viewer Wishes of the viewer.
      * @param {{ [format: string]: object[] }} projects Source files by format.
      * @returns {{ [format: string]: { firstDocument: object } }} Loader options by format.
      */

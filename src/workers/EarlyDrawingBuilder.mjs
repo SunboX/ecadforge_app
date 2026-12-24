@@ -34,12 +34,13 @@ export class EarlyDrawingBuilder {
 
     /**
      * Returns the option for reading the files.
-     * @returns {{ select: (outlines: object[]) => string, onNativeModel: (native: object, fileName: string) => void }}
+     * @returns {{ select: (outlines: object[]) => string, onNativeModel: (native: object, fileName: string, sourceNets?: object[]) => void }}
      */
     get firstDocument() {
         return {
             select: (outlines) => this.#select(outlines),
-            onNativeModel: (native, fileName) => this.#draw(native, fileName)
+            onNativeModel: (native, fileName, sourceNets) =>
+                this.#draw(native, fileName, sourceNets)
         }
     }
 
@@ -82,16 +83,17 @@ export class EarlyDrawingBuilder {
      * that fails.
      * @param {object} native Native model.
      * @param {string} fileName Name of the source file.
+     * @param {object[]} [sourceNets] Nets as the finished document will name them, from toolkits that do not keep the names of the file.
      * @returns {void}
      */
-    #draw(native, fileName) {
+    #draw(native, fileName, sourceNets) {
         if (!native[this.#view]) return
 
         let drawing
         try {
             drawing =
                 this.#view === 'pcb'
-                    ? EarlyDrawingBuilder.#drawBoard(native)
+                    ? EarlyDrawingBuilder.#drawBoard(native, sourceNets)
                     : EarlyDrawingBuilder.#drawSheet(native)
         } catch {
             return
@@ -111,17 +113,19 @@ export class EarlyDrawingBuilder {
     }
 
     /**
-     * Draws a board as a freshly opened one looks.
+     * Draws a board as a freshly opened one looks. Its tracks, pads, and areas
+     * are marked with the names that their nets will have in the document.
      * @param {object} native Native model.
+     * @param {object[]} [sourceNets] Nets as the finished document will name them.
      * @returns {{ key: string, markup: string, parts: object } | null} `null` when there is a message instead of a drawing.
      */
-    static #drawBoard(native) {
+    static #drawBoard(native, sourceNets = []) {
         const hiddenLayers =
             PcbLayerVisibilityModel.withMechanicalDrawingsHiddenByDefault({}, [
                 { id: DOCUMENT_ID, documentModel: native }
             ])
         const view = PcbViewRenderer.prepare(
-            native,
+            { ...native, nets: sourceNets },
             'top',
             LateTexts.mark,
             hiddenLayers[DOCUMENT_ID],

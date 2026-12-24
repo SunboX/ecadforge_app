@@ -129,7 +129,7 @@ test('Faded and hidden shapes stay so in every Gerber drawing', async () => {
         hiddenPcbObjects: { board: ['pads'] }
     })
     const rules = app.objectRules
-    assert.match(rules, /\.pcb-track \{ opacity: 0\.4\b/)
+    assert.match(rules, /\.pcb-track:not\(g, text\) \{ fill-opacity: 0\.4\b/)
     assert.match(rules, /\.pcb-pad \{ opacity: 0(?!\.)/)
 
     for (const name of ['F_Cu', 'B_Mask', 'PTH']) {
