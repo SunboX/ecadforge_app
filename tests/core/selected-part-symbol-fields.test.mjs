@@ -13,14 +13,19 @@ const VALUE =
 
 /**
  * Writes a sheet whose parts have fields with a look of their own.
- * @param {{ place?: string, unit?: number, reference?: string, value?: string, words?: string }[]} parts Parts with the looks of their fields and the words of the value.
+ * @param {{ place?: string, unit?: number, reference?: string, value?: string, words?: string, more?: string }[]} parts Parts with the looks of their fields, the words of the value, and further fields.
  * @returns {string}
  */
 function sheet(parts) {
     const looks = parts.map(
-        ({ reference = REFERENCE, value = VALUE, words = 'Made' }) => [
+        ({
+            reference = REFERENCE,
+            value = VALUE,
+            words = 'Made',
+            more = ''
+        }) => [
             `(property "Reference" "U1" ${reference})`,
-            `(property "Value" "${words}" ${value})`
+            `(property "Value" "${words}" ${value})${more}`
         ]
     )
     const next = { Reference: 0, Value: 0 }
@@ -176,4 +181,59 @@ test('every unit of a part keeps the places of its fields', async () => {
             [-1, 17]
         ]
     ])
+})
+
+/** Verifies that a unit does not take over the fields of another one. */
+test('every unit of a part keeps its own fields', async () => {
+    const field = (name, words, look = VALUE) =>
+        `(property "${name}" "${words}" ${look})`
+    const shown = VALUE.replace(' (hide yes)', '')
+    const project = await exported(
+        [
+            { words: 'One', more: field('Tolerance', '13 %') },
+            {
+                place: '(at 101.6 63.5 0)',
+                unit: 2,
+                words: 'Two',
+                more: field('Tolerance', '14 %') + field('Hint', 'Late', shown)
+            }
+        ],
+        '.kicad_sch'
+    )
+    const names = ['Value', 'Tolerance', 'Hint']
+    const units = children(project, 'symbol').map((symbol) =>
+        names.map(
+            (name) =>
+                children(symbol, 'property').find(
+                    (node) => node[1] === name
+                )?.[2]
+        )
+    )
+    assert.deepEqual(units, [
+        ['One', '13 %', undefined],
+        ['Two', '14 %', 'Late']
+    ])
+    assert.equal(look(children(project, 'symbol')[1], 'Hint').isHidden, false)
+})
+
+/** Verifies that the order of the sheet file does not number the units. */
+test('units of a part keep their numbers in any order', async () => {
+    const project = await exported(
+        [
+            { unit: 2, words: 'Two' },
+            { place: '(at 101.6 63.5 0)', unit: 1, words: 'One' }
+        ],
+        '.kicad_sch'
+    )
+    const units = children(project, 'symbol').map((symbol) => [
+        Number(child(symbol, 'unit')[1]),
+        children(symbol, 'property').find((node) => node[1] === 'Value')[2]
+    ])
+    assert.deepEqual(
+        units.toSorted(([left], [right]) => left - right),
+        [
+            [1, 'One'],
+            [2, 'Two']
+        ]
+    )
 })

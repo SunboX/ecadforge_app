@@ -477,7 +477,7 @@ npm run build:static
   of KiCad texts and fields in exported footprints of both sides, and of texts in exported symbols
 - `tests/core/selected-part-symbol-fields.test.mjs`: place, font, alignment, color, and visibility
   of reference and value in exported KiCad symbols, on turned and mirrored parts, in every unit,
-  and with the same words in both
+  and with the same words in both; fields and numbers of the units of a part
 - `tests/ui/pcb-footprint-region-style.test.mjs`: shapes on the silkscreen of the board
   view keep their colors, and drawings on silkscreen and copper are filled only where the
   board fills them; barcodes have the color of their layer
