@@ -505,6 +505,13 @@ npm run build:static
   `tests/ui/pcb-measurement-formats.test.mjs`: way between board and drawing for every
   format and side, fixed size and place of the marks and buttons at any zoom, clicks that
   snap to a pad on both sides, and the message when a clipping cannot be saved
+- `tests/ui/gerber-file-choice.test.mjs`: the files of a parsed Gerber package, chosen with
+  clicks in the project sidebar of the running view: layer, side, size, and place of copper,
+  solder mask, paste, silkscreen, outline, and drill files, several files, the way back, a
+  zoomed section, and files whose names tell nothing
+- `tests/ui/gerber-layer-list.test.mjs`: layer list, presets, number keys, and opacities of
+  such a package, also while single files are chosen; the packages come from
+  `tests/helpers/FakeGerberPackage.mjs`, which writes invented files for the real parser
 - `tests/ui/pcb-board-side-clicks.test.mjs`: clicks on both sides of opened KiCad, Altium,
   and Gerber boards meet what is drawn there, also in a zoomed section and with two
   Altium parts on top of each other
@@ -614,6 +621,12 @@ After changes to the measuring tool, open a made-up Altium, KiCad, Gerber, and
 CircuitJSON board, measure an area on both sides, zoom, and resize the window. Marks and
 buttons have to keep their size, and a click beside a pad has to snap to it. Press every
 button with the mouse and by touch, in the light and in the dark theme.
+
+After changes to the choice of Gerber files, open a ZIP archive with made-up Gerber files of
+both sides, and one whose file names tell nothing about the layers. Click every file from
+both sides of the board: layer, side, and the marked row have to match, and nothing may move
+on the screen. Zoom in, switch files, and turn the board over. Repeat this with a board of
+20,000 tracks, where every click has to answer at once.
 
 After changes to the direction of schematics, open a made-up CircuitJSON sheet that names
 no KiCad or Altium tool, with parts, nets, a table, and an arc. High `y` has to be at the

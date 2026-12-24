@@ -58,6 +58,13 @@
     --pcb-via-ring-fill: var(--pcb-copper-solid-fill);
 }
 
+/* The drawing of single files shows each of them in the color that it has in
+   the layer list. Holes and mask openings have no board around them there. */
+.pcb-svg--app-palette.pcb-svg--gerber[data-render-mode='separated'] {
+    --pcb-footprint-fill: var(--pcb-footprint-track-color);
+    --pcb-via-hole-fill: var(--pcb-footprint-track-color);
+}
+
 .pcb-svg--kicad .pcb-board {
     fill: var(--pcb-board-fill);
     stroke: var(--pcb-board-stroke);
@@ -279,6 +286,33 @@
 .pcb-svg--gerber .pcb-copper--surface .pcb-copper--mask-open.pcb-track {
     stroke: var(--pcb-exposed-copper-fill);
     opacity: 0.98;
+}
+
+/* All copper counts as near in the drawing of single files. That of the other
+   side keeps its color as well. */
+.pcb-svg--gerber[data-render-mode='separated']
+    :is(
+        .pcb-svg--top .gerber-role-bottom-copper,
+        .pcb-svg--bottom .gerber-role-top-copper
+    )
+    :is(.gerber-polarity-dark, .gerber-exposure-dark):not(
+        .gerber-clear-mask *
+    ) {
+    stroke: var(--pcb-subsurface-track-color);
+}
+
+.pcb-svg--gerber[data-render-mode='separated']
+    :is(
+        .pcb-svg--top .gerber-role-bottom-copper,
+        .pcb-svg--bottom .gerber-role-top-copper
+    )
+    :is(.gerber-polarity-dark, .gerber-exposure-dark):not(
+        .gerber-line,
+        .gerber-arc,
+        .gerber-macro-line,
+        .gerber-clear-mask *
+    ) {
+    fill: var(--pcb-subsurface-track-color) !important;
 }
 
 .pcb-svg--circuitjson .pcb-via {

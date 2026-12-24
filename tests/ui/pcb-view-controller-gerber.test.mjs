@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PcbViewController } from '../../src/ui/PcbViewController.mjs'
+import { FakeGerberPackage } from '../helpers/FakeGerberPackage.mjs'
 import { FakePcbDrawing } from '../helpers/FakePcbDrawing.mjs'
+import { FakeViewerPage } from '../helpers/FakeViewerPage.mjs'
 
 /**
  * Minimal event target for controller tests.
@@ -185,54 +187,18 @@ class FakeContentNode extends FakeEventTarget {
 }
 
 /**
- * Builds a compact two-sided Gerber document.
- * @returns {object}
+ * Opens a compact two-sided Gerber package: a pad on the top at 1, 1 and a
+ * track on the bottom from 6, 2 to 8, 2.
+ * @returns {Promise<object>}
  */
-function createGerberDocument() {
-    return {
-        sourceFormat: 'gerber',
-        kind: 'pcb',
-        fileName: 'fabrication',
-        pcb: {
-            fabrication: {
-                layers: [
-                    {
-                        id: 'top-copper',
-                        fileName: 'sample-F_Cu.gtl',
-                        role: 'top-copper',
-                        side: 'top',
-                        primitives: [
-                            {
-                                type: 'flash',
-                                shape: 'circle',
-                                x: 1,
-                                y: 1,
-                                diameter: 0.5
-                            }
-                        ],
-                        drills: []
-                    },
-                    {
-                        id: 'bottom-copper',
-                        fileName: 'sample-B_Cu.gbl',
-                        role: 'bottom-copper',
-                        side: 'bottom',
-                        primitives: [
-                            {
-                                type: 'line',
-                                x1: 6,
-                                y1: 2,
-                                x2: 8,
-                                y2: 2,
-                                width: 0.5
-                            }
-                        ],
-                        drills: []
-                    }
-                ]
-            }
-        }
-    }
+async function openGerberDocument() {
+    const layer = (commands) =>
+        `%FSLAX34Y34*%\n%MOMM*%\n%ADD10C,0.5*%\nG01*\nD10*\n${commands}\nM02*\n`
+    const [{ documentModel }] = await FakeViewerPage.open({
+        'made/board-F_Cu.gtl': layer('X10000Y10000D03*'),
+        'made/board-B_Cu.gbl': layer('X60000Y20000D02*\nX80000Y20000D01*')
+    })
+    return documentModel
 }
 
 /**
@@ -252,10 +218,14 @@ function parseViewBox(value) {
  * Verifies Gerber render mode can be driven by an external sidebar selection
  * without creating separate documents.
  */
-test('PcbViewController applies external Gerber render selections', () => {
+test('PcbViewController applies external Gerber render selections', async () => {
     const fakeDocument = new FakeDocument()
     const content = new FakeContentNode(fakeDocument)
-    const controller = new PcbViewController(content, createGerberDocument())
+    const documentModel = await openGerberDocument()
+    const [topCopper, bottomCopper] = ['F_Cu', 'B_Cu'].map((name) =>
+        FakeGerberPackage.layerId(documentModel, name)
+    )
+    const controller = new PcbViewController(content, documentModel)
 
     assert.match(content.innerHTML, /data-render-mode="composite"/)
     assert.match(
@@ -269,7 +239,7 @@ test('PcbViewController applies external Gerber render selections', () => {
 
     controller.setGerberRenderSelection({
         renderMode: 'separated',
-        layerId: 'top-copper'
+        layerId: topCopper
     })
 
     assert.match(content.innerHTML, /data-render-mode="separated"/)
@@ -284,7 +254,7 @@ test('PcbViewController applies external Gerber render selections', () => {
 
     controller.setGerberRenderSelection({
         renderMode: 'separated',
-        layerIds: ['top-copper', 'bottom-copper']
+        layerIds: [topCopper, bottomCopper]
     })
 
     assert.match(content.innerHTML, /data-render-mode="separated"/)
@@ -299,7 +269,7 @@ test('PcbViewController applies external Gerber render selections', () => {
 
     controller.setGerberRenderSelection({
         renderMode: 'composite',
-        layerId: 'bottom-copper'
+        layerId: bottomCopper
     })
 
     assert.match(content.innerHTML, /data-render-mode="composite"/)
@@ -315,16 +285,20 @@ test('PcbViewController applies external Gerber render selections', () => {
     controller.dispose()
 })
 
-test('PcbViewController maps mirrored Gerber bottom hits to fabrication coordinates', () => {
+test('PcbViewController maps mirrored Gerber bottom hits to fabrication coordinates', async () => {
     const fakeDocument = new FakeDocument()
     const content = new FakeContentNode(fakeDocument)
     const candidateChanges = []
-    const controller = new PcbViewController(content, createGerberDocument(), {
-        side: 'bottom',
-        onInteractionCandidatesChange: (change) => {
-            candidateChanges.push(change)
+    const controller = new PcbViewController(
+        content,
+        await openGerberDocument(),
+        {
+            side: 'bottom',
+            onInteractionCandidatesChange: (change) => {
+                candidateChanges.push(change)
+            }
         }
-    })
+    )
     const viewBox = parseViewBox(
         content.querySelector('.pcb-svg')?.getAttribute('viewBox')
     )
@@ -346,18 +320,15 @@ test('PcbViewController maps mirrored Gerber bottom hits to fabrication coordina
 /**
  * Verifies that the shown section of a drawing does not move the clicks.
  */
-test('PcbViewController maps Gerber hits of a zoomed drawing on both sides', () => {
+test('PcbViewController maps Gerber hits of a zoomed drawing on both sides', async () => {
+    const documentModel = await openGerberDocument()
     for (const side of ['top', 'bottom']) {
         const content = new FakeContentNode(new FakeDocument())
         const points = []
-        const controller = new PcbViewController(
-            content,
-            createGerberDocument(),
-            {
-                side,
-                onInteractionCandidatesChange: ({ point }) => points.push(point)
-            }
-        )
+        const controller = new PcbViewController(content, documentModel, {
+            side,
+            onInteractionCandidatesChange: ({ point }) => points.push(point)
+        })
         const svg = content.querySelector('.pcb-svg')
         const board = parseViewBox(svg.getAttribute('viewBox'))
         const drawn = {

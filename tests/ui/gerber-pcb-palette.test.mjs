@@ -105,3 +105,37 @@ test('Gerber PCB stylesheet maps renderer output onto the app palette', async ()
         /\.pcb-svg--gerber\s+\.gerber-clear-mask\s+\.gerber-primitive,[\s\S]*fill:\s*#000\s*!important;[\s\S]*stroke:\s*#000\s*!important;/
     )
 })
+
+/**
+ * Verifies that single files are drawn in the colors of the layer list. The
+ * colors belong to the SVG itself, since exported clippings take them there.
+ */
+test('Gerber PCB stylesheet colors the drawing of single files', async () => {
+    const css = await readStylesheet('25-kicad-pcb.css')
+    const palette = readRuleBlock(
+        css,
+        ".pcb-svg--app-palette.pcb-svg--gerber[data-render-mode='separated']"
+    )
+
+    assert.match(
+        palette,
+        /--pcb-footprint-fill:\s*var\(--pcb-footprint-track-color\);/
+    )
+    assert.match(
+        palette,
+        /--pcb-via-hole-fill:\s*var\(--pcb-footprint-track-color\);/
+    )
+    // Copper of the side that is turned away keeps its own color.
+    const farCopper = css.match(
+        /\.pcb-svg--gerber\[data-render-mode='separated'\]\s+:is\(\s*\.pcb-svg--top \.gerber-role-bottom-copper,\s*\.pcb-svg--bottom \.gerber-role-top-copper\s*\)[^{]*\{[^}]*\}/g
+    )
+    assert.equal(farCopper?.length, 2)
+    assert.match(
+        farCopper[0],
+        /\bstroke:\s*var\(--pcb-subsurface-track-color\);/
+    )
+    assert.match(
+        farCopper[1],
+        /\bfill:\s*var\(--pcb-subsurface-track-color\)\s*!important;/
+    )
+})

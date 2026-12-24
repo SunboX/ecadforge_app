@@ -7,7 +7,7 @@ import {
 import { PcbBoardClickGuard } from './PcbBoardClickGuard.mjs'
 import { PcbDiagnosticNavigationController } from './PcbDiagnosticNavigationController.mjs'
 import { PcbEmbeddedFonts } from './PcbEmbeddedFonts.mjs'
-import { PcbGerberRenderSelectionModel } from './PcbGerberRenderSelectionModel.mjs'
+import { PcbGerberFileChoice } from './PcbGerberFileChoice.mjs'
 import { PcbBoardFrame } from '../core/PcbBoardFrame.mjs'
 import { PcbDrawingFrame } from '../core/PcbDrawingFrame.mjs'
 import { PcbHoveredNetHighlighter } from './PcbHoveredNetHighlighter.mjs'
@@ -42,6 +42,7 @@ export class PcbViewController {
     #translate
     #hiddenLayers
     #viewportBoundsKey
+    #defaultViewBox
     #hiddenObjects
     #objectOpacities
     #selectedComponentKey
@@ -50,9 +51,7 @@ export class PcbViewController {
     #focusedDiagnosticId
     #traceLengthToggle
     #viewportToolbar
-    #gerberRenderMode
-    #gerberLayerId
-    #gerberLayerIds
+    #gerberFiles
     #measurement
     #measurementLayout
     #diagnosticNavigation
@@ -78,13 +77,14 @@ export class PcbViewController {
     /**
      * @param {HTMLElement} contentNode PCB panel mount node.
      * @param {object} documentModel Document model.
-     * @param {{ documentId?: string, side?: 'top' | 'bottom', hiddenLayers?: string[], hiddenObjects?: string[], objectOpacities?: { [objectKey: string]: number }, selectedComponentKey?: string, selectedNetName?: string, showTraceLengths?: boolean, gerberRenderMode?: string, gerberLayerId?: string, gerberLayerIds?: string[], onComponentSelectionChange?: ((change: { documentId: string, componentKey: string, source?: string }) => void) | null, onNetSelectionChange?: ((change: { documentId: string, netName: string, source?: string }) => void) | null, onInteractionCandidatesChange?: ((change: { documentId: string, point: { x: number, y: number }, candidates: object[], selectedCandidate: object | null, source?: string }) => void) | null, downloadBytes?: ((fileName: string, bytes: Uint8Array, contentType: string) => void) | null, showStatus?: ((message: string, status?: string) => void) | null, translate?: ((key: string) => string) | null }} [options] Initial options.
+     * @param {{ documentId?: string, side?: 'top' | 'bottom', keepsSide?: boolean, hiddenLayers?: string[], hiddenObjects?: string[], objectOpacities?: { [objectKey: string]: number }, selectedComponentKey?: string, selectedNetName?: string, showTraceLengths?: boolean, gerberRenderMode?: string, gerberLayerId?: string, gerberLayerIds?: string[], onComponentSelectionChange?: ((change: { documentId: string, componentKey: string, source?: string }) => void) | null, onNetSelectionChange?: ((change: { documentId: string, netName: string, source?: string }) => void) | null, onInteractionCandidatesChange?: ((change: { documentId: string, point: { x: number, y: number }, candidates: object[], selectedCandidate: object | null, source?: string }) => void) | null, downloadBytes?: ((fileName: string, bytes: Uint8Array, contentType: string) => void) | null, showStatus?: ((message: string, status?: string) => void) | null, translate?: ((key: string) => string) | null }} [options] Initial options.
      */
     constructor(contentNode, documentModel, options = {}) {
         this.#contentNode = contentNode
         this.#mount = new PcbViewMount(contentNode)
         this.#documentModel = documentModel
         this.#documentId = String(options.documentId || '')
+        this.#gerberFiles = new PcbGerberFileChoice(documentModel)
         this.#hoveredNetName = ''
         this.#focusedDiagnosticId = ''
         this.#traceLengthToggle = new PcbTraceLengthToggleController({
@@ -108,7 +108,10 @@ export class PcbViewController {
         this.#applyState(options)
         this.#side = PcbViewSideModel.initialSide(
             documentModel,
-            options.side,
+            // The user may have turned over a chosen file of this document.
+            options.keepsSide
+                ? options.side
+                : this.#gerberFiles.side || options.side,
             this.#selectedComponentKey
         )
         this.#onComponentSelectionChange =
@@ -197,6 +200,13 @@ export class PcbViewController {
         return this.#side
     }
     /**
+     * Returns the id of the shown document.
+     * @returns {string}
+     */
+    get documentId() {
+        return this.#documentId
+    }
+    /**
      * Shows another state of the same document. The drawing stays in the page
      * as long as only its styles and marks differ.
      * @param {{ hiddenLayers?: string[], hiddenObjects?: string[], objectOpacities?: { [objectKey: string]: number }, selectedComponentKey?: string, selectedNetName?: string, gerberRenderMode?: string, gerberLayerId?: string, gerberLayerIds?: string[] }} state View state.
@@ -205,15 +215,16 @@ export class PcbViewController {
     update(state) {
         const previousComponentKey = this.#selectedComponentKey
         const previousBoundsKey = this.#viewportBoundsKey
-        this.#applyState(state)
+        const showsOtherFiles = this.#applyState(state)
         this.#layerShortcuts.hiddenLayers = this.#hiddenLayers
         const side = PcbViewSideModel.initialSide(
             this.#documentModel,
-            this.#side,
+            (showsOtherFiles && this.#gerberFiles.side) || this.#side,
             this.#selectedComponentKey
         )
         const keepsViewport =
-            side === this.#side && this.#viewportBoundsKey === previousBoundsKey
+            (showsOtherFiles || side === this.#side) &&
+            this.#viewportBoundsKey === previousBoundsKey
         this.#renderSide(side, {
             preserveViewport: keepsViewport,
             centeredComponentKey: keepsViewport ? previousComponentKey : ''
@@ -222,22 +233,11 @@ export class PcbViewController {
     /**
      * Takes over the state that the view shows.
      * @param {{ hiddenLayers?: string[], hiddenObjects?: string[], objectOpacities?: { [objectKey: string]: number }, selectedComponentKey?: string, selectedNetName?: string, gerberRenderMode?: string, gerberLayerId?: string, gerberLayerIds?: string[] }} state View state.
-     * @returns {void}
+     * @returns {boolean} Whether other files of a Gerber package were chosen.
      */
     #applyState(state) {
         this.#selectedComponentKey = String(state.selectedComponentKey || '')
         this.#selectedNetName = String(state.selectedNetName || '')
-        this.#gerberLayerIds = PcbGerberRenderSelectionModel.resolveLayerIds(
-            this.#documentModel,
-            state.gerberLayerIds,
-            state.gerberLayerId
-        )
-        this.#gerberLayerId = this.#gerberLayerIds[0] || ''
-        this.#gerberRenderMode =
-            PcbGerberRenderSelectionModel.resolveRenderMode(
-                state.gerberRenderMode,
-                this.#gerberLayerIds
-            )
         this.#hiddenLayers = Array.isArray(state.hiddenLayers)
             ? state.hiddenLayers.map(String)
             : []
@@ -254,45 +254,24 @@ export class PcbViewController {
             !Array.isArray(state.objectOpacities)
                 ? { ...state.objectOpacities }
                 : {}
+        return this.#gerberFiles.apply({
+            renderMode: state.gerberRenderMode,
+            layerId: state.gerberLayerId,
+            layerIds: state.gerberLayerIds
+        })
     }
     /**
-     * Applies Gerber stack/file selection from external viewer chrome.
+     * Applies Gerber stack/file selection from external viewer chrome. Files of
+     * one board side turn the board to that side.
      * @param {{ renderMode?: string, layerId?: string, layerIds?: string[] }} selection Selection details.
      * @returns {void}
      */
     setGerberRenderSelection(selection = {}) {
-        if (
-            !PcbGerberRenderSelectionModel.isGerberDocument(this.#documentModel)
-        ) {
-            return
-        }
-        const requestedLayerIds =
-            selection.layerIds === undefined && selection.layerId === undefined
-                ? this.#gerberLayerIds
-                : selection.layerIds
-        const nextLayerIds = PcbGerberRenderSelectionModel.resolveLayerIds(
-            this.#documentModel,
-            requestedLayerIds,
-            selection.layerId
-        )
-        const nextLayerId = nextLayerIds[0] || ''
-        const nextRenderMode = PcbGerberRenderSelectionModel.resolveRenderMode(
-            selection.renderMode,
-            nextLayerIds
-        )
-        if (
-            nextRenderMode === this.#gerberRenderMode &&
-            PcbGerberRenderSelectionModel.sameStringList(
-                nextLayerIds,
-                this.#gerberLayerIds
-            )
-        ) {
-            return
-        }
-        this.#gerberLayerId = nextLayerId
-        this.#gerberLayerIds = nextLayerIds
-        this.#gerberRenderMode = nextRenderMode
-        this.#renderSide(this.#side, { preserveViewport: true })
+        if (!this.#gerberFiles.apply(selection)) return
+
+        this.#renderSide(this.#gerberFiles.side || this.#side, {
+            preserveViewport: true
+        })
     }
     /**
      * Disposes current event and SVG viewport bindings.
@@ -304,7 +283,8 @@ export class PcbViewController {
             documentModel: this.#documentModel,
             side: this.#side,
             selectedComponentKey: this.#selectedComponentKey,
-            boundsKey: this.#viewportBoundsKey
+            boundsKey: this.#viewportBoundsKey,
+            defaultViewBox: this.#defaultViewBox
         })
         this.#contentNode.removeEventListener('click', this.#handleClick)
         this.#contentNode.removeEventListener('change', this.#handleChange)
@@ -425,7 +405,7 @@ export class PcbViewController {
         event.preventDefault?.()
         this.setGerberRenderSelection({
             renderMode:
-                this.#gerberRenderMode === 'separated'
+                this.#gerberFiles.renderMode === 'separated'
                     ? 'composite'
                     : 'separated'
         })
@@ -653,9 +633,9 @@ export class PcbViewController {
                 side: this.#side,
                 hiddenLayers: this.#hiddenLayers,
                 hiddenObjects: this.#hiddenObjects,
-                renderMode: this.#gerberRenderMode,
-                layerId: this.#gerberLayerId,
-                layerIds: this.#gerberLayerIds
+                renderMode: this.#gerberFiles.renderMode,
+                layerId: this.#gerberFiles.layerId,
+                layerIds: this.#gerberFiles.layerIds
             })
         )
         return {
@@ -834,9 +814,9 @@ export class PcbViewController {
             this.#selectedNetName,
             {
                 documentId: this.#documentId,
-                gerberRenderMode: this.#gerberRenderMode,
-                gerberLayerId: this.#gerberLayerId,
-                gerberLayerIds: this.#gerberLayerIds,
+                gerberRenderMode: this.#gerberFiles.renderMode,
+                gerberLayerId: this.#gerberFiles.layerId,
+                gerberLayerIds: this.#gerberFiles.layerIds,
                 measurement: this.#measurement.snapshot(),
                 hoveredNetName: this.#hoveredNetName,
                 showTraceLengths: this.#traceLengthToggle.visible,
@@ -856,9 +836,12 @@ export class PcbViewController {
         }
 
         this.#disposeSvgViewportController()
-        const preservedViewBox = options.preserveViewport
-            ? PcbViewportPreservation.read(this.#contentNode)
-            : ''
+        const preservedSection = options.preserveViewport
+            ? PcbViewportPreservation.section(this.#contentNode, {
+                  documentModel: this.#documentModel,
+                  defaultViewBox: this.#defaultViewBox
+              })
+            : null
         const generation = this.#renderGeneration + 1
         this.#renderGeneration = generation
         this.#mount.replace(view)
@@ -867,9 +850,7 @@ export class PcbViewController {
             this.#selectedNetName,
             this.#hoveredNetName
         )
-        const renderedDefaultViewBox = PcbViewportPreservation.read(
-            this.#contentNode
-        )
+        this.#defaultViewBox = PcbViewportPreservation.read(this.#contentNode)
         const restoredViewport = PcbViewportPreservation.restore(
             this.#contentNode,
             {
@@ -879,9 +860,13 @@ export class PcbViewController {
             }
         )
         if (!restoredViewport.restored) {
-            PcbViewportPreservation.apply(this.#contentNode, preservedViewBox)
+            PcbViewportPreservation.show(
+                this.#contentNode,
+                preservedSection,
+                this.#documentModel
+            )
         }
-        this.#attachSvgViewportController(renderedDefaultViewBox)
+        this.#attachSvgViewportController()
         this.#interactionGate.sync()
         this.#centerSelectedComponent(
             view.marks,
@@ -920,14 +905,14 @@ export class PcbViewController {
      * Attaches pan and zoom to the active PCB SVG.
      * @returns {void}
      */
-    #attachSvgViewportController(defaultViewBox = '') {
+    #attachSvgViewportController() {
         const svgNode = this.#contentNode.querySelector('.pcb-svg')
         if (!SvgClientBoundsGuard.isInteractiveSvg(svgNode)) {
             return
         }
 
         this.#svgViewportController = new SchematicViewportController(svgNode, {
-            defaultViewBox,
+            defaultViewBox: this.#defaultViewBox,
             onViewBoxChange: () => this.#measurementLayout.update(),
             // Marks of the measuring tool keep their size at every step.
             canMovePicture: () => !this.#measurement.isVisible()

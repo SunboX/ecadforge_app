@@ -114,6 +114,39 @@ export class PcbBoardFrame {
     }
 
     /**
+     * Converts drawn bounds to the board.
+     * @param {{ x: number, y: number, width: number, height: number }} bounds Drawn bounds with their lowest corner.
+     * @returns {{ minX: number, minY: number, maxX: number, maxY: number }} Board bounds in millimeters.
+     */
+    boundsToBoard(bounds) {
+        const start = this.toBoard(bounds)
+        const end = this.toBoard({
+            x: bounds.x + bounds.width,
+            y: bounds.y + bounds.height
+        })
+
+        return {
+            minX: Math.min(start.x, end.x),
+            minY: Math.min(start.y, end.y),
+            maxX: Math.max(start.x, end.x),
+            maxY: Math.max(start.y, end.y)
+        }
+    }
+
+    /**
+     * Tells whether another drawing shows the board at the same place.
+     * @param {PcbBoardFrame} frame Frame of the other drawing.
+     * @returns {boolean}
+     */
+    equals(frame) {
+        const placement = frame.#placement
+
+        return Object.keys(placement).every(
+            (key) => placement[key] === this.#placement[key]
+        )
+    }
+
+    /**
      * Reads the transform of the group that turns a whole drawing over.
      * @param {string | Element | null | undefined} drawing SVG markup or SVG node.
      * @returns {import('./SvgTransformMatrix.mjs').Matrix} Matrix, or the identity for a drawing in board coordinates.

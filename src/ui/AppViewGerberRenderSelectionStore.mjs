@@ -12,8 +12,9 @@ export class AppViewGerberRenderSelectionStore {
     }
 
     /**
-     * Applies a sidebar row click to one document selection.
-     * @param {{ documentId?: string, renderMode?: string, layerId?: string }} change Sidebar change.
+     * Applies a sidebar row click to one document selection. A file takes the
+     * place of those chosen before, unless the click keeps them.
+     * @param {{ documentId?: string, renderMode?: string, layerId?: string, keepsOthers?: boolean }} change Sidebar change.
      * @param {object | null} snapshot Current app snapshot.
      * @returns {{ documentId: string, selection: { renderMode: string, layerId: string, layerIds: string[] } } | null}
      */
@@ -30,11 +31,25 @@ export class AppViewGerberRenderSelectionStore {
         const layerId = String(change?.layerId || '')
         const selection =
             change?.renderMode === 'separated'
-                ? this.#toggleLayerSelection(documentId, layerId, layers)
+                ? this.#chooseLayer(
+                      documentId,
+                      layerId,
+                      layers,
+                      change.keepsOthers === true
+                  )
                 : AppViewGerberRenderSelectionStore.#compositeSelection()
 
         this.#selections.set(documentId, selection)
         return { documentId, selection }
+    }
+
+    /**
+     * Tells whether a document shows single files instead of its whole board.
+     * @param {string} documentId Document id.
+     * @returns {boolean}
+     */
+    hasChosenFiles(documentId) {
+        return this.#chosenLayerIds(documentId).length > 0
     }
 
     /**
@@ -66,31 +81,39 @@ export class AppViewGerberRenderSelectionStore {
     }
 
     /**
-     * Toggles one source-layer row within a selected subset.
+     * Returns the source layers that are chosen in one document.
+     * @param {string} documentId Document id.
+     * @returns {string[]} Layer ids, none for the whole board.
+     */
+    #chosenLayerIds(documentId) {
+        const selection = this.#selections.get(documentId)
+        return selection?.renderMode === 'separated' ? selection.layerIds : []
+    }
+
+    /**
+     * Chooses one source-layer row. A second click on the only chosen one
+     * leads back to the whole board.
      * @param {string} documentId Document id.
      * @param {string} layerId Source layer id.
      * @param {object[]} layers Available layers.
+     * @param {boolean} keepsOthers Whether the row only joins or leaves the chosen ones.
      * @returns {{ renderMode: string, layerId: string, layerIds: string[] }}
      */
-    #toggleLayerSelection(documentId, layerId, layers) {
-        if (!layerId) {
-            return AppViewGerberRenderSelectionStore.#compositeSelection()
-        }
-
-        const previous = this.#selections.get(documentId)
-        const existingIds =
-            previous?.renderMode === 'separated'
-                ? new Set(previous.layerIds || [])
-                : new Set()
-        if (existingIds.has(layerId)) {
-            existingIds.delete(layerId)
+    #chooseLayer(documentId, layerId, layers, keepsOthers) {
+        const chosenIds = this.#chosenLayerIds(documentId)
+        const nextIds = new Set(keepsOthers ? chosenIds : [])
+        if (
+            chosenIds.includes(layerId) &&
+            (keepsOthers || chosenIds.length === 1)
+        ) {
+            nextIds.delete(layerId)
         } else {
-            existingIds.add(layerId)
+            nextIds.add(layerId)
         }
 
         const layerIds = AppViewGerberRenderSelectionStore.#orderedLayerIds(
             layers,
-            existingIds
+            nextIds
         )
         if (!layerIds.length) {
             return AppViewGerberRenderSelectionStore.#compositeSelection()

@@ -378,13 +378,14 @@ export class AppView {
      * @returns {void}
      */
     bindPcbLayerVisibilityChange(callback) {
+        const onChange = this.#withWholeGerberBoard(callback)
         ViewerSidebarEventBinder.bindPcbLayerVisibilityChange(
             this.#documentRailNode,
-            callback
+            onChange
         )
         ViewerSidebarEventBinder.bindPcbLayerVisibilityChange(
             this.#contentNode,
-            callback
+            onChange
         )
     }
 
@@ -460,7 +461,7 @@ export class AppView {
     bindPcbLayerPresetSelection(callback) {
         ViewerSidebarEventBinder.bindPcbLayerPresetSelection(
             this.#documentRailNode,
-            callback
+            this.#withWholeGerberBoard(callback)
         )
     }
 
@@ -658,8 +659,27 @@ export class AppView {
     }
 
     /**
+     * Lets changes of the layer list lead back from chosen Gerber files to the
+     * whole board, whose layers the list shows and hides.
+     * @template {{ documentId?: string }} T
+     * @param {(change: T) => void} callback Handler of the layer list.
+     * @returns {(change: T) => void}
+     */
+    #withWholeGerberBoard(callback) {
+        return (change) => {
+            const documentId =
+                change?.documentId ||
+                String(this.#lastSnapshot?.activeDocumentId || '')
+            if (this.#gerberRenderSelections.hasChosenFiles(documentId)) {
+                this.#handleGerberRenderSelection({ documentId })
+            }
+            callback(change)
+        }
+    }
+
+    /**
      * Applies Gerber stack/file selection from the project sidebar.
-     * @param {{ documentId?: string, renderMode?: string, layerId?: string }} change Selection change.
+     * @param {{ documentId?: string, renderMode?: string, layerId?: string, keepsOthers?: boolean }} change Selection change. Without a render mode, the whole board is shown.
      * @returns {void}
      */
     #handleGerberRenderSelection(change) {
@@ -770,6 +790,9 @@ export class AppView {
         }
 
         const previousPcbSide = this.#pcbViewController?.side || 'top'
+        const keepsPcbSide =
+            this.#pcbViewController?.documentId ===
+            String(snapshot.activeDocumentId || '')
         this.#disposeSchematicViewController()
         const preservedSchematicViewBox =
             AppViewSchematicPanelRenderer.captureViewport(
@@ -821,6 +844,7 @@ export class AppView {
                 contentNode: this.#contentNode,
                 snapshot,
                 side: previousPcbSide,
+                keepsSide: keepsPcbSide,
                 onComponentSelectionChange,
                 onNetSelectionChange: this.#pcbNetSelectionCallback,
                 onInteractionCandidatesChange: (change) =>

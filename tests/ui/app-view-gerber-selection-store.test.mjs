@@ -1,138 +1,88 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AppViewGerberRenderSelectionStore } from '../../src/ui/AppViewGerberRenderSelectionStore.mjs'
+import { FakeGerberPackage } from '../helpers/FakeGerberPackage.mjs'
+import { FakeViewerPage } from '../helpers/FakeViewerPage.mjs'
+
+const BOARD = 'document-0'
+const WHOLE_BOARD = { renderMode: 'composite', layerId: '', layerIds: [] }
 
 /**
- * Builds a snapshot with two selectable fabrication files.
- * @returns {object}
+ * Opens a Gerber package and returns functions that click its rows.
+ * @returns {Promise<{ store: AppViewGerberRenderSelectionStore, click: (name: string, keepsOthers?: boolean) => object, files: (...names: string[]) => object }>}
  */
-function createSnapshot() {
-    const documentModel = {
-        sourceFormat: 'gerber',
-        kind: 'pcb',
-        fileName: 'fabrication.zip',
-        pcb: {
-            fabrication: {
-                layers: [
-                    { id: 'top-copper', fileName: 'top.gtl' },
-                    { id: 'bottom-copper', fileName: 'bottom.gbl' }
-                ]
-            }
-        }
-    }
+const openPackage = async () => {
+    const documents = await FakeViewerPage.open(FakeGerberPackage.FILES)
+    const [{ documentModel }] = documents
+    const snapshot = { activeDocumentId: BOARD, documentModel, documents }
+    const store = new AppViewGerberRenderSelectionStore()
+    const layerId = (name) => FakeGerberPackage.layerId(documentModel, name)
 
     return {
-        activeDocumentId: 'doc-1',
-        documentModel,
-        documents: [{ id: 'doc-1', documentModel }]
+        store,
+        click: (name, keepsOthers) =>
+            store.apply(
+                {
+                    documentId: BOARD,
+                    renderMode: name ? 'separated' : 'composite',
+                    layerId: name && layerId(name),
+                    keepsOthers
+                },
+                snapshot
+            ).selection,
+        files: (...names) => ({
+            renderMode: 'separated',
+            layerId: layerId(names[0]),
+            layerIds: names.map(layerId)
+        })
     }
 }
 
-/**
- * Verifies Gerber source file clicks toggle into an ordered render subset.
- */
-test('AppViewGerberRenderSelectionStore toggles multiple Gerber files', () => {
-    const store = new AppViewGerberRenderSelectionStore()
-    const snapshot = createSnapshot()
+test('AppViewGerberRenderSelectionStore switches between Gerber files', async () => {
+    const { store, click, files } = await openPackage()
+    assert.equal(store.hasChosenFiles(BOARD), false)
 
-    const first = store.apply(
-        {
-            documentId: 'doc-1',
-            renderMode: 'separated',
-            layerId: 'top-copper'
-        },
-        snapshot
-    )
-    const second = store.apply(
-        {
-            documentId: 'doc-1',
-            renderMode: 'separated',
-            layerId: 'bottom-copper'
-        },
-        snapshot
-    )
-    const third = store.apply(
-        {
-            documentId: 'doc-1',
-            renderMode: 'separated',
-            layerId: 'top-copper'
-        },
-        snapshot
-    )
+    assert.deepEqual(click('F_Cu'), files('F_Cu'))
+    assert.deepEqual(click('B_Mask'), files('B_Mask'))
+    assert.equal(store.hasChosenFiles(BOARD), true)
+    assert.deepEqual(store.snapshotValue(), { [BOARD]: files('B_Mask') })
 
-    assert.deepEqual(first?.selection.layerIds, ['top-copper'])
-    assert.deepEqual(second?.selection.layerIds, [
-        'top-copper',
-        'bottom-copper'
-    ])
-    assert.deepEqual(third?.selection.layerIds, ['bottom-copper'])
-    assert.deepEqual(store.snapshotValue(), {
-        'doc-1': {
-            renderMode: 'separated',
-            layerId: 'bottom-copper',
-            layerIds: ['bottom-copper']
-        }
-    })
+    assert.deepEqual(click('B_Mask'), WHOLE_BOARD)
+    assert.equal(store.hasChosenFiles(BOARD), false)
 })
 
-/**
- * Verifies the composite row resets a custom file subset.
- */
-test('AppViewGerberRenderSelectionStore resets to composite', () => {
-    const store = new AppViewGerberRenderSelectionStore()
-    const snapshot = createSnapshot()
+test('AppViewGerberRenderSelectionStore gathers Gerber files', async () => {
+    const { click, files } = await openPackage()
+    // The files keep the order of the package.
+    const both = files('F_Cu', 'B_Cu')
 
-    store.apply(
-        {
-            documentId: 'doc-1',
-            renderMode: 'separated',
-            layerId: 'top-copper'
-        },
-        snapshot
-    )
-    const result = store.apply(
-        { documentId: 'doc-1', renderMode: 'composite' },
-        snapshot
-    )
+    assert.deepEqual(click('B_Cu', true), files('B_Cu'))
+    assert.deepEqual(click('F_Cu', true), both)
+    assert.deepEqual(click('B_Cu', true), files('F_Cu'))
+    assert.deepEqual(click('B_Cu', true), both)
 
-    assert.deepEqual(result?.selection, {
-        renderMode: 'composite',
-        layerId: '',
-        layerIds: []
-    })
+    // A plain click on one of several files keeps that one alone.
+    assert.deepEqual(click('B_Cu'), files('B_Cu'))
+    assert.deepEqual(click('B_Cu', true), WHOLE_BOARD)
 })
 
-test('AppViewGerberRenderSelectionStore reads canonical Gerber source extensions', () => {
-    const store = new AppViewGerberRenderSelectionStore()
-    const nativeDocument = createSnapshot().documentModel
-    const documentModel = {
-        schema: 'ecad-toolkit.document.v1',
-        source: { fileName: 'fabrication.zip', format: 'gerber' },
-        model: [
-            {
-                type: 'pcb_board',
-                pcb_board_id: 'board_1',
-                center: { x: 0, y: 0 },
-                width: 10,
-                height: 5
-            }
-        ],
-        extensions: { gerber: { native: nativeDocument } }
-    }
-    const snapshot = {
-        activeDocumentId: 'doc-1',
-        documentModel,
-        documents: [{ id: 'doc-1', documentModel }]
-    }
+test('AppViewGerberRenderSelectionStore returns to the whole board', async () => {
+    const { store, click } = await openPackage()
+    click('F_Cu')
 
-    const result = store.apply(
-        {
-            documentId: 'doc-1',
-            renderMode: 'separated',
-            layerId: 'bottom-copper'
-        },
-        snapshot
+    assert.deepEqual(click(''), WHOLE_BOARD)
+    assert.deepEqual(store.snapshotValue(), { [BOARD]: WHOLE_BOARD })
+
+    click('F_Cu')
+    // Files of a package that is not open, and rows without a document.
+    assert.deepEqual(
+        store.apply(
+            { documentId: 'other', renderMode: 'separated', layerId: 'layer' },
+            null
+        ),
+        { documentId: 'other', selection: WHOLE_BOARD }
     )
-
-    assert.deepEqual(result?.selection.layerIds, ['bottom-copper'])
+    assert.equal(store.apply({ renderMode: 'separated' }, null), null)
+    assert.equal(store.hasChosenFiles(BOARD), true)
+    assert.equal(store.hasChosenFiles('other'), false)
 })

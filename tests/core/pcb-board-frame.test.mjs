@@ -35,12 +35,9 @@ test('drawings in board coordinates and with y upwards keep millimeters', () => 
     )
     assert.deepEqual(flipped.toDrawing({ x: 2, y: 3 }), { x: 2, y: 17 })
     assert.deepEqual(flipped.toBoard({ x: 2, y: 17 }), { x: 2, y: 3 })
-    assert.deepEqual(flipped.boundsToDrawing(BOUNDS), {
-        x: 2,
-        y: 15,
-        width: 4,
-        height: 2
-    })
+    const drawn = { x: 2, y: 15, width: 4, height: 2 }
+    assert.deepEqual(flipped.boundsToDrawing(BOUNDS), drawn)
+    assert.deepEqual(flipped.boundsToBoard(drawn), BOUNDS)
 })
 
 test('drawings that are turned over by a group are followed', () => {
@@ -66,7 +63,30 @@ test('drawings that are turned over by a group are followed', () => {
             assert.equal(frame.unitsPerMm, 1)
             assertClose(frame.toDrawing({ x: 2, y: 3 }), drawn)
             assertClose(frame.toBoard(drawn), { x: 2, y: 3 })
+            assertClose(
+                frame.boundsToBoard(frame.boundsToDrawing(BOUNDS)),
+                BOUNDS
+            )
         }
+    }
+})
+
+test('frames are equal when drawings show the board at the same place', () => {
+    const frame = (group, transform) =>
+        PcbBoardFrame.resolve(
+            `<svg class="pcb-svg"><g class="${group}" transform="${transform}"></g></svg>`
+        )
+    const top = 'translate(0 40) scale(1 -1)'
+    const gerber = frame('gerber-coordinate-space', top)
+
+    assert.equal(gerber.equals(frame('gerber-coordinate-space', top)), true)
+    for (const other of [
+        frame('gerber-coordinate-space', 'translate(0 41) scale(1 -1)'),
+        frame('gerber-coordinate-space', 'translate(50 40) scale(-1 -1)'),
+        PcbBoardFrame.resolve('<svg class="pcb-svg"></svg>')
+    ]) {
+        assert.equal(gerber.equals(other), false)
+        assert.equal(other.equals(gerber), false)
     }
 })
 

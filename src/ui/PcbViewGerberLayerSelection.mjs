@@ -1,36 +1,39 @@
 import { EcadFormatRegistry } from '../core/ecad/EcadFormatRegistry.mjs'
+import { EcadGerberFabrication } from '../core/ecad/EcadGerberFabrication.mjs'
+
+/** @typedef {{ renderMode: '' | 'composite' | 'separated', layerId: string, layerIds: string[] }} PcbGerberDrawingSelection Options of the Gerber renderer. */
 
 /**
  * Resolves Gerber source-file rendering from PCB viewer state.
  */
 export class PcbViewGerberLayerSelection {
     /**
-     * Resolves the Gerber renderer options for the active layer state.
+     * Resolves the Gerber renderer options for the active layer state. Chosen
+     * files are drawn alone. Otherwise the whole board is drawn, unless only
+     * layers are visible that its drawing leaves out, such as solder masks.
      * @param {object} documentModel Document model.
      * @param {{ gerberRenderMode?: string, gerberLayerId?: string, gerberLayerIds?: string[] }} viewerOptions View options.
-     * @param {string[]} [hiddenLayers] Hidden layer keys.
-     * @returns {{ renderMode: string, layerId: string, layerIds: string[], side: string }}
+     * @param {string[]} hiddenLayers Hidden layer keys.
+     * @param {(layerId: string) => boolean} isDrawnWithBoard Tells whether the drawing of the whole board shows a source layer.
+     * @returns {PcbGerberDrawingSelection}
      */
-    static resolve(documentModel, viewerOptions = {}, hiddenLayers = []) {
-        if (!PcbViewGerberLayerSelection.#isGerberDocument(documentModel)) {
-            return { renderMode: '', layerId: '', layerIds: [], side: '' }
-        }
-
+    static resolve(
+        documentModel,
+        viewerOptions,
+        hiddenLayers,
+        isDrawnWithBoard
+    ) {
         const layers = PcbViewGerberLayerSelection.#gerberLayers(documentModel)
-        const requestedLayerIds =
-            PcbViewGerberLayerSelection.#requestedLayerIds(viewerOptions)
-        const validLayerIds = PcbViewGerberLayerSelection.#validLayerIds(
-            layers,
-            requestedLayerIds
-        )
-
-        if (viewerOptions.gerberRenderMode === 'separated') {
+        if (viewerOptions.gerberRenderMode === 'separated' && layers.length) {
+            const chosenLayerIds = PcbViewGerberLayerSelection.#validLayerIds(
+                layers,
+                PcbViewGerberLayerSelection.#requestedLayerIds(viewerOptions)
+            )
             return PcbViewGerberLayerSelection.#selection(
-                validLayerIds.length
-                    ? validLayerIds
-                    : [String(layers[0]?.id || '')].filter(Boolean),
-                'separated',
-                layers
+                chosenLayerIds.length
+                    ? chosenLayerIds
+                    : [String(layers[0]?.id || '')],
+                'separated'
             )
         }
 
@@ -38,20 +41,30 @@ export class PcbViewGerberLayerSelection {
             layers,
             hiddenLayers
         )
-        if (visibleLayerIds?.length && visibleLayerIds.length < layers.length) {
-            return PcbViewGerberLayerSelection.#selection(
-                visibleLayerIds,
-                'separated',
-                layers
-            )
+        return visibleLayerIds?.length &&
+            !visibleLayerIds.some(isDrawnWithBoard)
+            ? PcbViewGerberLayerSelection.#selection(
+                  visibleLayerIds,
+                  'separated'
+              )
+            : PcbViewGerberLayerSelection.wholeBoard(documentModel)
+    }
+
+    /**
+     * Resolves the Gerber renderer options for the drawing of the whole board.
+     * @param {object} documentModel Document model.
+     * @returns {PcbGerberDrawingSelection} Options, which are empty for other formats.
+     */
+    static wholeBoard(documentModel) {
+        if (!PcbViewGerberLayerSelection.#isGerberDocument(documentModel)) {
+            return { renderMode: '', layerId: '', layerIds: [] }
         }
 
+        const [firstLayer] =
+            PcbViewGerberLayerSelection.#gerberLayers(documentModel)
         return PcbViewGerberLayerSelection.#selection(
-            validLayerIds.length
-                ? validLayerIds
-                : [String(layers[0]?.id || '')].filter(Boolean),
-            'composite',
-            layers
+            [String(firstLayer?.id || '')],
+            'composite'
         )
     }
 
@@ -136,67 +149,18 @@ export class PcbViewGerberLayerSelection {
      * Creates a renderer selection object from ordered layer ids.
      * @param {string[]} layerIds Ordered source-layer ids.
      * @param {'composite' | 'separated'} requestedMode Requested render mode.
-     * @param {object[]} layers Available Gerber source layers.
-     * @returns {{ renderMode: string, layerId: string, layerIds: string[], side: string }}
+     * @returns {PcbGerberDrawingSelection}
      */
-    static #selection(layerIds, requestedMode, layers) {
+    static #selection(layerIds, requestedMode) {
         const ids = layerIds.map(String).filter(Boolean)
-        const renderMode =
-            requestedMode === 'separated' && ids.length
-                ? 'separated'
-                : 'composite'
         return {
-            renderMode,
+            renderMode:
+                requestedMode === 'separated' && ids.length
+                    ? 'separated'
+                    : 'composite',
             layerId: ids[0] || '',
-            layerIds: ids,
-            side: PcbViewGerberLayerSelection.#selectedSide(
-                ids,
-                layers,
-                renderMode
-            )
+            layerIds: ids
         }
-    }
-
-    /**
-     * Resolves a side when separated source layers all point to one board face.
-     * @param {string[]} layerIds Selected layer ids.
-     * @param {object[]} layers Available Gerber source layers.
-     * @param {string} renderMode Active render mode.
-     * @returns {'top' | 'bottom' | ''}
-     */
-    static #selectedSide(layerIds, layers, renderMode) {
-        if (renderMode !== 'separated' || !layerIds.length) return ''
-
-        const layersById = new Map(
-            layers.map((layer) => [String(layer?.id || ''), layer])
-        )
-        const sides = new Set(
-            layerIds
-                .map((layerId) =>
-                    PcbViewGerberLayerSelection.#layerSide(
-                        layersById.get(layerId)
-                    )
-                )
-                .filter((side) => side === 'top' || side === 'bottom')
-        )
-
-        return sides.size === 1 ? [...sides][0] : ''
-    }
-
-    /**
-     * Resolves one Gerber source layer side from normalized metadata.
-     * @param {object | undefined} layer Source layer.
-     * @returns {'top' | 'bottom' | ''}
-     */
-    static #layerSide(layer) {
-        const side = String(layer?.side || '').toLowerCase()
-        if (side === 'top' || side === 'bottom') return side
-
-        const role = String(layer?.role || '').toLowerCase()
-        if (role.includes('bottom') || role.startsWith('bot')) return 'bottom'
-        if (role.includes('top')) return 'top'
-
-        return ''
     }
 
     /**
@@ -205,9 +169,7 @@ export class PcbViewGerberLayerSelection {
      * @returns {object[]}
      */
     static #gerberLayers(documentModel) {
-        return Array.isArray(documentModel?.pcb?.fabrication?.layers)
-            ? documentModel.pcb.fabrication.layers
-            : []
+        return EcadGerberFabrication.layers(documentModel)
     }
 
     /**

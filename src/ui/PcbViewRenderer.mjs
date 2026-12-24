@@ -10,6 +10,7 @@ import { PcbComponentSelectionMarkerRenderer } from './PcbComponentSelectionMark
 import { PcbBaseDrawing } from './PcbBaseDrawing.mjs'
 import { PcbBaseSvgCacheKey } from './PcbBaseSvgCacheKey.mjs'
 import { PcbDiagnosticFocusRenderer } from './PcbDiagnosticFocusRenderer.mjs'
+import { PcbGerberFileSection } from './PcbGerberFileSection.mjs'
 import { PcbMechanicalDrawingsToggleRenderer } from './PcbMechanicalDrawingsToggleRenderer.mjs'
 import { PcbKeepoutLayerSelectors } from './PcbKeepoutLayerSelectors.mjs'
 import { PcbMeasurementRenderer } from './PcbMeasurementRenderer.mjs'
@@ -69,11 +70,6 @@ export class PcbViewRenderer {
     ) {
         const t = UiText.createTranslator(translate)
         const normalizedSide = PcbViewRenderer.#normalizeSide(side)
-        const gerberOptions = PcbViewGerberLayerSelection.resolve(
-            documentModel,
-            viewerOptions,
-            hiddenLayers
-        )
         const measurement = PcbMeasurementRenderer.normalize(
             viewerOptions.measurement
         )
@@ -91,6 +87,21 @@ export class PcbViewRenderer {
                 measurementMode: measurement.mode,
                 focusedDiagnosticId
             }
+        )
+        const gerberOptions = PcbViewGerberLayerSelection.resolve(
+            documentModel,
+            viewerOptions,
+            hiddenLayers,
+            (layerId) =>
+                PcbViewRenderer.#resolveWholeGerberBoard(
+                    documentModel,
+                    normalizedSide,
+                    interaction?.model
+                ).includes(
+                    ' data-layer-id="' +
+                        PcbViewRenderer.#escapeHtml(layerId) +
+                        '"'
+                )
         )
 
         return new PcbViewMarkup({
@@ -129,7 +140,9 @@ export class PcbViewRenderer {
             ...PcbViewRenderer.#renderDrawingParts(
                 documentModel,
                 normalizedSide,
-                hiddenLayers,
+                // A drawing of single Gerber files leaves out all others, and
+                // a chosen file is shown even if its layer is hidden.
+                gerberOptions.renderMode === 'separated' ? [] : hiddenLayers,
                 hiddenObjects,
                 selectedComponentKey,
                 objectOpacities,
@@ -167,7 +180,7 @@ export class PcbViewRenderer {
      * @param {string[]} hiddenObjects Hidden object category keys.
      * @param {string} selectedComponentKey Selected component key.
      * @param {{ [objectKey: string]: number }} objectOpacities Object opacity map.
-     * @param {{ renderMode: string, layerId: string, layerIds: string[], side?: string }} gerberOptions Gerber render options.
+     * @param {import('./PcbViewGerberLayerSelection.mjs').PcbGerberDrawingSelection} gerberOptions Gerber render options.
      * @param {{ tool: string, mode: string, start: object | null, end: object | null }} measurement Measurement state.
      * @param {boolean} showTraceLengths Whether trace labels are visible.
      * @param {string} focusedDiagnosticId Focused diagnostic id.
@@ -189,21 +202,18 @@ export class PcbViewRenderer {
         translate,
         interaction
     ) {
-        const renderSide = PcbViewRenderer.#resolveRenderSide(
-            side,
-            gerberOptions
-        )
         const layerTargets = PcbViewRenderer.#resolveLayerVisibilityTargets(
             documentModel,
             hiddenLayers,
-            renderSide
+            side
         )
         const drawing = PcbViewRenderer.#resolveDrawing(
             documentModel,
-            renderSide,
+            side,
             gerberOptions,
             interaction?.model ?? null,
-            layerTargets.viewportAliases
+            // Gerber files are drawn in full, whichever layers are hidden.
+            gerberOptions.renderMode ? [] : layerTargets.viewportAliases
         )
         layerTargets.selectors.push(
             ...PcbKeepoutLayerSelectors.resolve(
@@ -252,7 +262,7 @@ export class PcbViewRenderer {
                     PcbViewRenderer.#resolveInternalLayerEmphasis(
                         documentModel,
                         hiddenLayers,
-                        renderSide
+                        side
                     )
                 ),
                 {
@@ -265,7 +275,7 @@ export class PcbViewRenderer {
                     drawing,
                     documentModel,
                     selectedComponentKey,
-                    renderSide
+                    side
                 ) + measurementParts.marks,
             tools: measurementParts.tools
         }
@@ -275,7 +285,7 @@ export class PcbViewRenderer {
      * Renders or reuses the state-independent drawing of one document side.
      * @param {object} documentModel Document model.
      * @param {'top' | 'bottom'} side Active board side.
-     * @param {{ renderMode: string, layerId: string, layerIds: string[], side?: string }} gerberOptions Gerber render options.
+     * @param {import('./PcbViewGerberLayerSelection.mjs').PcbGerberDrawingSelection} gerberOptions Gerber render options.
      * @param {object | null} [interactionModel] Prepared interaction model.
      * @param {string[]} [hiddenLayerAliases] Renderer layer aliases excluded from viewport bounds.
      * @returns {PcbBaseDrawing}
@@ -315,10 +325,31 @@ export class PcbViewRenderer {
     }
 
     /**
+     * Renders or reuses the drawing of a whole Gerber board, which the drawings
+     * of its single files are measured by.
+     * @param {object} documentModel Document model.
+     * @param {'top' | 'bottom'} side Active board side.
+     * @param {object | null} [interactionModel] Prepared interaction model.
+     * @returns {PcbBaseDrawing}
+     */
+    static #resolveWholeGerberBoard(
+        documentModel,
+        side,
+        interactionModel = null
+    ) {
+        return PcbViewRenderer.#resolveDrawing(
+            documentModel,
+            side,
+            PcbViewGerberLayerSelection.wholeBoard(documentModel),
+            interactionModel
+        )
+    }
+
+    /**
      * Creates the state-independent PCB SVG for one document side.
      * @param {object} documentModel Document model.
      * @param {'top' | 'bottom'} side Active board side.
-     * @param {{ renderMode: string, layerId: string, layerIds?: string[], side?: string }} gerberOptions Gerber render options.
+     * @param {import('./PcbViewGerberLayerSelection.mjs').PcbGerberDrawingSelection} gerberOptions Gerber render options.
      * @param {object | null} [interactionModel] Prepared interaction model.
      * @param {string[]} [hiddenLayerAliases] Renderer layer aliases excluded from viewport bounds.
      * @returns {string}
@@ -330,6 +361,14 @@ export class PcbViewRenderer {
         interactionModel = null,
         hiddenLayerAliases = []
     ) {
+        const wholeBoard =
+            gerberOptions.renderMode === 'separated'
+                ? PcbViewRenderer.#resolveWholeGerberBoard(
+                      documentModel,
+                      side,
+                      interactionModel
+                  )
+                : null
         const markup = EcadRendererService.renderPcb(documentModel, {
             side,
             renderMode: gerberOptions.renderMode,
@@ -337,7 +376,11 @@ export class PcbViewRenderer {
             layerIds: gerberOptions.layerIds,
             hiddenLayers: hiddenLayerAliases
         })
-        const netMarkup = PcbViewRenderer.#tagNetElements(markup)
+        const netMarkup = PcbViewRenderer.#tagNetElements(
+            wholeBoard
+                ? PcbGerberFileSection.widen(markup, wholeBoard.markup)
+                : markup
+        )
         const components = EcadDocumentComponents.resolve(documentModel)
         const sideComponents = PcbViewRenderer.#resolveSideComponents(
             components,
@@ -844,20 +887,6 @@ export class PcbViewRenderer {
             PcbViewRenderer.#escapeHtml(label) +
             '</button>'
         )
-    }
-
-    /**
-     * Resolves the SVG render side for Gerber source-layer-only views.
-     * @param {'top' | 'bottom'} activeSide Active toolbar side.
-     * @param {{ side?: string }} gerberOptions Gerber render options.
-     * @returns {'top' | 'bottom'}
-     */
-    static #resolveRenderSide(activeSide, gerberOptions) {
-        return gerberOptions.side === 'bottom'
-            ? 'bottom'
-            : gerberOptions.side === 'top'
-              ? 'top'
-              : activeSide
     }
 
     /** @returns {'top' | 'bottom'} Normalized supported board-side name. */

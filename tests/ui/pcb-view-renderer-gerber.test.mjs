@@ -1,157 +1,156 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { EcadRendererService } from '../../src/core/ecad/EcadRendererService.mjs'
+import { EcadGerberFabrication } from '../../src/core/ecad/EcadGerberFabrication.mjs'
 import { PcbViewRenderer } from '../../src/ui/PcbViewRenderer.mjs'
+import { FakeGerberPackage } from '../helpers/FakeGerberPackage.mjs'
+import { FakeViewerPage } from '../helpers/FakeViewerPage.mjs'
 
 /**
- * Builds a compact Gerber PCB document for PCB view controls.
- * @returns {object}
+ * Opens a Gerber package.
+ * @returns {Promise<object>}
  */
-function createGerberPcbDocument() {
-    return {
-        sourceFormat: 'gerber',
-        kind: 'pcb',
-        fileName: 'synthetic-fabrication',
-        pcb: {
-            bounds: { minX: 0, minY: 0, maxX: 4, maxY: 3 },
-            fabrication: {
-                layers: [
-                    {
-                        id: 'gerber-top',
-                        fileName: 'sample-F_Cu.gtl',
-                        role: 'top-copper',
-                        side: 'top',
-                        primitives: [
-                            {
-                                type: 'flash',
-                                shape: 'circle',
-                                x: 1,
-                                y: 1,
-                                diameter: 0.5
-                            }
-                        ],
-                        drills: []
-                    },
-                    {
-                        id: 'gerber-bottom',
-                        fileName: 'sample-B_Cu.gbl',
-                        role: 'bottom-copper',
-                        side: 'bottom',
-                        primitives: [
-                            {
-                                type: 'line',
-                                x1: 2,
-                                y1: 2,
-                                x2: 3,
-                                y2: 2,
-                                width: 0.3
-                            }
-                        ],
-                        drills: []
-                    },
-                    {
-                        id: 'gerber-drill',
-                        fileName: 'sample-PTH.drl',
-                        role: 'plated-drill',
-                        side: 'both',
-                        primitives: [],
-                        drills: [
-                            {
-                                x: 2,
-                                y: 2,
-                                diameter: 0.6,
-                                plated: true,
-                                tool: 'T01'
-                            }
-                        ]
-                    }
-                ]
-            }
-        },
-        bom: []
-    }
+const openPackage = async () => {
+    const [{ documentModel }] = await FakeViewerPage.open(
+        FakeGerberPackage.FILES
+    )
+    return documentModel
 }
 
 /**
- * Verifies Gerber documents keep file selection outside the PCB view toolbar.
+ * Prepares the board view of a package.
+ * @param {object} documentModel Opened package.
+ * @param {{ side?: 'top' | 'bottom', hiddenLayers?: string[] }} [state] State of the view.
+ * @param {object} [viewOptions] Chosen files.
+ * @returns {import('../../src/ui/PcbViewMarkup.mjs').PcbViewMarkup}
  */
-test('PcbViewRenderer omits Gerber file controls from the PCB toolbar', () => {
-    const html = PcbViewRenderer.render(createGerberPcbDocument(), 'top')
+const prepare = (
+    documentModel,
+    { side = 'top', hiddenLayers = [] } = {},
+    viewOptions = {}
+) =>
+    PcbViewRenderer.prepare(
+        documentModel,
+        side,
+        null,
+        hiddenLayers,
+        [],
+        '',
+        {},
+        '',
+        viewOptions
+    )
+
+/**
+ * Lists the layers of a drawing.
+ * @param {{ drawing: { markup: string } }} view Prepared view.
+ * @returns {string[]} Layer ids.
+ */
+const drawnLayers = ({ drawing }) =>
+    [
+        ...drawing.markup.matchAll(
+            /<g class="gerber-layer [^>]* data-layer-id="([^"]*)"/gu
+        )
+    ].map(([, layerId]) => layerId)
+
+test('PcbViewRenderer omits Gerber file controls from the PCB toolbar', async () => {
+    const html = PcbViewRenderer.render(await openPackage(), 'top')
 
     assert.doesNotMatch(html, /data-pcb-view-gerber-composite/)
     assert.doesNotMatch(html, /data-pcb-view-gerber-layer-select/)
     assert.match(html, /data-render-mode="composite"/)
 })
 
-/**
- * Verifies Gerber layer visibility renders the remaining source files directly
- * instead of painting a composite stack and hiding source groups afterward.
- */
-test('PcbViewRenderer resolves Gerber visible layers to separated source files', () => {
-    const documentModel = createGerberPcbDocument()
-    const originalRenderPcb = EcadRendererService.renderPcb
-    let renderOptions = null
+test('PcbViewRenderer draws the chosen Gerber files alone', async () => {
+    const documentModel = await openPackage()
+    const layerId = (name) => FakeGerberPackage.layerId(documentModel, name)
+    const [first] = EcadGerberFabrication.layers(documentModel)
 
-    EcadRendererService.renderPcb = (_documentModel, options) => {
-        renderOptions = options
-        return '<svg class="pcb-svg" viewBox="0 0 4 3"></svg>'
-    }
-
-    try {
-        PcbViewRenderer.render(documentModel, 'top', null, [
-            'sample-F_Cu.gtl',
-            'sample-PTH.drl'
-        ])
-
-        assert.equal(renderOptions.renderMode, 'separated')
-        assert.equal(renderOptions.layerId, 'gerber-bottom')
-        assert.deepEqual(renderOptions.layerIds, ['gerber-bottom'])
-        assert.equal(renderOptions.side, 'bottom')
-    } finally {
-        EcadRendererService.renderPcb = originalRenderPcb
+    for (const [viewOptions, layerIds] of [
+        [{ gerberLayerIds: [layerId('F_Mask')] }, [layerId('F_Mask')]],
+        [{ gerberLayerId: layerId('B_Paste') }, [layerId('B_Paste')]],
+        [
+            {
+                gerberLayerId: layerId('F_Cu'),
+                gerberLayerIds: [layerId('PTH'), layerId('B_Cu')]
+            },
+            [layerId('B_Cu'), layerId('PTH')]
+        ],
+        [{ gerberLayerIds: ['unknown'] }, [first.id]]
+    ]) {
+        const view = prepare(
+            documentModel,
+            {},
+            { gerberRenderMode: 'separated', ...viewOptions }
+        )
+        assert.deepEqual(drawnLayers(view), layerIds)
+        assert.match(view.drawing.markup, /data-render-mode="separated"/)
     }
 })
 
-/**
- * Verifies bottom Gerber source layers receive the bottom-side palette even
- * when the toolbar side was still top before the layer-only action.
- */
-test('PcbViewRenderer styles separated bottom Gerber layers with the bottom palette', () => {
-    const html = PcbViewRenderer.render(
-        createGerberPcbDocument(),
-        'top',
-        null,
-        ['sample-F_Cu.gtl', 'sample-PTH.drl']
+test('PcbViewRenderer draws a chosen Gerber file from both sides', async () => {
+    const documentModel = await openPackage()
+    const viewOptions = {
+        gerberRenderMode: 'separated',
+        gerberLayerId: FakeGerberPackage.layerId(documentModel, 'F_Cu')
+    }
+
+    for (const side of ['top', 'bottom']) {
+        const { drawing } = prepare(documentModel, { side }, viewOptions)
+        assert.match(drawing.markup, new RegExp(`data-render-side="${side}"`))
+        assert.match(
+            drawing.markup,
+            new RegExp(`class="[^"]*\\bpcb-svg--${side}\\b`)
+        )
+        // Another state of the view does not draw the file again.
+        assert.equal(
+            prepare(
+                documentModel,
+                { side, hiddenLayers: ['made/board-F_Cu.gtl'] },
+                viewOptions
+            ).drawing,
+            drawing
+        )
+    }
+})
+
+test('PcbViewRenderer hides Gerber layers without another drawing', async () => {
+    const documentModel = await openPackage()
+    const whole = prepare(documentModel)
+    const rules = ({ styles }) =>
+        styles.find(({ name }) => name === 'pcb-layer-visibility-style')
+            ?.rules || ''
+    assert.equal(rules(whole), '')
+
+    const view = prepare(documentModel, {
+        hiddenLayers: ['made/board-F_Cu.gtl', 'made/board-PTH.drl']
+    })
+
+    assert.equal(view.drawing, whole.drawing)
+    for (const [name, isHidden] of [
+        ['F_Cu', true],
+        ['PTH', true],
+        ['B_Cu', false]
+    ]) {
+        const layerId = FakeGerberPackage.layerId(documentModel, name)
+        assert.ok(drawnLayers(view).includes(layerId), name)
+        assert.equal(rules(view).includes(`'${layerId}'`), isHidden, name)
+    }
+})
+
+test('PcbViewRenderer knows hidden Gerber layers by each of their names', async () => {
+    const documentModel = await openPackage()
+    const mask = FakeGerberPackage.layerId(documentModel, 'F_Mask')
+    const others = EcadGerberFabrication.layers(documentModel).filter(
+        ({ id }) => id !== mask
     )
 
-    assert.match(html, /data-render-side="bottom"/)
-    assert.match(html, /class="[^"]*\bpcb-svg--bottom\b/)
-})
-
-/**
- * Verifies Gerber render-mode controls pass through to the renderer facade.
- */
-test('PcbViewRenderer passes Gerber separated layer options', () => {
-    const documentModel = createGerberPcbDocument()
-    const originalRenderPcb = EcadRendererService.renderPcb
-    let renderOptions = null
-
-    EcadRendererService.renderPcb = (_documentModel, options) => {
-        renderOptions = options
-        return '<svg class="pcb-svg" viewBox="0 0 4 3"></svg>'
-    }
-
-    try {
-        PcbViewRenderer.render(documentModel, 'top', null, [], [], '', {}, '', {
-            gerberRenderMode: 'separated',
-            gerberLayerId: 'gerber-drill',
-            gerberLayerIds: ['gerber-top', 'gerber-drill']
-        })
-
-        assert.equal(renderOptions.renderMode, 'separated')
-        assert.equal(renderOptions.layerId, 'gerber-top')
-        assert.deepEqual(renderOptions.layerIds, ['gerber-top', 'gerber-drill'])
-    } finally {
-        EcadRendererService.renderPcb = originalRenderPcb
+    for (const name of [
+        ({ id }) => id,
+        ({ fileName }) => fileName,
+        ({ fileName }) => fileName.replace('made/', ''),
+        ({ role }) => role
+    ]) {
+        const view = prepare(documentModel, { hiddenLayers: others.map(name) })
+        assert.deepEqual(drawnLayers(view), [mask])
     }
 })

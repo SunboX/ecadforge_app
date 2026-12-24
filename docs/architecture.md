@@ -526,6 +526,22 @@ and the sheets hold the symbol.
   marks, snap points, zoom targets, and clippings of the measuring tool go through it,
   and so do clicks, taps, and hovering. Hit tests expect board points in the unit of the
   drawing, which `toBoardUnits` returns.
+- A click on a file of a Gerber package in the project sidebar shows this file alone.
+  `AppViewGerberRenderSelectionStore` keeps the chosen files of every document: a click
+  replaces them, Ctrl or Cmd adds or removes a file, and a second click on the only chosen
+  one leads back to the whole board. `PcbGerberFileChoice` holds the choice of the shown
+  board and names the side that the files belong to, to which the board then turns. Files
+  that belong to both sides keep the shown one.
+- `gerber-toolkit` fits every drawing to its own shapes. `PcbGerberFileSection` widens the
+  section of single files by that of the whole board, so all files show up in one size and
+  at one place, and `PcbViewportPreservation` carries a zoomed section over by its place on
+  the board. The layer list shows and hides layers of the whole board, so its switches and
+  presets lead back from chosen files. When only layers stay visible that the drawing of the
+  board leaves out, such as solder masks and paste, `PcbViewGerberLayerSelection` draws
+  their files.
+- The role and the side of a Gerber file come from `gerber-toolkit`, which reads the X2 file
+  function first and the file name otherwise. `EcadGerberFabrication` finds these layers in
+  parsed documents, where they lie under `extensions.gerber.native`.
 - The drawing of a schematic that counts `y` up states `data-schematic-y-sum` in the
   same way. `SchematicDrawingFrame` hands the click areas, the selection frame, and the
   nets the rows at their drawn places, which `circuitjson-toolkit` computes with the

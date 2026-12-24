@@ -234,23 +234,25 @@ export class ViewerSidebarEventBinder {
     }
 
     /**
-     * Binds Gerber composite and source-file render selections.
+     * Binds Gerber composite and source-file render selections. With the Ctrl
+     * or Cmd key, a click adds or removes a file.
      * @param {HTMLElement | null} mount Sidebar mount node.
-     * @param {(change: { documentId: string, renderMode: string, layerId: string }) => void} callback Selection callback.
+     * @param {(change: { documentId: string, renderMode: string, layerId: string, keepsOthers: boolean }) => void} callback Selection callback.
      * @returns {void}
      */
     static bindGerberRenderSelection(mount, callback) {
         ViewerSidebarEventBinder.#bindAttribute(
             mount,
             '[data-gerber-render-mode]',
-            (button) =>
+            (button, event) =>
                 callback({
                     documentId:
                         button.getAttribute('data-gerber-document-id') || '',
                     renderMode:
                         button.getAttribute('data-gerber-render-mode') ||
                         'composite',
-                    layerId: button.getAttribute('data-gerber-layer-id') || ''
+                    layerId: button.getAttribute('data-gerber-layer-id') || '',
+                    keepsOthers: Boolean(event.ctrlKey || event.metaKey)
                 })
         )
     }
@@ -478,7 +480,7 @@ export class ViewerSidebarEventBinder {
      * Binds one delegated button-like selector.
      * @param {HTMLElement | null} mount Sidebar mount node.
      * @param {string} selector Delegated selector.
-     * @param {(button: any) => void} callback Button callback.
+     * @param {(button: any, event: any) => void} callback Button callback.
      * @returns {void}
      */
     static #bindAttribute(mount, selector, callback) {
@@ -490,7 +492,7 @@ export class ViewerSidebarEventBinder {
             if (!button || typeof button.getAttribute !== 'function') return
 
             event.preventDefault?.()
-            callback(button)
+            callback(button, event)
         })
     }
 

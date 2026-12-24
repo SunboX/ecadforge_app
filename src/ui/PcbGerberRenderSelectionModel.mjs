@@ -57,6 +57,22 @@ export class PcbGerberRenderSelectionModel {
     }
 
     /**
+     * Resolves the board side that source layers belong to.
+     * @param {object} documentModel PCB document model.
+     * @param {string[]} layerIds Source-layer ids.
+     * @returns {'top' | 'bottom' | ''} Side, or an empty text when the layers belong to both sides or to none.
+     */
+    static resolveSide(documentModel, layerIds) {
+        const sides = new Set(
+            EcadGerberFabrication.layers(documentModel)
+                .filter((layer) => layerIds.includes(String(layer?.id || '')))
+                .map((layer) => PcbGerberRenderSelectionModel.#layerSide(layer))
+                .filter(Boolean)
+        )
+        return sides.size === 1 ? [...sides][0] : ''
+    }
+
+    /**
      * Compares two string lists by ordered value.
      * @param {string[]} left First list.
      * @param {string[]} right Second list.
@@ -67,6 +83,22 @@ export class PcbGerberRenderSelectionModel {
             left.length === right.length &&
             left.every((value, index) => value === right[index])
         )
+    }
+
+    /**
+     * Resolves the side of one source layer from its normalized metadata.
+     * @param {object | undefined} layer Source layer.
+     * @returns {'top' | 'bottom' | ''}
+     */
+    static #layerSide(layer) {
+        const side = String(layer?.side || '').toLowerCase()
+        if (side === 'top' || side === 'bottom') return side
+
+        const role = String(layer?.role || '').toLowerCase()
+        if (role.includes('bottom') || role.startsWith('bot')) return 'bottom'
+        if (role.includes('top')) return 'top'
+
+        return ''
     }
 
     /**

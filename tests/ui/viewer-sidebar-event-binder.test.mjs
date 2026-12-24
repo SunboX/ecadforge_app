@@ -34,10 +34,12 @@ class FakeMount {
     /**
      * Dispatches one click event and stops later listeners when requested.
      * @param {FakeButton} target Event target.
+     * @param {{ ctrlKey?: boolean, metaKey?: boolean }} [keys] Pressed keys.
      * @returns {{ defaultPrevented: boolean, propagationStopped: boolean, immediateStopped: boolean }}
      */
-    click(target) {
+    click(target, keys = {}) {
         const event = {
+            ...keys,
             target,
             defaultPrevented: false,
             propagationStopped: false,
@@ -458,7 +460,8 @@ test('ViewerSidebarEventBinder binds PCB assembly export buttons', () => {
 })
 
 /**
- * Verifies Gerber file rows emit render mode and source-layer details.
+ * Verifies Gerber file rows emit render mode and source-layer details, and
+ * whether a pressed key keeps the files chosen before.
  */
 test('ViewerSidebarEventBinder binds Gerber render file rows', () => {
     const mount = new FakeMount()
@@ -473,16 +476,22 @@ test('ViewerSidebarEventBinder binds Gerber render file rows', () => {
         selections.push(change)
     )
 
-    const event = mount.click(button)
+    for (const [keys, keepsOthers] of [
+        [{}, false],
+        [{ ctrlKey: true }, true],
+        [{ metaKey: true }, true]
+    ]) {
+        const event = mount.click(button, keys)
 
-    assert.deepEqual(selections, [
-        {
+        assert.deepEqual(selections.pop(), {
             documentId: 'doc-1',
             renderMode: 'separated',
-            layerId: 'layer-bottom'
-        }
-    ])
-    assert.equal(event.defaultPrevented, true)
+            layerId: 'layer-bottom',
+            keepsOthers
+        })
+        assert.equal(event.defaultPrevented, true)
+    }
+    assert.equal(selections.length, 0)
 })
 
 /**
