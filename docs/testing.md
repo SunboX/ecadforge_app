@@ -640,6 +640,11 @@ same steps in the released and the new version: choose a net and a part, turn th
 over, hide a layer, lower an opacity, measure, zoom, move, and reset. Pictures of both
 have to match in every step, for Altium, KiCad, and Gerber boards and for sheets.
 
+After changes to clicks on boards, to the scene worker, or to the copper of the 3D view, open a
+made-up KiCad board of about 70 MB whose zones have more than two million corners. Turn it over
+twice, click 20 different places, and open the 3D view at once. The page has to stay, and the
+board has to appear.
+
 ## Rules
 
 - Add/update app tests for ECAD Forge interaction, server, state, and package integration behavior
