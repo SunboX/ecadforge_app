@@ -6,7 +6,6 @@ import {
 } from 'circuitjson-toolkit/extensions'
 import { PcbBoardClickGuard } from './PcbBoardClickGuard.mjs'
 import { PcbDiagnosticNavigationController } from './PcbDiagnosticNavigationController.mjs'
-import { PcbEmbeddedFonts } from './PcbEmbeddedFonts.mjs'
 import { PcbGerberFileChoice } from './PcbGerberFileChoice.mjs'
 import { PcbBoardFrame } from '../core/PcbBoardFrame.mjs'
 import { PcbDrawingFrame } from '../core/PcbDrawingFrame.mjs'
@@ -65,8 +64,6 @@ export class PcbViewController {
     #svgViewportController
     #boardClickGuard
     #touchTapGuard
-    #renderGeneration
-    #fontRefreshCompleted
     #handleClick
     #handleChange
     #handlePointerMove
@@ -90,20 +87,14 @@ export class PcbViewController {
         this.#traceLengthToggle = new PcbTraceLengthToggleController({
             visible: options.showTraceLengths,
             render: () =>
-                this.#renderSide(this.#side, {
-                    refreshFonts: false,
-                    preserveViewport: true
-                })
+                this.#renderSide(this.#side, { preserveViewport: true })
         })
         this.#viewportToolbar = new PcbViewportToolbarController({
             contentNode: this.#contentNode,
             documentId: this.#documentId,
             resetView: () => this.#svgViewportController?.resetViewBox?.(),
             render: () =>
-                this.#renderSide(this.#side, {
-                    refreshFonts: false,
-                    preserveViewport: true
-                })
+                this.#renderSide(this.#side, { preserveViewport: true })
         })
         this.#applyState(options)
         this.#side = PcbViewSideModel.initialSide(
@@ -166,8 +157,6 @@ export class PcbViewController {
         this.#interactionGate = new ViewportInteractionGateController(
             this.#contentNode
         )
-        this.#renderGeneration = 0
-        this.#fontRefreshCompleted = false
         this.#handleClick = (event) => this.#handleClickEvent(event)
         this.#handleChange = (event) => this.#handleChangeEvent(event)
         this.#handlePointerMove = (event) => this.#handlePointerMoveEvent(event)
@@ -319,7 +308,6 @@ export class PcbViewController {
         this.#diagnosticNavigation.dispose()
         this.#layerShortcuts.dispose()
         this.#interactionGate.dispose()
-        this.#renderGeneration += 1
     }
     /**
      * Handles PCB panel clicks.
@@ -685,10 +673,7 @@ export class PcbViewController {
         ) {
             return
         }
-        this.#renderSide(this.#side, {
-            refreshFonts: false,
-            preserveViewport: true
-        })
+        this.#renderSide(this.#side, { preserveViewport: true })
     }
     /**
      * Emits overlap candidate data when a listener is configured.
@@ -795,7 +780,7 @@ export class PcbViewController {
     /**
      * Shows the selected board side in the current state.
      * @param {'top' | 'bottom'} side Requested side.
-     * @param {{ refreshFonts?: boolean, preserveViewport?: boolean, centeredComponentKey?: string }} [options] Render options.
+     * @param {{ preserveViewport?: boolean, centeredComponentKey?: string }} [options] Render options.
      * @returns {void}
      */
     #renderSide(side, options = {}) {
@@ -842,8 +827,6 @@ export class PcbViewController {
                   defaultViewBox: this.#defaultViewBox
               })
             : null
-        const generation = this.#renderGeneration + 1
-        this.#renderGeneration = generation
         this.#mount.replace(view)
         PcbHoveredNetHighlighter.update(
             this.#contentNode,
@@ -872,34 +855,6 @@ export class PcbViewController {
             view.marks,
             restoredViewport.selectedComponentKey || centeredComponentKey
         )
-
-        if (options.refreshFonts !== false && !this.#fontRefreshCompleted) {
-            this.#refreshAfterFontsReady(generation)
-        }
-    }
-    /**
-     * Refreshes the current side once embedded SVG fonts are measurable.
-     * @param {number} generation Render generation that scheduled the refresh.
-     * @returns {void}
-     */
-    #refreshAfterFontsReady(generation) {
-        if (!PcbEmbeddedFonts.isPresent(this.#documentModel)) {
-            return
-        }
-
-        PcbEmbeddedFonts.whenReady()
-            .then(() => {
-                if (generation !== this.#renderGeneration) {
-                    return
-                }
-
-                this.#fontRefreshCompleted = true
-                this.#renderSide(this.#side, {
-                    refreshFonts: false,
-                    preserveViewport: true
-                })
-            })
-            .catch(() => {})
     }
     /**
      * Attaches pan and zoom to the active PCB SVG.
@@ -951,10 +906,7 @@ export class PcbViewController {
         if (!focus) return
 
         this.#focusedDiagnosticId = focusedId
-        this.#renderSide(this.#side, {
-            refreshFonts: false,
-            preserveViewport: true
-        })
+        this.#renderSide(this.#side, { preserveViewport: true })
         this.#focusBoardBounds(PcbDiagnosticFocusModel.viewportBounds(focus), {
             animate: true,
             paddingFactor: 4

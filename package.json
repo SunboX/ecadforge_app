@@ -1,6 +1,6 @@
 {
     "name": "ecadforge_app",
-    "version": "1.13.222",
+    "version": "1.13.223",
     "description": "Browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design files",
     "private": true,
     "serverStatisticsEnabled": true,
@@ -21,7 +21,7 @@
     },
     "dependencies": {
         "@mcp-b/global": "^6.2.0",
-        "altium-toolkit": "^1.4.96",
+        "altium-toolkit": "^1.4.97",
         "circuitjson-toolkit": "1.4.29",
         "earcut": "3.0.2",
         "express": "^5.1.0",

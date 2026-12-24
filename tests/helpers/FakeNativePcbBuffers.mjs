@@ -174,11 +174,15 @@ function createRegionRecord(corners) {
 }
 
 /**
- * Encodes the outline of a board as a native record.
+ * Encodes the outline and the layers of a board as a native record.
  * @param {{ x: number, y: number, arc?: { x: number, y: number, radius: number, startAngle: number, endAngle: number } }[]} corners Corners in mil, and the arc to the next one if it is no line.
+ * @param {Record<number, string>} layerNames Names of layers by their numbers.
  * @returns {Uint8Array}
  */
-function createOutlineRecord(corners) {
+function createOutlineRecord(corners, layerNames) {
+    const names = Object.entries(layerNames).map(
+        ([layer, name]) => `|LAYER${layer}NAME=${name}`
+    )
     const fields = [...corners, corners[0]].map(
         ({ x, y, arc }, index) =>
             `|KIND${index}=${arc ? 1 : 0}|VX${index}=${x}mil|VY${index}=${y}mil` +
@@ -186,7 +190,9 @@ function createOutlineRecord(corners) {
             `|SA${index}=${arc?.startAngle || 0}|EA${index}=${arc?.endAngle || 0}` +
             `|R${index}=${arc?.radius || 0}mil`
     )
-    const payload = new TextEncoder().encode(fields.join('') + '\0')
+    const payload = new TextEncoder().encode(
+        [...names, ...fields].join('') + '\0'
+    )
     const length = new Uint8Array(4)
 
     new DataView(length.buffer).setUint32(0, payload.length, true)
@@ -199,12 +205,12 @@ function createOutlineRecord(corners) {
  * its designator, a free footprint text, its comment if it has one, and its
  * pads.
  * @param {{ designator: string, footprint: string, comment?: string, side?: 'top' | 'bottom', rotation?: number, pads?: { name: string, x: number, y: number, layer?: number, sizes?: (number | [number, number])[], isRound?: boolean, rotation?: number }[] }[]} parts Placed parts.
- * @param {{ outline?: { x: number, y: number, arc?: { x: number, y: number, radius: number, startAngle: number, endAngle: number } }[], regions?: { x: number, y: number }[][], records?: Record<string, Uint8Array[]> }} [options] Corners of the board and of copper areas on its top layer, and further records by the name of their storage.
+ * @param {{ outline?: { x: number, y: number, arc?: { x: number, y: number, radius: number, startAngle: number, endAngle: number } }[], layerNames?: Record<number, string>, regions?: { x: number, y: number }[][], records?: Record<string, Uint8Array[]> }} [options] Corners of the board, names of the layers of a board with corners, corners of copper areas on its top layer, and further records by the name of their storage.
  * @returns {ArrayBuffer}
  */
 export function createNativePcbBuffer(
     parts,
-    { outline, regions = [], records = {} } = {}
+    { outline, layerNames = {}, regions = [], records = {} } = {}
 ) {
     const texts = parts.flatMap((part, index) => [
         createTextRecord(index, part.designator, 'designator'),
@@ -226,7 +232,9 @@ export function createNativePcbBuffer(
 
     const bytes = OleCompoundDocumentWriter.write({
         streams: new Map([
-            ...(outline ? [['Board6/Data', createOutlineRecord(outline)]] : []),
+            ...(outline
+                ? [['Board6/Data', createOutlineRecord(outline, layerNames)]]
+                : []),
             ['Components6/Data', concatBytes(parts.map(createComponentRecord))],
             ['Texts6/Header', header(texts.length)],
             ['Texts6/Data', concatBytes(texts)],

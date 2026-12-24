@@ -115,7 +115,7 @@ export class FakeNativePcbDrawings {
      * text runs the other way before it turns around its place. An inverted
      * text has a TrueType font and a filled area, which either reaches around
      * the letters or has a size and holds the text at one of nine points.
-     * @param {{ layer: number, owner?: number, height?: number, rotation?: number, isMirrored?: boolean, margin?: number, frame?: { width: number, height: number, point: number } }} drawing Layer number, index of the part, height, angle in degrees, whether it is mirrored, and the filled area of an inverted text.
+     * @param {{ layer: number, owner?: number, height?: number, rotation?: number, isMirrored?: boolean, margin?: number, frame?: { width: number, height: number, point: number }, font?: string }} drawing Layer number, index of the part, height, angle in degrees, whether it is mirrored, and the filled area and the font of an inverted text.
      * @param {[number, number]} place Place.
      * @param {string} text Shown characters.
      * @returns {Uint8Array}
@@ -128,7 +128,8 @@ export class FakeNativePcbDrawings {
             rotation = 0,
             isMirrored = false,
             margin,
-            frame
+            frame,
+            font = ''
         },
         place,
         text
@@ -143,6 +144,9 @@ export class FakeNativePcbDrawings {
         FakeNativePcbDrawings.#lengths(head, 36, [6])
         if (frame || margin >= 0) {
             view.setUint8(43, 1)
+            for (const [index, letter] of [...font].entries()) {
+                view.setUint16(46 + index * 2, letter.charCodeAt(0), true)
+            }
             view.setUint8(110, 1)
             FakeNativePcbDrawings.#lengths(head, 111, [margin ?? 0])
         }
