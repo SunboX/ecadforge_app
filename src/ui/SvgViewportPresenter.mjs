@@ -3,7 +3,7 @@ import { SvgViewportGeometry } from './SvgViewportGeometry.mjs'
 /** @typedef {import('./SvgViewportGeometry.mjs').SvgViewBox} SvgViewBox */
 
 /** Drawings with more elements take too long to be drawn for every frame. */
-const HEAVY_ELEMENT_COUNT = 3000
+const HEAVY_ELEMENT_COUNT = 2000
 /** A picture that is enlarged or reduced more than this is drawn anew. */
 const MAX_PICTURE_SCALE = 2
 /** Pause after which a gesture counts as finished, in milliseconds. */

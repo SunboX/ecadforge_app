@@ -1,3 +1,8 @@
+/*
+ * Shapes are translucent through their colors. With `opacity`, a browser first
+ * paints each shape on a surface of its own. For the thousands of shapes of a
+ * board, that takes many times as long, again on every step of a zoom.
+ */
 .pcb-svg--app-palette {
     --pcb-surface-fill: rgba(199, 109, 61, 0.24);
     --pcb-surface-track-color: rgba(199, 82, 45, 0.92);
@@ -36,7 +41,8 @@
     ) {
     fill: var(--pcb-subsurface-track-color);
     stroke: var(--pcb-subsurface-track-color);
-    opacity: var(--pcb-opposite-pad-opacity);
+    fill-opacity: var(--pcb-opposite-pad-opacity);
+    stroke-opacity: var(--pcb-opposite-pad-opacity);
 }
 
 .pcb-svg--altium .pcb-pad--through-hole .pcb-pad__ring {
@@ -46,7 +52,8 @@
 .pcb-svg--kicad .pcb-pad[data-pad-type='thru_hole'] {
     fill: var(--pcb-surface-track-color);
     stroke: var(--pcb-surface-track-color);
-    opacity: 0.96;
+    fill-opacity: 0.96;
+    stroke-opacity: 0.96;
 }
 
 .pcb-svg--app-palette.pcb-svg--gerber {
@@ -99,24 +106,24 @@
     stroke: none;
 }
 
-.pcb-svg--kicad line.pcb-segment {
+.pcb-svg--kicad :is(line, path).pcb-segment {
     stroke: var(--pcb-surface-track-color);
-    opacity: 0.94;
+    stroke-opacity: 0.94;
 }
 
 .pcb-svg--kicad path.pcb-arc {
     stroke: var(--pcb-surface-track-color);
-    opacity: 0.94;
+    stroke-opacity: 0.94;
 }
 
 .pcb-svg--gerber .pcb-copper--surface .pcb-track {
     stroke: var(--pcb-surface-track-color);
-    opacity: 0.94;
+    stroke-opacity: 0.94;
 }
 
 .pcb-svg--circuitjson .pcb-copper--surface .pcb-track {
     stroke: var(--pcb-surface-track-color);
-    opacity: 0.94;
+    stroke-opacity: 0.94;
 }
 
 /* Copper inside of the board looks like that of the other side. On neither
@@ -144,27 +151,28 @@
     fill: var(--pcb-subsurface-fill);
 }
 
-.pcb-svg--kicad line.pcb-segment[data-layer^='In'],
+.pcb-svg--kicad :is(line, path).pcb-segment[data-layer^='In'],
 .pcb-svg--kicad path.pcb-arc[data-layer^='In'],
 .pcb-svg--kicad .pcb-drawing--copper[data-layer^='In'],
-.pcb-svg--kicad.pcb-svg--top line.pcb-segment[data-layer='B.Cu'],
+.pcb-svg--kicad.pcb-svg--top :is(line, path).pcb-segment[data-layer='B.Cu'],
 .pcb-svg--kicad.pcb-svg--top path.pcb-arc[data-layer='B.Cu'],
 .pcb-svg--kicad.pcb-svg--top .pcb-drawing--copper[data-layer='B.Cu'],
-.pcb-svg--kicad.pcb-svg--bottom line.pcb-segment[data-layer='F.Cu'],
+.pcb-svg--kicad.pcb-svg--bottom :is(line, path).pcb-segment[data-layer='F.Cu'],
 .pcb-svg--kicad.pcb-svg--bottom path.pcb-arc[data-layer='F.Cu'],
 .pcb-svg--kicad.pcb-svg--bottom .pcb-drawing--copper[data-layer='F.Cu'] {
     stroke: var(--pcb-subsurface-track-color);
-    opacity: 0.78;
+    fill-opacity: 0.78;
+    stroke-opacity: 0.78;
 }
 
 .pcb-svg--gerber .pcb-copper--subsurface .pcb-track {
     stroke: var(--pcb-subsurface-track-color);
-    opacity: 0.78;
+    stroke-opacity: 0.78;
 }
 
 .pcb-svg--circuitjson .pcb-copper--subsurface .pcb-track {
     stroke: var(--pcb-subsurface-track-color);
-    opacity: 0.78;
+    stroke-opacity: 0.78;
 }
 
 .pcb-svg--kicad .pcb-drawing--copper {
@@ -189,7 +197,7 @@
 .pcb-svg--kicad.pcb-svg--top .pcb-barcode__bars--copper[data-layer='B.Cu'],
 .pcb-svg--kicad.pcb-svg--bottom .pcb-barcode__bars--copper[data-layer='F.Cu'] {
     fill: var(--pcb-subsurface-track-color);
-    opacity: 0.78;
+    fill-opacity: 0.78;
 }
 
 .pcb-svg--kicad .pcb-drawing--silk:not([fill='none']) {
@@ -198,7 +206,8 @@
 
 .pcb-svg--kicad .pcb-drawing--silk {
     stroke: var(--pcb-footprint-track-color);
-    opacity: 0.82;
+    fill-opacity: 0.82;
+    stroke-opacity: 0.82;
 }
 
 .pcb-svg--gerber
@@ -209,20 +218,23 @@
     .pcb-drawing--silk.gerber-polarity-dark {
     fill: var(--pcb-component-text);
     stroke: var(--pcb-component-text);
-    opacity: 0.94;
+    fill-opacity: 0.94;
+    stroke-opacity: 0.94;
 }
 
 .pcb-svg--kicad :is(circle, rect).pcb-pad {
     fill: var(--pcb-copper-solid-fill);
     stroke: var(--pcb-surface-track-color);
-    opacity: 0.96;
+    fill-opacity: 0.96;
+    stroke-opacity: 0.96;
 }
 
 .pcb-svg--circuitjson :is(circle, rect, polygon).pcb-pad {
     fill: var(--pcb-copper-solid-fill);
     stroke: var(--pcb-surface-track-color);
     stroke-width: 0.04;
-    opacity: 0.96;
+    fill-opacity: 0.96;
+    stroke-opacity: 0.96;
     vector-effect: non-scaling-stroke;
 }
 
@@ -233,13 +245,33 @@
 .pcb-svg--gerber .pcb-copper--surface .pcb-pad {
     fill: var(--pcb-copper-solid-fill);
     stroke: var(--pcb-surface-track-color);
-    opacity: 0.96;
+    fill-opacity: 0.96;
+    stroke-opacity: 0.96;
 }
 
 .pcb-svg--gerber .pcb-copper--subsurface .pcb-pad {
     fill: var(--pcb-subsurface-track-color);
     stroke: var(--pcb-subsurface-track-color);
-    opacity: 0.72;
+    fill-opacity: 0.72;
+    stroke-opacity: 0.72;
+}
+
+/* The parts of a pad that is a macro inherit these values. The lines lie above
+   the areas, so they are more translucent. */
+.pcb-svg--gerber .pcb-copper--surface g.pcb-pad {
+    stroke-opacity: 0.9;
+}
+
+.pcb-svg--gerber .pcb-copper--subsurface g.pcb-pad {
+    stroke-opacity: 0.56;
+}
+
+.pcb-svg--gerber .pcb-copper--surface g.pcb-copper--mask-covered.pcb-pad {
+    stroke-opacity: 0.79;
+}
+
+.pcb-svg--gerber .pcb-copper--surface g.pcb-copper--mask-open.pcb-pad {
+    stroke-opacity: 0.94;
 }
 
 .pcb-svg--kicad circle.pcb-via {
@@ -250,7 +282,8 @@
 .pcb-svg--gerber .pcb-copper .pcb-via {
     fill: var(--pcb-via-ring-fill);
     stroke: var(--pcb-surface-track-color);
-    opacity: 1;
+    fill-opacity: 1;
+    stroke-opacity: 1;
 }
 
 .pcb-svg--gerber
@@ -258,19 +291,19 @@
     .pcb-copper--mask-covered.gerber-region.gerber-polarity-dark {
     fill: var(--pcb-mask-covered-fill) !important;
     stroke: none;
-    opacity: 1;
 }
 
 .pcb-svg--gerber .pcb-copper--surface .pcb-copper--mask-covered.pcb-track {
     stroke: var(--pcb-mask-covered-track-color);
-    opacity: 0.92;
+    stroke-opacity: 0.92;
 }
 
 .pcb-svg--gerber .pcb-copper--surface .pcb-copper--mask-covered.pcb-pad,
 .pcb-svg--gerber .pcb-copper--surface .pcb-copper--mask-covered.pcb-via {
     fill: var(--pcb-mask-covered-pad-fill);
     stroke: var(--pcb-mask-covered-track-color);
-    opacity: 0.9;
+    fill-opacity: 0.9;
+    stroke-opacity: 0.9;
 }
 
 .pcb-svg--gerber
@@ -280,12 +313,13 @@
 .pcb-svg--gerber .pcb-copper--surface .pcb-copper--mask-open.pcb-via {
     fill: var(--pcb-exposed-copper-fill);
     stroke: var(--pcb-exposed-copper-stroke);
-    opacity: 0.98;
+    fill-opacity: 0.98;
+    stroke-opacity: 0.98;
 }
 
 .pcb-svg--gerber .pcb-copper--surface .pcb-copper--mask-open.pcb-track {
     stroke: var(--pcb-exposed-copper-fill);
-    opacity: 0.98;
+    stroke-opacity: 0.98;
 }
 
 /* All copper counts as near in the drawing of single files. That of the other
@@ -319,7 +353,6 @@
     fill: var(--pcb-via-ring-fill);
     stroke: var(--pcb-surface-track-color);
     stroke-width: 0.04;
-    opacity: 1;
     vector-effect: non-scaling-stroke;
 }
 
@@ -344,7 +377,8 @@
 .pcb-svg--gerber .gerber-layer .gerber-exposure-clear {
     fill: var(--canvas, #f8f5ef);
     stroke: var(--canvas, #f8f5ef);
-    opacity: 1;
+    fill-opacity: 1;
+    stroke-opacity: 1;
 }
 
 .pcb-svg--gerber .gerber-clear-mask .gerber-primitive,
@@ -352,6 +386,8 @@
     fill: #000 !important;
     stroke: #000 !important;
     opacity: 1 !important;
+    fill-opacity: 1 !important;
+    stroke-opacity: 1 !important;
 }
 
 .pcb-svg--gerber .gerber-clear-mask .gerber-line,
@@ -360,23 +396,28 @@
     fill: none !important;
     stroke: #000 !important;
     opacity: 1 !important;
+    fill-opacity: 1 !important;
+    stroke-opacity: 1 !important;
 }
 
 .pcb-svg--kicad .pcb-label {
     stroke: var(--pcb-component-text);
-    opacity: 0.88;
+    fill-opacity: 0.88;
+    stroke-opacity: 0.88;
 }
 
 .pcb-svg--kicad .pcb-label[data-layer^='In'] {
     stroke: var(--pcb-subsurface-track-color);
-    opacity: 0.78;
+    fill-opacity: 0.78;
+    stroke-opacity: 0.78;
 }
 
 .pcb-svg--circuitjson .pcb-label {
     fill: var(--pcb-component-text);
     font-size: 0.42px;
     font-weight: 700;
-    opacity: 0.9;
+    fill-opacity: 0.9;
+    stroke-opacity: 0.9;
     paint-order: stroke;
     stroke: rgba(255, 255, 255, 0.7);
     stroke-linejoin: round;

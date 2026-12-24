@@ -41,13 +41,16 @@ test('viewer stylesheet fades opposite-side SMD pads with their traces', async (
     )
     assert.match(css, /fill:\s*var\(--pcb-subsurface-track-color\);/u)
     assert.match(css, /--pcb-opposite-pad-opacity:\s*0\.78;/u)
-    assert.match(css, /opacity:\s*var\(--pcb-opposite-pad-opacity\);/u)
     assert.match(
         css,
-        /\.pcb-svg--kicad\.pcb-svg--top[\s\S]*?line\.pcb-segment\[data-layer='B\.Cu'\]/u
+        /fill-opacity: var\(--pcb-opposite-pad-opacity\);\s*stroke-opacity: var\(--pcb-opposite-pad-opacity\);/u
     )
     assert.match(
         css,
-        /\.pcb-svg--kicad\.pcb-svg--bottom[\s\S]*?line\.pcb-segment\[data-layer='F\.Cu'\]/u
+        /\.pcb-svg--kicad\.pcb-svg--top[\s\S]*?:is\(line, path\)\.pcb-segment\[data-layer='B\.Cu'\]/u
+    )
+    assert.match(
+        css,
+        /\.pcb-svg--kicad\.pcb-svg--bottom[\s\S]*?:is\(line, path\)\.pcb-segment\[data-layer='F\.Cu'\]/u
     )
 })

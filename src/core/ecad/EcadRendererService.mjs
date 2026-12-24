@@ -47,6 +47,12 @@ export class EcadRendererService {
     static #DRAWING_OPTIONS = Object.freeze({ includeSemanticMetadata: false })
 
     /**
+     * Nobody asks a board drawing for one single track. Neighboring tracks of
+     * a net that share one element take much less time and memory.
+     */
+    static #BOARD_OPTIONS = Object.freeze({ joinTracks: true })
+
+    /**
      * Resolves the native PCB renderer model retained by a canonical document.
      * Historical native models and formats without a retained native extension
      * pass through unchanged.
@@ -579,6 +585,7 @@ export class EcadRendererService {
         }
 
         const markup = KicadPlainSvgRenderer.renderPcb(renderModel, {
+            ...EcadRendererService.#BOARD_OPTIONS,
             includeOppositeCopper: true,
             side: side === 'bottom' ? 'back' : 'front'
         })
@@ -618,6 +625,7 @@ export class EcadRendererService {
         const markup = EcadRendererService.#withPcbSvgClasses(
             AltiumPcbSvgRenderer.render(renderModel, {
                 ...EcadRendererService.#DRAWING_OPTIONS,
+                ...EcadRendererService.#BOARD_OPTIONS,
                 side,
                 hiddenLayers: options.hiddenLayers
             }),

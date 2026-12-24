@@ -109,15 +109,25 @@ each step of a fade would paint the whole board again.
 ## Moving and zooming
 
 With every new `viewBox` the browser lays out and paints a whole drawing. While
-a drawing with 3,000 or more elements is dragged or zoomed,
+a drawing with more than 2,000 elements is dragged or zoomed,
 `SvgViewportPresenter` moves and scales its finished picture on a layer of its
 own. The drawing is painted anew when the gesture rests, or when the picture
 would be enlarged or reduced more than twice. Smaller drawings are drawn at every
 step. Marks of a measurement keep their size, so the picture is not moved while
 the measuring tool is in use.
 
-Three costs of the browser grow with the page and not with the change:
+Some costs of the browser grow with the page and not with the change:
 
+- An element whose `opacity` is below 1 is painted on a surface of its own in the
+  graphics process of the browser. With thousands of tracks this took more than ten
+  times as long as all the rest. A single shape is therefore translucent through
+  `fill-opacity` and `stroke-opacity`. Groups and texts keep `opacity`, because their
+  parts lie on top of each other. `SvgFadeCss` writes such rules for the sliders and
+  for highlighted parts and nets.
+- Every element takes time and memory when the page builds and lays out a drawing.
+  `EcadRendererService` asks the toolkits to join neighboring tracks of one net, up
+  to 16 in one element (`joinTracks`). More would not save much, and the browser
+  would paint far parts of the board for each small part of the picture.
 - An element with its own `transform` becomes a separate piece of paint. Thousands
   of pads are sorted into layers one by one, unless something that is painted
   before them covers all of them. `SvgPaintCover` puts an invisible shape first
@@ -132,7 +142,9 @@ Three costs of the browser grow with the page and not with the change:
 
 To measure any of this, use the production build (`npm run build:static`), a page
 in the foreground, and a file with tens of thousands of elements. A page in the
-background is drawn about once per second.
+background is drawn about once per second. The page cannot see the work of the
+graphics process. Compare the processor time of that process before and after a
+number of redraws.
 
 Landing-preview work follows app state. Opening a design cancels queued preview
 callbacks and pending fetches. Parsing already in progress completes and caches

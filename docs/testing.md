@@ -261,6 +261,8 @@ npm run build:static
 - `tests/ui/heavy-drawing-gestures.test.mjs`, `tests/ui/svg-viewport-geometry.test.mjs`,
   `tests/ui/svg-viewport-presenter.test.mjs`, and `tests/ui/svg-paint-cover.test.mjs`:
   large drawings are moved as a finished picture and painted when the gesture rests
+- `tests/core/svg-fade-css.test.mjs` and `tests/ui/pcb-joined-tracks.test.mjs`: shapes are
+  translucent through their colors, and neighboring tracks of one net share an element
 - `tests/ui/pcb-drawn-part-index.test.mjs`, `tests/ui/svg-element-cursor.test.mjs`, and
   `tests/ui/svg-element-editor.test.mjs`: places of parts in the markup of a board, and
   changes to it that also hold for names with `$`, `&`, and `<`

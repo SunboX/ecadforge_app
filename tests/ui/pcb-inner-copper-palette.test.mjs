@@ -5,7 +5,7 @@ import test from 'node:test'
 /** Kinds of copper in the board view of KiCad files, with what colors them. */
 const COPPER = [
     ['.pcb-zone', 'fill', '--pcb-subsurface-fill'],
-    ['line.pcb-segment', 'stroke', '--pcb-subsurface-track-color'],
+    [':is(line, path).pcb-segment', 'stroke', '--pcb-subsurface-track-color'],
     ['path.pcb-arc', 'stroke', '--pcb-subsurface-track-color'],
     ['.pcb-drawing--copper', 'stroke', '--pcb-subsurface-track-color'],
     ['.pcb-barcode__bars--copper', 'fill', '--pcb-subsurface-track-color'],

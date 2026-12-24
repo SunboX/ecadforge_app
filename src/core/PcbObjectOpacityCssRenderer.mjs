@@ -1,4 +1,5 @@
 import { PcbObjectVisibilityModel } from './PcbObjectVisibilityModel.mjs'
+import { SvgFadeCss } from './SvgFadeCss.mjs'
 
 const PCB_OBJECT_VISIBILITY_SELECTORS = {
     'components-top': ["[data-pcb-component-side='top']"],
@@ -48,6 +49,9 @@ const PCB_OBJECT_VISIBILITY_SELECTORS = {
     ]
 }
 
+// Keepouts have translucent areas of their own.
+const TRANSLUCENT_OBJECTS = new Set(['keepouts'])
+
 /**
  * Renders SVG-local CSS for PCB object opacity categories.
  */
@@ -63,21 +67,13 @@ export class PcbObjectOpacityCssRenderer {
             hiddenObjectKeys,
             objectOpacities
         )
-            .flatMap(
-                (entry) =>
-                    PCB_OBJECT_VISIBILITY_SELECTORS[entry.key]?.map(
-                        (selector) => ({
-                            opacity: entry.opacity,
-                            selector: '.pcb-svg ' + selector
-                        })
-                    ) || []
-            )
-            .map(
-                (rule) =>
-                    rule.selector +
-                    ' { opacity: ' +
-                    rule.opacity +
-                    ' !important; }'
+            .flatMap(({ key, opacity }) =>
+                (PCB_OBJECT_VISIBILITY_SELECTORS[key] || []).map((selector) =>
+                    SvgFadeCss.render(['.pcb-svg ' + selector], opacity, {
+                        isImportant: true,
+                        isWhole: TRANSLUCENT_OBJECTS.has(key)
+                    })
+                )
             )
             .join('')
     }

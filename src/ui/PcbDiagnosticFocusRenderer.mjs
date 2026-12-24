@@ -1,4 +1,5 @@
 import { PcbDiagnosticFocusModel } from 'circuitjson-toolkit/extensions'
+import { SvgFadeCss } from '../core/SvgFadeCss.mjs'
 
 /**
  * Injects persistent PCB diagnostic focus and related-primitive preview styles.
@@ -63,10 +64,14 @@ export class PcbDiagnosticFocusRenderer {
             .filter(Boolean)
         const rules =
             markerSelector +
-            ' { opacity: 1 !important; filter: drop-shadow(0 0 1.6px rgba(239, 68, 68, 0.78)) drop-shadow(0 0 4px rgba(239, 68, 68, 0.36)); }' +
+            ' { ' +
+            SvgFadeCss.OPAQUE +
+            ' filter: drop-shadow(0 0 1.6px rgba(239, 68, 68, 0.78)) drop-shadow(0 0 4px rgba(239, 68, 68, 0.36)); }' +
             (relatedSelectors.length
                 ? relatedSelectors.join(',') +
-                  ' { opacity: 1 !important; filter: drop-shadow(0 0 1.4px rgba(27, 191, 227, 0.72)); }'
+                  ' { ' +
+                  SvgFadeCss.OPAQUE +
+                  ' filter: drop-shadow(0 0 1.4px rgba(27, 191, 227, 0.72)); }'
                 : '')
 
         return {

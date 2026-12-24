@@ -5,7 +5,7 @@ import { FakePage } from '../helpers/FakePage.mjs'
 
 const LONG_PAUSE_MS = 10_000
 const REST_PAUSE_MS = 200
-const HEAVY_CONTENT = '<path d="M0 0"/>'.repeat(3001)
+const HEAVY_CONTENT = '<path d="M0 0"/>'.repeat(2001)
 const BOX = { left: 100, top: 50, width: 800, height: 400 }
 
 /**

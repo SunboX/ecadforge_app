@@ -481,6 +481,17 @@ function createBoardRecord() {
 }
 
 /**
+ * Counts the tracks of a drawing, in which neighbors share one element.
+ * @param {string} markup SVG markup.
+ * @returns {number}
+ */
+function countDrawnTracks(markup) {
+    return [
+        ...markup.matchAll(/<path class="pcb-track [^>]* d="([^"]+)"/gu)
+    ].reduce((count, [, ways]) => count + ways.split('M').length - 1, 0)
+}
+
+/**
  * Verifies the installed toolkit renders all dense-board tracks through the app
  * service and preserves its normal render cache and bottom-side behavior.
  */
@@ -499,12 +510,12 @@ test('Altium PCB renderer fits dense boards without call stack overflow', () => 
 
     const markup = EcadRendererService.renderPcb(documentModel)
     assert.deepEqual(readViewBox(markup), [-75239, -75240, 150479, 150479])
-    assert.equal((markup.match(/class="pcb-track /g) || []).length, 75000)
+    assert.equal(countDrawnTracks(markup), 75000)
     assert.equal(EcadRendererService.renderPcb(documentModel), markup)
 
     const bottomMarkup = EcadRendererService.renderPcb(documentModel, {
         side: 'bottom'
     })
     assert.ok(readViewBox(bottomMarkup).every(Number.isFinite))
-    assert.equal((bottomMarkup.match(/class="pcb-track /g) || []).length, 75000)
+    assert.equal(countDrawnTracks(bottomMarkup), 75000)
 })

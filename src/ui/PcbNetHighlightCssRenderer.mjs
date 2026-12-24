@@ -1,3 +1,5 @@
+import { SvgFadeCss } from '../core/SvgFadeCss.mjs'
+
 const HIGHLIGHT_COLOR = 'rgba(27, 191, 227, 0.94)'
 
 /**
@@ -18,8 +20,9 @@ export class PcbNetHighlightCssRenderer {
      */
     static render() {
         return (
-            '.pcb-svg .pcb-net-highlight {' +
-            ' opacity: 1 !important; stroke: ' +
+            '.pcb-svg .pcb-net-highlight { ' +
+            SvgFadeCss.OPAQUE +
+            ' stroke: ' +
             HIGHLIGHT_COLOR +
             ' !important; }' +
             '.pcb-svg .pcb-net-highlight:is(.pcb-pad, .pcb-via),' +

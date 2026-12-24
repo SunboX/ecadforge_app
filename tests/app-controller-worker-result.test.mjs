@@ -95,9 +95,10 @@ class WorkerResultFile {
 /**
  * Builds one canonical worker-result document.
  * @param {string} fileName Source file name.
+ * @param {number} [recordCount] Number of retained source records.
  * @returns {object} Canonical CircuitJSON document.
  */
-function createCircuitJsonDocument(fileName) {
+function createCircuitJsonDocument(fileName, recordCount = 1) {
     return {
         schema: 'ecad-toolkit.document.v1',
         id: 'fake-worker-document',
@@ -112,7 +113,9 @@ function createCircuitJsonDocument(fileName) {
                     included: ['records'],
                     omitted: []
                 },
-                records: [{ id: 1 }]
+                records: Array.from({ length: recordCount }, (_, index) => ({
+                    id: index + 1
+                }))
             }
         },
         assets: [],
@@ -159,6 +162,10 @@ test('AppController cancels worker results still normalizing during disposal', a
     const blockedYield = new Promise((resolve) => {
         releaseYield = resolve
     })
+    let reportPause
+    const paused = new Promise((resolve) => {
+        reportPause = resolve
+    })
 
     try {
         Object.defineProperty(globalThis, 'scheduler', {
@@ -166,6 +173,7 @@ test('AppController cancels worker results still normalizing during disposal', a
             value: {
                 yield: () => {
                     yieldCalls += 1
+                    reportPause()
                     return blockedYield
                 }
             }
@@ -178,11 +186,14 @@ test('AppController cancels worker results still normalizing during disposal', a
         worker.emitMessage({
             type: 'parser:success',
             requestId: worker.messages[0].requestId,
+            // Large enough for a pause while the page takes it over.
             documents: [
-                structuredClone(createCircuitJsonDocument('async-board.PcbDoc'))
+                structuredClone(
+                    createCircuitJsonDocument('async-board.PcbDoc', 1000)
+                )
             ]
         })
-        await Promise.resolve()
+        await paused
         snapshotBeforeDispose = state.getSnapshot()
         controller.dispose()
         releaseYield()

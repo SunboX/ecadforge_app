@@ -6,6 +6,7 @@ import { EcadDocumentComponents } from '../core/ecad/EcadDocumentComponents.mjs'
 import { PcbLayerVisibilityCssRenderer } from '../core/PcbLayerVisibilityCssRenderer.mjs'
 import { PcbLayerVisibilityModel } from '../core/PcbLayerVisibilityModel.mjs'
 import { PcbObjectOpacityCssRenderer } from '../core/PcbObjectOpacityCssRenderer.mjs'
+import { SvgFadeCss } from '../core/SvgFadeCss.mjs'
 import { PcbComponentSideAttributeRenderer } from './PcbComponentSideAttributeRenderer.mjs'
 import { PcbComponentSelectionMarkerRenderer } from './PcbComponentSelectionMarkerRenderer.mjs'
 import { PcbBaseDrawing } from './PcbBaseDrawing.mjs'
@@ -842,16 +843,22 @@ export class PcbViewRenderer {
             EcadPcbPartIdentity.renderedPart(documentModel, key)
         )
         const rules =
-            '.pcb-svg [data-footprint-id]:not(' +
-            footprint +
-            "), .pcb-svg [data-component-key]:not([data-component-key='" +
-            componentKey +
-            "']) { opacity: 0.28; }" +
+            SvgFadeCss.render(
+                [
+                    '.pcb-svg [data-footprint-id]:not(' + footprint + ')',
+                    ".pcb-svg [data-component-key]:not([data-component-key='" +
+                        componentKey +
+                        "'])"
+                ],
+                0.28
+            ) +
             '.pcb-svg ' +
             footprint +
             ", .pcb-svg [data-component-key='" +
             componentKey +
-            "'] { opacity: 1 !important; filter: drop-shadow(0 0 1.4px rgba(27, 191, 227, 0.68)) drop-shadow(0 0 3px rgba(27, 191, 227, 0.32)); }" +
+            "'] { " +
+            SvgFadeCss.OPAQUE +
+            ' filter: drop-shadow(0 0 1.4px rgba(27, 191, 227, 0.68)) drop-shadow(0 0 3px rgba(27, 191, 227, 0.32)); }' +
             '.pcb-svg .pcb-component-selection-marker { pointer-events: none; }' +
             '.pcb-svg .pcb-component-selection-marker__outline { fill: none; stroke: transparent; stroke-width: 0; }' +
             '.pcb-svg .pcb-component-selection-marker__fill { fill: rgba(27, 191, 227, 0.52); stroke: transparent; stroke-width: 0; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 1.4px rgba(27, 191, 227, 0.62)); }'
