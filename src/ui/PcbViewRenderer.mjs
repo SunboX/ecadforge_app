@@ -1,3 +1,4 @@
+import { EcadPcbNetIdentity } from '../core/ecad/EcadPcbNetIdentity.mjs'
 import { EcadPcbPartIdentity } from '../core/ecad/EcadPcbPartIdentity.mjs'
 import { EcadRendererService } from '../core/ecad/EcadRendererService.mjs'
 import { PcbComponentSelectionModel } from '../core/PcbComponentSelectionModel.mjs'
@@ -379,7 +380,8 @@ export class PcbViewRenderer {
         const netMarkup = PcbViewRenderer.#tagNetElements(
             wholeBoard
                 ? PcbGerberFileSection.widen(markup, wholeBoard.markup)
-                : markup
+                : markup,
+            documentModel
         )
         const components = EcadDocumentComponents.resolve(documentModel)
         const sideComponents = PcbViewRenderer.#resolveSideComponents(
@@ -777,16 +779,29 @@ export class PcbViewRenderer {
     }
 
     /**
-     * Adds app-owned net-name attributes to rendered PCB primitives.
+     * Adds the keys of the nets, as list and selection use them, to rendered
+     * PCB primitives.
      * @param {string} markup Renderer-owned SVG markup.
+     * @param {object} documentModel Document model.
      * @returns {string}
      */
-    static #tagNetElements(markup) {
+    static #tagNetElements(markup, documentModel) {
+        const keyOf = EcadPcbNetIdentity.keysOfDrawing(documentModel)
+        const keys = new Map()
         return SvgElementEditor.addAttribute(
             markup,
             'data-net',
             'data-pcb-net-name',
-            (netName) => netName
+            (netName) => {
+                let key = keys.get(netName)
+                if (key === undefined) {
+                    key = PcbViewRenderer.#escapeHtml(
+                        keyOf(SvgElementEditor.unescape(netName))
+                    )
+                    keys.set(netName, key)
+                }
+                return key
+            }
         )
     }
 

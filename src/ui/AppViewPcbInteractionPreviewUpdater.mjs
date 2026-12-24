@@ -1,3 +1,4 @@
+import { EcadPcbNetIdentity } from '../core/ecad/EcadPcbNetIdentity.mjs'
 import { ViewerSidebarInteractionInspectorRenderer } from './ViewerSidebarInteractionInspectorRenderer.mjs'
 
 /**
@@ -45,7 +46,7 @@ export class AppViewPcbInteractionPreviewUpdater {
         state.netElements = AppViewPcbInteractionPreviewUpdater.#updateRows(
             state.netRows,
             state.netElements,
-            AppViewPcbInteractionPreviewUpdater.#netName(preview)
+            AppViewPcbInteractionPreviewUpdater.#netKey(preview)
         )
         this.#updateInspector(state, snapshot)
     }
@@ -191,29 +192,18 @@ export class AppViewPcbInteractionPreviewUpdater {
     }
 
     /**
-     * Resolves the previewed net name.
+     * Resolves the previewed net key.
      * @param {object | null} preview PCB interaction preview.
      * @returns {string}
      */
-    static #netName(preview) {
-        const selected = AppViewPcbInteractionPreviewUpdater.#candidateNetName(
+    static #netKey(preview) {
+        const selected = EcadPcbNetIdentity.candidateKey(
             preview?.selectedCandidate
         )
         if (selected) return selected
         const candidate = (preview?.candidates || []).find((row) =>
-            AppViewPcbInteractionPreviewUpdater.#candidateNetName(row)
+            EcadPcbNetIdentity.candidateKey(row)
         )
-        return AppViewPcbInteractionPreviewUpdater.#candidateNetName(candidate)
-    }
-
-    /**
-     * Resolves one candidate net name.
-     * @param {object | null | undefined} candidate Interaction candidate.
-     * @returns {string}
-     */
-    static #candidateNetName(candidate) {
-        return String(
-            candidate?.netName ?? candidate?.net ?? candidate?.net_name ?? ''
-        ).trim()
+        return EcadPcbNetIdentity.candidateKey(candidate)
     }
 }

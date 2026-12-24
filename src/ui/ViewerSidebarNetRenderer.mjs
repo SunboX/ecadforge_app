@@ -5,6 +5,7 @@ import { EcadCircuitJsonContext } from '../core/ecad/EcadCircuitJsonContext.mjs'
 import { EcadDocumentConnectivity } from '../core/ecad/EcadDocumentConnectivity.mjs'
 import { EcadDocumentType } from '../core/ecad/EcadDocumentType.mjs'
 import { EcadFormatRegistry } from '../core/ecad/EcadFormatRegistry.mjs'
+import { EcadPcbNetIdentity } from '../core/ecad/EcadPcbNetIdentity.mjs'
 import { UiText } from './UiText.mjs'
 
 /**
@@ -25,7 +26,7 @@ export class ViewerSidebarNetRenderer {
             snapshot?.documentModel,
             String(snapshot?.activeDocumentId || ''),
             snapshot?.selectedNets || {},
-            ViewerSidebarNetRenderer.#previewNetName(snapshot),
+            ViewerSidebarNetRenderer.#previewNetKey(snapshot),
             translate
         )
 
@@ -84,7 +85,7 @@ export class ViewerSidebarNetRenderer {
             .resolve(documentModel, () =>
                 ViewerSidebarNetRenderer.#findNets(documentModel, showDetail)
             )
-            .map(({ color, key, pinCount }) => {
+            .map(({ color, key, label, pinCount }) => {
                 const detail =
                     pinCount === undefined
                         ? ''
@@ -99,9 +100,9 @@ export class ViewerSidebarNetRenderer {
                     detail,
                     documentId,
                     key,
-                    label: key,
+                    label,
                     preview: Boolean(previewKey && key === previewKey),
-                    search: [key, detail]
+                    search: [...new Set([label, key, detail])]
                         .filter(Boolean)
                         .join(' ')
                         .toLowerCase(),
@@ -111,15 +112,18 @@ export class ViewerSidebarNetRenderer {
     }
 
     /**
-     * Collects the nets of a document, sorted by name.
+     * Collects the nets of a document, sorted by name. The list shows the names
+     * of the file, as sheets and boards do.
      * @param {any} documentModel Active document model.
      * @param {boolean} countsPins Whether the connected pins are counted.
-     * @returns {{ color: string, key: string, pinCount: number | undefined }[]}
+     * @returns {{ color: string, key: string, label: string, pinCount: number | undefined }[]}
      */
     static #findNets(documentModel, countsPins) {
         const pinsByNetId = countsPins
             ? ViewerSidebarNetRenderer.#connectedPins(documentModel)
             : new Map()
+        const declaredNets =
+            NetSelectionModel.resolveDeclaredNets(documentModel)
         const netsByKey = new Map()
         ViewerSidebarNetRenderer.#resolveNetEntries(documentModel).forEach(
             (net, index) => {
@@ -134,12 +138,13 @@ export class ViewerSidebarNetRenderer {
             .map(([key, nets]) => ({
                 color: ViewerSidebarNetRenderer.#netColor(nets[0]),
                 key,
+                label: declaredNets.rawName(key),
                 pinCount: countsPins
                     ? ViewerSidebarNetRenderer.#pinCount(nets, pinsByNetId)
                     : undefined
             }))
             .sort((left, right) =>
-                NaturalTextOrder.compare(left.key, right.key)
+                NaturalTextOrder.compare(left.label, right.label)
             )
     }
 
@@ -441,28 +446,17 @@ export class ViewerSidebarNetRenderer {
      * @param {{ pcbInteractionPreview?: object }} snapshot Viewer snapshot.
      * @returns {string}
      */
-    static #previewNetName(snapshot) {
+    static #previewNetKey(snapshot) {
         const preview = snapshot?.pcbInteractionPreview
-        const selectedName = ViewerSidebarNetRenderer.#candidateNetName(
+        const selectedKey = EcadPcbNetIdentity.candidateKey(
             preview?.selectedCandidate
         )
-        if (selectedName) return selectedName
+        if (selectedKey) return selectedKey
 
         const candidate = (
             Array.isArray(preview?.candidates) ? preview.candidates : []
-        ).find((row) => ViewerSidebarNetRenderer.#candidateNetName(row))
-        return ViewerSidebarNetRenderer.#candidateNetName(candidate)
-    }
-
-    /**
-     * Resolves one candidate's net name.
-     * @param {object | null | undefined} candidate Candidate row.
-     * @returns {string}
-     */
-    static #candidateNetName(candidate) {
-        return String(
-            candidate?.netName ?? candidate?.net ?? candidate?.net_name ?? ''
-        ).trim()
+        ).find((row) => EcadPcbNetIdentity.candidateKey(row))
+        return EcadPcbNetIdentity.candidateKey(candidate)
     }
 
     /**

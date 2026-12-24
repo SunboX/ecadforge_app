@@ -337,6 +337,17 @@ export class FakeElement {
     }
 
     /**
+     * @param {string} name Attribute name.
+     * @param {boolean} [isSet] Whether the element has the attribute afterwards.
+     * @returns {boolean}
+     */
+    toggleAttribute(name, isSet = !this.hasAttribute(name)) {
+        if (!isSet) this.removeAttribute(name)
+        else if (!this.hasAttribute(name)) this.setAttribute(name, '')
+        return isSet
+    }
+
+    /**
      * Adds nodes at the end.
      * @param {...FakeNode} nodes Nodes.
      * @returns {void}

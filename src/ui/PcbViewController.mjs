@@ -1,3 +1,4 @@
+import { EcadPcbNetIdentity } from '../core/ecad/EcadPcbNetIdentity.mjs'
 import { EcadRendererService } from '../core/ecad/EcadRendererService.mjs'
 import { EcadFormatRegistry } from '../core/ecad/EcadFormatRegistry.mjs'
 import {
@@ -573,7 +574,7 @@ export class PcbViewController {
 
         if (EcadFormatRegistry.isCircuitJsonDocument(this.#documentModel)) {
             this.#setHoveredNetName(
-                PcbCandidateSelectionModel.netName(netCandidate)
+                EcadPcbNetIdentity.candidateKey(netCandidate)
             )
         }
         if (hit) {
@@ -727,7 +728,7 @@ export class PcbViewController {
      * @returns {void}
      */
     #emitNetSelection(selectedCandidate) {
-        const netName = PcbCandidateSelectionModel.netName(selectedCandidate)
+        const netName = EcadPcbNetIdentity.candidateKey(selectedCandidate)
         this.#onNetSelectionChange?.({
             documentId: this.#documentId,
             netName,

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { NetSelectionModel } from '../../src/core/NetSelectionModel.mjs'
 import { PcbLayerVisibilityModel } from '../../src/core/PcbLayerVisibilityModel.mjs'
 import { FakeViewerPage } from '../helpers/FakeViewerPage.mjs'
 
@@ -41,18 +42,25 @@ test('AppView keeps a board drawing whatever is selected or hidden', async () =>
         PcbLayerVisibilityModel.resolveLayerKey(layer, index)
     )
     const only = (value) => ({ [BOARD]: value })
+    const net = (name) =>
+        only(
+            NetSelectionModel.resolveDocumentNetKey(
+                documents[0].documentModel,
+                name
+            )
+        )
 
     const { keptDrawings } = showAll(viewer, [
         { selectedPcbComponents: only('R1') },
-        { selectedNets: only('N$1') },
-        { selectedPcbComponents: only('R2'), selectedNets: only('GND') },
+        { selectedNets: net('N$1') },
+        { selectedPcbComponents: only('R2'), selectedNets: net('GND') },
         { hiddenPcbLayers: only([layers[0]]) },
         { hiddenPcbLayers: only(layers.slice(1)) },
         { hiddenPcbObjects: only(['tracks']) },
         { pcbObjectOpacities: only({ tracks: 40, pads: 70 }) },
         { hiddenPcbObjects: {}, pcbObjectOpacities: {} },
         { hiddenPcbLayers: {} },
-        { selectedPcbComponents: {}, selectedNets: only('A&B <1>') },
+        { selectedPcbComponents: {}, selectedNets: net('A&B <1>') },
         { selectedNets: {} },
         { activeSidebarTab: 'nets' },
         { activeSidebarTab: 'layers' }
@@ -184,17 +192,28 @@ test('AppView replaces only the rows that differ in the sidebar', async () => {
 
 test('Nets with special characters in their names light up', async () => {
     const viewer = new FakeViewerPage(await openDocuments(), {
-        activeView: 'pcb'
+        activeView: 'pcb',
+        activeSidebarTab: 'nets'
     })
     viewer.show({ activeDocumentId: BOARD })
     const shapes = (name) =>
         viewer.drawing
-            .querySelectorAll('[data-pcb-net-name]')
-            .filter((node) => node.getAttribute('data-pcb-net-name') === name)
+            .querySelectorAll('[data-net]')
+            .filter((node) => node.getAttribute('data-net') === name)
+    const rows = viewer.rail.querySelectorAll('[data-pcb-net-key]')
+    const names = ['A&B <1>', 'GND', 'N$1']
 
-    for (const name of ['N$1', 'A&B <1>', 'GND']) {
+    assert.deepEqual(
+        rows.map(
+            (row) =>
+                row.querySelector('.viewer-sidebar__component-ref').textContent
+        ),
+        names
+    )
+    const keys = rows.map((row) => row.getAttribute('data-pcb-net-key'))
+    for (const [index, name] of names.entries()) {
         assert.ok(shapes(name).length > 0, name)
-        viewer.show({ selectedNets: { [BOARD]: name } })
+        viewer.show({ selectedNets: { [BOARD]: keys[index] } })
         assert.ok(
             shapes(name).every((node) =>
                 node.classList.contains('pcb-net-highlight')

@@ -2,6 +2,7 @@ import {
     PcbBoundsSelectionModel,
     PcbCandidateSelectionModel
 } from 'circuitjson-toolkit/extensions'
+import { EcadPcbNetIdentity } from '../core/ecad/EcadPcbNetIdentity.mjs'
 import { PcbBoardFrame } from '../core/PcbBoardFrame.mjs'
 import { PcbMeasurementSnapshotExporter } from './PcbMeasurementSnapshotExporter.mjs'
 import { UiText } from './UiText.mjs'
@@ -108,19 +109,21 @@ export class PcbMeasurementActionHandler {
                 hiddenObjects: options.hiddenObjects
             }
         )
+        const candidates = EcadPcbNetIdentity.withRawNetNames(
+            options.documentModel,
+            selection.candidates
+        )
         options.emitCandidates?.(
             selection.point ||
                 PcbMeasurementActionHandler.#boundsCenter(bounds),
-            selection.candidates,
-            selection.selectedCandidate,
+            candidates,
+            PcbCandidateSelectionModel.selectedCandidate(candidates),
             'bounds'
         )
         options.emitComponent?.(
-            PcbCandidateSelectionModel.componentCandidate(selection.candidates)
+            PcbCandidateSelectionModel.componentCandidate(candidates)
         )
-        options.emitNet?.(
-            PcbCandidateSelectionModel.netCandidate(selection.candidates)
-        )
+        options.emitNet?.(PcbCandidateSelectionModel.netCandidate(candidates))
     }
 
     /**

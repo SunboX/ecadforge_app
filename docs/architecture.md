@@ -159,6 +159,8 @@ The current parser is intentionally pragmatic:
    (`EcadDocumentConnectivity`) and counts every pin once, also where several
    nets share a name. A net row without pin metadata shows no number, and so
    do the nets of a board.
+   The list shows nets by the names of the file and sorts them by these. Its
+   search finds the names of the document as well (see the keys of nets below).
 7. Feed schematic, PCB, BOM, interactive 3D, and diagnostics views from the
    common document envelope. BOM and shared services consume CircuitJSON.
    Fidelity-sensitive Altium/KiCad 2D views use the retained native extension;
@@ -346,6 +348,18 @@ File intake and parsing share one overall progress bar, and scene preparation th
    hovered or selected net, and `PcbNetHighlightCssRenderer` colors them. Tracks
    take the color as stroke, pads and vias as fill, also where a renderer draws
    them as a group around a copper shape. Drill holes keep their color.
+   A net is selected by its key, the `name` of its `source_net`. The document
+   keeps these names unique, and links hold them. A name of the file with
+   characters that CircuitJSON does not allow, such as `/GPIO0` or `+3V3`, stands
+   beside it as `raw_name`.
+   `NetNameIndex` holds both names of every net. It finds the net that a link asks
+   for by either of them, the key first, and the same net in another open document
+   by the names of the file: two documents may give one key to different nets.
+   The drawing and the hit tests of a native KiCad board state the names of the
+   file. `EcadPcbNetIdentity` is the one place that turns them into keys.
+   `PcbViewRenderer` writes the key to every shape as `data-pcb-net-name`, and a
+   hit-test candidate holds it as `netKey` where it differs from the name, which
+   the inspector shows.
    A part is selected by its key. The key is the reference as long as one part of
    the board uses it, otherwise the `pcb_component_id`, by the rule that
    `circuitjson-toolkit` and `pcb-scene3d-viewer` share. Rows state a
@@ -721,7 +735,7 @@ schematic connectivity is unavailable.
 
 ## Server Endpoints
 
-- `GET /`, `/demo/kicad`, `/demo/altium`, and supported query variants return the app shell and are resolved by browser startup logic; `view=`, `document=`, `component=`, and `net=` restore the active tab, loaded file path, selected component, and selected net when present
+- `GET /`, `/demo/kicad`, `/demo/altium`, and supported query variants return the app shell and are resolved by browser startup logic; `view=`, `document=`, `component=`, and `net=` restore the active tab, loaded file path, selected component, and selected net when present. `net=` holds the key of the net, and the name in the file works as well
 - `GET /altium-pcbdoc-viewer`, `/altium-schdoc-viewer`, `/kicad-viewer-online`, `/kicad-project-viewer`, `/ecad-viewer-no-upload`, `/altium-kicad-browser-viewer`, `/pcb-3d-viewer-browser`, and `/bom-viewer-kicad-altium`: crawlable SEO landing pages
 - `GET /api/health`: liveness check
 - `GET /api/app-meta`: app metadata (version)

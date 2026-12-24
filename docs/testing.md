@@ -166,6 +166,15 @@ npm run build:static
 - `tests/ui/pcb-net-highlight-css-renderer.test.mjs`: pads and vias of a
   highlighted net take the color of its tracks, also as grouped shapes, and drill
   holes keep theirs
+- `tests/ui/board-net-names.test.mjs`: a generated KiCad board with 27 nets, whose
+  names hold slashes, signs, brackets, quotes, or letters outside of English or
+  become alike in CircuitJSON. Rows light the copper of their net on both sides,
+  clicks, the pointer, and measured areas mark its row, search and copy button know
+  the names of the file, and the board saved as CircuitJSON keeps its nets apart
+- `tests/core/net-name-index.test.mjs`, `tests/core/net-selection-names.test.mjs`,
+  and `tests/core/ecad-pcb-net-identity.test.mjs`: keys and names of the file, which
+  net a link opens, which nets of two documents are the same, and boards of other
+  formats, whose nets keep their names
 - `tests/ui/schematic-component-areas.test.mjs`: click areas and selection
   frames of symbols with a rectangle, of lines only, turned, in several parts,
   without graphics, and of sheet symbols, the visible extent of every shape,

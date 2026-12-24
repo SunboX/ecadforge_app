@@ -1,13 +1,19 @@
 import { EcadFormatRegistry } from './ecad/EcadFormatRegistry.mjs'
 import { EcadPcbPrimitives } from './ecad/EcadPcbPrimitives.mjs'
 import { FrozenDocumentCache } from './FrozenDocumentCache.mjs'
+import { NetNameIndex } from './NetNameIndex.mjs'
 
 /**
  * Resolves schematic and PCB net selection state shared by sidebar and views.
+ * The state holds the key of a net, which is its name in the document. The file
+ * may name the net in another way, see `NetNameIndex`.
  */
 export class NetSelectionModel {
-    /** @type {FrozenDocumentCache} Net names, which every click on a net needs for each open document. */
+    /** @type {FrozenDocumentCache} Nets by name, which every click on a net needs for each open document. */
     static #nets = new FrozenDocumentCache()
+
+    /** @type {FrozenDocumentCache} Nets by name that the rows of a document declare. */
+    static #declaredNets = new FrozenDocumentCache()
 
     /**
      * Returns a stable net key for state and DOM events.
@@ -69,7 +75,7 @@ export class NetSelectionModel {
      * @param {{ [documentId: string]: string }} selectedNets Current map.
      * @param {{ id: string, documentModel: any }[]} documents Open documents.
      * @param {string} documentId Target document id.
-     * @param {string} netName Target net name.
+     * @param {string} netName Key of the net in the target document, or another name of it.
      * @param {string} [clearKey] Previously selected key for deselection.
      * @returns {{ [documentId: string]: string }}
      */
@@ -82,60 +88,43 @@ export class NetSelectionModel {
     ) {
         const targetDocumentId = String(documentId || '').trim()
         const normalizedNetName = String(netName || '').trim()
-        const normalizedClearKey = String(clearKey || '').trim()
         const next = NetSelectionModel.cloneMap(selectedNets)
+        const entries = (documents || [])
+            .map((entry) => ({
+                id: String(entry?.id || '').trim(),
+                nets: NetSelectionModel.#resolveNets(entry?.documentModel)
+            }))
+            .filter(({ id }) => id)
+        const targetNets =
+            entries.find(({ id }) => id === targetDocumentId)?.nets ||
+            new NetNameIndex([])
 
         if (!normalizedNetName) {
-            Object.keys(next).forEach((entryDocumentId) => {
-                if (
-                    entryDocumentId === targetDocumentId ||
-                    NetSelectionModel.isSameNetKey(
-                        next[entryDocumentId],
-                        normalizedClearKey
-                    )
-                ) {
-                    delete next[entryDocumentId]
+            const clearedKey = String(clearKey || '').trim()
+            delete next[targetDocumentId]
+            for (const { id, nets } of entries) {
+                if (targetNets.isSameNet(clearedKey, nets, next[id])) {
+                    delete next[id]
                 }
-            })
+            }
             return next
         }
 
-        for (const entry of documents || []) {
-            const entryDocumentId = String(entry?.id || '').trim()
-            if (!entryDocumentId) {
+        const key = targetNets.find(normalizedNetName) || normalizedNetName
+        for (const { id, nets } of entries) {
+            const compatibleKey =
+                id === targetDocumentId
+                    ? key
+                    : targetNets.counterpart(key, nets)
+            if (compatibleKey) {
+                next[id] = compatibleKey
                 continue
             }
 
-            const compatibleNetName = NetSelectionModel.resolveDocumentNetKey(
-                entry?.documentModel,
-                normalizedNetName
-            )
-            if (entryDocumentId === targetDocumentId) {
-                next[entryDocumentId] = compatibleNetName || normalizedNetName
-                continue
-            }
-
-            if (compatibleNetName) {
-                next[entryDocumentId] = compatibleNetName
-                continue
-            }
-
-            delete next[entryDocumentId]
+            delete next[id]
         }
 
         return next
-    }
-
-    /**
-     * Returns true when two net keys identify the same logical net.
-     * @param {string} left First net key.
-     * @param {string} right Second net key.
-     * @returns {boolean}
-     */
-    static isSameNetKey(left, right) {
-        const leftKey = NetSelectionModel.#comparisonKey(left)
-        const rightKey = NetSelectionModel.#comparisonKey(right)
-        return Boolean(leftKey && rightKey && leftKey === rightKey)
     }
 
     /**
@@ -162,13 +151,30 @@ export class NetSelectionModel {
      * @returns {string[]}
      */
     static resolveDocumentNetNames(documentModel) {
-        return [...NetSelectionModel.#resolveNets(documentModel).names]
+        return NetSelectionModel.#resolveNets(documentModel).keys
     }
 
     /**
-     * Returns true when a document contains the selected net key.
+     * Returns the nets that the rows of a document declare, by name. Only these
+     * rows know how the file names a net. A drawing needs no more, so that it
+     * does not wait until the shapes of a large board are prepared.
      * @param {any} documentModel Document model.
-     * @param {string} netName Net key.
+     * @returns {NetNameIndex}
+     */
+    static resolveDeclaredNets(documentModel) {
+        return NetSelectionModel.#declaredNets.resolve(
+            documentModel,
+            () =>
+                new NetNameIndex(
+                    NetSelectionModel.#collectDeclared(documentModel)
+                )
+        )
+    }
+
+    /**
+     * Returns true when a document contains the requested net.
+     * @param {any} documentModel Document model.
+     * @param {string} netName Net key, or another name of the net.
      * @returns {boolean}
      */
     static documentHasNetKey(documentModel, netName) {
@@ -180,60 +186,44 @@ export class NetSelectionModel {
     /**
      * Resolves the document-local net key that matches a requested net name.
      * @param {any} documentModel Document model.
-     * @param {string} netName Requested net key.
+     * @param {string} netName Net key, or another name of the net.
      * @returns {string}
      */
     static resolveDocumentNetKey(documentModel, netName) {
         const normalized = String(netName || '').trim()
         if (!normalized) return ''
 
-        return (
-            NetSelectionModel.#resolveNets(documentModel).nameByKey.get(
-                NetSelectionModel.#comparisonKey(normalized)
-            ) || ''
-        )
+        return NetSelectionModel.#resolveNets(documentModel).find(normalized)
     }
 
     /**
-     * Resolves the net names of a document.
+     * Returns the nets from all places of a document, by name.
      * @param {any} documentModel Document model.
-     * @returns {{ names: Set<string>, nameByKey: Map<string, string> }} All names, and the first one for each comparison key.
+     * @returns {NetNameIndex}
      */
     static #resolveNets(documentModel) {
-        return NetSelectionModel.#nets.resolve(documentModel, () =>
-            NetSelectionModel.#collectNets(documentModel)
+        return NetSelectionModel.#nets.resolve(
+            documentModel,
+            () =>
+                new NetNameIndex([
+                    ...NetSelectionModel.#collectDeclared(documentModel),
+                    ...[
+                        ...NetSelectionModel.#primitiveNetNames(documentModel),
+                        ...NetSelectionModel.#interactionPrimitiveNetNames(
+                            documentModel
+                        )
+                    ].map((key) => ({ key }))
+                ])
         )
     }
 
     /**
-     * Collects the net names from all places of a document.
+     * Returns declared nets from schematic and PCB net arrays. A canonical net
+     * states the name in its file where that differs.
      * @param {any} documentModel Document model.
-     * @returns {{ names: Set<string>, nameByKey: Map<string, string> }} All names, and the first one for each comparison key.
+     * @returns {{ key: string, rawName: string }[]}
      */
-    static #collectNets(documentModel) {
-        const names = new Set(
-            [
-                ...NetSelectionModel.#explicitNetNames(documentModel),
-                ...NetSelectionModel.#primitiveNetNames(documentModel),
-                ...NetSelectionModel.#interactionPrimitiveNetNames(
-                    documentModel
-                )
-            ].filter(Boolean)
-        )
-        const nameByKey = new Map()
-        for (const name of names) {
-            const key = NetSelectionModel.#comparisonKey(name)
-            if (key && !nameByKey.has(key)) nameByKey.set(key, name)
-        }
-        return { names, nameByKey }
-    }
-
-    /**
-     * Returns declared net names from schematic and PCB net arrays.
-     * @param {any} documentModel Document model.
-     * @returns {string[]}
-     */
-    static #explicitNetNames(documentModel) {
+    static #collectDeclared(documentModel) {
         return [
             ...EcadFormatRegistry.circuitJsonElementsForDocument(
                 documentModel
@@ -249,7 +239,10 @@ export class NetSelectionModel {
             ...(Array.isArray(documentModel?.pcb?.nets)
                 ? documentModel.pcb.nets
                 : [])
-        ].map((net, index) => NetSelectionModel.resolveNetKey(net, index))
+        ].map((net, index) => ({
+            key: NetSelectionModel.resolveNetKey(net, index),
+            rawName: String(net?.raw_name || '').trim()
+        }))
     }
 
     /**
@@ -305,17 +298,5 @@ export class NetSelectionModel {
                 primitive?.net_name ??
                 ''
         ).trim()
-    }
-
-    /**
-     * Normalizes net names for cross-document comparison.
-     * @param {string} netName Net name.
-     * @returns {string}
-     */
-    static #comparisonKey(netName) {
-        return String(netName || '')
-            .trim()
-            .replace(/^\/+/, '')
-            .toLowerCase()
     }
 }

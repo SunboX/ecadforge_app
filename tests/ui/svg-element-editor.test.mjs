@@ -66,6 +66,8 @@ test('SvgElementEditor reads escaped values', () => {
         SvgElementEditor.unescape('A &amp; &lt;B&gt; &quot;C&quot;'),
         'A & <B> "C"'
     )
+    assert.equal(SvgElementEditor.unescape('D&#39;E'), "D'E")
     // An escaped ampersand does not start another escape.
     assert.equal(SvgElementEditor.unescape('&amp;lt;'), '&lt;')
+    assert.equal(SvgElementEditor.unescape('&amp;#39;'), '&#39;')
 })

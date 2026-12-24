@@ -158,7 +158,7 @@ Gerber/Excellon files, CircuitJSON `.json` files, ZIP archives with files of
 these formats, or companion STEP/STP, WRL/VRML, GLB/GLTF, STL, OBJ, and 3MF
 files. KiCad projects can also be selected as folders from the header.
 
-Demo projects are available at `/demo/kicad`, `/demo/altium`, `/?demo=kicad`, and `/?demo=altium`. GitHub-hosted files can be opened with `/?url=<raw-or-github-blob-url>` or `/?github=owner/repo/path/to/file&ref=<optional-ref>` when the remote host allows browser fetching. Share links can also include `view=<tab>`, `document=<loaded-file-path>`, `component=<designator>`, and `net=<net-name>` to restore the active tab, document, selected component, and selected net.
+Demo projects are available at `/demo/kicad`, `/demo/altium`, `/?demo=kicad`, and `/?demo=altium`. GitHub-hosted files can be opened with `/?url=<raw-or-github-blob-url>` or `/?github=owner/repo/path/to/file&ref=<optional-ref>` when the remote host allows browser fetching. Share links can also include `view=<tab>`, `document=<loaded-file-path>`, `component=<designator>`, and `net=<net-name>` to restore the active tab, document, selected component, and selected net. The net may have its name from the list, such as `%2FGPIO0` for `/GPIO0`, or the simplified name that the app writes into the address, such as `GPIO0`.
 
 Production deployment is available at [https://ecadforge.app/](https://ecadforge.app/).
 

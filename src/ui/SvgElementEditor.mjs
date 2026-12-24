@@ -47,6 +47,7 @@ export class SvgElementEditor {
     static unescape(value) {
         return value.includes('&')
             ? value
+                  .replaceAll('&#39;', "'")
                   .replaceAll('&quot;', '"')
                   .replaceAll('&gt;', '>')
                   .replaceAll('&lt;', '<')

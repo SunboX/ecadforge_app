@@ -23,6 +23,7 @@ import {
     PcbInteractionIndex as GerberPcbInteractionIndex,
     PcbInteractionLayerModel as GerberPcbInteractionLayerModel
 } from 'gerber-toolkit/extensions'
+import { EcadPcbNetIdentity } from './EcadPcbNetIdentity.mjs'
 import { EcadPcbPartIdentity } from './EcadPcbPartIdentity.mjs'
 import { EcadCircuitJsonRendererService } from './EcadCircuitJsonRendererService.mjs'
 import { EcadBomRowSearchIndex } from './EcadBomRowSearchIndex.mjs'
@@ -227,6 +228,19 @@ export class EcadRendererService {
      * @returns {object[]}
      */
     static hitTestPcb(documentModel, point, options = {}) {
+        return EcadPcbNetIdentity.withNetKeys(
+            documentModel,
+            EcadRendererService.#hitTestParts(documentModel, point, options)
+        )
+    }
+    /**
+     * Returns the candidates with the keys of the parts that they belong to.
+     * @param {object} documentModel Document model.
+     * @param {{ x?: unknown, y?: unknown }} point Board-space point.
+     * @param {{ side?: 'top' | 'bottom', hiddenLayers?: string[], hiddenObjects?: string[], tolerance?: number, renderMode?: string, layerId?: string, layerIds?: string[] }} options Hit-test options.
+     * @returns {object[]}
+     */
+    static #hitTestParts(documentModel, point, options) {
         const side = EcadRendererService.#normalizePcbSide(options.side)
         const gerberDocument =
             EcadGerberFabrication.nativeDocument(documentModel)
