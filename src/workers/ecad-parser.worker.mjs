@@ -1,4 +1,5 @@
 import { EcadParserService } from '../core/ecad/EcadParserService.mjs'
+import { EarlyDrawingBuilder } from './EarlyDrawingBuilder.mjs'
 
 globalThis.addEventListener('message', async (event) => {
     const payload = event?.data || {}
@@ -15,6 +16,17 @@ globalThis.addEventListener('message', async (event) => {
                     requestId: payload.requestId,
                     progress
                 })
+        }
+        if (payload.firstDrawing) {
+            options.firstDocument = new EarlyDrawingBuilder(
+                payload.firstDrawing,
+                (drawing) =>
+                    globalThis.postMessage({
+                        type: 'parser:drawing',
+                        requestId: String(payload.requestId || ''),
+                        drawing
+                    })
+            ).firstDocument
         }
         const result =
             payload.type === 'parse:entries'

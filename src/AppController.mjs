@@ -2,11 +2,13 @@ import { ImportActivityProgress } from './ui/ImportActivityProgress.mjs'
 import { EcadFormatRegistry } from './core/ecad/EcadFormatRegistry.mjs'
 import { EcadParserService } from './core/ecad/EcadParserService.mjs'
 import { AppControllerDocumentSelection } from './AppControllerDocumentSelection.mjs'
+import { AppControllerEarlyDrawing } from './AppControllerEarlyDrawing.mjs'
 import { AppControllerRecentDocuments } from './AppControllerRecentDocuments.mjs'
 import { AppControllerModelSearchPreferenceHandler } from './AppControllerModelSearchPreferenceHandler.mjs'
 import { AppControllerMessages } from './AppControllerMessages.mjs'
 import { AppControllerViewChoice } from './AppControllerViewChoice.mjs'
 import { DemoProjectRegistry } from './DemoProjectRegistry.mjs'
+import { AppControllerParserClient } from './AppControllerParserClient.mjs'
 import { AppControllerParserData } from './AppControllerParserData.mjs'
 import { AppControllerParseStatus } from './AppControllerParseStatus.mjs'
 import { AppControllerLocalFileParserFiles } from './AppControllerLocalFileParserFiles.mjs'
@@ -19,7 +21,6 @@ import { AppControllerPublicState } from './AppControllerPublicState.mjs'
 import { AppControllerExportBindings } from './AppControllerExportBindings.mjs'
 import { AppControllerSessionAssetHandler } from './AppControllerSessionAssetHandler.mjs'
 import { AppControllerLifecycle } from './AppControllerLifecycle.mjs'
-import { AppControllerWorkerRequests } from './AppControllerWorkerRequests.mjs'
 import { SelectedPartExportService } from './core/SelectedPartExportService.mjs'
 import { PcbAssemblyExportService } from './core/PcbAssemblyExportService.mjs'
 import { PcbStylerLinkState } from './PcbStylerLinkState.mjs'
@@ -38,20 +39,12 @@ export class AppController {
     #i18n
     /** @type {(() => Worker) | null} */
     #createWorker
-    /** @type {{ parseArrayBuffer?: (fileName: string, buffer: ArrayBuffer) => object, parseEntries?: (entries: { name: string, buffer: ArrayBuffer }[]) => Promise<object> | object }} */
+    /** @type {AppControllerParserClient} */
     #parser
-
-    /** @type {Worker | null} */
-    #worker
 
     /** @type {number} */
     #documentSequence
 
-    /** @type {number} */
-    #workerRequestSequence
-
-    /** @type {Map<string, { resolve: (documentModel: object) => void, reject: (error: Error) => void, normalizing: boolean, abortController: AbortController }>} */
-    #pendingWorkerParses
     /** @type {AppControllerLifecycle} */
     #lifecycle
     #viewChoice = new AppControllerViewChoice()
@@ -101,11 +94,10 @@ export class AppController {
         this.#activity = dependencies.activity
         this.#i18n = dependencies.i18n || null
         this.#createWorker = dependencies.workerFactory || null
-        this.#parser = dependencies.parser || EcadParserService
-        this.#worker = null
+        this.#parser = new AppControllerParserClient(
+            dependencies.parser || EcadParserService
+        )
         this.#documentSequence = 1
-        this.#workerRequestSequence = 1
-        this.#pendingWorkerParses = new Map()
         this.#lifecycle = new AppControllerLifecycle()
         this.#fetcher =
             dependencies.fetcher ||
@@ -228,18 +220,7 @@ export class AppController {
             })
         }
 
-        if (this.#createWorker) {
-            this.#worker = this.#createWorker()
-            this.#worker.addEventListener('message', (event) => {
-                this.#handleWorkerMessage(event?.data || {})
-            })
-            this.#worker.addEventListener('error', (event) => {
-                this.#handleWorkerFailure(event)
-            })
-            this.#worker.addEventListener('messageerror', (event) => {
-                this.#handleWorkerFailure(event)
-            })
-        }
+        if (this.#createWorker) this.#parser.start(this.#createWorker)
 
         this.#view.setStatus(this.#translate('status.ready'))
         this.#analytics.track('landing_view')
@@ -309,6 +290,10 @@ export class AppController {
 
         const progress =
             this.#activity && new ImportActivityProgress(this.#activity, true)
+        const earlyDrawing = new AppControllerEarlyDrawing(this.#state, {
+            adoptPreferredView: sessionWasEmpty,
+            chosenView
+        })
         try {
             const entries = await AppControllerLocalFileParserFiles.read(
                 nativeFiles,
@@ -316,7 +301,10 @@ export class AppController {
                 progress
             )
             if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
-            const parseResult = await this.#parseEntries(entries, progress)
+            const parseResult = await this.#parseEntries(entries, {
+                progress,
+                earlyDrawing
+            })
             if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
             progress?.complete()
             const snapshotAfterLoad = this.#applyParseResult(parseResult, {
@@ -335,6 +323,7 @@ export class AppController {
             PcbStylerLinkState.updateView(this.#view, '', 'local')
         } catch (error) {
             if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
+            earlyDrawing.cancel()
             this.#handleParseError(error)
             this.#analytics.track('local_file_loaded_error', {
                 sourceType: 'local',
@@ -370,6 +359,12 @@ export class AppController {
             statusMessage: this.#translate('status.loadingSample')
         })
 
+        const earlyDrawing = new AppControllerEarlyDrawing(this.#state, {
+            adoptPreferredView: true,
+            chosenView,
+            preferredDocument: options.preferredDocument,
+            preferredView: options.preferredView
+        })
         try {
             const entries = await Promise.all(
                 demo.files.map((file) =>
@@ -377,7 +372,9 @@ export class AppController {
                 )
             )
             if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
-            const parseResult = await this.#parseEntries(entries)
+            const parseResult = await this.#parseEntries(entries, {
+                earlyDrawing
+            })
             if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
             const snapshotAfterLoad = this.#applyParseResult(parseResult, {
                 adoptPreferredView: true,
@@ -398,6 +395,7 @@ export class AppController {
             PcbStylerLinkState.updateView(this.#view, '', 'local')
         } catch (error) {
             if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
+            earlyDrawing.cancel()
             this.#handleParseError(error)
             this.#analytics.track('sample_loaded_error', {
                 sourceType: 'sample',
@@ -465,6 +463,12 @@ export class AppController {
             statusMessage: this.#translate('status.loadingGithub')
         })
 
+        const earlyDrawing = new AppControllerEarlyDrawing(this.#state, {
+            adoptPreferredView: true,
+            chosenView,
+            preferredDocument: options.preferredDocument,
+            preferredView: options.preferredView
+        })
         try {
             const source = await loadSource()
             if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
@@ -473,7 +477,8 @@ export class AppController {
                 String(options.preferredDocument || '')
             )
             const parseResult = await this.#parseEntries(
-                parsePlan.initialEntries
+                parsePlan.initialEntries,
+                { earlyDrawing }
             )
             if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
             GitHubSourceModelLinker.apply(parseResult, source)
@@ -511,6 +516,7 @@ export class AppController {
             }
         } catch (error) {
             if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
+            earlyDrawing.cancel()
             this.#handleParseError(error)
             this.#analytics.track('github_url_loaded_error', {
                 sourceType: 'github',
@@ -596,7 +602,8 @@ export class AppController {
             pcbObjectOpacities: {},
             selectedPcbComponents: {},
             selectedNets: {},
-            sessionAssets: []
+            sessionAssets: [],
+            earlyDrawing: null
         })
         this.#view.clearPcbStylerLink?.()
         this.#analytics.track('landing_view')
@@ -727,142 +734,27 @@ export class AppController {
     }
 
     /**
-     * Parses one selected source batch either directly or through the parser
-     * worker.
+     * Parses one selected source batch.
      * @param {{ name: string, buffer: ArrayBuffer }[]} entries Source entries.
+     * @param {{ progress?: ImportActivityProgress, earlyDrawing?: AppControllerEarlyDrawing }} [load] Progress of the load, when it began before, and its first drawing.
      * @returns {Promise<{ documents: object[], assets: object[], diagnostics: object[], project: object | null }>}
      */
-    async #parseEntries(entries, currentImport) {
+    async #parseEntries(entries, load = {}) {
+        const { earlyDrawing } = load
         const progress =
-            currentImport ||
+            load.progress ||
             (this.#activity && new ImportActivityProgress(this.#activity))
         progress?.update('progress.parsing')
         try {
-            if (this.#worker) {
-                try {
-                    const id = 'parse-request-' + this.#workerRequestSequence++
-                    return await AppControllerWorkerRequests.parse(
-                        this.#worker,
-                        this.#pendingWorkerParses,
-                        id,
-                        entries,
-                        progress
-                    )
-                } catch (error) {
-                    if (!AppControllerWorkerRequests.isFailure(error))
-                        throw error
-                    this.#worker = AppControllerWorkerRequests.terminate(
-                        this.#worker
-                    )
-                }
-            }
-            return await this.#parseEntriesDirect(entries, progress)
+            const parseResult = await this.#parser.parse(entries, {
+                progress,
+                earlyDrawing
+            })
+            earlyDrawing?.finish(parseResult.documents)
+            return parseResult
         } finally {
-            if (!currentImport) progress?.finish()
+            if (!load.progress) progress?.finish()
         }
-    }
-
-    /**
-     * Parses one selected source batch without a worker.
-     * @param {object} [progress] Request-scoped activity.
-     * @param {{ name: string, buffer: ArrayBuffer }[]} entries Source entries.
-     * @returns {Promise<{ documents: object[], assets: object[], diagnostics: object[], project: object | null }>}
-     */
-    async #parseEntriesDirect(entries, progress) {
-        if (typeof this.#parser.parseEntries === 'function') {
-            return AppControllerParserData.normalizeParseResult(
-                await this.#parser.parseEntries(
-                    entries,
-                    progress
-                        ? {
-                              onProgress: (row) => progress.report(row)
-                          }
-                        : {}
-                )
-            )
-        }
-
-        return AppControllerParserData.normalizeParseResult({
-            documents: entries.map((entry) =>
-                this.#parser.parseArrayBuffer(entry.name, entry.buffer)
-            )
-        })
-    }
-
-    /**
-     * Routes one worker payload to the matching pending parse request.
-     * @param {{ type?: string, requestId?: string, documentModel?: object, documents?: object[], assets?: object[], diagnostics?: object[], project?: object, message?: string }} payload
-     * @returns {void}
-     */
-    #handleWorkerMessage(payload) {
-        const matched = AppControllerWorkerRequests.match(
-            this.#pendingWorkerParses,
-            String(payload.requestId || '')
-        )
-        if (!matched) return
-        const { requestId, request } = matched
-        if (request.normalizing) return
-
-        if (payload.type === 'parser:progress') {
-            if (payload.progress) request.progress?.report(payload.progress)
-            return
-        }
-        if (payload.type === 'parser:success') {
-            request.progress?.update('progress.preparingView')
-            request.normalizing = true
-            void AppControllerParserData.normalizeStructuredCloneParseResultAsync(
-                payload,
-                { signal: request.abortController.signal }
-            ).then(
-                (result) =>
-                    AppControllerWorkerRequests.settle(
-                        this.#pendingWorkerParses,
-                        requestId,
-                        request,
-                        'resolve',
-                        result
-                    ),
-                (error) =>
-                    AppControllerWorkerRequests.settle(
-                        this.#pendingWorkerParses,
-                        requestId,
-                        request,
-                        'reject',
-                        error
-                    )
-            )
-            return
-        }
-
-        const error = new Error(payload.message || 'Parser worker failed.')
-        if (AppControllerWorkerRequests.isRecoverableResponseError(error)) {
-            error.workerFailure = true
-        }
-        AppControllerWorkerRequests.settle(
-            this.#pendingWorkerParses,
-            requestId,
-            request,
-            'reject',
-            error
-        )
-    }
-
-    /**
-     * Rejects pending parses when the module worker itself cannot run.
-     * @param {{ message?: string, error?: Error, preventDefault?: () => void }} event
-     * @returns {void}
-     */
-    #handleWorkerFailure(event) {
-        event?.preventDefault?.()
-        const message = String(
-            event?.message ||
-                event?.error?.message ||
-                'Parser worker failed to load.'
-        )
-        const error = new Error('Parser worker failed: ' + message)
-        error.workerFailure = true
-        AppControllerWorkerRequests.rejectAll(this.#pendingWorkerParses, error)
-        this.#worker = AppControllerWorkerRequests.terminate(this.#worker)
     }
 
     /**
@@ -898,6 +790,7 @@ export class AppController {
         this.#recentDocuments.open(appendedDocuments, options.openedWith)
         const patch = {
             documents: nextDocuments,
+            earlyDrawing: null,
             hiddenPcbLayers:
                 AppControllerPcbStateHandlers.withDefaultMechanicalDrawings(
                     snapshot.hiddenPcbLayers,
@@ -959,11 +852,7 @@ export class AppController {
      */
     dispose() {
         this.#lifecycle.dispose()
-        AppControllerWorkerRequests.rejectAll(
-            this.#pendingWorkerParses,
-            new Error('Parser worker terminated.')
-        )
-        this.#worker = AppControllerWorkerRequests.terminate(this.#worker)
+        this.#parser.dispose()
     }
 
     /**

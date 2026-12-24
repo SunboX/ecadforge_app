@@ -12,6 +12,9 @@ import { SvgPanelChromeStripper } from './SvgPanelChromeStripper.mjs'
 export class SchematicViewRenderer {
     static #drawings = new FrozenDocumentCache()
 
+    /** @type {WeakMap<object, string>} */
+    static #adoptedMarkups = new WeakMap()
+
     /**
      * Renders one schematic document with app-owned SVG post-processing.
      * @param {object} documentModel Document model.
@@ -61,14 +64,37 @@ export class SchematicViewRenderer {
     }
 
     /**
+     * Draws a sheet without anything that can be selected on it.
+     * @param {object} documentModel Document model, or the native model of one.
+     * @param {{ isSettled?: boolean }} [options] Whether a native model comes right from the parser.
+     * @returns {string}
+     */
+    static draw(documentModel, options = {}) {
+        return SvgPanelChromeStripper.stripMetadataHeader(
+            EcadRendererService.renderSchematic(documentModel, options)
+        )
+    }
+
+    /**
+     * Takes over the drawing of a document, for example one that was made
+     * before the document was complete.
+     * @param {object} documentModel Document model.
+     * @param {string} markup Drawing as `draw` returns it.
+     * @returns {void}
+     */
+    static adopt(documentModel, markup) {
+        SchematicViewRenderer.#adoptedMarkups.set(documentModel, markup)
+    }
+
+    /**
      * Draws a sheet and finds its symbols and nets.
      * @param {object} documentModel Document model.
      * @returns {SchematicSheetDrawing}
      */
     static #createDrawing(documentModel) {
-        const markup = SvgPanelChromeStripper.stripMetadataHeader(
-            EcadRendererService.renderSchematic(documentModel)
-        )
+        const markup =
+            SchematicViewRenderer.#adoptedMarkups.get(documentModel) ??
+            SchematicViewRenderer.draw(documentModel)
 
         return new SchematicSheetDrawing(markup, {
             symbols: SchematicComponentHighlightRenderer.resolve(

@@ -7,6 +7,7 @@ import { Parser as GerberParser } from 'gerber-toolkit/parser'
 import { ProjectLoader as GerberProjectLoader } from 'gerber-toolkit/project'
 import { Parser as KicadParser } from 'kicad-toolkit/parser'
 import { ProjectLoader as KicadProjectLoader } from 'kicad-toolkit/project'
+import { EcadFirstDocument } from './EcadFirstDocument.mjs'
 import { EcadFormatRegistry } from './EcadFormatRegistry.mjs'
 import { EcadParseFailures } from './EcadParseFailures.mjs'
 import { EcadProjectPath } from './EcadProjectPath.mjs'
@@ -96,7 +97,7 @@ export class EcadParserService {
     /**
      * Parses a selected batch of source entries.
      * @param {{ name: string, buffer: ArrayBuffer }[]} entries Source entries.
-     * @param {{ worker?: boolean | 'auto', transferResult?: boolean, onProgress?: (row: { key: string, completed: number, total: number }) => void }} [options] Toolkit execution options. A caller that sends the result to another context at once sets `transferResult`, so that only the receiver seals the source data.
+     * @param {{ worker?: boolean | 'auto', transferResult?: boolean, onProgress?: (row: { key: string, completed: number, total: number }) => void, firstDocument?: { select: (outlines: object[]) => string, onNativeModel: (native: object, fileName: string) => void } }} [options] Toolkit execution options. A caller that sends the result to another context at once sets `transferResult`, so that only the receiver seals the source data. A viewer gets the native model of one document early through `firstDocument`: `select` returns the file name of one of the outlined documents, and `onNativeModel` receives its model.
      * @returns {Promise<{ documents: object[], diagnostics: object[], assets: object[], project: object | null }>}
      */
     async parseEntries(entries, options = {}) {
@@ -109,6 +110,10 @@ export class EcadParserService {
                 gerber: this.#gerberProjectLoader,
                 kicad: this.#kicadProjectLoader
             })
+        const viewerOptions = EcadFirstDocument.loaderOptions(
+            options.firstDocument,
+            projects
+        )
         const documents = []
         const diagnostics = []
         const assets = []
@@ -123,7 +128,8 @@ export class EcadParserService {
                     extensions: ['altium.view-model'],
                     decodeAssets: 'full',
                     worker: workerMode,
-                    ...transfer
+                    ...transfer,
+                    ...viewerOptions.altium
                 }
             ],
             [
@@ -149,7 +155,8 @@ export class EcadParserService {
                     extensions: ['kicad.view-model'],
                     decodeAssets: 'full',
                     worker: workerMode,
-                    ...transfer
+                    ...transfer,
+                    ...viewerOptions.kicad
                 }
             ]
         ]

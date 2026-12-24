@@ -8,6 +8,7 @@ const WINDOW_HEIGHT = 800
 /** App states of one load that starts on the landing page. */
 const IDLE = { parseStatus: 'idle', documentModel: null }
 const LOADING = { parseStatus: 'loading', documentModel: null }
+const DRAWN = { parseStatus: 'loading', documentModel: null, earlyDrawing: {} }
 const OPENED = { parseStatus: 'ready', documentModel: {} }
 const FAILED = { parseStatus: 'error', documentModel: null }
 
@@ -112,6 +113,34 @@ test('a failed load scrolls back to its message and a new try to the indicator',
     assert.deepEqual(
         scrolls.map(({ name }) => name),
         ['indicator', 'message', 'indicator']
+    )
+})
+
+test('the first drawing of a document counts as the opened document', () => {
+    const { indicator, scrolls } = createPage()
+
+    indicator.follow(LOADING)
+    indicator.follow(DRAWN)
+    indicator.follow(DRAWN)
+    indicator.follow(OPENED)
+
+    assert.deepEqual(
+        scrolls.map(({ name }) => name),
+        ['indicator', 'tabs']
+    )
+})
+
+test('a load that fails after its first drawing shows the message', () => {
+    const { indicator, scrolls } = createPage()
+
+    indicator.follow(LOADING)
+    indicator.follow(DRAWN)
+    indicator.follow(FAILED)
+    indicator.follow(FAILED)
+
+    assert.deepEqual(
+        scrolls.map(({ name }) => name),
+        ['indicator', 'tabs', 'message']
     )
 })
 

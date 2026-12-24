@@ -224,6 +224,17 @@ test('leaving before the browser has answered does not end in fullscreen', async
     assertMode(documentRef, controller, false)
 })
 
+test('the first drawing of a document can fill the screen', async () => {
+    const documentRef = new FakeDocument()
+    const controller = createController(documentRef)
+    await click(documentRef)
+
+    controller.render({ documentModel: null, earlyDrawing: {} })
+    assertMode(documentRef, controller, true)
+    controller.render({ documentModel: {}, earlyDrawing: null })
+    assertMode(documentRef, controller, true)
+})
+
 test('the landing page is never shown in fullscreen', async () => {
     const documentRef = new FakeDocument()
     const controller = createController(documentRef)

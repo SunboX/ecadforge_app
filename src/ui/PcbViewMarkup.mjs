@@ -93,6 +93,14 @@ export class PcbViewMarkup {
     }
 
     /**
+     * Returns the markup of the interaction gate.
+     * @returns {string}
+     */
+    get gate() {
+        return this.#gate
+    }
+
+    /**
      * Joins the parts to the markup of the whole view.
      * @returns {string}
      */

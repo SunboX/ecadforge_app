@@ -3,9 +3,19 @@
  */
 export class ViewerModeClassRenderer {
     /**
+     * Returns whether the viewer takes the place of the landing page: with an
+     * open document, or with the first drawing of one that is still being read.
+     * @param {{ documentModel: any, earlyDrawing?: any }} snapshot App state snapshot.
+     * @returns {boolean}
+     */
+    static isViewerMode(snapshot) {
+        return Boolean(snapshot.documentModel || snapshot.earlyDrawing)
+    }
+
+    /**
      * Updates body classes for the active viewer state.
      * @param {HTMLElement | null | undefined} body Body element.
-     * @param {{ activeView: string, documentModel: any }} snapshot App state snapshot.
+     * @param {{ activeView: string, documentModel: any, earlyDrawing?: any }} snapshot App state snapshot.
      * @returns {void}
      */
     static render(body, snapshot) {
@@ -14,7 +24,7 @@ export class ViewerModeClassRenderer {
             return
         }
 
-        const isViewerMode = Boolean(snapshot.documentModel)
+        const isViewerMode = ViewerModeClassRenderer.isViewerMode(snapshot)
         classList[isViewerMode ? 'add' : 'remove']('is-viewer-mode')
         classList.remove(
             'is-viewer-visual',

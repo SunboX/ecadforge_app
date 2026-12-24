@@ -9,6 +9,9 @@ export class PcbBaseDrawing {
     /** @type {string} */
     #markup
 
+    /** @type {string} */
+    #key
+
     /** @type {{ start: number, end: number } | null} */
     #content
 
@@ -20,9 +23,11 @@ export class PcbBaseDrawing {
 
     /**
      * @param {string} markup Markup of the drawing and its panel.
+     * @param {string} [key] Tells the drawings of one document apart.
      */
-    constructor(markup) {
+    constructor(markup, key = '') {
         this.#markup = String(markup)
+        this.#key = key
         this.#content = null
         this.#knownTexts = new Map()
         this.#parts = null
@@ -37,6 +42,14 @@ export class PcbBaseDrawing {
     }
 
     /**
+     * Returns the key that tells the drawings of one document apart.
+     * @returns {string}
+     */
+    get key() {
+        return this.#key
+    }
+
+    /**
      * Returns where the content of the SVG begins and ends. Without an SVG,
      * both lie at the end of the markup.
      * @returns {{ start: number, end: number }}
@@ -44,6 +57,14 @@ export class PcbBaseDrawing {
     get content() {
         this.#content ??= this.#findContent()
         return this.#content
+    }
+
+    /**
+     * Returns whether the markup holds a message instead of a drawing.
+     * @returns {boolean}
+     */
+    get isEmpty() {
+        return this.content.start === this.#markup.length
     }
 
     /**

@@ -104,7 +104,7 @@ export class AppViewRenderGraph {
 
     /**
      * Updates the locale selector and the texts of the landing preview. An
-     * open document hides the preview, which then waits for the landing page.
+     * open viewer hides the preview, which then waits for the landing page.
      * @param {object} snapshot Tracked app snapshot.
      * @returns {void}
      */
@@ -112,7 +112,7 @@ export class AppViewRenderGraph {
         if (this.#localeSelect) {
             this.#localeSelect.value = snapshot.locale
         }
-        if (!snapshot.documentModel) {
+        if (!ViewerModeClassRenderer.isViewerMode(snapshot)) {
             this.#renderPreviewLocale?.(snapshot.locale)
         }
     }
@@ -173,7 +173,8 @@ export class AppViewRenderGraph {
         return (
             property === 'documentModel' ||
             property === 'documentScope' ||
-            (path.length === 1 && property === 'sessionAssets')
+            (path.length === 1 &&
+                (property === 'sessionAssets' || property === 'earlyDrawing'))
         )
     }
 }

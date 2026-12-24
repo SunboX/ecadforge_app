@@ -40,6 +40,48 @@ test('AppViewRenderGraph exposes a copied bounded statistics snapshot', () => {
     assert.equal(graph.getStatistics().computations, 6)
 })
 
+test('AppViewRenderGraph follows the first drawing of a load as a whole', () => {
+    const shown = []
+    const previewLocales = []
+    const graph = new AppViewRenderGraph({
+        document: { body: null, querySelector: () => null },
+        statusNode: null,
+        localeSelect: null,
+        tabsNode: null,
+        renderPreviewLocale: (locale) => previewLocales.push(locale),
+        renderSidebar() {},
+        renderContent: (snapshot) => shown.push(snapshot.earlyDrawing)
+    })
+    const state = new AppState({ activeView: 'schematic', locale: 'en' })
+    state.subscribe((snapshot, changedPaths) =>
+        graph.render({ ...snapshot }, changedPaths)
+    )
+    // The drawing keeps private fields, which only the object itself can read.
+    class Drawing {
+        #view = 'pcb'
+
+        /** @returns {string} View. */
+        get view() {
+            return this.#view
+        }
+    }
+    const drawing = new Drawing()
+
+    state.patch({ earlyDrawing: drawing })
+    assert.deepEqual(shown, [null, drawing])
+    assert.equal(shown[1], drawing)
+    assert.equal(shown[1].view, 'pcb')
+
+    state.setValue('statusMessage', 'Loading')
+    assert.equal(shown.length, 2)
+    // The landing page and its preview are out of sight meanwhile.
+    state.setValue('locale', 'de')
+    assert.deepEqual(previewLocales, ['en'])
+    state.setValue('earlyDrawing', null)
+    assert.equal(shown.at(-1), null)
+    assert.deepEqual(previewLocales, ['en', 'de'])
+})
+
 test('AppViewRenderGraph keeps worker assets cloneable and tracks asset replacement', () => {
     const requests = []
     const graph = new AppViewRenderGraph({

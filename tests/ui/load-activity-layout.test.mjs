@@ -48,9 +48,10 @@ test('a running step does not change the height of the tabs or the 3D toolbar', 
         await readStyles('31-scene3d-controls-toggle.css'),
         '.scene-3d__controls-toggle'
     )
-    const place = ':is(.view-tabs__activity, .scene-3d__toolbar)'
-    const box = rule(activity, place + ' .load-activity')
-    const bar = rule(activity, place + ' .load-activity progress')
+    const place =
+        ':is(.view-tabs__activity, .scene-3d__toolbar, .viewer-main) > .load-activity'
+    const box = rule(activity, place)
+    const bar = rule(activity, place + ' progress')
 
     // A label above the bar and a detail below it, with a gap between each.
     const text = rem(box, 'font-size') * /line-height: ([\d.]+)/u.exec(box)[1]
@@ -61,7 +62,7 @@ test('a running step does not change the height of the tabs or the 3D toolbar', 
     // Neither the texts nor the names of the tabs may wrap to a second line.
     const texts = rule(
         activity,
-        place + ' .load-activity > :is([data-load-label], [data-load-detail])'
+        place + ' > :is([data-load-label], [data-load-detail])'
     )
     assert.match(texts, /white-space: nowrap;/u)
     assert.match(tab, /flex: none;/u)
@@ -83,6 +84,31 @@ test('a narrow 3D view shows the running step without a toolbar line of its own'
     assert.match(box, /position: absolute;/u)
     // It lies over the view, which still has to take clicks and drags.
     assert.match(box, /pointer-events: none;/u)
+})
+
+test('a drawing that is shown early does not move on a narrow window', async () => {
+    const activity = await readStyles('21-load-activity.css')
+    const sidebar = await readStyles('24-viewer-sidebar-responsive.css')
+
+    // The running step lies over the drawing instead of pushing it down.
+    assert.match(
+        rule(activity, '.viewer-main'),
+        /container: viewer-main \/ inline-size;/u
+    )
+    const narrow = activity.slice(
+        activity.indexOf('@container viewer-main (max-width: 49rem)')
+    )
+    const box = rule(
+        narrow,
+        ':is(.viewer-main, .pcb-view__toolbar) > .load-activity'
+    )
+    assert.match(rule(narrow, '.pcb-view__toolbar'), /position: relative;/u)
+    assert.match(box, /position: absolute;/u)
+    assert.match(box, /pointer-events: none;/u)
+
+    // The sidebar below takes its room before it has something to list.
+    const phone = sidebar.slice(sidebar.indexOf('@media (max-width: 860px)'))
+    assert.match(rule(phone, '.document-rail:empty'), /min-height: 12rem;/u)
 })
 
 test('the bar does not call the app ready while a step is running', async () => {

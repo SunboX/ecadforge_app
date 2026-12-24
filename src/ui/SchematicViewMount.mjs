@@ -16,6 +16,9 @@ export class SchematicViewMount {
     /** @type {any} */
     #svgNode = null
 
+    /** @type {string} */
+    #viewBox = ''
+
     /**
      * @param {any} contentNode Mount node of the view.
      */
@@ -24,13 +27,17 @@ export class SchematicViewMount {
     }
 
     /**
-     * Builds the whole view anew.
+     * Shows a view as if it was built anew. A bare drawing that the page shows
+     * already stays there and gets what is missing.
      * @param {SchematicViewMarkup} view Rendered view.
      * @returns {void}
      */
     replace(view) {
+        if (this.#complete(view)) return
+
         this.#contentNode.innerHTML = view.toString()
         this.#svgNode = this.#findSvgNode()
+        this.#viewBox = this.#svgNode?.getAttribute?.('viewBox') || ''
         this.#view = view
     }
 
@@ -60,13 +67,52 @@ export class SchematicViewMount {
     }
 
     /**
+     * Adds everything that can be selected to the bare drawing in the page. A
+     * sheet that was drawn before its document was complete is such a drawing.
+     * @param {SchematicViewMarkup} view Rendered view.
+     * @returns {boolean} False when the page shows something else.
+     */
+    #complete(view) {
+        const { drawing } = view
+        const shown = this.#view?.drawing
+        if (
+            !shown ||
+            shown.markup !== drawing.markup ||
+            shown.targets ||
+            !this.#isMounted()
+        ) {
+            return false
+        }
+
+        const svgNode = this.#svgNode
+        const area =
+            svgNode.querySelector('.schematic-scene') ||
+            svgNode.querySelector('.schematic-content') ||
+            svgNode
+        area.insertAdjacentHTML('beforeend', drawing.targets)
+        svgNode.insertAdjacentHTML('afterbegin', drawing.styles)
+        if (svgNode.getAttribute('viewBox') !== this.#viewBox) {
+            svgNode.setAttribute('viewBox', this.#viewBox)
+        }
+        this.#view = drawing.select()
+        return this.update(view)
+    }
+
+    /**
      * Tells whether the page still shows the drawing of a view.
      * @param {SchematicViewMarkup} view Rendered view.
      * @returns {boolean}
      */
     #canUpdate(view) {
+        return this.#view?.drawing === view.drawing && this.#isMounted()
+    }
+
+    /**
+     * Tells whether the drawing is still in the page.
+     * @returns {boolean}
+     */
+    #isMounted() {
         return (
-            this.#view?.drawing === view.drawing &&
             typeof this.#svgNode?.insertAdjacentHTML === 'function' &&
             this.#findSvgNode() === this.#svgNode
         )

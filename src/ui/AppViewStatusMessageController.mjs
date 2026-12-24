@@ -1,3 +1,5 @@
+import { ViewerModeClassRenderer } from './ViewerModeClassRenderer.mjs'
+
 /** Time a message stays open when it neither reports an error nor work in progress. */
 const NOTE_DURATION_MS = 8000
 
@@ -47,12 +49,12 @@ export class AppViewStatusMessageController {
     /**
      * Shows the message of an app state change over the open document. The
      * landing page renders the messages of the app state itself.
-     * @param {{ parseStatus: string, statusMessage: string, documentModel: any }} snapshot App state snapshot.
+     * @param {{ parseStatus: string, statusMessage: string, documentModel: any, earlyDrawing?: any }} snapshot App state snapshot.
      * @param {PropertyKey[][] | null} [changedPaths] Changed state paths, or null when unknown.
      * @returns {void}
      */
     render(snapshot, changedPaths = null) {
-        this.#isDocumentOpen = Boolean(snapshot.documentModel)
+        this.#isDocumentOpen = ViewerModeClassRenderer.isViewerMode(snapshot)
         if (!this.#isDocumentOpen) {
             this.#closeBox()
             return

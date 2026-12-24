@@ -1,3 +1,5 @@
+import { ViewerModeClassRenderer } from './ViewerModeClassRenderer.mjs'
+
 /** Body class that lets the open document fill the window. */
 const FULLSCREEN_CLASS = 'is-viewer-fullscreen'
 
@@ -54,11 +56,13 @@ export class ViewerFullscreenController {
     /**
      * Leaves fullscreen when no document is open any more, because the landing
      * page has no button to leave it.
-     * @param {{ documentModel: any }} snapshot App state snapshot.
+     * @param {{ documentModel: any, earlyDrawing?: any }} snapshot App state snapshot.
      * @returns {void}
      */
     render(snapshot) {
-        if (this.#isActive && !snapshot.documentModel) void this.leave()
+        if (this.#isActive && !ViewerModeClassRenderer.isViewerMode(snapshot)) {
+            void this.leave()
+        }
     }
 
     /**

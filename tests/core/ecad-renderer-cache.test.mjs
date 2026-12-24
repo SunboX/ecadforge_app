@@ -129,8 +129,8 @@ test('EcadRendererService repairs only sheets that no parser has settled', async
         'render',
         () => '<svg></svg>'
     )
-    const optionsFor = (documentModel) => {
-        EcadRendererService.renderSchematic(documentModel)
+    const optionsFor = (documentModel, options) => {
+        EcadRendererService.renderSchematic(documentModel, options)
         return render.mock.calls.at(-1).arguments[1]
     }
 
@@ -140,6 +140,9 @@ test('EcadRendererService repairs only sheets that no parser has settled', async
     // Native models of their own may come from anywhere.
     const native = optionsFor(createSchematicDocument())
     assert.notEqual(native.repairLegacyModel, false)
+    // Unless the caller got them from the parser.
+    const early = optionsFor(createSchematicDocument(), { isSettled: true })
+    assert.equal(early.repairLegacyModel, false)
 
     // Neither drawing carries data that no page reads.
     assert.equal(opened.includeSemanticMetadata, false)

@@ -3,6 +3,7 @@ import { AppViewSidebarScrollState } from './AppViewSidebarScrollState.mjs'
 import { AppViewSupport } from './AppViewSupport.mjs'
 import { MarkupUpdater } from './MarkupUpdater.mjs'
 import { RenderedFocusKeeper } from './RenderedFocusKeeper.mjs'
+import { ViewerModeClassRenderer } from './ViewerModeClassRenderer.mjs'
 import { ViewerSidebarRenderer } from './ViewerSidebarRenderer.mjs'
 
 /** Element that the controller of the 3D view fills. */
@@ -49,7 +50,7 @@ export class AppViewSidebarRail {
 
     /**
      * Shows the sidebar for a snapshot of the app.
-     * @param {{ activeSidebarTab?: string, hiddenPcbLayers?: { [documentId: string]: string[] }, documents?: { id: string, documentModel: any }[], activeDocumentId?: string, sessionAssets?: any[], documentModel: any }} snapshot Snapshot.
+     * @param {{ activeSidebarTab?: string, hiddenPcbLayers?: { [documentId: string]: string[] }, documents?: { id: string, documentModel: any }[], activeDocumentId?: string, sessionAssets?: any[], documentModel: any, earlyDrawing?: any }} snapshot Snapshot.
      * @param {{ keepsComponentRow?: boolean, keepsNetRow?: boolean }} [options] Whether the selected rows may stay where they are.
      * @returns {void}
      */
@@ -58,6 +59,9 @@ export class AppViewSidebarRail {
 
         if (!snapshot.documentModel) {
             this.#clear()
+            // A drawing whose document is still being read gets its final place
+            // beside the empty sidebar.
+            if (ViewerModeClassRenderer.isViewerMode(snapshot)) this.#open()
             return
         }
 
@@ -72,8 +76,7 @@ export class AppViewSidebarRail {
             this.#translate
         )
         this.#documentId = String(snapshot.activeDocumentId || '')
-        this.#node.removeAttribute('hidden')
-        this.#stageNode?.classList.add('is-sidebar-visible')
+        this.#open()
         this.#applyCollapsedClass()
         this.#mount()
         if (this.#isCollapsed) return
@@ -99,6 +102,15 @@ export class AppViewSidebarRail {
         this.#isCollapsed = Boolean(isCollapsed)
         this.#applyCollapsedClass()
         if (this.#node && this.#markup) this.#mount()
+    }
+
+    /**
+     * Makes room for the sidebar.
+     * @returns {void}
+     */
+    #open() {
+        this.#node.removeAttribute('hidden')
+        this.#stageNode?.classList.add('is-sidebar-visible')
     }
 
     /**

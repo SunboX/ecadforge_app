@@ -7,6 +7,7 @@ import { DocumentRailRenderer } from './DocumentRailRenderer.mjs'
 import { HeroPreviewController } from './HeroPreviewController.mjs'
 import { AppViewDownloadHelper } from './AppViewDownloadHelper.mjs'
 import { AppViewComponentSelectionScrollGuard } from './AppViewComponentSelectionScrollGuard.mjs'
+import { AppViewEarlyDrawingPanel } from './AppViewEarlyDrawingPanel.mjs'
 import { AppViewPcbContentReuseModel } from './AppViewPcbContentReuseModel.mjs'
 import { AppViewPcbControllerBinder } from './AppViewPcbControllerBinder.mjs'
 import { AppViewPcbInteractionPreviewStore } from './AppViewPcbInteractionPreviewStore.mjs'
@@ -83,6 +84,8 @@ export class AppView {
 
     /** @type {import('./PcbViewController.mjs').PcbViewController | null} */
     #pcbViewController
+
+    #earlyDrawingPanel = new AppViewEarlyDrawingPanel()
 
     /** @type {((change: { documentId: string, componentKey: string, source?: string }) => void) | null} */
     #pcbComponentSelectionCallback
@@ -765,7 +768,7 @@ export class AppView {
 
     /**
      * Updates the main tab panel content.
-     * @param {{ activeView: string, activeDocumentId?: string, hiddenPcbLayers?: { [documentId: string]: string[] }, parseStatus: string, sessionAssets?: any[], documentModel: any }} snapshot
+     * @param {{ activeView: string, activeDocumentId?: string, hiddenPcbLayers?: { [documentId: string]: string[] }, parseStatus: string, sessionAssets?: any[], documentModel: any, earlyDrawing?: import('./EarlyDrawing.mjs').EarlyDrawing | null }} snapshot
      */
     #renderContent(snapshot) {
         if (!this.#contentNode) return
@@ -794,6 +797,10 @@ export class AppView {
             this.#pcbViewController?.documentId ===
             String(snapshot.activeDocumentId || '')
         this.#disposeSchematicViewController()
+        const mount = this.#earlyDrawingPanel.release(
+            this.#contentNode,
+            snapshot
+        )
         const preservedSchematicViewBox =
             AppViewSchematicPanelRenderer.captureViewport(
                 this.#contentNode,
@@ -804,6 +811,16 @@ export class AppView {
             this.#contentNode,
             snapshot
         )
+
+        if (
+            this.#earlyDrawingPanel.show(
+                this.#contentNode,
+                snapshot,
+                this.#translate
+            )
+        ) {
+            return
+        }
 
         // Read last, so an open document is not rendered again by the status.
         if (!snapshot.documentModel && snapshot.parseStatus === 'loading') {
@@ -831,6 +848,7 @@ export class AppView {
                     contentNode: this.#contentNode,
                     snapshot,
                     preservedViewBox: preservedSchematicViewBox,
+                    mount,
                     onComponentSelectionChange,
                     onNetSelectionChange: this.#pcbNetSelectionCallback
                 })
@@ -845,6 +863,7 @@ export class AppView {
                 snapshot,
                 side: previousPcbSide,
                 keepsSide: keepsPcbSide,
+                mount,
                 onComponentSelectionChange,
                 onNetSelectionChange: this.#pcbNetSelectionCallback,
                 onInteractionCandidatesChange: (change) =>

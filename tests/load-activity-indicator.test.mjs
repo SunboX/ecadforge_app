@@ -125,6 +125,38 @@ test('progress moves alongside the active loading message and into the toolbar a
     assert.equal(node.hidden, true)
 })
 
+test('progress leaves the tabs of a narrow window for the open view', () => {
+    const host = () => ({
+        appendChild(child) {
+            child.parentElement = this
+        }
+    })
+    const placeIn = (width) => {
+        const home = host()
+        const content = Object.assign(host(), { querySelector: () => null })
+        const node = {
+            hidden: true,
+            isConnected: true,
+            parentElement: home,
+            ownerDocument: {
+                defaultView: {
+                    matchMedia: (query) => ({
+                        matches: width <= /\d+/.exec(query)[0]
+                    })
+                },
+                getElementById: () => content
+            },
+            querySelector: () => ({})
+        }
+        new LoadActivityIndicator(node, (key) => key).start('parsing')
+        return node.parentElement === content ? 'view' : 'tabs'
+    }
+
+    assert.equal(placeIn(375), 'view')
+    assert.equal(placeIn(860), 'view')
+    assert.equal(placeIn(861), 'tabs')
+})
+
 test('a hidden indicator is not searched a place for', () => {
     let searches = 0
     const nodes = {

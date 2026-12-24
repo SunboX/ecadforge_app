@@ -161,6 +161,18 @@ export class PcbViewRenderer {
     }
 
     /**
+     * Takes over a drawing of a document, for example one that was made before
+     * the document was complete. Views that show another side or other layers
+     * than this drawing get their own one as always.
+     * @param {object} documentModel Document model.
+     * @param {PcbBaseDrawing} drawing Drawing that a view of this document has.
+     * @returns {void}
+     */
+    static adopt(documentModel, drawing) {
+        PcbViewRenderer.#drawingsOf(documentModel).set(drawing.key, drawing)
+    }
+
+    /**
      * Renders SVG-local CSS rules for object opacity categories.
      * @param {string[]} hiddenObjectKeys Hidden object category keys.
      * @param {{ [objectKey: string]: number }} objectOpacities Object opacity map.
@@ -298,6 +310,11 @@ export class PcbViewRenderer {
         interactionModel = null,
         hiddenLayerAliases = []
     ) {
+        const cacheKey = PcbBaseSvgCacheKey.resolve(
+            side,
+            gerberOptions,
+            hiddenLayerAliases
+        )
         const create = () =>
             new PcbBaseDrawing(
                 PcbViewRenderer.#createBasePcbSvg(
@@ -306,23 +323,28 @@ export class PcbViewRenderer {
                     gerberOptions,
                     interactionModel,
                     hiddenLayerAliases
-                )
+                ),
+                cacheKey
             )
         if (!PcbViewRenderer.#canCacheDocument(documentModel)) return create()
 
+        const drawings = PcbViewRenderer.#drawingsOf(documentModel)
+        if (!drawings.has(cacheKey)) drawings.set(cacheKey, create())
+        return drawings.get(cacheKey)
+    }
+
+    /**
+     * Returns the kept drawings of a document.
+     * @param {object} documentModel Document model.
+     * @returns {Map<string, PcbBaseDrawing>}
+     */
+    static #drawingsOf(documentModel) {
         let drawings = PcbViewRenderer.#sideDrawings.get(documentModel)
         if (!drawings) {
             drawings = new Map()
             PcbViewRenderer.#sideDrawings.set(documentModel, drawings)
         }
-
-        const cacheKey = PcbBaseSvgCacheKey.resolve(
-            side,
-            gerberOptions,
-            hiddenLayerAliases
-        )
-        if (!drawings.has(cacheKey)) drawings.set(cacheKey, create())
-        return drawings.get(cacheKey)
+        return drawings
     }
 
     /**

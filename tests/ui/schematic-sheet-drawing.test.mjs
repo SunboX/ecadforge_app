@@ -128,6 +128,31 @@ test('SchematicSheetDrawing adds styles and targets in every state', () => {
     )
 })
 
+test('SchematicSheetDrawing names its parts', () => {
+    const drawing = createDrawing()
+
+    assert.equal(drawing.markup, SHEET)
+    assert.match(
+        drawing.styles,
+        /^<style class="net-style">.*<\/style><style class="symbol-style">.*<\/style>$/s
+    )
+    assert.match(
+        drawing.targets,
+        /^<g class="schematic-symbol-hit-targets">.*<g class="schematic-net-hit-targets">.*<\/g>$/s
+    )
+    const bare = new SchematicSheetDrawing(SHEET)
+    assert.equal(bare.styles + bare.targets, '')
+})
+
+test('SchematicSheetDrawing tells sheets with nothing on them', () => {
+    const isEmpty = (markup) => new SchematicSheetDrawing(markup).isEmpty
+    const frame = '<svg class="schematic-svg"><rect x="0" y="0"/>'
+
+    assert.equal(isEmpty(SHEET), false)
+    assert.equal(isEmpty(frame + '<g class="schematic-scene"></g></svg>'), true)
+    assert.equal(isEmpty('<p>Nothing to show</p>'), true)
+})
+
 test('SchematicSheetDrawing copes with sheets of other shapes', () => {
     const message = '<p>Nothing to show</p>'
     assert.equal(createDrawing(message).select('R1', 'VCC').toString(), message)
@@ -179,6 +204,61 @@ test('SchematicViewMount shows every selection on the mounted sheet', () => {
         assert.equal(mount.update(view), true)
         assert.equal(content.querySelector('.schematic-svg'), svg)
         assert.equal(svg.querySelector('path'), path)
+        assert.equal(
+            content.innerHTML,
+            FakePage.mount(view.toString()).outerHTML
+        )
+    }
+})
+
+test('SchematicViewMount completes a bare drawing in the page', () => {
+    for (const selection of [[], ['R1', 'VCC'], ['R2', 'N$1']]) {
+        const content = FakePage.mount()
+        const mount = new SchematicViewMount(content)
+        mount.replace(new SchematicSheetDrawing(SHEET).select())
+        assert.equal(content.innerHTML, FakePage.mount(SHEET).outerHTML)
+        const svg = content.querySelector('.schematic-svg')
+        const path = svg.querySelector('path')
+        svg.setAttribute('viewBox', '3 3 2 2')
+
+        const drawing = createDrawing()
+        const view = drawing.select(...selection)
+        mount.replace(view)
+
+        assert.equal(content.querySelector('.schematic-svg'), svg)
+        assert.equal(svg.querySelector('path'), path)
+        assert.equal(
+            content.innerHTML,
+            FakePage.mount(view.toString()).outerHTML
+        )
+        // From now on it is like any other sheet.
+        const next = drawing.select('R3')
+        assert.equal(mount.update(next), true)
+        assert.equal(
+            content.innerHTML,
+            FakePage.mount(next.toString()).outerHTML
+        )
+    }
+})
+
+test('SchematicViewMount builds sheets anew that are not in the page', () => {
+    const other = SHEET.replace('M0 0', 'M1 1')
+    const cases = [
+        [other, () => {}],
+        [SHEET, (content) => (content.innerHTML = SHEET)],
+        [SHEET, (content) => (content.innerHTML = '')]
+    ]
+    for (const [markup, change] of cases) {
+        const content = FakePage.mount()
+        const mount = new SchematicViewMount(content)
+        mount.replace(new SchematicSheetDrawing(markup).select())
+        const svg = content.querySelector('.schematic-svg')
+        change(content)
+
+        const view = createDrawing().select('R1')
+        mount.replace(view)
+
+        assert.notEqual(content.querySelector('.schematic-svg'), svg)
         assert.equal(
             content.innerHTML,
             FakePage.mount(view.toString()).outerHTML

@@ -33,13 +33,14 @@ export class SchematicViewController {
      * @param {string} [options.selectedComponentKey] Reference of the selected symbol.
      * @param {string} [options.selectedNetName] Name of the selected net.
      * @param {string} [options.preservedViewBox] View box that the sheet had before.
+     * @param {SchematicViewMount | null} [options.mount] Mount that shows the drawing already.
      * @param {((change: { documentId: string, componentKey: string, source?: string }, options?: { isFollowed?: boolean }) => void) | null} [options.onComponentSelectionChange] Symbol selection callback.
      * @param {((change: { documentId: string, netName: string, source?: string }) => void) | null} [options.onNetSelectionChange] Net selection callback.
      */
     constructor(contentNode, documentModel, options) {
         this.#documentModel = documentModel
         this.#selectedComponentKey = String(options.selectedComponentKey || '')
-        this.#mount = new SchematicViewMount(contentNode)
+        this.#mount = options.mount || new SchematicViewMount(contentNode)
         const view = this.#prepare(options)
         this.#mount.replace(view)
 

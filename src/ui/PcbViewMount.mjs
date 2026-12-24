@@ -41,6 +41,9 @@ export class PcbViewMount {
     /** @type {any} */
     #svgNode = null
 
+    /** @type {string} */
+    #viewBox = ''
+
     /**
      * @param {any} contentNode Mount node of the view.
      */
@@ -70,15 +73,24 @@ export class PcbViewMount {
     }
 
     /**
-     * Builds the whole view anew.
+     * Shows a view as if it was built anew. A drawing that the page shows
+     * already stays there and only gets back its first view box.
      * @param {PcbViewMarkup} view Rendered view.
      * @returns {void}
      */
     replace(view) {
+        if (this.update(view)) {
+            if (this.#svgNode.getAttribute('viewBox') !== this.#viewBox) {
+                this.#svgNode.setAttribute('viewBox', this.#viewBox)
+            }
+            return
+        }
+
         RenderedFocusKeeper.keep(this.#contentNode, () => {
             this.#contentNode.innerHTML = view.toString()
         })
         this.#svgNode = this.#findSvgNode()
+        this.#viewBox = this.#svgNode?.getAttribute?.('viewBox') || ''
         this.#view = view
         SvgPaintCover.addTo(this.#svgNode)
     }

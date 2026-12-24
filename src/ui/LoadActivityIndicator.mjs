@@ -1,8 +1,11 @@
+import { ViewerModeClassRenderer } from './ViewerModeClassRenderer.mjs'
+
 /** Shows the most recently started operation that still has work to do. */
 export class LoadActivityIndicator {
     #node
     #home
     #content
+    #scrollingTabs
     #detail
     #label
     #bar
@@ -13,6 +16,7 @@ export class LoadActivityIndicator {
     #jobs = new Map()
     #fallback = ''
     #isLandingLoad = false
+    #isViewerOpen = false
     #hasScrolled = false
 
     /**
@@ -23,6 +27,9 @@ export class LoadActivityIndicator {
         this.#node = node
         this.#home = node.parentElement
         this.#content = node.ownerDocument?.getElementById('viewContent')
+        // Below this width the tabs scroll and the indicator between them too.
+        this.#scrollingTabs =
+            node.ownerDocument?.defaultView?.matchMedia?.('(max-width: 860px)')
         this.#detail = node.querySelector('[data-load-detail]')
         this.#label = node.querySelector('[data-load-label]')
         this.#counter = node.querySelector('[data-load-count]')
@@ -96,7 +103,7 @@ export class LoadActivityIndicator {
                 '.viewer-loading, [data-scene-3d-loading]:not([hidden]) .scene-3d__loading-content'
             ) ||
             this.#content.querySelector('.scene-3d__toolbar') ||
-            this.#home
+            (this.#scrollingTabs?.matches ? this.#content : this.#home)
         if (host && this.#node.parentElement !== host)
             host.appendChild(this.#node)
     }
@@ -106,14 +113,18 @@ export class LoadActivityIndicator {
      * then the opened document or the reason why nothing was opened. Opening a
      * document replaces the long landing page by a much shorter one, so the
      * place scrolled to for the indicator does not fit afterwards.
-     * @param {{ parseStatus: string, documentModel: any }} snapshot State that is already rendered.
+     * @param {{ parseStatus: string, documentModel: any, earlyDrawing?: any }} snapshot State that is already rendered.
      * @returns {void}
      */
     follow(snapshot) {
-        const isLandingLoad =
-            snapshot.parseStatus === 'loading' && !snapshot.documentModel
+        const isOpen = ViewerModeClassRenderer.isViewerMode(snapshot)
+        const isLandingLoad = snapshot.parseStatus === 'loading' && !isOpen
+        // The first drawing of a document that could not be read after all.
+        const isClosedByError =
+            this.#isViewerOpen && !isOpen && snapshot.parseStatus === 'error'
+        this.#isViewerOpen = isOpen
         // Later progress must not pull back someone who scrolled on.
-        if (isLandingLoad === this.#isLandingLoad) return
+        if (isLandingLoad === this.#isLandingLoad && !isClosedByError) return
         this.#isLandingLoad = isLandingLoad
 
         if (isLandingLoad) {
@@ -122,7 +133,6 @@ export class LoadActivityIndicator {
             return
         }
 
-        const isOpen = Boolean(snapshot.documentModel)
         if (!isOpen && snapshot.parseStatus !== 'error') return
         const target = isOpen
             ? this.#home?.closest('.view-tabs')

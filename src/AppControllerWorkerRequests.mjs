@@ -8,10 +8,12 @@ export class AppControllerWorkerRequests {
      * @param {Map} requests Pending requests.
      * @param {string} requestId Unique request id.
      * @param {object[]} sources Named input buffers.
-     * @param {object} [progress] Request-scoped activity.
+     * @param {{ progress?: object, earlyDrawing?: import('./AppControllerEarlyDrawing.mjs').AppControllerEarlyDrawing }} [receivers] Receivers of what the worker tells before it is done.
      * @returns {Promise<object>} Parsed project.
      */
-    static parse(worker, requests, requestId, sources, progress) {
+    static parse(worker, requests, requestId, sources, receivers = {}) {
+        const { progress, earlyDrawing } = receivers
+        const firstDrawing = earlyDrawing?.wish
         const entries = sources.map(({ name, buffer }) => ({
             name,
             buffer: buffer.slice(0)
@@ -21,6 +23,7 @@ export class AppControllerWorkerRequests {
                 resolve,
                 reject,
                 progress,
+                earlyDrawing,
                 normalizing: false,
                 abortController: new AbortController()
             })
@@ -30,7 +33,8 @@ export class AppControllerWorkerRequests {
                         type: 'parse:entries',
                         requestId,
                         entries,
-                        reportProgress: Boolean(progress)
+                        reportProgress: Boolean(progress),
+                        ...(firstDrawing ? { firstDrawing } : {})
                     },
                     entries.map((entry) => entry.buffer)
                 )

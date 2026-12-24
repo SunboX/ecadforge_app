@@ -118,10 +118,10 @@ test('PcbBaseDrawing remembers what its markup contains', () => {
     assert.equal(drawing.includes('class="other"'), false)
     assert.equal(drawing.includes('class="other"'), false)
     assert.equal(drawing.parts, drawing.parts)
-    assert.deepEqual(new PcbBaseDrawing('<p></p>').content, {
-        start: 7,
-        end: 7
-    })
+    assert.equal(drawing.isEmpty, false)
+    const message = new PcbBaseDrawing('<p></p>')
+    assert.deepEqual(message.content, { start: 7, end: 7 })
+    assert.equal(message.isEmpty, true)
 })
 
 test('PcbViewMount covers moved parts only in the page', () => {
@@ -271,6 +271,24 @@ test('PcbViewMount builds another drawing or a changed page anew', () => {
     assert.equal(mount.update(views[0]), true)
     assert.equal(content.innerHTML, before)
     assert.equal(new PcbViewMount(content).update(views[0]), false)
+})
+
+test('PcbViewMount shows a drawing that lies in the page as if it was new', () => {
+    const { content, mount, svg, views } = showFirst((drawing) => [
+        createView(drawing, { marks: MARKER }),
+        createView(drawing)
+    ])
+    svg.setAttribute('viewBox', '3 3 2 2')
+
+    mount.replace(views[1])
+
+    assert.equal(content.querySelector('.pcb-svg'), svg)
+    assert.equal(content.innerHTML, freshMarkup(views[1]))
+
+    // A page that shows it already stays untouched.
+    content.ownerDocument.changes = []
+    mount.replace(views[1])
+    assert.deepEqual(content.ownerDocument.changes, [])
 })
 
 test('PcbViewMount hands the focus on when the toolbar changes', () => {

@@ -46,16 +46,18 @@
 }
 /* The rows fit into the height of the tabs and of the 3D toolbar, so that the
    page below does not move when a long step adds its detail. */
-:is(.view-tabs__activity, .scene-3d__toolbar) .load-activity {
+:is(.view-tabs__activity, .scene-3d__toolbar, .viewer-main) > .load-activity {
     gap: 0.12rem 0.8rem;
     font-size: 0.75rem;
     line-height: 1.2;
 }
-:is(.view-tabs__activity, .scene-3d__toolbar) .load-activity progress {
+:is(.view-tabs__activity, .scene-3d__toolbar, .viewer-main)
+    > .load-activity
+    progress {
     height: 0.3rem;
 }
-:is(.view-tabs__activity, .scene-3d__toolbar)
-    .load-activity
+:is(.view-tabs__activity, .scene-3d__toolbar, .viewer-main)
+    > .load-activity
     > :is([data-load-label], [data-load-detail]) {
     min-width: 0;
     overflow: hidden;
@@ -84,6 +86,35 @@
         border-radius: 0.75rem;
         background: var(--panel-strong);
         pointer-events: none;
+    }
+}
+/* The same goes for the buttons of a narrow board view, and for the tabs of a
+   narrow window, which scroll. A drawing that is shown while its file is still
+   being read stays where it is until the end. */
+.viewer-main {
+    container: viewer-main / inline-size;
+}
+@container viewer-main (max-width: 49rem) {
+    .pcb-view__toolbar {
+        position: relative;
+    }
+    :is(.viewer-main, .pcb-view__toolbar) > .load-activity {
+        position: absolute;
+        top: calc(var(--viewer-workbench-gap) + 0.5rem);
+        inset-inline: calc(var(--viewer-workbench-gap) + 0.5rem);
+        z-index: 2;
+        width: auto;
+        max-width: none;
+        margin: 0;
+        padding: 0.45rem 0.65rem;
+        border: 1px solid var(--border);
+        border-radius: 0.75rem;
+        background: var(--panel-strong);
+        pointer-events: none;
+    }
+    .pcb-view__toolbar > .load-activity {
+        top: calc(100% + var(--viewer-workbench-gap) + 0.5rem);
+        inset-inline: 0.5rem;
     }
 }
 /* The settings beside the view stay free. */

@@ -55,6 +55,31 @@ export class SchematicSheetDrawing {
     }
 
     /**
+     * Returns the markup of the drawing alone, without anything that can be
+     * selected.
+     * @returns {string}
+     */
+    get markup() {
+        return this.#markup
+    }
+
+    /**
+     * Returns the styles of everything that can be selected.
+     * @returns {string}
+     */
+    get styles() {
+        return (this.#nets?.style || '') + (this.#symbols?.style || '')
+    }
+
+    /**
+     * Returns the click targets in the order in which they lie on the drawing.
+     * @returns {string}
+     */
+    get targets() {
+        return (this.#symbols?.targets || '') + (this.#nets?.targets || '')
+    }
+
+    /**
      * Returns the opening tag of the group that scales the drawing, or an empty
      * text.
      * @returns {string}
@@ -65,6 +90,24 @@ export class SchematicSheetDrawing {
                 this.#markup
             )?.[0] || ''
         return this.#sceneTag
+    }
+
+    /**
+     * Returns whether there is nothing to see: the markup holds a message, or
+     * a sheet with nothing in the group that scales the drawing.
+     * @returns {boolean}
+     */
+    get isEmpty() {
+        if (this.#styleIndex === null) return true
+
+        const tag = this.sceneTag
+        return (
+            Boolean(tag) &&
+            this.#markup.startsWith(
+                '</g>',
+                this.#markup.indexOf(tag) + tag.length
+            )
+        )
     }
 
     /**

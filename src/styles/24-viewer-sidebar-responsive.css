@@ -37,6 +37,12 @@
         max-height: 20rem;
     }
 
+    /* As high as with one document, so that the drawing above keeps its size
+       when the list of a file that is still being read follows. */
+    .document-rail:empty {
+        min-height: 12rem;
+    }
+
     .document-rail.is-sidebar-collapsed {
         align-items: center;
         justify-content: flex-start;

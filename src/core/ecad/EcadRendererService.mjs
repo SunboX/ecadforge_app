@@ -65,9 +65,10 @@ export class EcadRendererService {
     /**
      * Renders a schematic document.
      * @param {object} documentModel Document model.
+     * @param {{ isSettled?: boolean }} [options] Whether a native model comes right from the parser.
      * @returns {string}
      */
-    static renderSchematic(documentModel) {
+    static renderSchematic(documentModel, options = {}) {
         const altiumDocument =
             AltiumExtensionResolver.nativeModel(documentModel)
         if (altiumDocument) {
@@ -82,7 +83,9 @@ export class EcadRendererService {
                         ),
                         // The parser has settled the model that it puts into
                         // its documents. Other models may be older.
-                        repairLegacyModel: altiumDocument === documentModel
+                        repairLegacyModel:
+                            altiumDocument === documentModel &&
+                            !options.isSettled
                     })
             )
         }

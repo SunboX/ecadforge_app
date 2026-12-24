@@ -14,12 +14,16 @@ const FILES = Object.freeze({
     'parts.circuit.json': FakeProjectArchives.circuit(3)
 })
 
+/** Listener of the worker, which registers it only once. */
+let workerListener = null
+
 /**
  * Creates the entries of an opened folder.
+ * @param {{ [name: string]: string }} [files] Contents by name.
  * @returns {{ name: string, buffer: ArrayBuffer }[]} File entries.
  */
-function createEntries() {
-    return Object.entries(FILES).map(([name, text]) => ({
+function createEntries(files = FILES) {
+    return Object.entries(files).map(([name, text]) => ({
         name,
         buffer: new TextEncoder().encode(text).buffer
     }))
@@ -31,13 +35,12 @@ function createEntries() {
  * @returns {Promise<(data: object) => Promise<void>>} Sends one message to the worker.
  */
 async function startWorker(post) {
-    let listener = null
     globalThis.addEventListener = (type, handler) => {
-        if (type === 'message') listener = handler
+        if (type === 'message') workerListener = handler
     }
     globalThis.postMessage = post
     await import('../../src/workers/ecad-parser.worker.mjs')
-    return (data) => listener({ data })
+    return (data) => workerListener({ data })
 }
 
 /**
@@ -97,6 +100,36 @@ test('the page seals what the parser worker leaves open', async () => {
         assert.deepEqual(findOpenContainers(document.model), [])
         assert.deepEqual(findOpenContainers(document.extensions), [])
     }
+})
+
+test('the parser worker sends a wanted drawing ahead of the result', async () => {
+    const messages = []
+    const send = await startWorker((message) => messages.push(message))
+    const request = {
+        type: 'parse:entries',
+        entries: createEntries({ 'board.kicad_pcb': FILES['board.kicad_pcb'] })
+    }
+    await send({
+        ...request,
+        requestId: 'wanted',
+        firstDrawing: { adoptPreferredView: true }
+    })
+    await send({ ...request, requestId: 'plain' })
+
+    assert.deepEqual(
+        messages.map(({ type, requestId }) => [type, requestId]),
+        [
+            ['parser:drawing', 'wanted'],
+            ['parser:success', 'wanted'],
+            ['parser:success', 'plain']
+        ]
+    )
+    const { drawing } = messages[0]
+    assert.equal(drawing.view, 'pcb')
+    assert.equal(drawing.fileName, 'board.kicad_pcb')
+    assert.match(drawing.markup, /<svg /)
+    assert.deepEqual(structuredClone(drawing), drawing)
+    assert.deepEqual(messages[1].documents, messages[2].documents)
 })
 
 test('a result that stays in its context is sealed by the parser', async () => {
