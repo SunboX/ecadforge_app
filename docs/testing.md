@@ -367,6 +367,9 @@ npm run build:static
 - `tests/core/ecad-localized-bom-renderer.test.mjs`: the parts list in other languages
 - `tests/git-source-error.test.mjs`: problems with a Git address are reported in the
   language of the page
+- `tests/aggregate-load-progress.test.mjs`: the progress bars of an import and of a 3D
+  view never go back and are full only at the end, and that of a view follows the
+  loading time that the view estimates
 - `tests/ui/load-activity-layout.test.mjs`: the progress bar keeps its height while its
   text changes
 - `tests/ui/load-activity-scroll.test.mjs`: a load started on the landing page
@@ -400,8 +403,9 @@ npm run build:static
 - `tests/ui/app-view-scene3d-text-binding.test.mjs`,
   `tests/ui/app-view-scene3d-panel-controller.test.mjs`, and
   `tests/ui/lazy-scene3d-controller.test.mjs`: every text of the 3D shell names
-  its key, and a mounted scene gets its texts again once per change of the
-  language, also while its runtime is still loading
+  its key, a mounted scene gets its texts again once per change of the
+  language, also while its runtime is still loading, and the progress names the model
+  that is being read
 - `tests/ui/app-view-content-reuse.test.mjs`: an open board or schematic stays
   mounted while another file loads or fails to load
 - `tests/i18n-catalog.test.mjs`: every language file has every English
@@ -577,6 +581,11 @@ After changes to the landing page or the progress indicator, press a sample butt
 at phone size (375 x 812). The indicator has to be visible at once, and afterwards
 the opened document with its tabs at the top edge. Then choose a broken ZIP file on
 the landing page: its error message has to be visible.
+
+After changes to the progress of the 3D view, open a board with a STEP model of several
+megabytes. Large models load last: the bar has to keep moving until the end and to name
+the file, instead of standing just below 100 percent. The components have to appear one
+after the other, also when nobody moves the view.
 
 Check changes to controls, layout, or the 3D view in Firefox as well, not only in a
 browser based on Chromium. Press `Tab` through the page: every stop has to show a ring

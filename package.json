@@ -1,6 +1,6 @@
 {
     "name": "ecadforge_app",
-    "version": "1.13.225",
+    "version": "1.13.226",
     "description": "Browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design files",
     "private": true,
     "serverStatisticsEnabled": true,
@@ -28,10 +28,10 @@
         "fflate": "^0.8.4",
         "gerber-toolkit": "^0.4.9",
         "kicad-toolkit": "^1.3.62",
-        "pcb-scene3d-viewer": "^2.0.8",
+        "pcb-scene3d-viewer": "^2.1.0",
         "polygon-clipping": "^0.15.7",
         "three": "^0.183.2",
-        "trislate": "^1.2.1"
+        "trislate": "^1.3.0"
     },
     "devDependencies": {
         "basic-ftp": "^6.2.6",

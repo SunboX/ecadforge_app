@@ -149,3 +149,57 @@ test('LazyScene3dController refreshes texts now or once the runtime has loaded',
     controller.dispose()
     assert.doesNotThrow(() => controller.refreshTexts())
 })
+
+/**
+ * Verifies the indicator names the model that takes longer to read.
+ */
+test('LazyScene3dController shows the part of the view that loads and the model that is read', async () => {
+    const updates = []
+    let report
+    new LazyScene3dController(
+        {},
+        { pcb: {} },
+        {
+            activity: {
+                start: () => ({
+                    update: (...values) => updates.push(values),
+                    finish() {}
+                }),
+                place() {}
+            }
+        },
+        async () => (viewportNode, documentModel, options) => {
+            report = options.onProgress
+            return { dispose() {} }
+        }
+    )
+    await flushPromises()
+
+    const models = { stage: 'models', completed: 2, total: 3 }
+    report({ stage: 'artwork', overall: 0.1 })
+    report({
+        ...models,
+        model: 'connector.step',
+        background: true,
+        overall: 0.2
+    })
+    report({ ...models, model: 'connector.step', overall: 0.3 })
+    report({ ...models, completed: 3, overall: 1 })
+
+    assert.deepEqual(
+        updates.map(([key, completed, total, detail]) => [
+            key,
+            completed,
+            total,
+            detail || ''
+        ]),
+        [
+            ['progress.artwork', undefined, undefined, ''],
+            ['progress.artwork', undefined, undefined, '2 / 3 3D models'],
+            ['progress.models', 2, 3, 'connector.step'],
+            ['progress.models', 3, 3, '']
+        ]
+    )
+    const shares = updates.map((values) => values[4])
+    assert.ok(shares.every((x, i) => x > 0 && (!i || x > shares[i - 1])))
+})

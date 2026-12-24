@@ -94,7 +94,10 @@ export class LazyScene3dController {
                         'progress.' + foreground.stage,
                         foreground.completed,
                         foreground.total,
-                        foreground.stage === 'models' ? '' : modelCount,
+                        // The model that is being read, if it takes longer.
+                        foreground.stage === 'models'
+                            ? foreground.model
+                            : modelCount,
                         fraction
                     )
                 },

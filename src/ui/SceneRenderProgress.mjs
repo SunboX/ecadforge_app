@@ -1,57 +1,39 @@
-/** Estimates completed scene work from submitted geometry and measured renderer batches. */
+/**
+ * Joins all steps of a 3D view into one share of the progress bar that never
+ * decreases. The view estimates how much of its loading time is over. The
+ * steps before it get a fixed part of the bar.
+ */
 export class SceneRenderProgress {
-    #weights
-    #ratios = { board: 0, artwork: 0, copper: 0, models: 0 }
-    #counts = new Map()
-    #completed = { artwork: 0, copper: 0 }
-    #estimate = 0
+    /** The bar is only full once the view is. */
+    static #LOADING_END = 0.99
 
-    /** @param {object} row Renderer event. @returns {number} Nondecreasing overall fraction. */
+    /** A search asks a website for each part, which takes far longer. */
+    static #PREPARATION = { modelSearch: 0.3, bodies: 0.03, placements: 0.03 }
+
+    #step = ''
+    #start = 0
+    #value = 0
+
+    /**
+     * Takes over the next progress event.
+     * @param {{ stage: string, completed?: number, total?: number, overall?: number }} row Progress event of the preparation or the view.
+     * @returns {number} Finished share from 0 to 1.
+     */
     update(row) {
         if (row.stage === 'complete') return 1
-        if (row.work) this.#weights = row.work
-        const part = row.total > 0 ? row.completed / row.total : 0
-        if (!this.#weights) {
-            if (row.stage === 'bodies')
-                this.#estimate = Math.max(this.#estimate, 0.07 * part)
-            if (row.stage === 'placements')
-                this.#estimate = Math.max(this.#estimate, 0.07 + 0.07 * part)
-            return this.#estimate
+
+        const isLoading = row.overall >= 0
+        const step = isLoading ? 'loading' : row.stage
+        if (step !== this.#step) {
+            this.#step = step
+            this.#start = this.#value
         }
-        const weights = this.#weights
-        if (row.stage === 'artwork') this.#ratios.board = 1
-        if (row.stage === 'copper') this.#ratios.artwork = 1
-        if (row.stage === 'drills') this.#ratios.board = part
-        if (row.stage === 'models') {
-            this.#ratios.models = part
-            if (!row.background) this.#ratios.copper = 1
-        }
-        if (
-            ['silkscreen', 'paste', 'tracks', 'arcs', 'fills', 'pads'].includes(
-                row.stage
-            )
-        ) {
-            const group = ['silkscreen', 'paste'].includes(row.stage)
-                ? 'artwork'
-                : 'copper'
-            const prev = this.#counts.get(row.stage) || 0
-            this.#completed[group] += Math.max(0, row.completed - prev)
-            this.#counts.set(row.stage, row.completed)
-            this.#ratios[group] = Math.min(
-                1,
-                this.#completed[group] / (weights[group] || 1)
-            )
-        }
-        let done = 0,
-            total = 0
-        for (const [key, weight] of Object.entries(weights)) {
-            done += weight * this.#ratios[key]
-            total += weight
-        }
-        this.#estimate = Math.max(
-            this.#estimate,
-            0.14 + (0.85 * done) / (total || 1)
-        )
-        return this.#estimate
+
+        const share = isLoading
+            ? SceneRenderProgress.#LOADING_END - this.#start
+            : SceneRenderProgress.#PREPARATION[step] || 0
+        const done = isLoading ? row.overall : row.completed / row.total || 0
+        this.#value = Math.max(this.#value, this.#start + share * done)
+        return this.#value
     }
 }

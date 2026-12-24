@@ -46,8 +46,11 @@ Build a browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design f
    states no size. Test points, fiducials, and mounting holes get none. The
    inspector says whether a part is shown with a model or with a simple body, and
    an export leaves out bodies whose size was only measured at the pads. The
-   search for missing models shows its progress and says when it finds none. The
-   view keeps its proportions in small and narrow panels.
+   progress bar follows the loading time, so one large model does not leave it
+   standing just below 100 percent, and it names a model that takes longer to
+   read. Every component appears as soon as its model is loaded. The search for
+   missing models shows its progress and says when it finds none. The view keeps
+   its proportions in small and narrow panels.
 9. The `BOM` tab renders grouped component rows from recovered metadata. A part without a part number is listed with the name of its symbol, and a part without a footprint leaves that column empty; a general kind such as `simple_chip` is no name. A search field filters the rows by every parameter known for their parts (BOM cells, source component fields, placement fields, and retained native part properties); several terms must all match. Links and file paths count with the name at their end only, because their folders and addresses are the same for most parts. A term of up to three characters that starts with a number, such as `10` or `4.7`, matches where a number in a designator or value begins with it, so digits inside part numbers and package names do not bring back unrelated parts; only when no row is left that way do the terms match anywhere. The footprint and symbol list searches the same parameters. Each column header sorts the table ascending and, on the next click, descending; designators sort ascending by default. The value column always sorts by electrical type first (resistance, capacitance, inductance, frequency, voltage, current, power, then unitless numbers, text, and empty values) and by magnitude within a type, so the direction only reverses the order inside each type. Search and sort order are kept per document while the session lasts.
 10. The `Diagnostics` tab exposes parser recovery, connectivity, and warning messages. PCB views with in-board diagnostics also provide grouped issue navigation, marker focus, and message copy actions.
 11. The UI reads app metadata (version) from `/api/app-meta` and falls back to `/api/app-meta.php` on PHP-only hosts, with both endpoints sourcing the version from `package.json`.
