@@ -6,6 +6,7 @@ import { SelectedPartAltiumPads } from './SelectedPartAltiumPads.mjs'
 import { SelectedPartAltiumSymbol } from './SelectedPartAltiumSymbol.mjs'
 import { SelectedPartAltiumInvertedText } from './SelectedPartAltiumInvertedText.mjs'
 import { SelectedPartAltiumTextAnchor } from './SelectedPartAltiumTextAnchor.mjs'
+import { SelectedPartBoard } from './SelectedPartBoard.mjs'
 import { SelectedPartLibraryRows } from './SelectedPartLibraryRows.mjs'
 import { SelectedPartRowConventions } from './SelectedPartRowConventions.mjs'
 import { SelectedPartRoundedRect } from './SelectedPartRoundedRect.mjs'
@@ -95,7 +96,12 @@ export class SelectedPartAltiumRowsExporter {
                     ...SelectedPartAltiumRowsExporter.#footprint(
                         rows,
                         new SelectedPartAltiumCopperLayers(
-                            elements.find((row) => row?.type === 'pcb_board')
+                            SelectedPartBoard.of(
+                                elements,
+                                model.find(
+                                    (row) => row.type === 'pcb_component'
+                                )
+                            )
                         ),
                         SelectedPartRowConventions.of(model).textPlace
                     )

@@ -217,6 +217,25 @@ export class FakePartDocuments {
     }
 
     /**
+     * Exports a part as CircuitJSON and opens only that file.
+     * @param {{ id: string, documentModel: object }[]} documents Opened documents.
+     * @param {object} [options] Options of the export.
+     * @returns {Promise<{ id: string, documentModel: object }[]>}
+     */
+    static async alone(documents, options) {
+        const { paths, text } = await FakePartDocuments.export(
+            'circuitjson',
+            documents,
+            options
+        )
+        return FakePartDocuments.open({
+            'made/part.circuit.json': text(
+                paths.find((path) => path.endsWith('.circuit.json'))
+            )
+        })
+    }
+
+    /**
      * Reads the pins of an exported symbol.
      * @param {Array} library Tree of a symbol library.
      * @returns {Array[][]} Pins like `PINS` in each unit, in the order of their numbers.

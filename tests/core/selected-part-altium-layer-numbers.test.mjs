@@ -198,7 +198,8 @@ for (const [name, stack] of Object.entries(STACKS)) {
                     documents[0].documentModel.model
                 )
             })
-            for (const shown of [documents, reopened]) {
+            const alone = await FakePartDocuments.alone(documents)
+            for (const shown of [documents, reopened, alone]) {
                 const footprint = await altiumFootprint(shown)
                 const { areas, texts, ...others } = layersOf(footprint)
                 for (const [kind, pairs] of Object.entries(others)) {
@@ -248,7 +249,8 @@ for (const side of ['top', 'bottom']) {
         const reopened = await FakePartDocuments.open({
             'made/stack.json': JSON.stringify(documents[0].documentModel.model)
         })
-        for (const shown of [documents, reopened]) {
+        const alone = await FakePartDocuments.alone(documents)
+        for (const shown of [documents, reopened, alone]) {
             for (const file of [/\.kicad_mod$/u, /\.kicad_pcb$/u]) {
                 const texts = await kicadTexts(shown, file)
                 const comments = texts

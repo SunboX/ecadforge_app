@@ -270,13 +270,18 @@ npm run build:static
   once before the page is left
 - `tests/core/selected-part-inner-layers.test.mjs`: KiCad puts texts, lines, and pads on
   inner layers of Altium and CircuitJSON parts back on their layer, on both sides of
-  boards with 4, 6, 12, and 32 layers, also after saving as CircuitJSON; Altium
+  boards with 4, 6, 12, and 32 layers, also after saving as CircuitJSON and from the
+  CircuitJSON file of the part alone; Altium
   footprints keep them too; arcs, areas, and keepouts of Altium parts on 12 layers
 - `tests/core/selected-part-altium-layer-numbers.test.mjs`: Altium parts keep the numbers
   of their inner layers in Altium footprints on boards with planes, with layers out of turn,
-  and with more than eight inner layers, on both sides, also after saving as CircuitJSON;
+  and with more than eight inner layers, on both sides, also after saving as CircuitJSON
+  and from the CircuitJSON file of the part alone;
   pads stay off planes, and drilled pads of own shape have copper on signal layers only;
   texts on planes stay there in Altium footprints and become comments in KiCad
+- `tests/core/selected-part-board-facts.test.mjs`: the CircuitJSON file of a part states
+  the layers and the thickness of its board, also after a second export; 3D models keep
+  their height above the board on both sides
 - `tests/core/selected-part-text-heights.test.mjs`: texts of KiCad parts stand in Altium
   footprints where KiCad 10 draws them, in both fonts, every vertical alignment, and
   several sizes, pens, and angles, plain and inverted, on both sides

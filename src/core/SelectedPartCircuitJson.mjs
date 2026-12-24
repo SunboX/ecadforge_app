@@ -1,4 +1,5 @@
 import { CircuitJsonDocument } from 'circuitjson-toolkit'
+import { SelectedPartBoard } from './SelectedPartBoard.mjs'
 import { SelectedPartBoardRows } from './SelectedPartBoardRows.mjs'
 import { SelectedPartRowConventions } from './SelectedPartRowConventions.mjs'
 import { SelectedPartRows } from './SelectedPartRows.mjs'
@@ -22,7 +23,10 @@ export class SelectedPartCircuitJson {
         const sourceId =
             part.source?.source_component_id || 'selected_part_source_component'
         const board = part.board
-            ? SelectedPartBoardRows.collect(part.board)
+            ? SelectedPartBoard.stated(
+                  SelectedPartBoardRows.collect(part.board),
+                  part.board.elements
+              )
             : []
         const sheets = SelectedPartCircuitJson.#sheets(part, board)
         const drawn = SelectedPartCircuitJson.#joinPorts(

@@ -500,6 +500,13 @@ and the sheets hold the symbol.
   `SelectedPartBoardRows` prepares the footprint for that: unplated holes are no
   pins, and pins that share an id although their numbers differ get ids of their
   own.
+- `SelectedPartBoard` lets the footprint state its board, as `source_board` of its
+  `pcb_component`: the number of copper layers (`num_layers`), the `thickness`, and the
+  numbers that Altium gives to the layers (`altium_copper_layer_ids`), as far as the
+  `pcb_board` tells them. Rows name inner layers by their place, and 3D models count
+  their height from the middle of the board, so a part that is opened without its board
+  needs these facts. It gets no `pcb_board`, which would need an outline. A document that
+  has a board uses the facts of the board.
 - `SelectedPartLibraryRows` lays the footprint out as in a library: at 0/0, not
   turned, on the top side. The rows count as CircuitJSON does, or as the caller
   asks.

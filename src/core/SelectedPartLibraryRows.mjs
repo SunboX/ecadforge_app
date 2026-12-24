@@ -1,6 +1,7 @@
 import { CircuitJsonPcbHolePrimitiveModel } from 'circuitjson-toolkit/extensions'
 import { PcbExactLayers } from './PcbExactLayers.mjs'
 import { PcbPadLayers } from './PcbPadLayers.mjs'
+import { SelectedPartBoard } from './SelectedPartBoard.mjs'
 import { SelectedPartRowConventions } from './SelectedPartRowConventions.mjs'
 import { SelectedPartRows } from './SelectedPartRows.mjs'
 
@@ -119,8 +120,8 @@ export class SelectedPartLibraryRows {
         const conventions = SelectedPartRowConventions.of(elements)
         const rotation = Number.parseFloat(component.rotation) || 0
         const isBottom = (component.layer?.name || component.layer) === 'bottom'
-        const board = elements.find((element) => element?.type === 'pcb_board')
-        const halfBoard = (Number(board?.thickness) || 0) / 2
+        const board = SelectedPartBoard.of(elements, component)
+        const halfBoard = (Number(board.thickness) || 0) / 2
         return {
             center: component.center || { x: 0, y: 0 },
             turn: conventions.partTurn * rotation,
@@ -128,7 +129,7 @@ export class SelectedPartLibraryRows {
             surface: isBottom ? -halfBoard : halfBoard,
             swappedInnerLayers:
                 conventions.swapsInnerLayers || frame.swapsInnerLayers
-                    ? Math.max((Number(board?.num_layers) || 0) - 2, 0)
+                    ? Math.max((Number(board.num_layers) || 0) - 2, 0)
                     : 0,
             conventions,
             frame

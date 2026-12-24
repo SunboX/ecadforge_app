@@ -214,7 +214,11 @@ for (const innerCount of [2, 4, 10, 30]) {
                 const documents = await openAltiumPart(innerCount, side)
                 const expected = libraryLayers(innerCount, side)
 
-                for (const opened of [documents, await reopen(documents)]) {
+                for (const opened of [
+                    documents,
+                    await reopen(documents),
+                    await FakePartDocuments.alone(documents)
+                ]) {
                     const nodes = await kicadNodes(opened)
                     assert.deepEqual(layersOf(nodes), expected)
                     assert.deepEqual(
@@ -279,14 +283,17 @@ for (const innerCount of [2, 4, 10, 30]) {
         test(
             'KiCad puts CircuitJSON texts back on their layer: ' + label,
             async () => {
-                const nodes = await kicadNodes(
-                    await openCircuitJsonPart(innerCount, side)
-                )
+                const documents = await openCircuitJsonPart(innerCount, side)
 
-                assert.deepEqual(
-                    layersOf(nodes),
-                    libraryLayers(innerCount, side)
-                )
+                for (const opened of [
+                    documents,
+                    await FakePartDocuments.alone(documents)
+                ]) {
+                    assert.deepEqual(
+                        layersOf(await kicadNodes(opened)),
+                        libraryLayers(innerCount, side)
+                    )
+                }
             }
         )
     }
