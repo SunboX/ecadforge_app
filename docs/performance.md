@@ -140,9 +140,10 @@ Some costs of the browser grow with the page and not with the change:
   parts lie on top of each other. `SvgFadeCss` writes such rules for the sliders and
   for highlighted parts and nets.
 - Every element takes time and memory when the page builds and lays out a drawing.
-  `EcadRendererService` asks the toolkits to join neighboring tracks of one net, up
-  to 16 in one element (`joinTracks`). More would not save much, and the browser
-  would paint far parts of the board for each small part of the picture.
+  `EcadRendererService` asks the toolkits to join neighboring tracks of one net, and
+  in Altium boards also neighboring arcs, up to 16 in one element (`joinTracks`).
+  More would not save much, and the browser would paint far parts of the board for
+  each small part of the picture.
 - An element with its own `transform` becomes a separate piece of paint. Thousands
   of pads are sorted into layers one by one, unless something that is painted
   before them covers all of them. `SvgPaintCover` puts an invisible shape first
