@@ -177,6 +177,41 @@ test('nothing is loaded ahead before the server answers', async () => {
     )
 })
 
+test('somebody about to open the 3D view waits for no idle moment', async () => {
+    const page = new FakeWindow()
+    const scheduler = new Scene3dPreloadScheduler(async () => {}, ENTRY, page)
+
+    scheduler.schedule()
+    assert.equal(await scheduler.mayLoad(), true)
+    assert.equal(page.requests.length, 1)
+
+    page.answer = () => Promise.reject(new TypeError('no connection'))
+    assert.equal(await scheduler.mayLoad(), false)
+    page.answer = async () => ({ ok: true })
+    page.timers[0].run()
+    page.idle[0].run()
+    await settle()
+    page.navigator.onLine = false
+    // What is loaded needs no connection.
+    assert.equal(await scheduler.mayLoad(), true)
+    assert.equal(page.requests.length, 3)
+})
+
+test('nobody who saves data loads the 3D view before it opens', async () => {
+    const page = new FakeWindow({ saveData: true })
+    const load = async () => {}
+
+    assert.equal(
+        await new Scene3dPreloadScheduler(load, ENTRY, page).mayLoad(),
+        false
+    )
+    assert.equal(
+        await new Scene3dPreloadScheduler(undefined, ENTRY).mayLoad(),
+        false
+    )
+    assert.equal(page.requests.length, 0)
+})
+
 test('AppView loads the 3D view ahead for boards, not for sheets', async (t) => {
     const documents = await FakeViewerPage.open({
         'made/board.kicad_pcb': FakeViewerPage.BOARD,
@@ -213,4 +248,50 @@ test('AppView loads the 3D view ahead for boards, not for sheets', async (t) => 
     t.mock.timers.tick(20000)
     await settle()
     assert.equal(loads, 1)
+})
+
+test('AppView prepares the scene of a view that is still closed', async (t) => {
+    const documents = await FakeViewerPage.open({
+        'made/board.kicad_pcb': FakeViewerPage.BOARD
+    })
+    const { documentModel } = documents[0]
+    const requests = []
+    const createScene3dController = Object.assign(
+        () => ({ dispose: () => {} }),
+        {
+            preload: async () => {},
+            prepareScene: async (...request) => {
+                requests.push(request)
+                throw new Error('no worker')
+            }
+        }
+    )
+    const viewer = new FakeViewerPage(
+        documents,
+        { activeView: 'pcb' },
+        { createScene3dController }
+    )
+    const files = [{ name: 'made.wrl' }]
+
+    viewer.show({ activeDocumentId: 'document-0', activeView: 'pcb' })
+    const { navigator } = Object.getOwnPropertyDescriptors(globalThis)
+    const setNavigator = (descriptor) =>
+        Object.defineProperty(globalThis, 'navigator', {
+            configurable: true,
+            ...descriptor
+        })
+    t.after(() => setNavigator(navigator || { value: undefined }))
+    setNavigator({ value: { onLine: false } })
+    await viewer.view.prepareScene3d({ documentModel, sessionAssets: files })
+    assert.equal(requests.length, 0)
+
+    setNavigator({ value: { onLine: true } })
+    await viewer.view.prepareScene3d({ documentModel, sessionAssets: files })
+    assert.deepEqual(requests, [[documentModel, { sessionAssets: files }]])
+
+    // The view opens before the app knows whether there is a connection.
+    const prepared = viewer.view.prepareScene3d({ documentModel })
+    viewer.show({ activeDocumentId: 'document-0', activeView: '3d' })
+    await prepared
+    assert.equal(requests.length, 1)
 })

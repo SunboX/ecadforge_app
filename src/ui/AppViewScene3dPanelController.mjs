@@ -1,5 +1,6 @@
 import { AppViewScene3dControllerBinder } from './AppViewScene3dControllerBinder.mjs'
 import { AppViewScene3dShellRenderer } from './AppViewScene3dShellRenderer.mjs'
+import { SessionAssetSignature } from '../core/SessionAssetSignature.mjs'
 import { ViewportInteractionGateController } from './ViewportInteractionGateController.mjs'
 
 /**
@@ -56,9 +57,7 @@ export class AppViewScene3dPanelController {
             this.#controller &&
             this.#documentModel === documentModel &&
             this.#sessionAssetsSignature ===
-                AppViewScene3dPanelController.#buildSessionAssetSignature(
-                    sessionAssets
-                )
+                SessionAssetSignature.of(sessionAssets)
         )
     }
 
@@ -180,9 +179,7 @@ export class AppViewScene3dPanelController {
         this.#controller?.setAdjustmentHost?.(this.#adjustmentHostNode)
         this.#documentModel = this.#controller ? options.documentModel : null
         this.#sessionAssetsSignature = this.#controller
-            ? AppViewScene3dPanelController.#buildSessionAssetSignature(
-                  options.sessionAssets || []
-              )
+            ? SessionAssetSignature.of(options.sessionAssets || [])
             : ''
         this.#autoSearchMissingModels =
             this.#controller && options.autoSearchMissingModels === true
@@ -318,24 +315,6 @@ export class AppViewScene3dPanelController {
      */
     static #readLanguage(contentNode) {
         return String(contentNode.ownerDocument?.documentElement?.lang || '')
-    }
-
-    /**
-     * Builds a stable signature for assets that affect 3D model resolution.
-     * @param {any[]} sessionAssets Session assets.
-     * @returns {string}
-     */
-    static #buildSessionAssetSignature(sessionAssets) {
-        return JSON.stringify(
-            (Array.isArray(sessionAssets) ? sessionAssets : []).map((asset) => [
-                String(asset?.name || ''),
-                String(asset?.relativePath || ''),
-                String(asset?.sourceUrl || ''),
-                String(asset?.source || ''),
-                String(asset?.componentKey || ''),
-                String(asset?.format || '')
-            ])
-        )
     }
 
     /**

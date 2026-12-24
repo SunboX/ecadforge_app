@@ -7,6 +7,7 @@ import { AppControllerRecentDocuments } from './AppControllerRecentDocuments.mjs
 import { AppControllerModelSearchPreferenceHandler } from './AppControllerModelSearchPreferenceHandler.mjs'
 import { AppControllerMessages } from './AppControllerMessages.mjs'
 import { AppControllerViewChoice } from './AppControllerViewChoice.mjs'
+import { AppControllerViewIntent } from './AppControllerViewIntent.mjs'
 import { DemoProjectRegistry } from './DemoProjectRegistry.mjs'
 import { AppControllerParserClient } from './AppControllerParserClient.mjs'
 import { AppControllerParserData } from './AppControllerParserData.mjs'
@@ -151,6 +152,14 @@ export class AppController {
             this.#trackViewOpened(snapshot.activeView)
             AppControllerDeepLinkState.sync(snapshot)
         })
+        this.#view.bindViewIntent?.((viewName) =>
+            AppControllerViewIntent.prepare(
+                viewName,
+                this.#state.getSnapshot(),
+                this.#recentDocuments,
+                this.#view
+            )
+        )
         this.#view.bindDocumentSelection?.((documentId) => {
             AppControllerDeepLinkState.sync(
                 this.#state.patch(

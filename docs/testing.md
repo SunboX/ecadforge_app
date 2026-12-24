@@ -267,7 +267,14 @@ npm run build:static
   `tests/ui/svg-element-editor.test.mjs`: places of parts in the markup of a board, and
   changes to it that also hold for names with `$`, `&`, and `<`
 - `tests/ui/scene3d-preload-scheduler.test.mjs`: the 3D view loads ahead in idle time
-  while a board is shown, and not when the browser saves data
+  while a board is shown, or as soon as somebody is about to open it, and not when the
+  browser saves data
+- `tests/ui/view-tab-intent.test.mjs`, `tests/app-controller-view-intent.test.mjs`,
+  `tests/scene3d-view-ahead.test.mjs`, and `tests/scene3d-controller-factory.test.mjs`: the
+  scene of a board is prepared while the pointer or the focus rests on the 3D tab, and the
+  view of the same board and files takes it once
+- `tests/core/scene3d-worker-document.test.mjs`: the documents and scenes that threads
+  send each other contain what the other side needs, and no more
 - `tests/browser-address.test.mjs`: the address follows the view after a pause, and at
   once before the page is left
 - `tests/core/selected-part-inner-layers.test.mjs`: KiCad puts texts, lines, and pads on

@@ -25,6 +25,9 @@ export class Scene3dPreloadScheduler {
     /** @type {boolean} */
     #isScheduled = false
 
+    /** @type {boolean} */
+    #isLoaded = false
+
     /**
      * @param {(() => Promise<void>) | undefined} preload Loads the 3D view ahead. Without it nothing is scheduled.
      * @param {string} probeUrl File beside the modules of the app that tells whether they can be loaded.
@@ -42,17 +45,31 @@ export class Scene3dPreloadScheduler {
      * @returns {void}
      */
     schedule() {
-        if (
-            !this.#preload ||
-            this.#isScheduled ||
-            this.#window.navigator?.connection?.saveData
-        ) {
-            return
-        }
+        if (this.#isScheduled || !this.#isWanted()) return
         this.#isScheduled = true
         const timer = this.#window.setTimeout(() => this.#whenIdle(), PAUSE)
         // Outside of a page the timer must not keep the process alive.
         timer?.unref?.()
+    }
+
+    /**
+     * Tells whether somebody who is about to open the 3D view may load it
+     * already. That one does not wait for an idle moment.
+     * @returns {Promise<boolean>}
+     */
+    async mayLoad() {
+        if (!this.#isWanted()) return false
+        return this.#isLoaded || this.#hasConnection().catch(() => false)
+    }
+
+    /**
+     * Tells whether the 3D view is loaded ahead at all.
+     * @returns {boolean}
+     */
+    #isWanted() {
+        return Boolean(
+            this.#preload && !this.#window.navigator?.connection?.saveData
+        )
     }
 
     /**
@@ -77,11 +94,14 @@ export class Scene3dPreloadScheduler {
      */
     async #run() {
         try {
-            if (await this.#hasConnection()) await this.#preload()
-            else this.#isScheduled = false
+            if (await this.#hasConnection()) {
+                await this.#preload()
+                this.#isLoaded = true
+            }
         } catch {
-            this.#isScheduled = false
+            // The next board tries again.
         }
+        this.#isScheduled = this.#isLoaded
     }
 
     /**

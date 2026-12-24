@@ -79,9 +79,24 @@ at a board, `Scene3dPreloadScheduler` fetches them in idle time, so a click on
 `3D` starts with the scene itself. This happens once per page, at the earliest
 1.5 seconds after the board was drawn, and never when the browser asks to save
 data. Many browsers remember a module that could not be loaded until the page is
-loaded anew, so the server first has to answer a small request (`HEAD`). The
-preparation worker receives a document without the native data of the other views
-(`EcadScene3dService.workerDocument`).
+loaded anew, so the server first has to answer a small request (`HEAD`).
+
+Before a click the pointer rests on the tab for a moment, and that moment is enough to
+prepare the scene of the board. `ViewTabIntent` notices it, also for the keyboard, and
+`AppControllerViewIntent` finds out which board the click would show.
+`Scene3dViewAhead` keeps the scene for 30 seconds and hands it to the view of the same
+board and files. Boards with more than 150,000 elements wait for the click, because
+their scene needs a lot of memory. So do all boards while the app searches for missing
+models, since only an opened view may ask the network.
+
+Every message between threads is written and read as a whole, and the page stands still
+meanwhile. So messages contain only what the other side uses:
+
+- The preparation worker receives a document without the native data of the other views
+  (`EcadScene3dService.workerDocument`).
+- The scene comes back without notes of the reader that the view never looks at
+  (`EcadScene3dService.viewScene`). Rows keep these fields without a value, since rows
+  without a field are slower.
 
 ## Drawings that stay in the page
 

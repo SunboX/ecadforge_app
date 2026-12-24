@@ -17,6 +17,9 @@ class FakeSceneWorker {
     /** @type {any} */
     static postedDocument = null
 
+    /** @type {number} */
+    static sceneRequests = 0
+
     /**
      * Creates a fake worker.
      * @param {URL | string} url Address of the worker module.
@@ -40,6 +43,7 @@ class FakeSceneWorker {
      * @returns {void}
      */
     postMessage(message) {
+        if (message.type === 'scene3d:prepare') FakeSceneWorker.sceneRequests++
         FakeSceneWorker.postedDocument = message.documentModel
         FakeSceneWorker.postedSessionAssets = Array.isArray(
             message.sessionAssets
@@ -388,6 +392,80 @@ test('Scene3dControllerFactory starts the worker of the first view ahead', async
 
         await createController.preload()
         assert.equal(sceneWorkers(), 2)
+    } finally {
+        restore()
+    }
+})
+
+test('Scene3dControllerFactory opens a view with the scene prepared for it', async () => {
+    const restore = installBrowserGlobals(async () =>
+        Promise.resolve(new Response('missing', { status: 404 }))
+    )
+    FakeSceneWorker.sceneRequests = 0
+    const documentModel = createKicadDocument()
+    const scenes = []
+    const options = {
+        createRuntime: (_viewport, scene) => {
+            scenes.push(scene)
+            return { whenReady: async () => {} }
+        },
+        setLoadingVisible: () => {}
+    }
+
+    try {
+        const createController = Scene3dControllerFactory.create(
+            'http://localhost:3000/src/main.mjs',
+            () => 'test',
+            { modelSearchService: null }
+        )
+        await createController.prepareScene(documentModel, {
+            autoSearchMissingModels: true
+        })
+        assert.equal(FakeSceneWorker.sceneRequests, 0)
+        await createController.prepareScene(documentModel)
+        await createController.prepareScene(documentModel)
+        assert.equal(FakeSceneWorker.sceneRequests, 1)
+
+        createController(createViewport(), documentModel, options)
+        await waitForAssertion(() => assert.equal(scenes.length, 1))
+        assert.equal(FakeSceneWorker.sceneRequests, 1)
+
+        // Each view owns its scene.
+        createController(createViewport(), documentModel, options)
+        await waitForAssertion(() => assert.equal(scenes.length, 2))
+        assert.equal(FakeSceneWorker.sceneRequests, 2)
+        assert.notEqual(scenes[0], scenes[1])
+    } finally {
+        restore()
+    }
+})
+
+test('A view that opens while its modules load gets no second scene', async () => {
+    const restore = installBrowserGlobals(async () =>
+        Promise.resolve(new Response('missing', { status: 404 }))
+    )
+    FakeSceneWorker.sceneRequests = 0
+    const documentModel = createKicadDocument()
+    const scenes = []
+
+    try {
+        const createController = Scene3dControllerFactory.create(
+            'http://localhost:3000/src/main.mjs',
+            () => 'test',
+            { modelSearchService: null }
+        )
+        const prepared = createController.prepareScene(documentModel)
+        createController(createViewport(), documentModel, {
+            createRuntime: (_viewport, scene) => {
+                scenes.push(scene)
+                return { whenReady: async () => {} }
+            },
+            setLoadingVisible: () => {}
+        })
+        await prepared
+        await waitForAssertion(() => assert.equal(scenes.length, 1))
+
+        assert.equal(FakeSceneWorker.sceneRequests, 1)
     } finally {
         restore()
     }

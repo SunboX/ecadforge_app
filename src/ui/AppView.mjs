@@ -21,6 +21,7 @@ import { AppViewSidebarRail } from './AppViewSidebarRail.mjs'
 import { AppViewLocalFileBinder } from './AppViewLocalFileBinder.mjs'
 import { RenderedFocusKeeper } from './RenderedFocusKeeper.mjs'
 import { Scene3dPreloadScheduler } from './Scene3dPreloadScheduler.mjs'
+import { ViewTabIntent } from './ViewTabIntent.mjs'
 import { UiText } from './UiText.mjs'
 import { ViewerEmptyStateRenderer } from './ViewerEmptyStateRenderer.mjs'
 import { ViewerSidebarEventBinder } from './ViewerSidebarEventBinder.mjs'
@@ -337,6 +338,38 @@ export class AppView {
                 }
             )
         })
+    }
+
+    /**
+     * Binds the moment before somebody opens a view.
+     * @param {(viewName: string) => void} callback Gets the view.
+     * @returns {void}
+     */
+    bindViewIntent(callback) {
+        ViewTabIntent.bind(this.#tabsNode, callback)
+    }
+
+    /**
+     * Prepares the 3D scene of a document whose 3D view is about to open.
+     * @param {{ documentModel: object, sessionAssets: any[], autoSearchMissingModels: boolean }} request Document of the view, with the files and options for its models.
+     * @returns {Promise<void>}
+     */
+    async prepareScene3d({ documentModel, ...options }) {
+        // The view of a board that was open before is still there.
+        if (
+            this.#scene3dPanelController.canReuse(
+                documentModel,
+                options.sessionAssets
+            )
+        ) {
+            return
+        }
+        const mayLoad = await this.#scene3dPreload.mayLoad()
+        // A view that opened meanwhile prepares its scene itself.
+        if (!mayLoad || this.#lastSnapshot?.activeView === '3d') return
+        await this.#createScene3dController
+            .prepareScene?.(documentModel, options)
+            .catch(() => {})
     }
 
     /**

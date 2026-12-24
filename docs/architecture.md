@@ -87,6 +87,9 @@
   drawing while it is dragged or zoomed
 - `src/ui/Scene3dPreloadScheduler.mjs`: loads the scripts and workers of the 3D
   view in idle time while a board is in view
+- `src/ui/ViewTabIntent.mjs`, `src/AppControllerViewIntent.mjs`, and
+  `src/Scene3dViewAhead.mjs`: prepare the scene of a board while the pointer rests on
+  the 3D tab, before the click
 - `src/BrowserAddress.mjs`: writes the address of the page once a visitor pauses
 - `src/ui/SimulationResultPanelRenderer.mjs` and
   `src/ui/SimulationGraphGeometry.mjs`: the simulations of an opened CircuitJSON
