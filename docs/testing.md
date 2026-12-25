@@ -459,6 +459,9 @@ npm run build:static
   CircuitJSON board, read with the loader of Three.js, models of CircuitJSON boards turned
   around all axes on both sides, of 3MF models beside WRL models, and
   colors of WRL and OBJ models, and of pictures of 3MF models in the GLTF file
+- `tests/core/pcb-assembly-export-step-models.test.mjs`: a made-up part with a round end is
+  complete and has no gap in the exported GLB file of a KiCad board, whatever direction its
+  STEP file gives to the ball
 - `tests/core/pcb-copper-sides.test.mjs`: side and angle of copper on the top, on the
   bottom, and on inner layers in the exported GLB file of a KiCad board, and angles of
   pads in the scene of an Altium board
@@ -620,6 +623,10 @@ After changes to the progress of the 3D view, open a board with a STEP model of 
 megabytes. Large models load last: the bar has to keep moving until the end and to name
 the file, instead of standing just below 100 percent. The components have to appear one
 after the other, also when nobody moves the view.
+
+After an update of the STEP importer, export some boards with STEP models as GLB files with
+the app before and after the update. Triangles may only differ in models that the importer
+reads better now. The picture of the board print has a slightly different size each time.
 
 Check changes to controls, layout, or the 3D view in Firefox as well, not only in a
 browser based on Chromium. Press `Tab` through the page: every stop has to show a ring
