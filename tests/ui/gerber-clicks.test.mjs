@@ -112,3 +112,41 @@ test('Clicks closely beside a flat pad of a Gerber package find nothing', async 
         ['flash', 'flash', '', '']
     )
 })
+
+test('Clicks hit pads of a Gerber package only where they are drawn', async () => {
+    const app = await FakeGerberApp.open({
+        board: {
+            ...FakeGerberPackage.FILES,
+            // A bar of 6 by 1 mm, turned by 45 degrees, a ring, and a round
+            // pad.
+            'made/board-F_Cu.gtl': [
+                '%FSLAX46Y46*%',
+                '%MOMM*%',
+                '%AMBAR*21,1,6,1,0,0,45*%',
+                '%ADD10BAR*%',
+                '%ADD11C,6X3*%',
+                '%ADD12C,4*%',
+                'D10*',
+                'X12000000Y12000000D03*',
+                'D11*',
+                'X24000000Y12000000D03*',
+                'D12*',
+                'X24000000Y22000000D03*',
+                'M02*'
+            ].join('\n')
+        }
+    })
+
+    for (const [x, y, expected] of [
+        [13.8, 13.8, 'flash'],
+        [10.2, 10.2, 'flash'],
+        [13.8, 10.2, ''],
+        [10.2, 13.8, ''],
+        [26.2, 12, 'flash'],
+        [24, 12, ''],
+        [24, 22, 'flash'],
+        [25.8, 23.8, '']
+    ]) {
+        assert.equal(app.click(x, y), expected, `${x}, ${y}`)
+    }
+})

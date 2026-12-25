@@ -578,7 +578,7 @@ npm run build:static
   rules of the page and those of the drawing like a browser
 - `tests/ui/gerber-clicks.test.mjs`: clicks go through hidden files and objects of a Gerber
   package, hit bends, slots, and milled arcs where they are drawn, and find nothing beside
-  flat pads
+  flat, round, and turned pads and in the opening of a ring
 - `tests/ui/invisible-object-clicks.test.mjs`: every slider of the objects at 0 %, on both
   sides of opened KiCad, Altium, CircuitJSON, and Gerber boards: clicks, the pointer, and a
   measured area reach what is visible, and nothing else. `tests/helpers/FakeBoardApp.mjs`
