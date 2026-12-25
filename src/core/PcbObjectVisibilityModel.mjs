@@ -219,6 +219,25 @@ export class PcbObjectVisibilityModel {
     }
 
     /**
+     * Lists the object categories that a drawing does not show at all. As in
+     * its styles, an opacity counts more than a legacy hidden key.
+     * @param {string[]} hiddenObjectKeys Legacy hidden object keys.
+     * @param {{ [objectKey: string]: number }} objectOpacities Active document opacity map.
+     * @returns {string[]}
+     */
+    static resolveInvisibleKeys(hiddenObjectKeys, objectOpacities) {
+        const keys = new Set((hiddenObjectKeys || []).map(String))
+        for (const [key, value] of Object.entries(objectOpacities || {})) {
+            if (PcbObjectVisibilityModel.normalizeOpacityPercent(value)) {
+                keys.delete(key)
+            } else {
+                keys.add(key)
+            }
+        }
+        return [...keys]
+    }
+
+    /**
      * Normalizes raw opacity input to an integer percentage.
      * @param {unknown} value Raw value.
      * @param {number} fallback Fallback percentage.

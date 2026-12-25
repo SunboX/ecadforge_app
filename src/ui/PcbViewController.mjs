@@ -10,6 +10,7 @@ import { PcbDiagnosticNavigationController } from './PcbDiagnosticNavigationCont
 import { PcbGerberFileChoice } from './PcbGerberFileChoice.mjs'
 import { PcbBoardFrame } from '../core/PcbBoardFrame.mjs'
 import { PcbDrawingFrame } from '../core/PcbDrawingFrame.mjs'
+import { PcbObjectVisibilityModel } from '../core/PcbObjectVisibilityModel.mjs'
 import { PcbHoveredNetHighlighter } from './PcbHoveredNetHighlighter.mjs'
 import { PcbInteractionCandidatePolicy } from './PcbInteractionCandidatePolicy.mjs'
 import { PcbMeasurementActionHandler } from './PcbMeasurementActionHandler.mjs'
@@ -45,6 +46,8 @@ export class PcbViewController {
     #defaultViewBox
     #hiddenObjects
     #objectOpacities
+    /** @type {string[]} Object categories that nobody can see or click. */
+    #invisibleObjects = []
     #selectedComponentKey
     #selectedNetName
     #hoveredNetName
@@ -244,6 +247,10 @@ export class PcbViewController {
             !Array.isArray(state.objectOpacities)
                 ? { ...state.objectOpacities }
                 : {}
+        this.#invisibleObjects = PcbObjectVisibilityModel.resolveInvisibleKeys(
+            this.#hiddenObjects,
+            this.#objectOpacities
+        )
         return this.#gerberFiles.apply({
             renderMode: state.gerberRenderMode,
             layerId: state.gerberLayerId,
@@ -458,7 +465,7 @@ export class PcbViewController {
             drawing: this.#contentNode.querySelector?.('.pcb-svg') || null,
             side: this.#side,
             hiddenLayers: this.#hiddenLayers,
-            hiddenObjects: this.#hiddenObjects,
+            hiddenObjects: this.#invisibleObjects,
             downloadBytes: this.#downloadBytes,
             showStatus: this.#showStatus,
             translate: this.#translate,
@@ -621,7 +628,7 @@ export class PcbViewController {
             EcadRendererService.hitTestPcb(this.#documentModel, hitPoint, {
                 side: this.#side,
                 hiddenLayers: this.#hiddenLayers,
-                hiddenObjects: this.#hiddenObjects,
+                hiddenObjects: this.#invisibleObjects,
                 renderMode: this.#gerberFiles.renderMode,
                 layerId: this.#gerberFiles.layerId,
                 layerIds: this.#gerberFiles.layerIds

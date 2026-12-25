@@ -2,6 +2,7 @@ import {
     PcbBoundsSelectionModel,
     PcbCandidateSelectionModel
 } from 'circuitjson-toolkit/extensions'
+import { EcadPcbHiddenParts } from '../core/ecad/EcadPcbHiddenParts.mjs'
 import { EcadPcbNetIdentity } from '../core/ecad/EcadPcbNetIdentity.mjs'
 import { PcbBoardFrame } from '../core/PcbBoardFrame.mjs'
 import { PcbMeasurementSnapshotExporter } from './PcbMeasurementSnapshotExporter.mjs'
@@ -111,7 +112,11 @@ export class PcbMeasurementActionHandler {
         )
         const candidates = EcadPcbNetIdentity.withRawNetNames(
             options.documentModel,
-            selection.candidates
+            EcadPcbHiddenParts.withoutHidden(
+                options.documentModel,
+                selection.candidates,
+                options.hiddenObjects
+            )
         )
         options.emitCandidates?.(
             selection.point ||

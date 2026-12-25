@@ -575,7 +575,16 @@ npm run build:static
   `tests/helpers/SvgPaint.mjs` decides between the
   rules of the page and those of the drawing like a browser
 - `tests/ui/gerber-clicks.test.mjs`: clicks go through hidden files and objects of a Gerber
-  package and hit bends and slots where they are drawn
+  package and hit bends, slots, and milled arcs where they are drawn
+- `tests/ui/invisible-object-clicks.test.mjs`: every slider of the objects at 0 %, on both
+  sides of opened KiCad, Altium, CircuitJSON, and Gerber boards: clicks, the pointer, and a
+  measured area reach what is visible, and nothing else. `tests/helpers/FakeBoardApp.mjs`
+  runs the view and decides with the rules of the page what is visible
+- `tests/ui/gerber-drill-layer-names.test.mjs`: names of the drill files in the layer list,
+  for packages with one file, with several, and with files that hold both kinds of holes
+- `tests/core/ecad-gerber-open-copper.test.mjs`: bare and covered pads and vias of an opened
+  package in 3D, on both sides, the plating of every tool, a milled half circle, and an
+  exported board without holes where the package has no drill file
 - `tests/core/ecad-gerber-round-boards.test.mjs`: drill files in the Excellon and in the Gerber
   format give the same holes, drawing, and 3D scene, and a round board has a surface
 - `tests/ui/pcb-board-side-clicks.test.mjs`: clicks on both sides of opened KiCad, Altium,
@@ -722,6 +731,17 @@ in the Gerber format. `kicad-cli pcb export drill --format gerber` writes such f
 look the same in the board view, with single files, and in 3D. Compare them with
 `kicad-cli pcb export svg`. Hide and fade silkscreen, solder mask, and paste, and click where
 something is hidden.
+
+After changes to the solder mask or to drill files, plot a made-up KiCad board with pads of
+every shape, turned and straight, with and without holes, some of them without an opening in
+the solder mask. Export it once with one and once with several drill files. The pictures of
+`kicad-cli pcb render` show which copper is bare on each side, and the 3D view has to show the
+same. Open a package with milled arcs and a milled ring: both have to be open along their
+whole way.
+
+After changes to the sliders of objects, move every slider to 0 % on a KiCad, an Altium, a
+CircuitJSON, and a Gerber board. Point at and click on what has disappeared: the pointer has to
+stay as it is, and nothing may be selected. At 5 % clicks have to work again.
 
 After changes to the direction of schematics, open a made-up CircuitJSON sheet that names
 no KiCad or Altium tool, with parts, nets, a table, and an arc. High `y` has to be at the

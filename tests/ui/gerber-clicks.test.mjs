@@ -79,3 +79,21 @@ test('Clicks hit bends and slots of a Gerber package where they are drawn', asyn
         )
     }
 })
+
+test('Clicks hit milled bends of a Gerber package where they are drawn', async () => {
+    const app = await FakeGerberApp.open({ board: FakeGerberPackage.masked() })
+
+    // The half circle runs from 20, 22 to 28, 22 and is 1.5 mm wide.
+    for (const [x, y, isHit] of [
+        [20, 22, true],
+        [24, 18, true],
+        [24, 18.7, true],
+        [24, 17.3, true],
+        [28, 22, true],
+        [24, 22, false],
+        [24, 19, false],
+        [24, 26, false]
+    ]) {
+        assert.equal(app.click(x, y).startsWith('slot'), isHit, `${x}, ${y}`)
+    }
+})

@@ -198,7 +198,7 @@ test('PcbViewRenderer hides PCB view settings controls', () => {
     assert.match(html, /data-pcb-component-side="top"/)
     assert.match(
         html,
-        /\.pcb-svg \[data-pcb-component-side='bottom'\]\s*\{\s*opacity: 0/
+        /\.pcb-svg \[data-component-key\]\[data-pcb-component-side='bottom'\]\s*\{\s*opacity: 0/
     )
     assert.match(html, /\.pcb-svg \.pcb-silkscreen\s*\{\s*opacity: 0/)
 })

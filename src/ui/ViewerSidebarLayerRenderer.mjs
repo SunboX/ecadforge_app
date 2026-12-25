@@ -1,5 +1,6 @@
 import { PcbLayerVisibilityModel } from '../core/PcbLayerVisibilityModel.mjs'
 import { EcadFormatRegistry } from '../core/ecad/EcadFormatRegistry.mjs'
+import { GerberDrillLayerNames } from './GerberDrillLayerNames.mjs'
 
 const PCB_LAYER_SWATCH_COLORS = {
     footprint: 'rgba(66, 93, 112, 0.72)',
@@ -193,14 +194,13 @@ export class ViewerSidebarLayerRenderer {
             return ''
         }
 
+        if (GerberDrillLayerNames.isDrillLayer(layer)) {
+            return GerberDrillLayerNames.resolve(layer, documentModel)
+        }
+
         const role = String(layer?.role || '')
             .trim()
             .toLowerCase()
-        if (role === 'plated-drill' || role === 'nonplated-drill') {
-            return ViewerSidebarLayerRenderer.#isSlotLayer(layer, key)
-                ? 'Slot'
-                : 'Drl'
-        }
         if (GERBER_LAYER_ROLE_LABELS[role]) {
             return GERBER_LAYER_ROLE_LABELS[role]
         }
@@ -227,20 +227,6 @@ export class ViewerSidebarLayerRenderer {
         return (
             /\.g(?:tl|bl|to|bo|ts|bs|tp|bp|ko|m\d*)$/iu.test(sourceName) ||
             /\.drl$|(?:round|slot)[-_\s]?holes?\.txt$/iu.test(sourceName)
-        )
-    }
-
-    /**
-     * Returns true when a drill layer represents routed slots.
-     * @param {any} layer Layer metadata.
-     * @param {string} key Stable layer key.
-     * @returns {boolean}
-     */
-    static #isSlotLayer(layer, key) {
-        return /\bslot[-_\s]?holes?\b|\bslots?\b/iu.test(
-            [key, layer?.name, layer?.fileName, layer?.displayName, layer?.id]
-                .filter((value) => value !== undefined && value !== null)
-                .join(' ')
         )
     }
 

@@ -9,15 +9,15 @@ const KEPT_AWAY = new Map([
     [6, 46]
 ])
 
-// Net or polygon index of a drawing that belongs to none.
+// Net, polygon, or part index of a drawing that belongs to none.
 const NO_INDEX = 0xffff
 
 // Index of a text whose characters are in its record only.
 const NO_WIDE_STRING = 0xffffffff
 
 /**
- * Encodes the lines, arcs, fills, areas, and texts of parts as native records of a
- * board. All places are in mil, with `y` counting up.
+ * Encodes the lines, vias, arcs, fills, areas, and texts of parts as native records
+ * of a board. All places are in mil, with `y` counting up.
  */
 export class FakeNativePcbDrawings {
     /**
@@ -29,6 +29,20 @@ export class FakeNativePcbDrawings {
     static track({ layer, owner = 0, width = 10 }, ends) {
         const bytes = FakeNativePcbDrawings.#head(4, 33, layer, owner)
         FakeNativePcbDrawings.#lengths(bytes, 13, [...ends.flat(), width])
+        return bytes
+    }
+
+    /**
+     * Encodes a via through the whole board, which belongs to no part.
+     * @param {{ width?: number, hole?: number }} drawing Widths of the copper and of the hole.
+     * @param {[number, number]} place Place.
+     * @returns {Uint8Array}
+     */
+    static via({ width = 60, hole = 30 }, place) {
+        const bytes = FakeNativePcbDrawings.#head(3, 203, 74, NO_INDEX)
+        FakeNativePcbDrawings.#lengths(bytes, 13, [...place, width, hole])
+        // First and last copper layer.
+        bytes.set([1, 32], 5 + 29)
         return bytes
     }
 

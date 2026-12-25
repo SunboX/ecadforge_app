@@ -2,8 +2,11 @@ import { PcbObjectVisibilityModel } from './PcbObjectVisibilityModel.mjs'
 import { SvgFadeCss } from './SvgFadeCss.mjs'
 
 const PCB_OBJECT_VISIBILITY_SELECTORS = {
-    'components-top': ["[data-pcb-component-side='top']"],
-    'components-bottom': ["[data-pcb-component-side='bottom']"],
+    // Tracks and areas of a side carry its name, too, but belong to no part.
+    'components-top': ["[data-component-key][data-pcb-component-side='top']"],
+    'components-bottom': [
+        "[data-component-key][data-pcb-component-side='bottom']"
+    ],
     tracks: ['.pcb-track', '.pcb-segment', '.pcb-arc'],
     vias: ['.pcb-via', '.pcb-via__pad'],
     pads: ['.pcb-pad', '.pcb-pad__ring', '.pcb-smd-pad'],

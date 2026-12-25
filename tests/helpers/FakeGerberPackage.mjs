@@ -162,19 +162,16 @@ export class FakeGerberPackage {
      * @returns {{ [path: string]: string }}
      */
     static shaped() {
-        const pads = FakeGerberPackage.#layer([
-            ...FakeGerberPackage.#pads('OWN', [10, 10]),
-            ...FakeGerberPackage.#pads('C,1.6', [20, 10])
-        ]).replace(
-            '%MOMM*%',
-            [
-                '%MOMM*%',
-                '%AMOWN*',
-                '4,1,3,-2,-1,2,-1,0,2,-2,-1,0*',
-                '1,1,1,3,0,0*',
-                '20,1,0.4,-2,-2,2,-2,0*',
-                '1,0,0.8,0,0,0*%'
-            ].join('\n')
+        const pads = FakeGerberPackage.#headed(
+            FakeGerberPackage.#layer([
+                ...FakeGerberPackage.#pads('OWN', [10, 10]),
+                ...FakeGerberPackage.#pads('C,1.6', [20, 10])
+            ]),
+            '%AMOWN*',
+            '4,1,3,-2,-1,2,-1,0,2,-2,-1,0*',
+            '1,1,1,3,0,0*',
+            '20,1,0.4,-2,-2,2,-2,0*',
+            '1,0,0.8,0,0,0*%'
         )
         return {
             'made/board-F_Cu.gtl': pads,
@@ -182,6 +179,81 @@ export class FakeGerberPackage {
             'made/board-F_SilkS.gto': pads,
             'made/board-Edge_Cuts.gm1':
                 FakeGerberPackage.FILES['made/board-Edge_Cuts.gm1']
+        }
+    }
+
+    /**
+     * Returns the files of a board with open and covered copper, in the way
+     * that KiCad writes them. Pads with round corners are macros, in the copper
+     * and in the mask, and one drill file holds plated and other holes. It also
+     * mills a half circle.
+     * @returns {{ [path: string]: string }}
+     */
+    static masked() {
+        const layer = (...commands) =>
+            FakeGerberPackage.#headed(
+                FakeGerberPackage.#layer(commands.flat()),
+                // Width, height, and radius of the corners.
+                '%AMROUND*',
+                '21,1,$1,$2-2X$3,0,0,0*',
+                '21,1,$1-2X$3,$2,0,0,0*',
+                ...[
+                    ['', ''],
+                    ['-', ''],
+                    ['', '-'],
+                    ['-', '-']
+                ].map(
+                    ([left, down], index) =>
+                        `1,1,2X$3,${left}$1/2${left ? '+' : '-'}$3,${down}$2/2${down ? '+' : '-'}$3*${index === 3 ? '%' : ''}`
+                )
+            )
+        const pads = FakeGerberPackage.#pads
+
+        return {
+            'made/board-F_Cu.gtl': layer(
+                pads('ROUND,2X1.4X0.3', [6, 6], [6, 12]),
+                pads('C,2', [14, 6]),
+                pads('C,1', [14, 12], [22, 12])
+            ),
+            'made/board-B_Cu.gbl': layer(
+                pads('C,2', [14, 6]),
+                pads('C,1', [14, 12], [22, 12])
+            ),
+            'made/board-F_Mask.gts': layer(
+                pads('ROUND,2.2X1.6X0.4', [6, 6]),
+                pads('ROUND,2.2X2.2X0.5', [14, 6]),
+                pads('C,0.8', [22, 12])
+            ),
+            'made/board-B_Mask.gbs': layer(pads('ROUND,2.2X2.2X0.5', [14, 6])),
+            'made/board-Edge_Cuts.gm1':
+                FakeGerberPackage.FILES['made/board-Edge_Cuts.gm1'],
+            'made/board.drl': [
+                'M48',
+                'METRIC',
+                '; #@! TA.AperFunction,Plated,PTH,ViaDrill',
+                'T1C0.400',
+                '; #@! TA.AperFunction,Plated,PTH,ComponentDrill',
+                'T2C1.000',
+                '; #@! TA.AperFunction,NonPlated,NPTH,ComponentDrill',
+                'T3C1.500',
+                '%',
+                'G90',
+                'G05',
+                'T1',
+                'X14.0Y12.0',
+                'X22.0Y12.0',
+                'T2',
+                'X14.0Y6.0',
+                'T3',
+                'X34.0Y5.0',
+                'G00X20.0Y22.0',
+                'M15',
+                'G03X28.0Y22.0A4.0',
+                'M16',
+                'G05',
+                'M30',
+                ''
+            ].join('\n')
         }
     }
 
@@ -204,10 +276,20 @@ export class FakeGerberPackage {
      * @returns {string}
      */
     static #stating(purpose, content) {
-        return content.replace(
-            '%MOMM*%',
-            `%MOMM*%\n%TF.FileFunction,${purpose}*%`
+        return FakeGerberPackage.#headed(
+            content,
+            `%TF.FileFunction,${purpose}*%`
         )
+    }
+
+    /**
+     * Adds rows to the head of a layer file.
+     * @param {string} content Layer file.
+     * @param {string[]} rows Commands.
+     * @returns {string}
+     */
+    static #headed(content, ...rows) {
+        return content.replace('%MOMM*%', ['%MOMM*%', ...rows].join('\n'))
     }
 
     /**

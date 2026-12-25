@@ -623,11 +623,23 @@ footprint and the sheets hold the symbol.
 - The role and the side of a Gerber file come from `gerber-toolkit`, which reads the X2 file
   function first and the file name otherwise. `EcadGerberFabrication` finds these layers in
   parsed documents, where they lie under `extensions.gerber.native`. Drill files hold holes
-  and slots there, no matter whether they are in the Excellon or in the Gerber format.
+  and slots there, no matter whether they are in the Excellon or in the Gerber format. A
+  milled arc is a row of slots in both. Every hole states whether it is plated, because one
+  file may hold both kinds. `GerberDrillLayerNames` gives the files the shortest names that
+  tell them apart.
+- `gerber-toolkit` compares the exact shapes of copper and solder mask. Pads, tracks, areas,
+  and vias state in the 3D scene and in the drawing whether they are bare. The app adds
+  nothing to this. Rows of slots overlap, which `pcb-scene3d-viewer` cuts as one opening.
 - The drawing of a Gerber file has the classes that `PcbObjectOpacityCssRenderer` fades and
   hides: those of copper and holes at their shapes, and those of silkscreen, solder mask,
   and paste at their layers. The hit test gets the hidden layers and objects as well, so
   clicks and hovering reach nothing that is hidden.
+- `PcbObjectVisibilityModel.resolveInvisibleKeys` names the objects whose slider stands at
+  0 %. `PcbViewController` hands them to hit tests and to the measured area, for boards of
+  every format. The sliders for parts name a side, which no toolkit knows:
+  `EcadPcbHiddenParts` leaves the parts of a hidden side out. Drawings of KiCad and Altium
+  boards keep showing the pads of these parts, so a click on such a pad selects its part.
+  Drawings of CircuitJSON boards hide a part with all that belongs to it.
 - The drawing of a schematic that counts `y` up states `data-schematic-y-sum` in the
   same way. `SchematicDrawingFrame` hands the click areas, the selection frame, and the
   nets the rows at their drawn places, which `circuitjson-toolkit` computes with the

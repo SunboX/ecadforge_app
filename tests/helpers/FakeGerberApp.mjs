@@ -1,7 +1,6 @@
-import { AppControllerPcbStateHandlers } from '../../src/AppControllerPcbStateHandlers.mjs'
-import { AppState } from '../../src/core/AppState.mjs'
 import { PcbBoardFrame } from '../../src/core/PcbBoardFrame.mjs'
 import { SvgViewBoxParser } from '../../src/ui/SvgViewBoxParser.mjs'
+import { FakeBoardApp } from './FakeBoardApp.mjs'
 import { FakeGerberPackage } from './FakeGerberPackage.mjs'
 import { FakeViewerPage } from './FakeViewerPage.mjs'
 
@@ -9,27 +8,7 @@ import { FakeViewerPage } from './FakeViewerPage.mjs'
  * Operates the app with opened Gerber packages, without a browser. Files are
  * called by the part of their name that tells the layer, such as `F_Cu`.
  */
-export class FakeGerberApp {
-    #state
-    #viewer
-
-    /**
-     * @param {{ id: string, documentModel: object }[]} documents Opened documents.
-     */
-    constructor(documents) {
-        this.#viewer = new FakeViewerPage(documents)
-        this.#state = new AppState({
-            activeView: 'pcb',
-            documents,
-            parseStatus: 'ready'
-        })
-        AppControllerPcbStateHandlers.bind(this.#viewer.view, this.#state)
-        this.#state.subscribe((snapshot, changedPaths) =>
-            this.#viewer.view.render(snapshot, changedPaths)
-        )
-        this.#viewer.view.render(this.#state.getSnapshot())
-    }
-
+export class FakeGerberApp extends FakeBoardApp {
     /**
      * Opens packages. The parser reads their files like those of a user.
      * @param {{ [id: string]: { [path: string]: string } }} [packages] Files by path, for each document id.
@@ -42,13 +21,6 @@ export class FakeGerberApp {
             documents.push({ id, documentModel })
         }
         return new FakeGerberApp(documents)
-    }
-
-    /** @returns {any} Drawing in the page. */
-    get drawing() {
-        const { drawing } = this.#viewer
-        drawing.box = { left: 0, top: 0, width: 800, height: 600 }
-        return drawing
     }
 
     /**
@@ -74,7 +46,7 @@ export class FakeGerberApp {
         return {
             mode: drawing.getAttribute('data-render-mode'),
             side: drawing.getAttribute('data-render-side'),
-            button: this.#viewer.content
+            button: this.viewer.content
                 .querySelector('[data-pcb-view-side][aria-pressed="true"]')
                 .getAttribute('data-pcb-view-side'),
             files: FakeGerberApp.#names(files),
@@ -89,14 +61,13 @@ export class FakeGerberApp {
     }
 
     /**
-     * Returns the rules that fade or hide kinds of shapes in the drawing.
-     * @returns {string}
+     * Returns the names in the layer list.
+     * @returns {string[]}
      */
-    get objectRules() {
-        return this.drawing
-            .querySelectorAll('.pcb-object-opacity-style')
-            .map((style) => style.textContent)
-            .join('')
+    get layerNames() {
+        return this.#rail('layers')
+            .querySelectorAll('.viewer-sidebar__row--layer strong')
+            .map((name) => name.textContent)
     }
 
     /**
@@ -110,17 +81,8 @@ export class FakeGerberApp {
         )
         return PcbBoardFrame.resolve(
             drawing,
-            this.#state.getSnapshot().documentModel
+            this.snapshot.documentModel
         ).boundsToBoard({ x: minX, y: minY, width, height })
-    }
-
-    /**
-     * Changes the state of the app.
-     * @param {object} patch Changed fields.
-     * @returns {void}
-     */
-    set(patch) {
-        this.#state.patch(patch)
     }
 
     /**
@@ -186,18 +148,7 @@ export class FakeGerberApp {
      * @returns {void}
      */
     pressKey(key) {
-        this.#viewer.page.body.dispatch('keydown', { key })
-    }
-
-    /**
-     * Clicks a side button above the board.
-     * @param {'top' | 'bottom'} side Board side.
-     * @returns {void}
-     */
-    turn(side) {
-        this.#viewer.content
-            .querySelector(`[data-pcb-view-side="${side}"]`)
-            .dispatch('click')
+        this.viewer.page.body.dispatch('keydown', { key })
     }
 
     /**
@@ -207,26 +158,7 @@ export class FakeGerberApp {
      * @returns {string} Kinds of the objects that the sidebar lists for the click.
      */
     click(x, y) {
-        const { drawing } = this
-        const { minX, minY, width, height } = SvgViewBoxParser.parse(
-            drawing.getAttribute('viewBox')
-        )
-        const place = PcbBoardFrame.resolve(
-            drawing,
-            this.#state.getSnapshot().documentModel
-        ).toDrawing({ x, y })
-        // Ten pixels are a millimeter.
-        const box = { left: 0, top: 0, width: 10 * width, height: 10 * height }
-        drawing.box = box
-        drawing.dispatch('click', {
-            button: 0,
-            clientX: 10 * (place.x - minX),
-            clientY: 10 * (place.y - minY)
-        })
-        return this.#viewer.rail
-            .querySelectorAll('[data-pcb-interaction-candidate] strong')
-            .map((kind) => kind.textContent)
-            .join(' ')
+        return super.click(x, y).join(' ')
     }
 
     /**
@@ -250,10 +182,10 @@ export class FakeGerberApp {
      * @returns {any} Sidebar.
      */
     #rail(tab) {
-        if (this.#state.getSnapshot().activeSidebarTab !== tab) {
+        if (this.snapshot.activeSidebarTab !== tab) {
             this.set({ activeSidebarTab: tab })
         }
-        return this.#viewer.rail
+        return this.viewer.rail
     }
 
     /**
