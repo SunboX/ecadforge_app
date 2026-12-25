@@ -17,20 +17,21 @@ export class AppControllerLocalFileParserFiles {
         let completed = 0,
             bytesRead = 0
         const bytes = sources.reduce((sum, file) => sum + (file.size || 0), 0)
-        activity?.update('progress.reading', 0, sources.length, '', 0)
+        const total = sources.length
+        activity?.read({ completed, total, bytesRead, bytes })
         return Promise.all(
             sources.map(async (file) => {
                 const entry =
                     await AppControllerParserData.buildParserEntry(file)
                 bytesRead += file.size || 0
                 ++completed
-                activity?.update(
-                    'progress.reading',
+                activity?.read({
                     completed,
-                    sources.length,
-                    file.name,
-                    bytes ? bytesRead / bytes : completed / sources.length
-                )
+                    total,
+                    detail: file.name,
+                    bytesRead,
+                    bytes
+                })
                 return entry
             })
         )

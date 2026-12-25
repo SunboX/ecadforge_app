@@ -197,6 +197,7 @@
     "progress.models": "Cargando modelos 3D",
     "progress.modelSearch": "Buscando modelos 3D que faltan",
     "progress.parsing": "Analizando documentos",
+    "progress.drawing": "Dibujando la primera vista",
     "progress.preparingView": "Preparando la vista",
     "progress.scanning": "Explorando carpeta",
     "progress.reading": "Leyendo archivos",

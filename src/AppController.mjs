@@ -315,6 +315,8 @@ export class AppController {
                 earlyDrawing
             })
             if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
+            // The bar moves with the next picture, so it is full together with
+            // the view. A later text would cost a second layout of the page.
             progress?.complete()
             const snapshotAfterLoad = this.#applyParseResult(parseResult, {
                 adoptPreferredView: shouldAdoptPreferredView,
@@ -753,7 +755,7 @@ export class AppController {
         const progress =
             load.progress ||
             (this.#activity && new ImportActivityProgress(this.#activity))
-        progress?.update('progress.parsing')
+        progress?.report({ key: 'progress.parsing' })
         try {
             const parseResult = await this.#parser.parse(entries, {
                 progress,

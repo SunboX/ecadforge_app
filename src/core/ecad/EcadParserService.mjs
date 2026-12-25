@@ -97,7 +97,7 @@ export class EcadParserService {
     /**
      * Parses a selected batch of source entries.
      * @param {{ name: string, buffer: ArrayBuffer }[]} entries Source entries.
-     * @param {{ worker?: boolean | 'auto', transferResult?: boolean, onProgress?: (row: { key: string, completed: number, total: number }) => void, firstDocument?: { select: (outlines: object[]) => string, onNativeModel: (native: object, fileName: string) => void } }} [options] Toolkit execution options. A caller that sends the result to another context at once sets `transferResult`, so that only the receiver seals the source data. A viewer gets the native model of one document early through `firstDocument`: `select` returns the file name of one of the outlined documents, and `onNativeModel` receives its model.
+     * @param {{ worker?: boolean | 'auto', transferResult?: boolean, onProgress?: (row: import('./EcadProjectProgress.mjs').LoadRow) => void, firstDocument?: { select: (outlines: object[]) => string, onNativeModel: (native: object, fileName: string) => void } }} [options] Toolkit execution options. A caller that sends the result to another context at once sets `transferResult`, so that only the receiver seals the source data. A viewer gets the native model of one document early through `firstDocument`: `select` returns the file name of one of the outlined documents, and `onNativeModel` receives its model.
      * @returns {Promise<{ documents: object[], diagnostics: object[], assets: object[], project: object | null }>}
      */
     async parseEntries(entries, options = {}) {
@@ -110,8 +110,13 @@ export class EcadParserService {
                 gerber: this.#gerberProjectLoader,
                 kicad: this.#kicadProjectLoader
             })
+        const progress =
+            options.onProgress &&
+            new EcadProjectProgress(projects, options.onProgress)
         const viewerOptions = EcadFirstDocument.loaderOptions(
-            options.firstDocument,
+            progress
+                ? progress.follow(options.firstDocument)
+                : options.firstDocument,
             projects
         )
         const documents = []
@@ -121,113 +126,61 @@ export class EcadParserService {
 
         const groups = [
             [
+                'altium',
                 this.#altiumProjectLoader,
-                projects.altium,
                 'Altium project',
                 {
                     extensions: ['altium.view-model'],
                     decodeAssets: 'full',
-                    worker: workerMode,
                     ...transfer,
                     ...viewerOptions.altium
                 }
             ],
             [
+                'circuitjson',
                 this.#circuitJsonProjectLoader,
-                projects.circuitjson,
                 'CircuitJSON project',
-                { decodeAssets: 'full', worker: workerMode }
+                { decodeAssets: 'full' }
             ],
             [
+                'gerber',
                 this.#gerberProjectLoader,
-                projects.gerber,
                 'Gerber fabrication package',
-                {
-                    extensions: ['gerber.native-model'],
-                    worker: workerMode
-                }
+                { extensions: ['gerber.native-model'] }
             ],
             [
+                'kicad',
                 this.#kicadProjectLoader,
-                projects.kicad,
                 'KiCad project',
                 {
                     extensions: ['kicad.view-model'],
                     decodeAssets: 'full',
-                    worker: workerMode,
                     ...transfer,
                     ...viewerOptions.kicad
                 }
             ]
         ]
-        const activeGroups = groups.filter(
-            ([_loader, groupEntries]) => groupEntries.length
-        )
-        let finishedGroups = 0
-        const report = options.onProgress
-        const aggregate =
-            report &&
-            new EcadProjectProgress(activeGroups.map((group) => group[1]))
-        if (activeGroups.length > 1)
-            report?.({
-                key: 'progress.formats',
-                completed: 0,
-                total: activeGroups.length
-            })
         const loadedGroups = await Promise.all(
-            activeGroups.map(
-                async (
-                    [loader, groupEntries, label, loaderOptions],
-                    groupIndex
-                ) => {
-                    if (report) {
-                        if (loader === this.#altiumProjectLoader)
-                            loaderOptions.documentProgress = true
-                        loaderOptions.onProgress = (row) => {
-                            if (row.stage !== 'project') return
-                            const fraction = aggregate.update(groupIndex, row)
-                            const name = row.detail?.split(/[\\/]/).at(-1) || ''
-                            if (row.document) {
-                                const { phase, completed, total } = row.document
-                                report({
-                                    key: 'progress.' + phase,
-                                    fraction,
-                                    completed,
-                                    total,
-                                    detail:
-                                        name +
-                                        ' · ' +
-                                        (row.completed + 1) +
-                                        ' / ' +
-                                        row.total
-                                })
-                            } else if (activeGroups.length === 1) {
-                                report({
-                                    key: 'progress.parsing',
-                                    fraction,
-                                    completed: row.completed,
-                                    total: row.total,
-                                    detail: name
-                                })
-                            }
-                        }
-                    }
+            groups
+                .filter(([format]) => projects[format].length)
+                .map(async ([format, loader, label, loaderOptions]) => {
                     const group = await this.#loadProjectEntries(
                         loader,
-                        groupEntries,
+                        projects[format],
                         label,
-                        loaderOptions
+                        {
+                            ...loaderOptions,
+                            worker: workerMode,
+                            ...(progress && {
+                                documentProgress: true,
+                                onProgress: (row) =>
+                                    progress.update(format, row)
+                            })
+                        }
                     )
-                    if (activeGroups.length > 1)
-                        report?.({
-                            key: 'progress.formats',
-                            fraction: aggregate.finish(groupIndex),
-                            completed: ++finishedGroups,
-                            total: activeGroups.length
-                        })
+                    progress?.finish(format)
                     return group
-                }
-            )
+                })
         )
         for (const loaded of loadedGroups) {
             if (loaded.failures) {
@@ -260,12 +213,10 @@ export class EcadParserService {
             )
         }
 
-        return {
-            documents,
-            diagnostics,
-            assets: EcadParserService.#uniqueAssets(assets, documents),
-            project
-        }
+        const uniqueAssets = EcadParserService.#uniqueAssets(assets, documents)
+        progress?.complete(documents)
+
+        return { documents, diagnostics, assets: uniqueAssets, project }
     }
 
     /**
@@ -321,7 +272,7 @@ export class EcadParserService {
     /**
      * Parses a selected batch through the default parser service.
      * @param {{ name: string, buffer: ArrayBuffer }[]} entries Source entries.
-     * @param {{ worker?: boolean | 'auto', onProgress?: (row: { key: string, completed: number, total: number }) => void }} [options] Toolkit execution options.
+     * @param {Parameters<EcadParserService['parseEntries']>[1]} [options] Options of the parse.
      * @returns {Promise<{ documents: object[], diagnostics: object[], assets: object[], project: object | null }>}
      */
     static parseEntries(entries, options = {}) {

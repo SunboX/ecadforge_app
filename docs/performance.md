@@ -72,6 +72,25 @@ the CircuitJSON model, validates it, and reads the other files.
   the click targets and leaves the visible part, the scroll position, and the focus
   alone.
 
+## The progress of a load
+
+A bar that follows the loading time must not cost any. What to look out for:
+
+- Loops over many small things read the clock at 256 places at most, and rows about the
+  same step follow every 50 milliseconds at most. Without a listener the same code only
+  counts.
+- `EcadLoadEstimate` holds how long the steps take in relation to each other. A step that
+  becomes much faster or slower needs new numbers there or in the estimate of its toolkit
+  (`KicadLoadEstimate`, `AltiumLoadEstimate`, `GerberLoadEstimate`). The speed of a
+  computer is worked out during the load.
+- An animation of `transform: scaleX()` runs outside of the page. A changed width or a
+  native `progress` element stands still while the page is busy. So the native element is
+  hidden and only keeps the meaning for screen readers. The bar moves without steps,
+  because Safari leaves animations with `steps()` to the page.
+- A browser without a graphics card spends processor time on every picture of the moving
+  bar. Compare loading times in one that has a graphics card, or set `layout.frame_rate`
+  to 30 in a Firefox without a window.
+
 ## Loading the 3D view ahead
 
 The 3D view needs about 2.5 MB of scripts and two workers. While somebody looks

@@ -197,6 +197,7 @@
     "progress.models": "正在加载 3D 模型",
     "progress.modelSearch": "正在查找缺失的 3D 模型",
     "progress.parsing": "正在解析文档",
+    "progress.drawing": "正在绘制首个视图",
     "progress.preparingView": "正在准备视图",
     "progress.scanning": "正在扫描文件夹",
     "progress.reading": "正在读取文件",

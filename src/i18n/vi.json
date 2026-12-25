@@ -197,6 +197,7 @@
     "progress.models": "Đang tải mô hình 3D",
     "progress.modelSearch": "Đang tìm mô hình 3D còn thiếu",
     "progress.parsing": "Đang phân tích tài liệu",
+    "progress.drawing": "Đang vẽ chế độ xem đầu tiên",
     "progress.preparingView": "Đang chuẩn bị chế độ xem",
     "progress.scanning": "Đang quét thư mục",
     "progress.reading": "Đang đọc tệp",

@@ -257,6 +257,17 @@ remains accessible when JavaScript or WebMCP is unavailable.
   documents cannot be used.
 - A load that fails takes its picture away again and leaves the message.
 
+## Progress while files are being read
+
+- The progress bar follows the loading time, from the choice of the files to the finished
+  view. With large files it stands still for no more than about a tenth of that time,
+  also while a single document is read and while the page builds its drawing.
+- The bar never goes back, and it is full only with the finished view.
+- The line below the bar names the file that is being read and, in a load with several
+  documents, its number. Steps that count something, such as the records of a board, show
+  the numbers.
+- A load takes no longer than without the progress, and its result is the same.
+
 ## Status messages over an open document
 
 - While a document is open, every status message is visible over the viewer in

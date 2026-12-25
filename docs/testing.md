@@ -378,9 +378,17 @@ npm run build:static
 - `tests/core/ecad-localized-bom-renderer.test.mjs`: the parts list in other languages
 - `tests/git-source-error.test.mjs`: problems with a Git address are reported in the
   language of the page
-- `tests/aggregate-load-progress.test.mjs`: the progress bars of an import and of a 3D
-  view never go back and are full only at the end, and that of a view follows the
-  loading time that the view estimates
+- `tests/core/ecad-project-progress.test.mjs` and
+  `tests/core/ecad-parser-progress.test.mjs`: the steps of a load count with the time
+  that they usually take, with files of one and of several formats, archives, and a first
+  drawing. Large made-up boards, sheets, and Gerber packages report their way through
+  every toolkit without a long pause
+- `tests/ui/import-activity-progress.test.mjs`,
+  `tests/load-activity-indicator.test.mjs`, `tests/ui/progress-glide.test.mjs`, and
+  `tests/ui/progress-fill.test.mjs`: the bar of a load moves on between two reports, also
+  while the page is blocked, never goes back, and is full only with the finished view
+- `tests/aggregate-load-progress.test.mjs`: the progress bar of a 3D view follows the
+  loading time that the view estimates, never goes back, and is full only at the end
 - `tests/ui/load-activity-layout.test.mjs`: the progress bar keeps its height while its
   text changes
 - `tests/ui/load-activity-scroll.test.mjs`: a load started on the landing page
@@ -600,6 +608,13 @@ After changes to the landing page or the progress indicator, press a sample butt
 at phone size (375 x 812). The indicator has to be visible at once, and afterwards
 the opened document with its tabs at the top edge. Then choose a broken ZIP file on
 the landing page: its error message has to be visible.
+
+After changes to the progress of a load, open a board of 20 megabytes or more, a sheet
+with pictures, and a Gerber package. The bar has to move steadily from the start to the
+finished view, also while the page is busy with the drawing and the number beside the
+bar stands still, and the line below has to name the file. To see how the bar moves,
+read the place of `[data-load-fill]` with `getComputedStyle()` for every picture of the
+page, in the production build and in a page in the foreground.
 
 After changes to the progress of the 3D view, open a board with a STEP model of several
 megabytes. Large models load last: the bar has to keep moving until the end and to name

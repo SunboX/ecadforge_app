@@ -51,13 +51,18 @@ test('a running step does not change the height of the tabs or the 3D toolbar', 
     const place =
         ':is(.view-tabs__activity, .scene-3d__toolbar, .viewer-main) > .load-activity'
     const box = rule(activity, place)
-    const bar = rule(activity, place + ' progress')
+    const bar = rule(activity, '.load-activity__bar')
 
     // A label above the bar and a detail below it, with a gap between each.
     const text = rem(box, 'font-size') * /line-height: ([\d.]+)/u.exec(box)[1]
     const height = 2 * text + rem(bar, 'height') + 2 * rem(box, 'gap')
     assert.ok(height < rem(tab, 'min-height'), height + 'rem')
     assert.ok(height < rem(button, 'min-height'), height + 'rem')
+
+    assert.match(
+        rule(activity, place + ' > .load-activity__bar'),
+        /margin-block: 0;/u
+    )
 
     // Neither the texts nor the names of the tabs may wrap to a second line.
     const texts = rule(
@@ -128,5 +133,26 @@ test('the bar does not call the app ready while a step is running', async () => 
     assert.match(
         page,
         /<div class="view-tabs__activity">.*?<\/div> <\/div> <span class="view-tabs__status"/u
+    )
+})
+
+test('the browser can move the filled part of the bar without the page', async () => {
+    const activity = await readStyles('21-load-activity.css')
+    const page = (
+        await readFile(new URL('../../src/index.html', import.meta.url), 'utf8')
+    ).replace(/\s+/gu, ' ')
+
+    // It is as wide as the bar and gets scaled from its left end.
+    const fill = rule(activity, '.load-activity__fill')
+    assert.match(fill, /display: block;/u)
+    assert.match(fill, /transform: scaleX\(0\);/u)
+    assert.match(fill, /transform-origin: 0 50%;/u)
+    assert.match(rule(activity, '.load-activity__bar'), /overflow: hidden;/u)
+
+    // Screen readers get the native element instead of the drawn bar.
+    assert.match(page, /<progress class="sr-only" aria-label="[^"]+" ?>/u)
+    assert.match(
+        page,
+        /<span class="load-activity__bar" aria-hidden="true"> <span class="load-activity__fill" data-load-fill ?>/u
     )
 })

@@ -132,6 +132,32 @@ test('the parser worker sends a wanted drawing ahead of the result', async () =>
     assert.deepEqual(messages[1].documents, messages[2].documents)
 })
 
+test('the parser worker tells how the load goes on until its result', async () => {
+    const messages = []
+    const send = await startWorker((message) => messages.push(message))
+    await send({
+        type: 'parse:entries',
+        requestId: 'watched',
+        entries: createEntries({ 'board.kicad_pcb': FILES['board.kicad_pcb'] }),
+        reportProgress: true,
+        firstDrawing: { adoptPreferredView: true }
+    })
+
+    const rows = messages.filter(({ type }) => type === 'parser:progress')
+    for (const { requestId, progress } of rows) {
+        assert.equal(requestId, 'watched')
+        assert.ok(progress.fraction >= 0 && progress.rest > 0)
+        assert.ok(progress.stepEnd >= progress.fraction)
+    }
+    const steps = messages.map(({ type, progress }) => progress?.key || type)
+    const drawing = steps.indexOf('parser:drawing')
+    assert.equal(steps[drawing - 1], 'progress.drawing')
+    assert.deepEqual(steps.slice(-2), [
+        'progress.preparingView',
+        'parser:success'
+    ])
+})
+
 test('a result that stays in its context is sealed by the parser', async () => {
     const { documents } = await EcadParserService.parseEntries(
         createEntries(),

@@ -1,28 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { EcadProjectProgress } from '../src/core/ecad/EcadProjectProgress.mjs'
 import { SceneRenderProgress } from '../src/ui/SceneRenderProgress.mjs'
-
-test('parser weights differently sized files and includes concurrently parsed formats', () => {
-    const source = (name, bytes) => ({ name, buffer: new ArrayBuffer(bytes) })
-    const progress = new EcadProjectProgress([
-        [source('a', 10), source('b', 90)],
-        [source('c', 100)]
-    ])
-    assert.equal(
-        progress.update(0, { completed: 1, total: 2, detail: 'a' }),
-        0.05
-    )
-    assert.equal(progress.finish(1), 0.55)
-    const inner = progress.update(0, {
-        completed: 1,
-        total: 2,
-        detail: 'b',
-        document: { phase: 'records', completed: 50, total: 100 }
-    })
-    assert.ok(inner > 0.55 && inner < 1)
-    assert.equal(progress.finish(0), 1)
-})
 
 /**
  * Collects the progress after each event of a 3D view.

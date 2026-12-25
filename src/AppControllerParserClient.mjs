@@ -144,7 +144,6 @@ export class AppControllerParserClient {
                 value
             )
         if (payload.type === 'parser:success') {
-            request.progress?.update('progress.preparingView')
             request.normalizing = true
             void AppControllerParserData.normalizeStructuredCloneParseResultAsync(
                 payload,

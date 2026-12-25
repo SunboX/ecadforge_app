@@ -513,3 +513,74 @@ test('file import reports worker progress only for its own request and closes af
     assert.equal(state.getSnapshot().documents.length, 1)
     controller.dispose()
 })
+
+test('the bar of an import passes on the pace and is full in the picture that shows the view', async () => {
+    const view = new WorkerResultView()
+    const worker = new WorkerResultWorker()
+    const events = []
+    view.render = ({ documentModel }) => {
+        if (documentModel) events.push(['rendered'])
+    }
+    const controller = new AppController({
+        state: new AppState(),
+        view,
+        workerFactory: () => worker,
+        activity: {
+            start: () => ({
+                update: (...args) => {
+                    events.push(args)
+                    // No picture can come before the running task is over.
+                    if (args[4] === 1)
+                        setImmediate(() => events.push(['picture']))
+                },
+                finish: () => {}
+            })
+        }
+    })
+    await controller.init()
+    const pending = view.chooseFiles([
+        new WorkerResultFile('test-board.PcbDoc')
+    ])
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const { requestId } = worker.messages[0]
+    worker.emitMessage({
+        type: 'parser:progress',
+        requestId,
+        progress: {
+            key: 'progress.records',
+            fraction: 0.5,
+            stepEnd: 0.75,
+            rest: 800,
+            completed: 20,
+            total: 40,
+            detail: 'test-board.PcbDoc'
+        }
+    })
+    worker.emitMessage({
+        type: 'parser:success',
+        requestId,
+        documents: [createNativeDocument('test-board.PcbDoc')]
+    })
+    await pending
+    await new Promise((resolve) => setImmediate(resolve))
+
+    const [key, completed, total, detail, fraction, pace] = events.find(
+        ([name]) => name === 'progress.records'
+    )
+    assert.deepEqual(
+        [key, completed, total, detail],
+        ['progress.records', 20, 40, 'test-board.PcbDoc']
+    )
+    assert.ok(fraction > 0.5 && fraction < 0.52)
+    assert.ok(pace.stepEnd > 0.75 && pace.stepEnd < 0.77)
+    assert.equal(pace.rest, 800)
+
+    // The text changes first, so the page needs only one layout.
+    const names = events.map(([name]) => name)
+    const end = names.slice(names.indexOf('progress.importDone'))
+    assert.deepEqual(
+        [...new Set(end)],
+        ['progress.importDone', 'rendered', 'picture']
+    )
+    controller.dispose()
+})

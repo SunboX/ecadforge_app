@@ -139,7 +139,7 @@
                             "price": 0,
                             "priceCurrency": "EUR"
                         },
-                        "softwareVersion": "1.13.231",
+                        "softwareVersion": "1.13.232",
                         "mainEntityOfPage": {
                             "@id": "https://ecadforge.app/#webpage"
                         }
@@ -890,7 +890,16 @@
                             role="status"
                         ></span>
                         <span data-load-count aria-hidden="true"></span>
-                        <progress aria-label="Overall progress"></progress>
+                        <progress
+                            class="sr-only"
+                            aria-label="Overall progress"
+                        ></progress>
+                        <span class="load-activity__bar" aria-hidden="true">
+                            <span
+                                class="load-activity__fill"
+                                data-load-fill
+                            ></span>
+                        </span>
                         <span data-load-detail></span>
                     </div>
                 </div>

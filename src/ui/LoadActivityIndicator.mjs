@@ -1,4 +1,9 @@
+import { ProgressFill } from './ProgressFill.mjs'
+import { ProgressGlide } from './ProgressGlide.mjs'
 import { ViewerModeClassRenderer } from './ViewerModeClassRenderer.mjs'
+
+/** Milliseconds between two numbers while the bar moves on by itself. */
+const TICK = 100
 
 /** Shows the most recently started operation that still has work to do. */
 export class LoadActivityIndicator {
@@ -9,6 +14,8 @@ export class LoadActivityIndicator {
     #detail
     #label
     #bar
+    #fill
+    #now
     #locale
     #numberFormat
     #counter
@@ -19,11 +26,19 @@ export class LoadActivityIndicator {
     #isViewerOpen = false
     #hasScrolled = false
 
+    /** @type {ProgressGlide | null} Movement that the bar shows. */
+    #glide = null
+
+    /** Requests for the next picture and for the one after a while. */
+    #frame = 0
+    #timer = 0
+
     /**
      * @param {HTMLElement} node Persistent indicator outside the viewer panels.
      * @param {(key: string) => string} translate UI translator.
+     * @param {() => number} [now] Clock in milliseconds.
      */
-    constructor(node, translate) {
+    constructor(node, translate, now = () => performance.now()) {
         this.#node = node
         this.#home = node.parentElement
         this.#content = node.ownerDocument?.getElementById('viewContent')
@@ -34,7 +49,9 @@ export class LoadActivityIndicator {
         this.#label = node.querySelector('[data-load-label]')
         this.#counter = node.querySelector('[data-load-count]')
         this.#bar = node.querySelector('progress')
+        this.#fill = new ProgressFill(node.querySelector('[data-load-fill]'))
         this.#translate = translate
+        this.#now = now
     }
 
     /**
@@ -55,23 +72,19 @@ export class LoadActivityIndicator {
      */
     start(key, operation = 'import') {
         const id = Symbol()
-        const update = (key, completed, total, detail, fraction = 0) => {
-            if (!this.#jobs.has(id) || this.#jobs.get(id).finished) return
-            const value = Math.max(
-                this.#jobs.get(id).fraction,
-                Math.min(1, fraction)
-            )
-            this.#jobs.set(id, {
-                key,
-                operation,
-                completed,
-                total,
-                detail,
-                fraction: value
-            })
+        const glide = new ProgressGlide()
+        const update = (key, completed, total, detail, fraction, pace) => {
+            const job = this.#jobs.get(id)
+            if (!job || job.finished) return
+            Object.assign(job, { key, completed, total, detail })
+            // A step without a fraction only has another name.
+            if (fraction !== undefined) {
+                job.fraction = Math.max(job.fraction, Math.min(1, fraction))
+                glide.report(job.fraction, pace, this.#now())
+            }
             this.#render()
         }
-        this.#jobs.set(id, { key, operation, fraction: 0 })
+        this.#jobs.set(id, { key, operation, fraction: 0, glide })
         this.#render()
         return {
             update,
@@ -168,7 +181,7 @@ export class LoadActivityIndicator {
         })
     }
 
-    /** Updates native progress semantics and the visible phase and count. */
+    /** Updates the visible phase and count, and asks for the next picture of the bar. */
     #render() {
         const job = [...this.#jobs.values()].at(-1)
         const label = job ? this.#translate(job.key) : this.#fallback
@@ -183,7 +196,6 @@ export class LoadActivityIndicator {
             this.#locale = locale
             this.#numberFormat = new Intl.NumberFormat(locale)
         }
-        const fraction = job?.fraction ?? 0
         const operation = job?.operation || 'import'
         const overall = this.#translate(
             operation === 'scene'
@@ -192,12 +204,6 @@ export class LoadActivityIndicator {
         )
         this.#bar.setAttribute?.('aria-label', overall)
         if (this.#node.dataset) this.#node.dataset.operation = operation
-        this.#bar.max = 1
-        this.#bar.value = fraction
-        this.#counter.textContent =
-            this.#numberFormat.format(Math.floor(fraction * 1000) / 10) +
-            ' % ' +
-            this.#translate('progress.overall')
         const items =
             Number.isFinite(job?.completed) && job.total > 0
                 ? this.#numberFormat.format(job.completed) +
@@ -208,5 +214,54 @@ export class LoadActivityIndicator {
             this.#detail.textContent = [items, job?.detail]
                 .filter(Boolean)
                 .join(' · ')
+        this.#requestPicture()
+    }
+
+    /**
+     * Draws the bar with the next picture of the page. Whatever a busy page has
+     * shown until then is where the bar goes on.
+     * @returns {void}
+     */
+    #requestPicture() {
+        const page = this.#node.ownerDocument?.defaultView
+        if (!page?.requestAnimationFrame) {
+            this.#draw()
+            return
+        }
+        this.#frame ||= page.requestAnimationFrame(() => {
+            this.#frame = 0
+            this.#draw(page)
+        })
+    }
+
+    /**
+     * Moves the bar and updates its number and the native progress semantics.
+     * @param {Window} [page] Window that can draw again after a while.
+     * @returns {void}
+     */
+    #draw(page) {
+        if (this.#node.hidden) return
+
+        const job = [...this.#jobs.values()].at(-1)
+        const now = this.#now()
+        const glide = job?.glide || new ProgressGlide()
+        if (glide.turn(now) || glide !== this.#glide) {
+            this.#glide = glide
+            this.#fill.move(glide.course(now))
+        }
+
+        const fraction = Math.max(job?.fraction ?? 0, glide.at(now))
+        this.#bar.max = 1
+        this.#bar.value = fraction
+        this.#counter.textContent =
+            this.#numberFormat.format(Math.floor(fraction * 1000) / 10) +
+            ' % ' +
+            this.#translate('progress.overall')
+        if (page && glide.isMoving(now)) {
+            this.#timer ||= page.setTimeout(() => {
+                this.#timer = 0
+                this.#requestPicture()
+            }, TICK)
+        }
     }
 }

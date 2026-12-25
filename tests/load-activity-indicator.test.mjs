@@ -2,41 +2,130 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LoadActivityIndicator } from '../src/ui/LoadActivityIndicator.mjs'
 import { LocalFileSelectionCollector } from '../src/ui/LocalFileSelectionCollector.mjs'
+import { FakeLoadBar } from './helpers/FakeLoadBar.mjs'
+
+/**
+ * Starts a load on a page of its own.
+ * @returns {{ bar: FakeLoadBar, job: { update: Function, finish: Function } }}
+ */
+function startLoad() {
+    const bar = new FakeLoadBar()
+    const activity = new LoadActivityIndicator(
+        bar.node,
+        (key) => key,
+        () => bar.now
+    )
+
+    return { bar, job: activity.start('reading') }
+}
 
 test('progress follows the active job and recovers after a newer view closes', () => {
-    const label = {},
-        count = {}
-    const bar = {
-        removeAttribute(key) {
-            delete this[key]
-        }
-    }
-    const nodes = {
-        '[data-load-label]': label,
-        '[data-load-count]': count,
-        progress: bar
-    }
-    const node = { hidden: true, querySelector: (key) => nodes[key] }
-    const activity = new LoadActivityIndicator(node, (key) => key)
+    const bar = new FakeLoadBar()
+    const activity = new LoadActivityIndicator(
+        bar.node,
+        (key) => key,
+        () => bar.now
+    )
     activity.setFallback('opening')
     const parser = activity.start('parsing')
     parser.update('parsing', 2, 3, '', 0.6)
-    assert.equal(count.textContent, '60 % progress.overall')
-    assert.equal(bar.value, 0.6)
-    assert.equal(bar.max, 1)
+    bar.pass(200)
+    assert.equal(bar.count.textContent, '60 % progress.overall')
+    assert.equal(bar.progress.value, 0.6)
+    assert.equal(bar.progress.max, 1)
+    assert.equal(bar.position, 0.6)
     const scene = activity.start('rendering')
-    assert.equal(bar.value, 0)
-    assert.equal(count.textContent, '0 % progress.overall')
+    bar.pass(20)
+    assert.equal(bar.progress.value, 0)
+    assert.equal(bar.position, 0)
+    assert.equal(bar.count.textContent, '0 % progress.overall')
     parser.update('parsing', 0, 315, 'next-file', 0.5)
-    assert.equal(label.textContent, 'rendering')
+    bar.pass(20)
+    assert.equal(bar.label.textContent, 'rendering')
+    assert.equal(bar.position, 0)
     scene.finish()
-    assert.equal(label.textContent, 'parsing')
-    assert.equal(count.textContent, '60 % progress.overall')
+    bar.pass(20)
+    assert.equal(bar.label.textContent, 'parsing')
+    assert.equal(bar.count.textContent, '60 % progress.overall')
+    assert.equal(bar.position, 0.6)
     parser.finish()
-    assert.equal(label.textContent, 'opening')
+    assert.equal(bar.label.textContent, 'opening')
     activity.setFallback('')
     scene.update('models', 1, 1)
-    assert.equal(node.hidden, true)
+    assert.equal(bar.node.hidden, true)
+})
+
+test('the bar and its number move on between two reports', () => {
+    const { bar, job } = startLoad()
+    job.update('decode', undefined, undefined, 'board', 0.1, {
+        stepEnd: 0.9,
+        rest: 9000
+    })
+    const numbers = []
+    for (let second = 1; second <= 3; second++) {
+        bar.pass(1000)
+        numbers.push(Number.parseFloat(bar.count.textContent))
+        assert.ok(Math.abs(bar.position - (0.1 + second / 10)) < 0.02)
+        assert.ok(Math.abs(bar.progress.value - bar.position) < 0.02)
+    }
+    assert.ok(numbers.every((x, i) => Math.abs(x - 20 - 10 * i) < 2))
+    // One course is enough for all this time.
+    assert.equal(bar.courses.length, 1)
+})
+
+test('the bar moves on while the page is busy and does not go back afterwards', () => {
+    const { bar, job } = startLoad()
+    job.update('decode', undefined, undefined, 'board', 0.1, {
+        stepEnd: 0.9,
+        rest: 9000
+    })
+    bar.pass(1000)
+
+    bar.block(2000)
+    assert.ok(Math.abs(bar.position - 0.4) < 0.02)
+
+    // This report has waited for the page, and the load has become slower.
+    job.update('check', undefined, undefined, 'board', 0.25, {
+        stepEnd: 0.5,
+        rest: 30000
+    })
+    assert.equal(bar.label.textContent, 'check')
+    const before = bar.position
+    bar.pass(20)
+    assert.ok(bar.position >= before)
+    assert.ok(bar.position < before + 0.01)
+    const shown = Number.parseFloat(bar.count.textContent) / 100
+    assert.ok(Math.abs(shown - before) < 0.01)
+})
+
+test('a new name for the running step leaves the bar alone', () => {
+    const { bar, job } = startLoad()
+    job.update('decode', undefined, undefined, 'board', 0.1, {
+        stepEnd: 0.9,
+        rest: 9000
+    })
+    bar.pass(500)
+    job.update('parsing')
+    bar.pass(500)
+
+    assert.equal(bar.label.textContent, 'parsing')
+    assert.ok(Math.abs(bar.position - 0.2) < 0.02)
+    assert.equal(bar.courses.length, 1)
+})
+
+test('the finished load fills the bar before it disappears', () => {
+    const { bar, job } = startLoad()
+    job.update('decode', undefined, undefined, 'board', 0.6, {
+        stepEnd: 0.9,
+        rest: 400
+    })
+    bar.pass(100)
+    job.update('done', undefined, undefined, '', 1)
+    bar.pass(200)
+
+    assert.equal(bar.position, 1)
+    assert.equal(bar.count.textContent, '100 % progress.overall')
+    assert.equal(bar.node.hidden, false)
 })
 
 test('directory progress ends after enumeration fails and stays idle when the picker is cancelled', async () => {
@@ -73,81 +162,42 @@ test('directory progress ends after enumeration fails and stays idle when the pi
 })
 
 test('progress moves alongside the active loading message and into the toolbar after first frame', () => {
-    const label = {},
-        count = {},
-        detail = {}
-    const bar = {
-        removeAttribute(key) {
-            delete this[key]
-        }
-    }
-    const node = {
-        hidden: true,
-        isConnected: true,
-        querySelector(key) {
-            return {
-                '[data-load-label]': label,
-                '[data-load-count]': count,
-                '[data-load-detail]': detail,
-                progress: bar
-            }[key]
-        }
-    }
-    const host = () => ({
-        appendChild(child) {
-            child.parentElement = this
-        }
-    })
-    const home = host(),
-        parser = host(),
-        scene = host(),
-        toolbar = host()
+    const parser = FakeLoadBar.host(),
+        scene = FakeLoadBar.host(),
+        toolbar = FakeLoadBar.host()
     let loading = parser
-    const content = {
+    const bar = new FakeLoadBar({
         querySelector: (key) =>
             key === '.scene-3d__toolbar' ? toolbar : loading
-    }
-    node.parentElement = home
-    node.ownerDocument = { getElementById: () => content }
-    const indicator = new LoadActivityIndicator(node, (key) => key)
+    })
+    const indicator = new LoadActivityIndicator(
+        bar.node,
+        (key) => key,
+        () => bar.now
+    )
     const job = indicator.start('read')
     job.update('records', 12, 150, 'test.PcbDoc', 0.2)
-    assert.equal(node.parentElement, parser)
-    assert.equal(detail.textContent, '12 / 150 · test.PcbDoc')
-    assert.equal(count.textContent, '20 % progress.overall')
+    bar.pass(200)
+    assert.equal(bar.node.parentElement, parser)
+    assert.equal(bar.detail.textContent, '12 / 150 · test.PcbDoc')
+    assert.equal(bar.count.textContent, '20 % progress.overall')
     loading = scene
     indicator.place()
-    assert.equal(node.parentElement, scene)
+    assert.equal(bar.node.parentElement, scene)
     loading = null
     indicator.place()
-    assert.equal(node.parentElement, toolbar)
+    assert.equal(bar.node.parentElement, toolbar)
     job.finish()
-    assert.equal(node.hidden, true)
+    assert.equal(bar.node.hidden, true)
 })
 
 test('progress leaves the tabs of a narrow window for the open view', () => {
-    const host = () => ({
-        appendChild(child) {
-            child.parentElement = this
-        }
-    })
     const placeIn = (width) => {
-        const home = host()
-        const content = Object.assign(host(), { querySelector: () => null })
-        const node = {
-            hidden: true,
-            isConnected: true,
-            parentElement: home,
-            ownerDocument: {
-                defaultView: {
-                    matchMedia: (query) => ({
-                        matches: width <= /\d+/.exec(query)[0]
-                    })
-                },
-                getElementById: () => content
-            },
-            querySelector: () => ({})
-        }
+        const content = FakeLoadBar.host({ querySelector: () => null })
+        const { node } = new FakeLoadBar(content)
+        node.ownerDocument.defaultView.matchMedia = (query) => ({
+            matches: width <= /\d+/.exec(query)[0]
+        })
         new LoadActivityIndicator(node, (key) => key).start('parsing')
         return node.parentElement === content ? 'view' : 'tabs'
     }
@@ -159,25 +209,13 @@ test('progress leaves the tabs of a narrow window for the open view', () => {
 
 test('a hidden indicator is not searched a place for', () => {
     let searches = 0
-    const nodes = {
-        '[data-load-label]': {},
-        '[data-load-count]': {},
-        progress: {}
-    }
-    const host = { appendChild: (child) => (child.parentElement = host) }
-    const content = {
+    const host = FakeLoadBar.host()
+    const { node } = new FakeLoadBar({
         querySelector() {
             searches += 1
             return host
         }
-    }
-    const node = {
-        hidden: true,
-        isConnected: true,
-        parentElement: {},
-        ownerDocument: { getElementById: () => content },
-        querySelector: (key) => nodes[key]
-    }
+    })
     const activity = new LoadActivityIndicator(node, (key) => key)
 
     activity.place()
