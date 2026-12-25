@@ -478,6 +478,41 @@ test('AppState preserves opaque session asset document scope identity', () => {
     )
 })
 
+test('AppState keeps when documents and files were opened', () => {
+    const file = {
+        name: 'part.step',
+        relativePath: 'part.step',
+        file: new Uint8Array([1]),
+        format: 'step'
+    }
+    const state = new AppState({
+        documents: [
+            { id: 'first', documentModel: {}, opening: 1 },
+            { id: 'second', documentModel: {}, opening: 'later' },
+            { id: 'third', documentModel: {} }
+        ],
+        sessionAssets: [
+            { ...file, openings: [1, 'later', 2] },
+            { ...file, openings: ['later'] },
+            { ...file, openings: 3 },
+            file
+        ]
+    })
+    const { documents, sessionAssets } = state.getSnapshot()
+
+    assert.deepEqual(
+        documents.map(({ opening }) => opening),
+        [1, undefined, undefined]
+    )
+    assert.deepEqual(
+        sessionAssets.map(({ openings }) => openings),
+        [[1, 2], undefined, undefined, undefined]
+    )
+
+    sessionAssets[0].openings.push(3)
+    assert.deepEqual(state.getSnapshot().sessionAssets[0].openings, [1, 2])
+})
+
 test('AppState announces staged changes together with the next one', () => {
     const state = new AppState()
     const announced = []

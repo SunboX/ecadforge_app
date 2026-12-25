@@ -1,9 +1,7 @@
 import { unzipSync } from 'fflate'
-import {
-    PcbAssemblyModelMeshLoader,
-    PcbModelArchiveExporter
-} from 'pcb-scene3d-viewer/scene3d'
+import { PcbModelArchiveExporter } from 'pcb-scene3d-viewer/scene3d'
 import { EcadScene3dService } from './ecad/EcadScene3dService.mjs'
+import { ExportModelMeshLoader } from './ExportModelMeshLoader.mjs'
 
 /**
  * Adds generated stitched STEP models to selected-part export bundles.
@@ -12,25 +10,17 @@ export class SelectedPartStitchedModelExporter {
     /** @type {{ prepare?: (documentModel: object, options?: object) => Promise<object> }} */
     #sceneService
 
-    /** @type {PcbAssemblyModelMeshLoader | null} */
+    /** @type {ExportModelMeshLoader} */
     #modelMeshLoader
 
-    /** @type {((placement: object) => Promise<object | object[]> | object | object[]) | null} */
-    #modelMeshLoaderCallback
-
     /**
-     * @param {{ sceneService?: { prepare?: (documentModel: object, options?: object) => Promise<object> }, modelMeshLoader?: ((placement: object) => Promise<object | object[]> | object | object[]) | PcbAssemblyModelMeshLoader }} [options] Exporter options.
+     * @param {{ sceneService?: { prepare?: (documentModel: object, options?: object) => Promise<object> }, modelMeshLoader?: ((placement: object) => Promise<object | object[]> | object | object[]) | import('pcb-scene3d-viewer/scene3d').PcbAssemblyModelMeshLoader }} [options] Exporter options.
      */
     constructor(options = {}) {
         this.#sceneService = options.sceneService || EcadScene3dService
-        this.#modelMeshLoader =
-            options.modelMeshLoader instanceof PcbAssemblyModelMeshLoader
-                ? options.modelMeshLoader
-                : null
-        this.#modelMeshLoaderCallback =
-            typeof options.modelMeshLoader === 'function'
-                ? options.modelMeshLoader
-                : null
+        this.#modelMeshLoader = new ExportModelMeshLoader(
+            options.modelMeshLoader
+        )
     }
 
     /**
@@ -57,14 +47,17 @@ export class SelectedPartStitchedModelExporter {
                 return
             }
 
-            const archive = await PcbModelArchiveExporter.buildArchive({
-                archiveBaseName: partName,
-                sceneDescription,
-                includeRawModels: false,
-                stitchedDesignators: [selectedPart.componentKey || designator],
-                modelMeshLoader: (placement) =>
-                    this.#loadPlacementMesh(placement)
-            })
+            const archive = await this.#modelMeshLoader.use((loadPlacement) =>
+                PcbModelArchiveExporter.buildArchive({
+                    archiveBaseName: partName,
+                    sceneDescription,
+                    includeRawModels: false,
+                    stitchedDesignators: [
+                        selectedPart.componentKey || designator
+                    ],
+                    modelMeshLoader: loadPlacement
+                })
+            )
 
             this.#appendArchiveEntries(
                 modelBundle,
@@ -86,12 +79,12 @@ export class SelectedPartStitchedModelExporter {
     }
 
     /**
-     * Releases owned mesh-loader resources.
+     * Releases the 3D models that exports have read. Later exports read theirs
+     * again.
      * @returns {void}
      */
     dispose() {
-        this.#modelMeshLoader?.dispose?.()
-        this.#modelMeshLoader = null
+        this.#modelMeshLoader.release()
     }
 
     /**
@@ -186,23 +179,6 @@ export class SelectedPartStitchedModelExporter {
         return await this.#sceneService.prepare(options.documentModel || {}, {
             sessionAssets: options.sessionAssets || []
         })
-    }
-
-    /**
-     * Loads one external placement mesh through the configured loader.
-     * @param {object} placement External placement.
-     * @returns {Promise<object | object[]>}
-     */
-    async #loadPlacementMesh(placement) {
-        if (this.#modelMeshLoaderCallback) {
-            return await this.#modelMeshLoaderCallback(placement)
-        }
-
-        if (!this.#modelMeshLoader) {
-            this.#modelMeshLoader = new PcbAssemblyModelMeshLoader()
-        }
-
-        return await this.#modelMeshLoader.loadPlacement(placement)
     }
 
     /**

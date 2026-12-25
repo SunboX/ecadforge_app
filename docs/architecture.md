@@ -209,7 +209,9 @@ File intake and parsing share one overall progress bar, and scene preparation th
 
 2. `AppController` classifies every supported companion format, including 3MF
    and the distinct `.vrml` format, stores the unchanged 3D asset in session
-   state, and posts supported design or fabrication files to the parser worker
+   state with the number of the step that opened it (see
+   [Several Projects in One Session](#several-projects-in-one-session)), and
+   posts supported design or fabrication files to the parser worker
 3. `ecad-parser.worker.mjs` runs `EcadParserService`, which dispatches through
    each toolkit's identical common `Parser` or `ProjectLoader` contract.
    `EcadProjectRouter` assigns loose files by their format and ZIP archives by
@@ -456,8 +458,10 @@ File intake and parsing share one overall progress bar, and scene preparation th
    keep the exact authored model path as an explicit asset alias, and
    missing-model lookup caches are scoped to one parsed document so equal model
    names cannot leak across projects. Downloaded assets carry an opaque
-   document identity through state snapshots; project/local assets remain
-   unscoped and reusable. URL paths remain case-sensitive, and same-path assets
+   document identity through state snapshots; project and local assets belong to
+   the boards that they were opened with (see
+   [Several Projects in One Session](#several-projects-in-one-session)). URL
+   paths remain case-sensitive, and same-path assets
    with conflicting source or payload provenance remain separate. Failed or
    empty lookups are evicted for a later retry. No URL-backed model is loaded
    unless missing-model search or an export caller supplies an explicit fetch
@@ -503,12 +507,43 @@ File intake and parsing share one overall progress bar, and scene preparation th
     on either board face. Single-line stroke strings can also supply their native
     glyph span for placement along that baseline.
 
+## Several Projects in One Session
+
+What somebody opens stays open until the start page is shown again, and projects use
+the same names for different files. KiCad projects keep their 3D models in folders of the
+same name, and every Altium board calls its first embedded model `Models/0`. A name or a
+path alone therefore never tells which file is meant.
+
+- `AppController` numbers the steps in which something is opened: chosen or dropped files,
+  a folder, a sample, or a Git project with all its parts that load later. A document
+  keeps the number of its step as `opening`, a companion file as `openings`, because an
+  equal file can come with several projects.
+- `OpenedFiles` tells which companion files and which other documents belong to a
+  document. What was opened together with boards belongs to these boards. What was opened
+  without a board serves every board, such as a folder of 3D models, a library, or a sheet
+  that is added later. A document that was opened without a board works with everything
+  that is open.
+- Files near the document in the folder tree come first, because one step can bring several
+  projects, for example two archives. A file that was opened with the board takes the
+  place of a shared one with the same path.
+- The 3D view, the scene that is prepared ahead of it, the search for missing models, and
+  both exports take their files from `OpenedFiles`, so they show the same models. A board
+  that was opened later without its models does not get those of another project. They are
+  missing then, and the export says so.
+- New files reach the state together with the documents of their step, with
+  `AppState.stage()`. Until then they would count as files without a board.
+- Both exports read their models with `ExportModelMeshLoader`. It keeps one loader for the
+  whole session, so a second export of a board is fast. The loader knows a model by its
+  content, so names do not matter. The start page releases it, and an export that is still
+  running keeps it until the end. An export with settings for downloads has a loader of its
+  own.
+
 ## Export of a Single Part
 
 The inspector of the 3D view exports the selected part for KiCad, for Altium, or
 as CircuitJSON. `SelectedPartExportService` builds the archive from the
-CircuitJSON rows of all open documents, because the board holds the footprint
-and the sheets hold the symbol.
+CircuitJSON rows of all open documents of the design, because the board holds the
+footprint and the sheets hold the symbol.
 
 - `SelectedPartRows` finds the part by its reference, since a board and its
   sheets are documents of their own whose ids never match. When several open

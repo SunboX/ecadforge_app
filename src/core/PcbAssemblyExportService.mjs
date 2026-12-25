@@ -1,4 +1,5 @@
 import { EcadScene3dService } from './ecad/EcadScene3dService.mjs'
+import { ExportModelMeshLoader } from './ExportModelMeshLoader.mjs'
 import { PcbAssemblyBoardTextureRenderer } from './PcbAssemblyBoardTextureRenderer.mjs'
 import { EcadDocumentSummary } from './ecad/EcadDocumentSummary.mjs'
 import {
@@ -6,7 +7,6 @@ import {
     PcbAssemblyGeometryBuildProgress,
     PcbAssemblyGeometryBuilder,
     PcbAssemblyGltfWriter,
-    PcbAssemblyModelMeshLoader,
     PcbAssemblyStepWriter,
     PcbAssemblyWrlWriter
 } from 'pcb-scene3d-viewer/scene3d'
@@ -18,28 +18,20 @@ export class PcbAssemblyExportService {
     /** @type {{ prepare?: (documentModel: object, options?: object) => Promise<object> }} */
     #sceneService
 
-    /** @type {PcbAssemblyModelMeshLoader | null} */
+    /** @type {ExportModelMeshLoader} */
     #modelMeshLoader
-
-    /** @type {((placement: object) => Promise<object | object[]>) | null} */
-    #modelMeshLoaderCallback
 
     /** @type {{ render?: (documentModel: object | object[], options?: object) => ({ top?: string, bottom?: string } | null) | Promise<{ top?: string, bottom?: string } | null> } | null} */
     #boardTextureRenderer
 
     /**
-     * @param {{ sceneService?: { prepare?: (documentModel: object, options?: object) => Promise<object> }, modelMeshLoader?: ((placement: object) => Promise<object | object[]>) | PcbAssemblyModelMeshLoader, boardTextureRenderer?: { render?: (documentModel: object | object[], options?: object) => ({ top?: string, bottom?: string } | null) | Promise<{ top?: string, bottom?: string } | null> } | null }} [options] Service options.
+     * @param {{ sceneService?: { prepare?: (documentModel: object, options?: object) => Promise<object> }, modelMeshLoader?: ((placement: object) => Promise<object | object[]>) | import('pcb-scene3d-viewer/scene3d').PcbAssemblyModelMeshLoader, boardTextureRenderer?: { render?: (documentModel: object | object[], options?: object) => ({ top?: string, bottom?: string } | null) | Promise<{ top?: string, bottom?: string } | null> } | null }} [options] Service options.
      */
     constructor(options = {}) {
         this.#sceneService = options.sceneService || EcadScene3dService
-        this.#modelMeshLoader =
-            options.modelMeshLoader instanceof PcbAssemblyModelMeshLoader
-                ? options.modelMeshLoader
-                : null
-        this.#modelMeshLoaderCallback =
-            typeof options.modelMeshLoader === 'function'
-                ? options.modelMeshLoader
-                : null
+        this.#modelMeshLoader = new ExportModelMeshLoader(
+            options.modelMeshLoader
+        )
         this.#boardTextureRenderer =
             options.boardTextureRenderer === null
                 ? null
@@ -71,14 +63,14 @@ export class PcbAssemblyExportService {
             PcbAssemblyExportService.#geometryProgress(onProgress),
             { startValue: 10, endValue: 72 }
         )
-        const geometry = await PcbAssemblyGeometryBuilder.build(
-            sceneDescription,
-            {
-                modelMeshLoader: (placement) =>
-                    this.#loadPlacementMesh(placement, options),
-                progress: buildProgress,
-                ...PcbAssemblyExportService.#geometryBuildOptions(options)
-            }
+        const geometry = await this.#modelMeshLoader.use(
+            (loadPlacement) =>
+                PcbAssemblyGeometryBuilder.build(sceneDescription, {
+                    modelMeshLoader: loadPlacement,
+                    progress: buildProgress,
+                    ...PcbAssemblyExportService.#geometryBuildOptions(options)
+                }),
+            PcbAssemblyExportService.#networkModelOptions(options)
         )
         PcbAssemblyExportService.#reportProgress(
             onProgress,
@@ -131,12 +123,12 @@ export class PcbAssemblyExportService {
     }
 
     /**
-     * Releases owned resources.
+     * Releases the 3D models that exports have read. Later exports read theirs
+     * again.
      * @returns {void}
      */
     dispose() {
-        this.#modelMeshLoader?.dispose?.()
-        this.#modelMeshLoader = null
+        this.#modelMeshLoader.release()
     }
 
     /**
@@ -157,35 +149,6 @@ export class PcbAssemblyExportService {
             options.documentModel || {},
             PcbAssemblyExportService.#scenePrepareOptions(options)
         )
-    }
-
-    /**
-     * Loads one placement mesh through the configured loader.
-     * @param {object} placement External placement.
-     * @param {object} options Export options.
-     * @returns {Promise<object | object[]>}
-     */
-    async #loadPlacementMesh(placement, options) {
-        if (this.#modelMeshLoaderCallback) {
-            return await this.#modelMeshLoaderCallback(placement)
-        }
-
-        if (PcbAssemblyExportService.#usesNetworkModelOptions(options)) {
-            const loader = new PcbAssemblyModelMeshLoader(
-                PcbAssemblyExportService.#modelMeshLoaderOptions(options)
-            )
-            try {
-                return await loader.loadPlacement(placement)
-            } finally {
-                loader.dispose()
-            }
-        }
-
-        if (!this.#modelMeshLoader) {
-            this.#modelMeshLoader = new PcbAssemblyModelMeshLoader()
-        }
-
-        return await this.#modelMeshLoader.loadPlacement(placement)
     }
 
     /**
@@ -376,26 +339,21 @@ export class PcbAssemblyExportService {
     }
 
     /**
-     * Returns true when a one-off model loader needs network fetch settings.
+     * Builds the loader options of an export with settings for downloads.
      * @param {object} options Export options.
-     * @returns {boolean}
+     * @returns {object | null} Null without such settings.
      */
-    static #usesNetworkModelOptions(options) {
-        return Boolean(
-            options?.allowNetworkModelFetch === true ||
-            typeof options?.modelFetch === 'function' ||
-            options?.authHeaders ||
-            options?.modelFetchTimeoutMs ||
-            options?.modelCache
-        )
-    }
+    static #networkModelOptions(options) {
+        if (
+            options?.allowNetworkModelFetch !== true &&
+            typeof options?.modelFetch !== 'function' &&
+            !options?.authHeaders &&
+            !options?.modelFetchTimeoutMs &&
+            !options?.modelCache
+        ) {
+            return null
+        }
 
-    /**
-     * Builds model mesh loader options from export settings.
-     * @param {object} options Export options.
-     * @returns {object}
-     */
-    static #modelMeshLoaderOptions(options) {
         return {
             allowNetworkModelFetch: options?.allowNetworkModelFetch === true,
             ...(typeof options?.modelFetch === 'function'

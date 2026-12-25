@@ -212,6 +212,25 @@ test('AppControllerParserData merges equal same-path byte payloads', () => {
     ])
 })
 
+test('AppControllerParserData keeps every step in which a file was opened', () => {
+    const file = (openings, ...bytes) => ({
+        name: 'body.step',
+        relativePath: '3d/body.step',
+        file: new Uint8Array(bytes),
+        format: 'step',
+        ...(openings && { openings })
+    })
+    const merged = AppControllerParserData.mergeSessionAssets(
+        [file([1], 1, 2), file([1], 3, 4)],
+        [file([2], 1, 2), file(undefined, 3, 4), file([1, 3], 1, 2)]
+    )
+
+    assert.deepEqual(
+        merged.map(({ openings }) => openings),
+        [[1, 2, 3], [1]]
+    )
+})
+
 test('AppControllerParserData compares unaligned payload words and tail bytes exactly', () => {
     const relativePath = 'download/Shared_Body.step'
     const firstBytes = Uint8Array.from([0, 1, 2, 3, 4, 5, 6, 7, 0]).subarray(

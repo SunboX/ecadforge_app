@@ -1,5 +1,6 @@
 import { AppControllerDocumentSelection } from './AppControllerDocumentSelection.mjs'
 import { DocumentViewCompatibility } from './DocumentViewCompatibility.mjs'
+import { OpenedFiles } from './core/OpenedFiles.mjs'
 
 /**
  * Elements of a document up to which its scene is prepared before a click.
@@ -36,7 +37,7 @@ export class AppControllerViewIntent {
         }
         view.prepareScene3d?.({
             documentModel,
-            sessionAssets: snapshot.sessionAssets || [],
+            sessionAssets: OpenedFiles.assetsOf(snapshot, documentModel),
             autoSearchMissingModels: snapshot.autoSearchMissingModels === true
         })
     }

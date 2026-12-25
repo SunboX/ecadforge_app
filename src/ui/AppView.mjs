@@ -1,5 +1,6 @@
 import { Scene3dControllerFactory } from '../Scene3dControllerFactory.mjs'
 import { ViewDeepLinkState } from '../ViewDeepLinkState.mjs'
+import { OpenedFiles } from '../core/OpenedFiles.mjs'
 import { EcadDocumentDiagnostics } from '../core/ecad/EcadDocumentDiagnostics.mjs'
 import { AppViewRenderGraph } from './AppViewRenderGraph.mjs'
 import { AppViewBomPanelRenderer } from './AppViewBomPanelRenderer.mjs'
@@ -917,7 +918,10 @@ export class AppView {
                 contentNode: this.#contentNode,
                 documentId,
                 documentModel: snapshot.documentModel,
-                sessionAssets: snapshot.sessionAssets || [],
+                sessionAssets: OpenedFiles.assetsOf(
+                    snapshot,
+                    snapshot.documentModel
+                ),
                 autoSearchMissingModels:
                     snapshot.autoSearchMissingModels === true,
                 renderAdjustmentControlsInSelection: false,

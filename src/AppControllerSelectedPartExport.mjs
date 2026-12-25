@@ -1,4 +1,5 @@
 import { AppControllerParserData } from './AppControllerParserData.mjs'
+import { OpenedFiles } from './core/OpenedFiles.mjs'
 import { PcbComponentSelectionModel } from './core/PcbComponentSelectionModel.mjs'
 import { UiText } from './ui/UiText.mjs'
 
@@ -47,7 +48,7 @@ export class AppControllerSelectedPartExport {
                 documentId,
                 selectedComponentKey,
                 documentModel,
-                documents: snapshot.documents,
+                documents: OpenedFiles.documentsOf(snapshot, documentModel),
                 sessionAssets
             })
 
@@ -108,16 +109,15 @@ export class AppControllerSelectedPartExport {
     }
 
     /**
-     * Resolves model assets and filters scoped search assets for the export.
+     * Resolves the model assets of the design and filters scoped search assets
+     * for the export.
      * @param {{ state: { getSnapshot?: () => object, setValue?: (key: string, value: any) => object }, modelSearchService?: { resolveSessionAssets?: (documentModel: object, options: { enabled?: boolean, sessionAssets?: object[] }) => Promise<object[]> } | null }} options Export handling options.
      * @param {{ autoSearchMissingModels?: boolean, sessionAssets?: object[] }} snapshot Current state snapshot.
      * @param {object | null} documentModel Active document model.
      * @returns {Promise<object[]>}
      */
     static async #resolveSessionAssets(options, snapshot, documentModel) {
-        const sessionAssets = Array.isArray(snapshot.sessionAssets)
-            ? snapshot.sessionAssets
-            : []
+        const sessionAssets = OpenedFiles.assetsOf(snapshot, documentModel)
         const resolver = options.modelSearchService?.resolveSessionAssets
         if (!documentModel || typeof resolver !== 'function') {
             return sessionAssets

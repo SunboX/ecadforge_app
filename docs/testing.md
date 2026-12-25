@@ -276,7 +276,7 @@ npm run build:static
 - `tests/ui/view-tab-intent.test.mjs`, `tests/app-controller-view-intent.test.mjs`,
   `tests/scene3d-view-ahead.test.mjs`, and `tests/scene3d-controller-factory.test.mjs`: the
   scene of a board is prepared while the pointer or the focus rests on the 3D tab, and the
-  view of the same board and files takes it once
+  view of the same board and files takes it once; both get the files of their own project
 - `tests/core/scene3d-worker-document.test.mjs`: the documents and scenes that threads
   send each other contain what the other side needs, and no more
 - `tests/browser-address.test.mjs`: the address follows the view after a pause, and at
@@ -464,6 +464,17 @@ npm run build:static
 - `tests/core/pcb-assembly-export-step-models.test.mjs`: a made-up part with a round end is
   complete and has no gap in the exported GLB file of a KiCad board, whatever direction its
   STEP file gives to the ball
+- `tests/core/export-model-reuse.test.mjs`: two made-up boards whose different models share a
+  stream name, exported one after the other as STEP, WRL, GLTF, and GLB files and as a single
+  part. Every file holds the model of its own board, and an export reads or downloads a model
+  once. `tests/helpers/FakeStepWorker.mjs` reads made-up models that state their height
+- `tests/core/opened-files.test.mjs`: which companion files and sheets belong to a board, and
+  their order
+- `tests/app-controller-opened-files.test.mjs`: sessions with several made-up projects whose
+  models and sheets have the same names, opened one after the other, in one step, as archives,
+  and from Git, and the exports of their boards and parts. Files without a board serve every
+  board, and the start page ends the workers. `tests/helpers/FakeProjectSession.mjs` opens and
+  exports like a user who does not reload the page
 - `tests/core/pcb-copper-sides.test.mjs`: side and angle of copper on the top, on the
   bottom, and on inner layers in the exported GLB file of a KiCad board, and angles of
   pads in the scene of an Altium board
@@ -630,6 +641,12 @@ after the other, also when nobody moves the view.
 After an update of the STEP importer, export some boards with STEP models as GLB files with
 the app before and after the update. Triangles may only differ in models that the importer
 reads better now. The picture of the board print has a slightly different size each time.
+
+After changes to exports or to the files of a session, open two boards whose 3D models have
+the same names, such as two Altium boards with embedded models, and export one after the other
+without loading the page again. Start afresh and do the same in the other order. Apart from
+the picture of the board print, both files of a board have to be equal, and the 3D view has to
+show the same models.
 
 Check changes to controls, layout, or the 3D view in Firefox as well, not only in a
 browser based on Chromium. Press `Tab` through the page: every stop has to show a ring

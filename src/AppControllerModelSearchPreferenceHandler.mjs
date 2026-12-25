@@ -1,3 +1,4 @@
+import { OpenedFiles } from './core/OpenedFiles.mjs'
 import { EcadModelSearchPreference } from './core/ecad/EcadModelSearchPreference.mjs'
 import { AppControllerParserData } from './AppControllerParserData.mjs'
 
@@ -50,10 +51,12 @@ export class AppControllerModelSearchPreferenceHandler {
         const resolver = modelSearchService?.resolveSessionAssets
         const snapshot = state.getSnapshot?.() || {}
         const documentModel = snapshot.documentModel
-        const sessionAssets = Array.isArray(snapshot.sessionAssets)
-            ? snapshot.sessionAssets
-            : []
         if (!documentModel || typeof resolver !== 'function') return
+        // A search leaves out what other boards brought along. Without one the
+        // result replaces the files of the session, which must stay complete.
+        const sessionAssets = enabled
+            ? OpenedFiles.assetsOf(snapshot, documentModel)
+            : snapshot.sessionAssets || []
 
         // The scene stays as it is until the first model has arrived, so
         // nothing else would tell that the parts are being looked up.

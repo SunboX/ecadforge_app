@@ -51,6 +51,9 @@ export class AppController {
     #viewChoice = new AppControllerViewChoice()
     #recentDocuments = new AppControllerRecentDocuments()
 
+    /** @type {number} Steps in which files, a demo or a project were opened. */
+    #openings = 0
+
     /** @type {(url: string) => Promise<Response>} */
     #fetcher
 
@@ -60,10 +63,10 @@ export class AppController {
     /** @type {{ track: (eventName: string, properties?: object) => void }} */
     #analytics
 
-    /** @type {{ export: (options: object) => Promise<{ archiveName: string, archiveBytes: Uint8Array }> }} */
+    /** @type {{ export: (options: object) => Promise<{ archiveName: string, archiveBytes: Uint8Array }>, dispose?: () => void }} */
     #selectedPartExportService
 
-    /** @type {{ export: (options: object) => Promise<{ fileName: string, bytes: Uint8Array, contentType: string, diagnostics?: object[] }> }} */
+    /** @type {{ export: (options: object) => Promise<{ fileName: string, bytes: Uint8Array, contentType: string, diagnostics?: object[] }>, dispose?: () => void }} */
     #pcbAssemblyExportService
 
     /** @type {{ resolveSessionAssets?: (documentModel: object, options: { enabled?: boolean, sessionAssets?: object[] }) => Promise<object[]> } | null} */
@@ -83,8 +86,8 @@ export class AppController {
      * githubSourceLoader?: { loadUrl: (url: string) => Promise<object>, loadGitHubPath?: (path: string, ref?: string) => Promise<object> },
      * activity?: import('./ui/LoadActivityIndicator.mjs').LoadActivityIndicator,
      * analytics?: { track: (eventName: string, properties?: object) => void },
-     * selectedPartExportService?: { export: (options: object) => Promise<{ archiveName: string, archiveBytes: Uint8Array }> },
-     * pcbAssemblyExportService?: { export: (options: object) => Promise<{ fileName: string, bytes: Uint8Array, contentType: string, diagnostics?: object[] }> },
+     * selectedPartExportService?: { export: (options: object) => Promise<{ archiveName: string, archiveBytes: Uint8Array }>, dispose?: () => void },
+     * pcbAssemblyExportService?: { export: (options: object) => Promise<{ fileName: string, bytes: Uint8Array, contentType: string, diagnostics?: object[] }>, dispose?: () => void },
      * modelSearchService?: { resolveSessionAssets?: (documentModel: object, options: { enabled?: boolean, sessionAssets?: object[] }) => Promise<object[]> } | null,
      * startupSource?: { type: string, id?: string, url?: string, path?: string, ref?: string, view?: string, document?: string, component?: string, net?: string, panel?: string } | null
      * }} dependencies
@@ -248,6 +251,7 @@ export class AppController {
         const lifecycleGeneration = this.#lifecycle.capture()
         if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
 
+        const opening = ++this.#openings
         const snapshot = this.#state.getSnapshot()
         const sessionWasEmpty = !snapshot.documents.length
         let shouldAdoptPreferredView = sessionWasEmpty
@@ -257,18 +261,9 @@ export class AppController {
         const companionFiles = selectedFiles.filter((file) =>
             EcadFormatRegistry.isCompanionAsset(file?.name)
         )
-
-        if (companionFiles.length) {
-            this.#state.setValue(
-                'sessionAssets',
-                AppControllerParserData.mergeSessionAssets(
-                    snapshot.sessionAssets,
-                    companionFiles.map((file) =>
-                        AppControllerParserData.buildCompanionAsset(file)
-                    )
-                )
-            )
-        }
+        const companionAssets = companionFiles.map((file) =>
+            AppControllerParserData.buildCompanionAsset(file)
+        )
 
         if (!nativeFiles.length) {
             if (!companionFiles.length) {
@@ -280,6 +275,7 @@ export class AppController {
                 return
             }
 
+            this.#stageSessionAssets(companionAssets, opening)
             this.#state.patch({
                 parseStatus:
                     AppControllerMessages.resolveSettledStatus(snapshot),
@@ -321,6 +317,8 @@ export class AppController {
             const snapshotAfterLoad = this.#applyParseResult(parseResult, {
                 adoptPreferredView: shouldAdoptPreferredView,
                 chosenView: chosenView(),
+                companionAssets,
+                opening,
                 statusMessage: this.#translate('status.loaded')
             })
             shouldAdoptPreferredView = sessionWasEmpty
@@ -335,6 +333,7 @@ export class AppController {
         } catch (error) {
             if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
             earlyDrawing.cancel()
+            this.#stageSessionAssets(companionAssets, opening)
             this.#handleParseError(error)
             this.#analytics.track('local_file_loaded_error', {
                 sourceType: 'local',
@@ -616,6 +615,9 @@ export class AppController {
             sessionAssets: [],
             earlyDrawing: null
         })
+        // The boards are gone, so nobody needs their models any more.
+        this.#selectedPartExportService.dispose?.()
+        this.#pcbAssemblyExportService.dispose?.()
         this.#view.clearPcbStylerLink?.()
         this.#analytics.track('landing_view')
     }
@@ -716,31 +718,58 @@ export class AppController {
     }
 
     /**
+     * Adds companion files to the session. The next change of the state has to
+     * bring the documents that they were opened with, because files without a
+     * board would serve every board.
+     * @param {{ name: string, relativePath: string, file: any, format: string }[]} assets Files.
+     * @param {number} opening Step in which they were opened.
+     * @returns {void}
+     */
+    #stageSessionAssets(assets, opening) {
+        if (!assets.length) return
+        this.#state.stage({
+            sessionAssets: AppControllerParserData.mergeSessionAssets(
+                this.#state.getSnapshot().sessionAssets,
+                assets.map((asset) => ({ ...asset, openings: [opening] }))
+            )
+        })
+    }
+
+    /**
      * Applies parser assets and documents to state.
      * @param {{ documents: object[], assets: object[], diagnostics?: object[] }} parseResult Parse result.
-     * @param {{ adoptPreferredView?: boolean, chosenView?: string, allowEmptyDocuments?: boolean, openedWith?: string, preserveActiveDocument?: boolean, preferredDocument?: string, preferredView?: string, statusMessage?: string }} options
+     * @param {{ adoptPreferredView?: boolean, chosenView?: string, allowEmptyDocuments?: boolean, companionAssets?: object[], opening?: number, openedWith?: string, preserveActiveDocument?: boolean, preferredDocument?: string, preferredView?: string, statusMessage?: string }} options Further files of the step. Without `opening`, the step is that of the document `openedWith`, or a new one.
      * @returns {{ activeView: string, locale: string, parseStatus: string, statusMessage: string, documents: { id: string, documentModel: object }[], activeDocumentId: string, sessionAssets: { name: string, relativePath: string, file: any, format: string }[], activeFileName: string, documentModel: object | null }}
      */
     #applyParseResult(parseResult, options = {}) {
-        const parsedAssets = parseResult.assets.map((asset) =>
-            AppControllerParserData.buildParsedAsset(asset)
-        )
-        if (parsedAssets.length) {
-            this.#state.setValue(
-                'sessionAssets',
-                AppControllerParserData.mergeSessionAssets(
-                    this.#state.getSnapshot().sessionAssets,
-                    parsedAssets
+        const opening =
+            options.opening ||
+            this.#state
+                .getSnapshot()
+                .documents.find(({ id }) => id === options.openedWith)
+                ?.opening ||
+            ++this.#openings
+        this.#stageSessionAssets(
+            [
+                ...(options.companionAssets || []),
+                ...parseResult.assets.map((asset) =>
+                    AppControllerParserData.buildParsedAsset(asset)
                 )
-            )
-        }
+            ],
+            opening
+        )
 
         if (parseResult.documents.length || !options.allowEmptyDocuments) {
-            return this.#handleParsedDocuments(parseResult, options)
+            return this.#handleParsedDocuments(parseResult, {
+                ...options,
+                opening
+            })
         }
         // A later batch without new documents still names its failed files.
         const failed = AppControllerParseStatus.failed(parseResult, this.#i18n)
-        if (failed) this.#state.patch(failed)
+        if (failed || this.#state.hasStagedChange) {
+            this.#state.patch(failed || {})
+        }
         return this.#state.getSnapshot()
     }
 
@@ -771,7 +800,7 @@ export class AppController {
     /**
      * Applies parsed documents to state, with the files that did not open.
      * @param {{ documents: object[], diagnostics?: object[] }} parseResult Parse result.
-     * @param {{ adoptPreferredView?: boolean, chosenView?: string, openedWith?: string, preserveActiveDocument?: boolean, preferredDocument?: string, preferredView?: string, statusMessage?: string }} [options]
+     * @param {{ adoptPreferredView?: boolean, chosenView?: string, opening?: number, openedWith?: string, preserveActiveDocument?: boolean, preferredDocument?: string, preferredView?: string, statusMessage?: string }} [options]
      * @returns {{ activeView: string, locale: string, parseStatus: string, statusMessage: string, documents: { id: string, documentModel: object }[], activeDocumentId: string, sessionAssets: { name: string, relativePath: string, file: any, format: string }[], activeFileName: string, documentModel: object | null }}
      */
     #handleParsedDocuments(parseResult, options = {}) {
@@ -783,7 +812,8 @@ export class AppController {
         const snapshot = this.#state.getSnapshot()
         const appendedDocuments = parsedDocuments.map((documentModel) => ({
             id: this.#buildDocumentId(),
-            documentModel
+            documentModel,
+            opening: options.opening
         }))
         const nextActiveView = AppControllerDocumentSelection.resolveLoadedView(
             parsedDocuments,

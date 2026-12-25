@@ -100,7 +100,8 @@ export class SelectedPartExportService {
     }
 
     /**
-     * Releases owned mesh-loader resources.
+     * Releases the 3D models that exports have read. Later exports read theirs
+     * again.
      * @returns {void}
      */
     dispose() {

@@ -79,9 +79,9 @@ export class AppControllerParserData {
     /**
      * Merges session companion assets by physical relative path while retaining
      * every exact authored alias that resolves to that asset.
-     * @param {{ name: string, relativePath: string, file: any, format: string, source?: string, sourceUrl?: string, componentKey?: string, aliases?: string[], documentScope?: object }[]} existingAssets Existing assets.
-     * @param {{ name: string, relativePath: string, file: any, format: string, source?: string, sourceUrl?: string, componentKey?: string, aliases?: string[], documentScope?: object }[]} nextAssets New assets.
-     * @returns {{ name: string, relativePath: string, file: any, format: string, source?: string, sourceUrl?: string, componentKey?: string, aliases?: string[], documentScope?: object }[]}
+     * @param {{ name: string, relativePath: string, file: any, format: string, source?: string, sourceUrl?: string, componentKey?: string, aliases?: string[], documentScope?: object, openings?: number[] }[]} existingAssets Existing assets.
+     * @param {{ name: string, relativePath: string, file: any, format: string, source?: string, sourceUrl?: string, componentKey?: string, aliases?: string[], documentScope?: object, openings?: number[] }[]} nextAssets New assets.
+     * @returns {{ name: string, relativePath: string, file: any, format: string, source?: string, sourceUrl?: string, componentKey?: string, aliases?: string[], documentScope?: object, openings?: number[] }[]}
      */
     static mergeSessionAssets(existingAssets, nextAssets) {
         const mergedAssets = []
@@ -232,8 +232,9 @@ export class AppControllerParserData {
     }
 
     /**
-     * Combines descriptors for one physical asset without dropping aliases or
-     * optional provenance present only on the earlier descriptor.
+     * Combines descriptors for one physical asset without dropping aliases, the
+     * times it was opened, or optional provenance present only on the earlier
+     * descriptor.
      * @param {object} currentAsset Existing asset descriptor.
      * @param {object} nextAsset New asset descriptor.
      * @returns {object}
@@ -243,10 +244,14 @@ export class AppControllerParserData {
             currentAsset,
             nextAsset
         )
+        const openings = new Set(
+            [currentAsset, nextAsset].flatMap((asset) => asset.openings || [])
+        )
         return {
             ...currentAsset,
             ...nextAsset,
-            ...(aliases.length ? { aliases } : {})
+            ...(aliases.length ? { aliases } : {}),
+            ...(openings.size ? { openings: [...openings] } : {})
         }
     }
 

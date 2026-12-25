@@ -76,7 +76,10 @@ npm test
    3MF models. GLTF BIN, OBJ MTL, and WRL texture companions resolve from safe
    project-relative document/session assets. Open the `.mtl` file together with
    its OBJ model, best with the whole folder: the `mtllib` line of the model names
-   the file. Without it the model stays gray. Use the `Info` sidebar actions to
+   the file. Without it the model stays gray. Files that you open together with a
+   board belong to this board, so open each project with its models, for example as
+   a folder or a ZIP archive. Models that you open on their own serve every open
+   board. Use the `Info` sidebar actions to
    export the whole PCB as one STEP, WRL, GLTF, or GLB assembly. The export
    includes board geometry, copper, silkscreen, pads, vias, supported resolved
    component meshes, bodies the board file describes, fallback bodies,

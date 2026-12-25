@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AppControllerRecentDocuments } from '../src/AppControllerRecentDocuments.mjs'
 import { AppControllerViewIntent } from '../src/AppControllerViewIntent.mjs'
+import { FakeViewerPage } from './helpers/FakeViewerPage.mjs'
 
 const BOARD = { pcb: {}, model: [] }
 const SHEET = { schematic: {}, model: [] }
@@ -41,6 +42,40 @@ test('the 3D tab prepares the scene of the board that it would show', () => {
             autoSearchMissingModels: false
         }
     ])
+})
+
+test('a 3D view gets the files of its own board, prepared and opened', async () => {
+    const documents = await FakeViewerPage.open({
+        'one/board.kicad_pcb': FakeViewerPage.BOARD,
+        'two/board.kicad_pcb': FakeViewerPage.BOARD
+    })
+    const files = documents.map((_entry, index) => ({
+        name: 'body.wrl',
+        relativePath: '3d/body.wrl',
+        file: new Uint8Array([index]),
+        format: 'wrl',
+        openings: [index + 1]
+    }))
+    const opened = []
+    const viewer = new FakeViewerPage(
+        documents.map((entry, index) => ({ ...entry, opening: index + 1 })),
+        { sessionAssets: files },
+        {
+            createScene3dController: (_viewport, _documentModel, options) => {
+                opened.push(options.sessionAssets)
+                return { dispose: () => {} }
+            }
+        }
+    )
+
+    for (const [index, { id }] of documents.entries()) {
+        viewer.show({ activeDocumentId: id, activeView: 'pcb' })
+        const [prepared] = prepare('3d', viewer.snapshot)
+        viewer.show({ activeView: '3d' })
+
+        assert.deepEqual(prepared.sessionAssets, [files[index]])
+        assert.deepEqual(opened[index], [files[index]])
+    }
 })
 
 test('nothing is prepared for other tabs, an open 3D view, or sheets alone', () => {

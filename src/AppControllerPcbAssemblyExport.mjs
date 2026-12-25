@@ -1,4 +1,5 @@
 import { AppControllerParserData } from './AppControllerParserData.mjs'
+import { OpenedFiles } from './core/OpenedFiles.mjs'
 import { PcbAssemblyExportProgressText } from './ui/PcbAssemblyExportProgressText.mjs'
 import { UiText } from './ui/UiText.mjs'
 import { ManufacturingService } from 'circuitjson-toolkit/manufacturing'
@@ -128,16 +129,15 @@ export class AppControllerPcbAssemblyExport {
     }
 
     /**
-     * Resolves model assets and filters scoped search assets for export.
+     * Resolves the model assets of the board and filters scoped search assets
+     * for the export.
      * @param {{ state: { getSnapshot?: () => object, setValue?: (key: string, value: any) => object }, modelSearchService?: { resolveSessionAssets?: (documentModel: object, options: { enabled?: boolean, sessionAssets?: object[] }) => Promise<object[]> } | null }} options Export handling options.
      * @param {{ autoSearchMissingModels?: boolean, sessionAssets?: object[] }} snapshot Current snapshot.
      * @param {object | null} documentModel Active document model.
      * @returns {Promise<object[]>}
      */
     static async #resolveSessionAssets(options, snapshot, documentModel) {
-        const sessionAssets = Array.isArray(snapshot.sessionAssets)
-            ? snapshot.sessionAssets
-            : []
+        const sessionAssets = OpenedFiles.assetsOf(snapshot, documentModel)
         const resolver = options.modelSearchService?.resolveSessionAssets
         if (!documentModel || typeof resolver !== 'function') {
             return sessionAssets
