@@ -14,15 +14,15 @@ globalThis.ProgressEvent ??= class extends Event {}
 const MM_PER_METER = 1000
 const RADIUS = 2
 const WALL_HEIGHT = 1
+const TIP_HEIGHT = 1
 
 /**
- * Writes a cylinder that ends in a half ball, like the body of a round LED.
- * The directions of the ball belong to its notation. They do not change the shape.
- * @param {string} pole Direction from the center of the ball to its pole.
- * @param {string} start Direction at which the angles around the pole start.
+ * Writes a cylinder with a flat bottom and a given end on top.
+ * @param {string} end STEP entities of this end. Entity #40 is its edge loop at the wall.
+ * @param {string} faces References to the faces of this end.
  * @returns {string} STEP file in millimeters.
  */
-function roundBody(pole, start) {
+function bodyWithEnd(end, faces) {
     return `ISO-10303-21;
 HEADER;
 FILE_DESCRIPTION((''),'2;1');
@@ -43,7 +43,6 @@ DATA;
 #11=CARTESIAN_POINT('',(${RADIUS}.,0.,${WALL_HEIGHT}.));
 #12=VERTEX_POINT('',#11);
 #13=CIRCLE('',#6,${RADIUS}.);
-#14=EDGE_CURVE('',#12,#12,#13,.T.);
 #20=PLANE('',#5);
 #21=ORIENTED_EDGE('',*,*,#10,.F.);
 #22=EDGE_LOOP('',(#21));
@@ -53,37 +52,100 @@ DATA;
 #31=ORIENTED_EDGE('',*,*,#10,.T.);
 #32=EDGE_LOOP('',(#31));
 #33=FACE_OUTER_BOUND('',#32,.T.);
-#34=ORIENTED_EDGE('',*,*,#14,.F.);
-#35=EDGE_LOOP('',(#34));
-#36=FACE_BOUND('',#35,.T.);
-#37=ADVANCED_FACE('',(#33,#36),#30,.T.);
-#40=DIRECTION('',(${pole}));
-#41=DIRECTION('',(${start}));
-#42=AXIS2_PLACEMENT_3D('',#4,#40,#41);
-#43=SPHERICAL_SURFACE('',#42,${RADIUS}.);
-#44=ORIENTED_EDGE('',*,*,#14,.T.);
-#45=EDGE_LOOP('',(#44));
-#46=FACE_OUTER_BOUND('',#45,.T.);
-#47=ADVANCED_FACE('',(#46),#43,.T.);
-#50=CLOSED_SHELL('',(#24,#37,#47));
-#51=MANIFOLD_SOLID_BREP('',#50);
-#52=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));
-#53=(NAMED_UNIT(*)PLANE_ANGLE_UNIT()SI_UNIT($,.RADIAN.));
-#54=(NAMED_UNIT(*)SI_UNIT($,.STERADIAN.)SOLID_ANGLE_UNIT());
-#55=UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.E-7),#52,'distance_accuracy_value','');
-#56=(GEOMETRIC_REPRESENTATION_CONTEXT(3)GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#55))GLOBAL_UNIT_ASSIGNED_CONTEXT((#52,#53,#54))REPRESENTATION_CONTEXT('','3D'));
-#57=ADVANCED_BREP_SHAPE_REPRESENTATION('',(#51,#5),#56);
-#58=APPLICATION_CONTEXT('mechanical design');
-#59=PRODUCT_CONTEXT('',#58,'mechanical');
-#60=PRODUCT('body','body','',(#59));
-#61=PRODUCT_DEFINITION_FORMATION('','',#60);
-#62=PRODUCT_DEFINITION_CONTEXT('part definition',#58,'design');
-#63=PRODUCT_DEFINITION('','',#61,#62);
-#64=PRODUCT_DEFINITION_SHAPE('','',#63);
-#65=SHAPE_DEFINITION_REPRESENTATION(#64,#57);
+#34=FACE_BOUND('',#40,.T.);
+#35=ADVANCED_FACE('',(#33,#34),#30,.T.);
+${end}
+#100=CLOSED_SHELL('',(#24,#35,${faces}));
+#101=MANIFOLD_SOLID_BREP('',#100);
+#102=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));
+#103=(NAMED_UNIT(*)PLANE_ANGLE_UNIT()SI_UNIT($,.RADIAN.));
+#104=(NAMED_UNIT(*)SI_UNIT($,.STERADIAN.)SOLID_ANGLE_UNIT());
+#105=UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.E-7),#102,'distance_accuracy_value','');
+#106=(GEOMETRIC_REPRESENTATION_CONTEXT(3)GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#105))GLOBAL_UNIT_ASSIGNED_CONTEXT((#102,#103,#104))REPRESENTATION_CONTEXT('','3D'));
+#107=ADVANCED_BREP_SHAPE_REPRESENTATION('',(#101,#5),#106);
+#108=APPLICATION_CONTEXT('mechanical design');
+#109=PRODUCT_CONTEXT('',#108,'mechanical');
+#110=PRODUCT('body','body','',(#109));
+#111=PRODUCT_DEFINITION_FORMATION('','',#110);
+#112=PRODUCT_DEFINITION_CONTEXT('part definition',#108,'design');
+#113=PRODUCT_DEFINITION('','',#111,#112);
+#114=PRODUCT_DEFINITION_SHAPE('','',#113);
+#115=SHAPE_DEFINITION_REPRESENTATION(#114,#107);
 ENDSEC;
 END-ISO-10303-21;
 `
+}
+
+/**
+ * Writes a cylinder that ends in a half ball, like the body of a round LED.
+ * The directions of the ball belong to its notation. They do not change the shape.
+ * @param {string} pole Direction from the center of the ball to its pole.
+ * @param {string} start Direction at which the angles around the pole start.
+ * @returns {string} STEP file in millimeters.
+ */
+function roundBody(pole, start) {
+    return bodyWithEnd(
+        `#39=ORIENTED_EDGE('',*,*,#41,.F.);
+#40=EDGE_LOOP('',(#39));
+#41=EDGE_CURVE('',#12,#12,#13,.T.);
+#42=DIRECTION('',(${pole}));
+#43=DIRECTION('',(${start}));
+#44=AXIS2_PLACEMENT_3D('',#4,#42,#43);
+#45=SPHERICAL_SURFACE('',#44,${RADIUS}.);
+#46=ORIENTED_EDGE('',*,*,#41,.T.);
+#47=EDGE_LOOP('',(#46));
+#48=FACE_OUTER_BOUND('',#47,.T.);
+#49=ADVANCED_FACE('',(#48),#45,.T.);`,
+        '#49'
+    )
+}
+
+/**
+ * Writes a cylinder with a pointed end in two halves, like the tip of a pin.
+ * Both halves lie on a line that turns around the axis of the cylinder.
+ * @param {boolean} startsAtTip Whether this line starts at the tip or at the wall.
+ *     The shape stays the same.
+ * @returns {string} STEP file in millimeters.
+ */
+function pointedBody(startsAtTip) {
+    const [line, outside] = startsAtTip ? ['#63', '.F.'] : ['#54', '.T.']
+    return bodyWithEnd(
+        `#38=ORIENTED_EDGE('',*,*,#46,.F.);
+#39=ORIENTED_EDGE('',*,*,#45,.F.);
+#40=EDGE_LOOP('',(#38,#39));
+#41=CARTESIAN_POINT('',(-${RADIUS}.,0.,${WALL_HEIGHT}.));
+#42=VERTEX_POINT('',#41);
+#43=CARTESIAN_POINT('',(0.,0.,${WALL_HEIGHT + TIP_HEIGHT}.));
+#44=VERTEX_POINT('',#43);
+#45=EDGE_CURVE('',#12,#42,#13,.T.);
+#46=EDGE_CURVE('',#42,#12,#13,.T.);
+#52=DIRECTION('',(-${RADIUS}.,0.,${TIP_HEIGHT}.));
+#53=VECTOR('',#52,1.);
+#54=LINE('',#11,#53);
+#55=EDGE_CURVE('',#12,#44,#54,.T.);
+#56=DIRECTION('',(${RADIUS}.,0.,${TIP_HEIGHT}.));
+#57=VECTOR('',#56,1.);
+#58=LINE('',#41,#57);
+#59=EDGE_CURVE('',#42,#44,#58,.T.);
+#61=DIRECTION('',(${RADIUS}.,0.,-${TIP_HEIGHT}.));
+#62=VECTOR('',#61,1.);
+#63=LINE('',#43,#62);
+#64=AXIS1_PLACEMENT('',#3,#1);
+#65=SURFACE_OF_REVOLUTION('',${line},#64);
+#70=ORIENTED_EDGE('',*,*,#45,.T.);
+#71=ORIENTED_EDGE('',*,*,#59,.T.);
+#72=ORIENTED_EDGE('',*,*,#55,.F.);
+#73=EDGE_LOOP('',(#70,#71,#72));
+#74=FACE_OUTER_BOUND('',#73,.T.);
+#75=ADVANCED_FACE('',(#74),#65,${outside});
+#80=ORIENTED_EDGE('',*,*,#46,.T.);
+#81=ORIENTED_EDGE('',*,*,#55,.T.);
+#82=ORIENTED_EDGE('',*,*,#59,.F.);
+#83=EDGE_LOOP('',(#80,#81,#82));
+#84=FACE_OUTER_BOUND('',#83,.T.);
+#85=ADVANCED_FACE('',(#84),#65,${outside});`,
+        '#75,#85'
+    )
 }
 
 /**
@@ -210,5 +272,21 @@ test('exported parts with round ends are closed in any notation', async () => {
 
         assert.ok(share > 0.99 && share <= 1.001, `${pole}: area ${share}`)
         assert.equal(gapSides(triangles), 0, pole)
+    }
+})
+
+test('exported parts with a turned tip are closed and stay small', async () => {
+    const slant = Math.hypot(RADIUS, TIP_HEIGHT)
+    const area = Math.PI * RADIUS * (RADIUS + 2 * WALL_HEIGHT + slant)
+    for (const startsAtTip of [false, true]) {
+        const triangles = await exportedPart(pointedBody(startsAtTip))
+        const share = areaOf(triangles) / area
+        const notation = startsAtTip ? 'from the tip' : 'to the tip'
+
+        assert.ok(share > 0.99 && share <= 1.001, `${notation}: area ${share}`)
+        assert.equal(gapSides(triangles), 0, notation)
+        // A cone needs a triangle for each side of its rim. The bottom and the
+        // wall take about as many, so a few hundred are enough for this part.
+        assert.ok(triangles.length < 400, `${notation}: ${triangles.length}`)
     }
 })

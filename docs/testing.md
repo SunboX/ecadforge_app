@@ -461,9 +461,10 @@ npm run build:static
   CircuitJSON board, read with the loader of Three.js, models of CircuitJSON boards turned
   around all axes on both sides, of 3MF models beside WRL models, and
   colors of WRL and OBJ models, and of pictures of 3MF models in the GLTF file
-- `tests/core/pcb-assembly-export-step-models.test.mjs`: a made-up part with a round end is
-  complete and has no gap in the exported GLB file of a KiCad board, whatever direction its
-  STEP file gives to the ball
+- `tests/core/pcb-assembly-export-step-models.test.mjs`: made-up parts with a round end and with
+  a turned tip are complete and have no gap in the exported GLB file of a KiCad board, whatever
+  direction their STEP files give to the ball and to the turned line. The tip needs only a few
+  triangles
 - `tests/core/export-model-reuse.test.mjs`: two made-up boards whose different models share a
   stream name, exported one after the other as STEP, WRL, GLTF, and GLB files and as a single
   part. Every file holds the model of its own board, and an export reads or downloads a model
