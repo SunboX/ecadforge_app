@@ -274,24 +274,6 @@
     stroke-opacity: 0.72;
 }
 
-/* The parts of a pad that is a macro inherit these values. The lines lie above
-   the areas, so they are more translucent. */
-.pcb-svg--gerber .pcb-copper--surface g.pcb-pad {
-    stroke-opacity: 0.9;
-}
-
-.pcb-svg--gerber .pcb-copper--subsurface g.pcb-pad {
-    stroke-opacity: 0.56;
-}
-
-.pcb-svg--gerber .pcb-copper--surface g.pcb-copper--mask-covered.pcb-pad {
-    stroke-opacity: 0.79;
-}
-
-.pcb-svg--gerber .pcb-copper--surface g.pcb-copper--mask-open.pcb-pad {
-    stroke-opacity: 0.94;
-}
-
 .pcb-svg--kicad circle.pcb-via {
     fill: var(--pcb-copper-solid-fill);
     stroke: var(--pcb-surface-track-color);
@@ -347,9 +329,7 @@
         .pcb-svg--top .gerber-role-bottom-copper,
         .pcb-svg--bottom .gerber-role-top-copper
     )
-    :is(.gerber-polarity-dark, .gerber-exposure-dark):not(
-        .gerber-clear-mask *
-    ) {
+    .gerber-polarity-dark:not(.gerber-clear-mask *) {
     stroke: var(--pcb-subsurface-track-color);
 }
 
@@ -358,12 +338,7 @@
         .pcb-svg--top .gerber-role-bottom-copper,
         .pcb-svg--bottom .gerber-role-top-copper
     )
-    :is(.gerber-polarity-dark, .gerber-exposure-dark):not(
-        .gerber-line,
-        .gerber-arc,
-        .gerber-macro-line,
-        .gerber-clear-mask *
-    ) {
+    .gerber-polarity-dark:not(.gerber-line, .gerber-arc, .gerber-clear-mask *) {
     fill: var(--pcb-subsurface-track-color) !important;
 }
 
@@ -396,16 +371,14 @@
     stroke: var(--pcb-via-hole-fill);
 }
 
-.pcb-svg--gerber .gerber-layer .gerber-polarity-clear,
-.pcb-svg--gerber .gerber-layer .gerber-exposure-clear {
+.pcb-svg--gerber .gerber-layer .gerber-polarity-clear {
     fill: var(--canvas, #f8f5ef);
     stroke: var(--canvas, #f8f5ef);
     fill-opacity: 1;
     stroke-opacity: 1;
 }
 
-.pcb-svg--gerber .gerber-clear-mask .gerber-primitive,
-.pcb-svg--gerber .gerber-clear-mask .gerber-macro-primitive {
+.pcb-svg--gerber .gerber-clear-mask .gerber-primitive {
     fill: #000 !important;
     stroke: #000 !important;
     opacity: 1 !important;
@@ -414,8 +387,7 @@
 }
 
 .pcb-svg--gerber .gerber-clear-mask .gerber-line,
-.pcb-svg--gerber .gerber-clear-mask .gerber-arc,
-.pcb-svg--gerber .gerber-clear-mask .gerber-macro-line {
+.pcb-svg--gerber .gerber-clear-mask .gerber-arc {
     fill: none !important;
     stroke: #000 !important;
     opacity: 1 !important;

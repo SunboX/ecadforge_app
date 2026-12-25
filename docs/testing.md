@@ -570,12 +570,14 @@ npm run build:static
   such a package, also while single files are chosen; the packages come from
   `tests/helpers/FakeGerberPackage.mjs`, which writes invented files for the real parser
 - `tests/ui/gerber-drawing-paint.test.mjs`: filling, line, width, and opacity of the shapes of
-  opened Gerber packages: bends, rings, areas, holes, slots, and pads that a file puts together
-  from several shapes, and the switches and sliders of silkscreen, solder mask, and paste.
+  opened Gerber packages: bends, rings, areas, holes, slots, pads that a file puts together
+  from several shapes, and pads of a panel, and the switches and sliders of silkscreen,
+  solder mask, and paste.
   `tests/helpers/SvgPaint.mjs` decides between the
   rules of the page and those of the drawing like a browser
 - `tests/ui/gerber-clicks.test.mjs`: clicks go through hidden files and objects of a Gerber
-  package and hit bends, slots, and milled arcs where they are drawn
+  package, hit bends, slots, and milled arcs where they are drawn, and find nothing beside
+  flat pads
 - `tests/ui/invisible-object-clicks.test.mjs`: every slider of the objects at 0 %, on both
   sides of opened KiCad, Altium, CircuitJSON, and Gerber boards: clicks, the pointer, and a
   measured area reach what is visible, and nothing else. `tests/helpers/FakeBoardApp.mjs`

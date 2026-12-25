@@ -258,6 +258,29 @@ export class FakeGerberPackage {
     }
 
     /**
+     * Returns the files of a panel. Both of its boards are flashes of one block
+     * with a track and a pad.
+     * @returns {{ [path: string]: string }}
+     */
+    static panel() {
+        return {
+            'made/board-F_Cu.gtl': FakeGerberPackage.#layer([
+                'BEGIN',
+                ...FakeGerberPackage.#line('C,0.5', [2, 5], [12, 5]),
+                ...FakeGerberPackage.#pads('C,1.6', [12, 5]),
+                'END',
+                'D50*',
+                FakeGerberPackage.#point([0, 0], 3),
+                FakeGerberPackage.#point([20, 0], 3)
+            ])
+                .replace('BEGIN', '%ABD50*%')
+                .replace('END', '%AB*%'),
+            'made/board-Edge_Cuts.gm1':
+                FakeGerberPackage.FILES['made/board-Edge_Cuts.gm1']
+        }
+    }
+
+    /**
      * Returns the id that the parser gave to a file of an opened package.
      * @param {object} documentModel Opened package.
      * @param {string} name Part of the file name that tells the layer, such as `F_Cu`.

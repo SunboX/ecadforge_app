@@ -640,6 +640,9 @@ footprint and the sheets hold the symbol.
   `EcadPcbHiddenParts` leaves the parts of a hidden side out. Drawings of KiCad and Altium
   boards keep showing the pads of these parts, so a click on such a pad selects its part.
   Drawings of CircuitJSON boards hide a part with all that belongs to it.
+- Every pad of a Gerber drawing is one element, also when its file puts it together from
+  several shapes. So a pad needs no rules for its parts, and it is as translucent as a pad
+  in one piece. The block of a panel is no pad, but the shapes in it are pads and tracks.
 - The drawing of a schematic that counts `y` up states `data-schematic-y-sum` in the
   same way. `SchematicDrawingFrame` hands the click areas, the selection frame, and the
   nets the rows at their drawn places, which `circuitjson-toolkit` computes with the

@@ -97,3 +97,18 @@ test('Clicks hit milled bends of a Gerber package where they are drawn', async (
         assert.equal(app.click(x, y).startsWith('slot'), isHit, `${x}, ${y}`)
     }
 })
+
+test('Clicks closely beside a flat pad of a Gerber package find nothing', async () => {
+    const app = await FakeGerberApp.open()
+
+    // The oval pads of the bottom are twice as wide as high.
+    assert.deepEqual(
+        clicks(app, [
+            [33, 14],
+            [34.1, 14],
+            [33, 14.9],
+            [33, 13.1]
+        ]),
+        ['flash', 'flash', '', '']
+    )
+})

@@ -102,7 +102,7 @@ test('Gerber PCB stylesheet maps renderer output onto the app palette', async ()
     )
     assert.match(
         css,
-        /\.pcb-svg--gerber\s+\.gerber-clear-mask\s+\.gerber-primitive,[\s\S]*fill:\s*#000\s*!important;[\s\S]*stroke:\s*#000\s*!important;/
+        /\.pcb-svg--gerber\s+\.gerber-clear-mask\s+\.gerber-primitive\s*\{[\s\S]*fill:\s*#000\s*!important;[\s\S]*stroke:\s*#000\s*!important;/
     )
 })
 

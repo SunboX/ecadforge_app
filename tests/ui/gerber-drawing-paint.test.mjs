@@ -98,35 +98,56 @@ test('Slots of a Gerber package are as wide as their tool', async () => {
     }
 })
 
-test('All parts of a Gerber pad look like one pad', async () => {
+test('A Gerber pad made of parts looks like a pad in one piece', async () => {
     const app = await FakeGerberApp.open({ board: FakeGerberPackage.shaped() })
-    const paint = ['fill', 'fill-opacity']
+    const paint = ['fill', 'fill-opacity', 'stroke-width']
 
     for (const side of ['top', 'bottom']) {
         app.turn(side)
         for (const role of ['top-copper', 'bottom-copper', 'top-silkscreen']) {
             const layer = `.gerber-role-${role}`
-            const [pad] = paintOf(app, `${layer} .gerber-flash-circle`, paint)
-            if (!pad) continue
+            const pads = paintOf(app, `${layer} .gerber-flash-circle`, paint)
+            if (!pads.length) continue
 
-            for (const part of ['region', 'circle']) {
-                assert.deepEqual(
-                    paintOf(
-                        app,
-                        `${layer} .gerber-macro-${part}.gerber-exposure-dark`,
-                        paint
-                    ),
-                    [pad],
-                    `${part} of the ${role} from the ${side}`
-                )
-            }
             assert.deepEqual(
-                paintOf(app, `${layer} .gerber-exposure-clear`, paint),
-                [['var(--canvas, #f8f5ef)', '1']],
-                `hole of the ${role} from the ${side}`
+                paintOf(app, `${layer} .gerber-flash-macro`, paint),
+                pads,
+                `${role} from the ${side}`
             )
+            const shapes = app.drawing.querySelectorAll(
+                `${layer} .gerber-primitive`
+            )
+            assert.equal(shapes.length, 2, 'nothing lies above the pads')
         }
     }
+})
+
+test('The hole of a Gerber pad shows what lies below it', async () => {
+    const app = await FakeGerberApp.open({ board: FakeGerberPackage.shaped() })
+    const [pad] = app.drawing.querySelectorAll(
+        '.gerber-role-top-copper .gerber-flash-macro'
+    )
+
+    // A triangle with a hole, a circle, and a bar.
+    assert.equal(pad.getAttribute('d').match(/M/g).length, 4)
+})
+
+test('Hidden pads of a Gerber panel leave its tracks', async () => {
+    const app = await FakeGerberApp.open({ board: FakeGerberPackage.panel() })
+    const opacities = (selector) => {
+        const paint = new SvgPaint(SHEET, app.drawing)
+        return app.drawing.querySelectorAll(selector).map((shape) => {
+            const own = []
+            for (let place = shape; place; place = place.parentElement) {
+                own.push(paint.own(place, 'opacity') ?? '1')
+            }
+            return own.every((value) => value === '1')
+        })
+    }
+
+    app.set({ hiddenPcbObjects: { board: ['pads'] } })
+    assert.deepEqual(opacities('.pcb-pad'), [false, false])
+    assert.deepEqual(opacities('.pcb-track'), [true, true])
 })
 
 test('Switches and sliders reach the artwork of Gerber packages', async () => {
