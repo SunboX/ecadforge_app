@@ -342,10 +342,11 @@ test('Scene3dControllerFactory sends only what the scene needs to the worker', a
     }
 
     const posted = FakeSceneWorker.postedDocument
-    assert.equal(posted.model, documentModel.model)
-    assert.ok(
-        JSON.stringify(posted).length < JSON.stringify(documentModel).length
-    )
+    const rows = new Set(documentModel.model)
+    assert.ok(posted.model.length > 0)
+    assert.ok(posted.model.every((row) => rows.has(row)))
+    assert.ok(posted.model.length < rows.size)
+    assert.deepEqual(posted.extensions, {})
     // All others keep the complete document.
     assert.equal(reports[0], documentModel)
 })

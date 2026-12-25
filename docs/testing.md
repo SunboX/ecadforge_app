@@ -278,7 +278,9 @@ npm run build:static
   scene of a board is prepared while the pointer or the focus rests on the 3D tab, and the
   view of the same board and files takes it once; both get the files of their own project
 - `tests/core/scene3d-worker-document.test.mjs`: the documents and scenes that threads
-  send each other contain what the other side needs, and no more
+  send each other contain what the other side needs, and no more; the worker builds the same
+  scene from the rows and layers it gets as from the whole document, and does not check them
+  a second time
 - `tests/browser-address.test.mjs`: the address follows the view after a pause, and at
   once before the page is left
 - `tests/core/selected-part-inner-layers.test.mjs`: KiCad puts texts, lines, and pads on

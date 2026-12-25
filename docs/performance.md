@@ -37,8 +37,13 @@ address these paths for all inputs:
   Silkscreen batches share detached cutout preparation and spatial indexes for
   each side of one build, while retaining their existing yields and cancellation.
   Pads and vias of one shape are drawn as instances, silkscreen bodies and the
-  meshes of a model are joined, and see-through texts are drawn in one pass. Its
-  `docs/rendering.md` tells more.
+  meshes of a model are joined, and see-through texts are drawn in one pass. Pads
+  with equal outlines have one shape, however they are turned, and GLB files hold it
+  once. Its `docs/rendering.md` tells more.
+- Boards have thousands of pads and holes, but only few of them lie near the
+  silkscreen. `pcb-scene3d-viewer` and `gerber-toolkit` cut only those out of it.
+  Whether the solder mask leaves a Gerber pad free is clear from the edges of one
+  opening in most cases, and only the others need an exact comparison.
 
 The app keeps session-asset snapshots outside render-tracking proxies. These
 assets are replaced through app state and passed to asynchronous model loading
@@ -111,8 +116,11 @@ models, since only an opened view may ask the network.
 Every message between threads is written and read as a whole, and the page stands still
 meanwhile. So messages contain only what the other side uses:
 
-- The preparation worker receives a document without the native data of the other views
-  (`EcadScene3dService.workerDocument`).
+- The preparation worker receives only what a scene is built from
+  (`EcadScene3dService.workerDocument`). `PcbScene3dCircuitJsonAdapter.sceneRows()` of the
+  viewer selects the rows of a model, and `PcbScene3dScenePreparator.sceneDocument()` of
+  `gerber-toolkit` the layers of a Gerber package. The worker does not check rows again
+  that the page has checked (`ownership: 'received'`).
 - The scene comes back without notes of the reader that the view never looks at
   (`EcadScene3dService.viewScene`). Rows keep these fields without a value, since rows
   without a field are slower.

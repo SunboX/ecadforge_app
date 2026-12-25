@@ -85,9 +85,32 @@ const prepareInWorker = async (documentModel) => {
     return {
         message,
         scene: await EcadScene3dService.prepare(message, {
-            ownership: 'exclusive'
+            ownership: 'received'
         })
     }
+}
+
+/**
+ * Sends one message to the 3D worker, which runs in this realm.
+ * @param {object} data Message.
+ * @returns {Promise<object>} The last message of the worker.
+ */
+const askWorker = async (data) => {
+    const messages = []
+    globalThis.postMessage = (message) => messages.push(message)
+    if (!askWorker.listener) {
+        globalThis.addEventListener = (type, handler) => {
+            if (type === 'message') askWorker.listener = handler
+        }
+        await import('../../src/workers/pcb-scene3d.worker.mjs')
+    }
+    askWorker.listener({
+        data: { type: 'scene3d:prepare', requestId: 'request-1', ...data }
+    })
+    while (!/:(success|error)$/u.test(messages.at(-1)?.type)) {
+        await new Promise((resolve) => setTimeout(resolve))
+    }
+    return messages.at(-1)
 }
 
 for (const [format, files] of Object.entries(FILES)) {
@@ -105,6 +128,88 @@ for (const [format, files] of Object.entries(FILES)) {
         assert.equal(JSON.stringify(message).length < before.length, retains)
     })
 }
+
+test('Rows and layers that no scene shows stay on the page', async () => {
+    const [{ documentModel: board }] = await FakePartDocuments.open(FILES.KiCad)
+    const { model } = EcadScene3dService.workerDocument(board)
+    const sent = new Set(model)
+    const kept = new Set(
+        board.model.filter((row) => !sent.has(row)).map(({ type }) => type)
+    )
+    assert.deepEqual([...kept].sort(), [
+        'pcb_fabrication_note_text',
+        'pcb_port',
+        'source_net',
+        'source_port',
+        'source_trace'
+    ])
+    // The others keep their order.
+    assert.deepEqual(
+        model,
+        board.model.filter(({ type }) => !kept.has(type))
+    )
+
+    const flash = layer('X010000Y010000D03*')
+    const [{ documentModel: plates }] = await FakePartDocuments.open({
+        ...FILES.Gerber,
+        'made/board-In1_Cu.g2': flash,
+        'made/board-F_Mask.gts': flash,
+        'made/board-F_Silkscreen.gto': flash,
+        'made/board-F_Paste.gtp': flash,
+        'made/board-F_Fab.gbr': flash
+    })
+    const message = EcadScene3dService.workerDocument(plates)
+    const shapes = (documentModel) =>
+        Object.fromEntries(
+            documentModel.extensions.gerber.native.pcb.fabrication.layers.map(
+                ({ fileName, primitives }) => [
+                    fileName.replace(/^.*board-/u, ''),
+                    primitives.length
+                ]
+            )
+        )
+    assert.deepEqual(shapes(message), {
+        ...shapes(plates),
+        'In1_Cu.g2': 0,
+        'F_Paste.gtp': 0,
+        'F_Fab.gbr': 0
+    })
+    assert.equal(shapes(plates)['F_Paste.gtp'], 1)
+    assert.equal(message.model.length, 0)
+})
+
+test('The 3D worker does not check rows that the page has checked', async () => {
+    const [{ documentModel }] = await FakePartDocuments.open(FILES.KiCad)
+    const copy = () =>
+        structuredClone(EcadScene3dService.workerDocument(documentModel))
+
+    const answer = await askWorker({ documentModel: copy() })
+    assert.equal(answer.type, 'scene3d:success')
+    assert.deepEqual(
+        answer.sceneDescription,
+        EcadScene3dService.viewScene(
+            await EcadScene3dService.prepare(documentModel)
+        )
+    )
+
+    // A check refuses this row. No page sends one, because it has checked it.
+    const other = copy()
+    other.model.push({ type: 'source_project_metadata', name: 7 })
+    const twin = structuredClone(other)
+    assert.equal(
+        (await askWorker({ documentModel: other })).type,
+        'scene3d:success'
+    )
+    await assert.rejects(
+        EcadScene3dService.prepare(twin, { ownership: 'exclusive' }),
+        /source_project_metadata/u
+    )
+
+    // Nobody has checked bare rows without the envelope of a document.
+    const { type, message } = await askWorker({ documentModel: twin.model })
+    assert.equal(type, 'scene3d:error')
+    assert.match(message, /source_project_metadata/u)
+})
 
 test('A view gets the whole scene, except for notes that it never looks at', async () => {
     const [{ documentModel }] = await FakePartDocuments.open(FILES.Altium)
@@ -181,23 +286,24 @@ test('Documents of older sessions reach the 3D worker as they are', async () => 
     assert.deepEqual(scene, await EcadScene3dService.prepare(documentModel))
 })
 
-test('Adopted elements serve like a complete context', async () => {
-    const [{ documentModel }] = await FakePartDocuments.open(FILES.KiCad)
-    const complete = EcadCircuitJsonContext.prepare(documentModel)
-    const copy = structuredClone(documentModel)
+for (const name of ['adoptElements', 'adoptReceivedElements']) {
+    test(`Elements serve like a complete context after ${name}`, async () => {
+        const [{ documentModel }] = await FakePartDocuments.open(FILES.KiCad)
+        const complete = EcadCircuitJsonContext.prepare(documentModel)
+        const copy = structuredClone(documentModel)
 
-    const context = EcadCircuitJsonContext.adoptElements(copy, {
-        indexes: ['elements']
-    })
+        const context = await EcadCircuitJsonContext[name](copy)
 
-    assert.deepEqual(context.model, complete.model)
-    // Everybody who asks for this document later gets the same context.
-    assert.equal(EcadCircuitJsonContext.prepare(copy).model, context.model)
-    assert.equal(
-        EcadCircuitJsonContext.adoptElements(copy).model,
-        context.model
-    )
-    assert.throws(() => EcadCircuitJsonContext.adoptElements({ pcb: {} }), {
-        name: 'TypeError'
+        assert.deepEqual(context.model, complete.model)
+        // Everybody who asks for this document later gets the same context.
+        assert.equal(EcadCircuitJsonContext.prepare(copy).model, context.model)
+        assert.equal(
+            (await EcadCircuitJsonContext[name](copy)).model,
+            context.model
+        )
+        await assert.rejects(
+            async () => EcadCircuitJsonContext[name]({ pcb: {} }),
+            { name: 'TypeError' }
+        )
     })
-})
+}

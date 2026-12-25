@@ -123,10 +123,22 @@ export class EcadScene3dService {
                 )
             }
         }
-        if (EcadGerberFabrication.nativeDocument(documentModel)) {
-            return { ...documentModel, model: [] }
+        const gerberDocument =
+            EcadGerberFabrication.nativeDocument(documentModel)
+        if (gerberDocument) {
+            const native =
+                GerberScene3dScenePreparator.sceneDocument(gerberDocument)
+            return {
+                ...documentModel,
+                model: [],
+                extensions: { gerber: { native } }
+            }
         }
-        return { ...documentModel, extensions: {} }
+        return {
+            ...documentModel,
+            model: PcbScene3dCircuitJsonAdapter.sceneRows(documentModel.model),
+            extensions: {}
+        }
     }
 
     /**
@@ -149,15 +161,18 @@ export class EcadScene3dService {
     /**
      * Prepares a scene description asynchronously.
      * @param {object} documentModel Document model.
-     * @param {{ ownership?: 'exclusive' }} [options] Scene options. A document that belongs to the caller alone is adopted instead of copied.
+     * @param {{ ownership?: 'exclusive' | 'received' }} [options] Scene options. A document that belongs to the caller alone is adopted instead of copied. One that was `received` is moreover the data of a message whose sender has validated it, so it is not checked again.
      * @returns {Promise<object>}
      */
     static async prepare(documentModel, options = {}) {
-        if (
-            options?.ownership === 'exclusive' &&
-            EcadScene3dService.#isCircuitJson(documentModel)
-        ) {
-            EcadCircuitJsonContext.adoptElements(documentModel)
+        if (EcadScene3dService.#isCircuitJson(documentModel)) {
+            if (options?.ownership === 'received') {
+                await EcadCircuitJsonContext.adoptReceivedElements(
+                    documentModel
+                )
+            } else if (options?.ownership === 'exclusive') {
+                EcadCircuitJsonContext.adoptElements(documentModel)
+            }
         }
         return PcbScene3dModelMaterialFiles.attach(
             await EcadScene3dService.#prepare(documentModel, options),

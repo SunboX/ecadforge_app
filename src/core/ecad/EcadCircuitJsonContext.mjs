@@ -93,6 +93,31 @@ export class EcadCircuitJsonContext {
     }
 
     /**
+     * Adopts the element rows of a document that is the data of a message
+     * whose sender has validated it. They are not checked a second time, which
+     * takes longer than building a 3D scene from them. Other documents are.
+     * @param {unknown} documentModel Document of the message.
+     * @returns {Promise<CircuitJsonDocumentContext>}
+     */
+    static async adoptReceivedElements(documentModel) {
+        if (
+            !EcadFormatRegistry.isCanonicalDocument(documentModel) ||
+            EcadCircuitJsonContext.#contexts.has(documentModel)
+        ) {
+            return EcadCircuitJsonContext.adoptElements(documentModel)
+        }
+
+        const context =
+            await CircuitJsonDocumentContext.prepareStructuredCloneAsync(
+                { ...documentModel, extensions: {} },
+                { ownership: 'received', yield: () => undefined }
+            )
+        EcadCircuitJsonContext.#contexts.set(documentModel, context)
+        EcadCircuitJsonContext.#contexts.set(context, context)
+        return context
+    }
+
+    /**
      * Cooperatively adopts one parser-worker document and caches the exact
      * context shared by subsequent synchronous app services.
      * @param {unknown} documentModel Structured-cloned CircuitJSON document.
