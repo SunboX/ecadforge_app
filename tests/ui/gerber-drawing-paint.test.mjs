@@ -98,6 +98,37 @@ test('Slots of a Gerber package are as wide as their tool', async () => {
     }
 })
 
+test('All parts of a Gerber pad look like one pad', async () => {
+    const app = await FakeGerberApp.open({ board: FakeGerberPackage.shaped() })
+    const paint = ['fill', 'fill-opacity']
+
+    for (const side of ['top', 'bottom']) {
+        app.turn(side)
+        for (const role of ['top-copper', 'bottom-copper', 'top-silkscreen']) {
+            const layer = `.gerber-role-${role}`
+            const [pad] = paintOf(app, `${layer} .gerber-flash-circle`, paint)
+            if (!pad) continue
+
+            for (const part of ['region', 'circle']) {
+                assert.deepEqual(
+                    paintOf(
+                        app,
+                        `${layer} .gerber-macro-${part}.gerber-exposure-dark`,
+                        paint
+                    ),
+                    [pad],
+                    `${part} of the ${role} from the ${side}`
+                )
+            }
+            assert.deepEqual(
+                paintOf(app, `${layer} .gerber-exposure-clear`, paint),
+                [['var(--canvas, #f8f5ef)', '1']],
+                `hole of the ${role} from the ${side}`
+            )
+        }
+    }
+})
+
 test('Switches and sliders reach the artwork of Gerber packages', async () => {
     for (const [key, name, role] of [
         ['silkscreen', 'F_SilkS', 'top-silkscreen'],

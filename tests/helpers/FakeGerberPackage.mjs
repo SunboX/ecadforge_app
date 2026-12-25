@@ -156,6 +156,36 @@ export class FakeGerberPackage {
     }
 
     /**
+     * Returns the files of a board with a pad of own shape beside a round one,
+     * on both sides and on the silkscreen. An outline, a circle, and a line
+     * form the pad, and a second circle clears its middle.
+     * @returns {{ [path: string]: string }}
+     */
+    static shaped() {
+        const pads = FakeGerberPackage.#layer([
+            ...FakeGerberPackage.#pads('OWN', [10, 10]),
+            ...FakeGerberPackage.#pads('C,1.6', [20, 10])
+        ]).replace(
+            '%MOMM*%',
+            [
+                '%MOMM*%',
+                '%AMOWN*',
+                '4,1,3,-2,-1,2,-1,0,2,-2,-1,0*',
+                '1,1,1,3,0,0*',
+                '20,1,0.4,-2,-2,2,-2,0*',
+                '1,0,0.8,0,0,0*%'
+            ].join('\n')
+        )
+        return {
+            'made/board-F_Cu.gtl': pads,
+            'made/board-B_Cu.gbl': pads,
+            'made/board-F_SilkS.gto': pads,
+            'made/board-Edge_Cuts.gm1':
+                FakeGerberPackage.FILES['made/board-Edge_Cuts.gm1']
+        }
+    }
+
+    /**
      * Returns the id that the parser gave to a file of an opened package.
      * @param {object} documentModel Opened package.
      * @param {string} name Part of the file name that tells the layer, such as `F_Cu`.

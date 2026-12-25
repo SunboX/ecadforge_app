@@ -34,11 +34,11 @@ test('viewer stylesheet fades opposite-side SMD pads with their traces', async (
     assert.doesNotMatch(altiumRules, /opacity:/u)
     assert.match(
         css,
-        /\.pcb-svg--kicad\.pcb-svg--top[\s\S]*?\.pcb-pad\[data-pad-type='smd'\]\[data-layer-id='31'\]/u
+        /\.pcb-svg--kicad\.pcb-svg--top\s+\.pcb-pad\[data-layer-id='31'\]:not\(\[data-pad-type\$='thru_hole'\]\)/u
     )
     assert.match(
         css,
-        /\.pcb-svg--kicad\.pcb-svg--bottom[\s\S]*?\.pcb-pad\[data-pad-type='smd'\]\[data-layer-id='0'\]/u
+        /\.pcb-svg--kicad\.pcb-svg--bottom\s+\.pcb-pad\[data-layer-id='0'\]:not\(\[data-pad-type\$='thru_hole'\]\)/u
     )
     assert.match(css, /fill:\s*var\(--pcb-subsurface-track-color\);/u)
     assert.match(css, /--pcb-opposite-pad-opacity:\s*0\.78;/u)
@@ -63,9 +63,8 @@ test('viewer stylesheet fades opposite-side SMD pads with their traces', async (
 test('opposite-side pads keep their strength while a part is chosen', async () => {
     const css = await readPcbPaletteStylesheet()
     const rules =
-        css.match(
-            /\.pcb-pad\[data-pad-type='smd'\]\[data-layer-id='31'\][^{}]*\{(?<rules>[^{}]*)\}/u
-        )?.groups?.rules || ''
+        css.match(/\.pcb-pad\[data-layer-id='31'\][^{}]*\{(?<rules>[^{}]*)\}/u)
+            ?.groups?.rules || ''
     const declared = new Map(
         [...rules.matchAll(/([\w-]+):\s*([^;]+);/gu)].map((match) => [
             match[1],

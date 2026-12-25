@@ -20,15 +20,17 @@ export class SvgPaint {
 
     /**
      * Returns what a property is for an element. Rules win over the attribute
-     * of the same name. Without both, the value of the parent counts.
+     * of the same name. Without both, the value of the parent counts, and also
+     * where a rule says `inherit`.
      * @param {any} element Fake element.
      * @param {string} property Property that children inherit, such as `fill`.
      * @returns {string | undefined}
      */
     value(element, property) {
         const own = this.own(element, property)
-        if (own !== undefined || !element.parentElement) return own
-        return this.value(element.parentElement, property)
+        if (own !== undefined && own !== 'inherit') return own
+        const { parentElement } = element
+        return parentElement ? this.value(parentElement, property) : undefined
     }
 
     /**

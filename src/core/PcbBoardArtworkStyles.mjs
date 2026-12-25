@@ -122,20 +122,23 @@ export class PcbBoardArtworkStyles {
 
     /**
      * Selects the copper of the other side and of the inner layers in KiCad
-     * drawings, which mark the layer on every shape.
+     * drawings, which mark the layer on every shape. Only drilled pads go
+     * through the board, all others lie on one side of it.
      * @returns {string}
      */
     static #hiddenKicadCopper() {
         return [
-            ['top', 'B.Cu', '31'],
-            ['bottom', 'F.Cu', '0']
+            ['top', 'B.Cu', '31', ''],
+            ['bottom', 'F.Cu', '0', ":not([data-pad-layers*='B.Cu'])"]
         ]
-            .flatMap(([side, layer, layerId]) => {
+            .flatMap(([side, layer, layerId, unlessShown]) => {
                 const view = `.pcb-svg--kicad.pcb-svg--${side}`
+                const pad = `${view} .pcb-pad:not([data-pad-type$='thru_hole'])`
                 return [
                     `${view} [data-layer='${layer}']:not(.pcb-pad)`,
                     `${view} [data-layer^='In'][data-layer$='.Cu']`,
-                    `${view} .pcb-pad[data-pad-type='smd'][data-layer-id='${layerId}']`
+                    `${pad}[data-layer-id='${layerId}']`,
+                    `${pad}[data-layer-key^='In']${unlessShown}`
                 ]
             })
             .join(',')

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PcbBoardArtworkStyles } from '../../src/core/PcbBoardArtworkStyles.mjs'
+import { FakeGerberApp } from '../helpers/FakeGerberApp.mjs'
+import { FakePadBoards } from '../helpers/FakePadBoards.mjs'
+import { SvgPaint } from '../helpers/SvgPaint.mjs'
 
 const rule = (selectorText) => ({
     selectorText,
@@ -69,4 +72,34 @@ test('pictures of KiCad boards show texts on copper in the color of copper', () 
         PcbBoardArtworkStyles.render(null),
         /\.pcb-svg--kicad \.pcb-label\[data-layer\$='\.Cu'\]\{stroke:#edcf62!important;\}/u
     )
+})
+
+test('pictures of KiCad boards show pads on the face where they lie', async () => {
+    const app = await FakeGerberApp.open({
+        board: { 'made.kicad_pcb': FakePadBoards.all() }
+    })
+    const shown = {
+        top: ['on the top', 'contact on the top', 'drilled'],
+        bottom: ['on the bottom', 'contact on the bottom', 'drilled']
+    }
+
+    for (const [side, places] of Object.entries(shown)) {
+        app.turn(side)
+        const { drawing } = app
+        const paint = new SvgPaint(PcbBoardArtworkStyles.render(null), drawing)
+        const pads = drawing
+            .querySelectorAll('.pcb-pad[data-pad-number]')
+            .filter((pad) => paint.own(pad, 'display') !== 'none')
+            .map((pad) => pad.getAttribute('data-pad-number'))
+
+        assert.deepEqual(
+            pads.sort(),
+            places
+                .flatMap((place) =>
+                    FakePadBoards.SHAPES.map((shape) => `${place}, ${shape}`)
+                )
+                .sort(),
+            side
+        )
+    }
 })

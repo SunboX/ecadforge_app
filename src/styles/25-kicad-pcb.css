@@ -30,15 +30,17 @@
     fill: var(--pcb-subsurface-track-color);
 }
 
-/* These pads keep their strength while another part is chosen. Pads of own shape
+/* Only drilled pads go through the board, all others lie on one side of it.
+   These pads keep their strength while another part is chosen. Pads of own shape
    are groups, which fade through `opacity`, so it has to be stated as well. */
-.pcb-svg--kicad.pcb-svg--top .pcb-pad[data-pad-type='smd'][data-layer-id='31'],
-.pcb-svg--kicad.pcb-svg--bottom
-    .pcb-pad[data-pad-type='smd'][data-layer-id='0'],
 .pcb-svg--kicad.pcb-svg--top
-    .pcb-pad[data-pad-type='smd'][data-layer-key^='In'],
+    .pcb-pad[data-layer-id='31']:not([data-pad-type$='thru_hole']),
 .pcb-svg--kicad.pcb-svg--bottom
-    .pcb-pad[data-pad-type='smd'][data-layer-key^='In']:not(
+    .pcb-pad[data-layer-id='0']:not([data-pad-type$='thru_hole']),
+.pcb-svg--kicad.pcb-svg--top
+    .pcb-pad[data-layer-key^='In']:not([data-pad-type$='thru_hole']),
+.pcb-svg--kicad.pcb-svg--bottom
+    .pcb-pad[data-layer-key^='In']:not([data-pad-type$='thru_hole']):not(
         [data-pad-layers*='B.Cu']
     ) {
     fill: var(--pcb-subsurface-track-color);
@@ -231,11 +233,18 @@
     fill: none;
 }
 
-.pcb-svg--kicad :is(circle, rect).pcb-pad {
+/* A pad is copper, whether it is drawn as a circle, a rectangle, a path, or a
+   group of shapes. */
+.pcb-svg--kicad .pcb-pad {
     fill: var(--pcb-copper-solid-fill);
     stroke: var(--pcb-surface-track-color);
     fill-opacity: 0.96;
     stroke-opacity: 0.96;
+}
+
+/* The lines of a pad of own shape are copper like its areas. */
+.pcb-svg--kicad .pcb-pad--custom {
+    stroke: var(--pcb-copper-solid-fill);
 }
 
 .pcb-svg--circuitjson :is(circle, rect, polygon).pcb-pad {

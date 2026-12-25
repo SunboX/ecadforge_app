@@ -263,6 +263,8 @@ npm run build:static
   large drawings are moved as a finished picture and painted when the gesture rests
 - `tests/ui/pcb-opposite-side-pad-palette.test.mjs`: pads of the other side have the color
   and strength of the tracks there, and keep them while a part is chosen, also as groups
+- `tests/ui/kicad-pad-paint.test.mjs`: every shape of a KiCad pad in every place on a board has the
+  color and strength of its place, from both sides and while another part is chosen
 - `tests/core/svg-fade-css.test.mjs` and `tests/ui/pcb-joined-tracks.test.mjs`: shapes are
   translucent through their colors, and neighboring tracks of one net share an element
 - `tests/ui/pcb-drawn-part-index.test.mjs`, `tests/ui/svg-element-cursor.test.mjs`, and
@@ -535,8 +537,8 @@ npm run build:static
 - `tests/core/pcb-assembly-board-texture-renderer.test.mjs` and
   `tests/core/pcb-board-artwork-styles.test.mjs`: place of the pads and texts in the pictures of
   both faces of a KiCad, an Altium, a Gerber, and a CircuitJSON board away from the
-  origin, direction of texts, size, and colors, and pictures of drawings with
-  megabytes of metadata
+  origin, direction of texts, size, and colors, the face of every kind of KiCad pad, and
+  pictures of drawings with megabytes of metadata
 - `tests/core/svg-markup-scanner.test.mjs`: tags and elements in SVG markup of any size
 - `tests/ui/pcb-view-board-orientation.test.mjs`: clicks, markers, measurements, and
   exported clippings on the drawing of CircuitJSON boards that count `y` up or down, and
@@ -557,8 +559,9 @@ npm run build:static
   such a package, also while single files are chosen; the packages come from
   `tests/helpers/FakeGerberPackage.mjs`, which writes invented files for the real parser
 - `tests/ui/gerber-drawing-paint.test.mjs`: filling, line, width, and opacity of the shapes of
-  opened Gerber packages: bends, rings, areas, holes, and slots, and the switches and sliders
-  of silkscreen, solder mask, and paste. `tests/helpers/SvgPaint.mjs` decides between the
+  opened Gerber packages: bends, rings, areas, holes, slots, and pads that a file puts together
+  from several shapes, and the switches and sliders of silkscreen, solder mask, and paste.
+  `tests/helpers/SvgPaint.mjs` decides between the
   rules of the page and those of the drawing like a browser
 - `tests/ui/gerber-clicks.test.mjs`: clicks go through hidden files and objects of a Gerber
   package and hit bends and slots where they are drawn
