@@ -183,6 +183,54 @@ export class FakeGerberPackage {
     }
 
     /**
+     * Returns the files of a board that clears shapes of every kind out of an
+     * area, a pad, a track, and the silkscreen. A pad that comes later fills
+     * one of the gaps again. All copper of the top is bare. The silkscreen has
+     * a round, a square, and an oval dot, and a white field with a cut-out
+     * line over a covered track.
+     * @returns {{ [path: string]: string }}
+     */
+    static cleared() {
+        const { FILES } = FakeGerberPackage
+        const pads = FakeGerberPackage.#pads
+        const line = FakeGerberPackage.#line
+        const area = FakeGerberPackage.#area
+        const box = ([left, bottom], [right, top]) =>
+            area([left, bottom], [right, bottom], [right, top], [left, top])
+
+        return {
+            'made/board-F_Cu.gtl': FakeGerberPackage.#layer([
+                ...box([2, 2], [18, 14]),
+                ...pads('C,4', [24, 5]),
+                ...line('C,1', [22, 12], [38, 12]),
+                ...line('C,1', [22, 24], [38, 24]),
+                '%LPC*%',
+                ...pads('C,3', [5, 11], [10, 11]),
+                ...pads('C,1.5', [24, 5]),
+                ...line('C,1', [3, 6], [17, 6]),
+                ...box([13, 9.5], [16, 12.5]),
+                ...pads('R,1X3', [30, 12]),
+                '%LPD*%',
+                ...pads('C,1.5', [10, 11])
+            ]),
+            'made/board-F_Mask.gts': FakeGerberPackage.#layer(
+                box([1, 1], [39, 15])
+            ),
+            'made/board-F_SilkS.gto': FakeGerberPackage.#layer([
+                ...pads('C,1', [4, 18]),
+                ...pads('R,1X1', [8, 18]),
+                ...pads('O,2X1', [12, 18]),
+                ...line('C,0.3', [3, 28], [17, 28]),
+                ...box([24, 21], [36, 27]),
+                '%LPC*%',
+                ...pads('R,1X1', [10, 28]),
+                ...line('C,1', [26, 24], [34, 24])
+            ]),
+            'made/board-Edge_Cuts.gm1': FILES['made/board-Edge_Cuts.gm1']
+        }
+    }
+
+    /**
      * Returns the files of a board with open and covered copper, in the way
      * that KiCad writes them. Pads with round corners are macros, in the copper
      * and in the mask, and one drill file holds plated and other holes. It also
@@ -321,7 +369,10 @@ export class FakeGerberPackage {
      * @returns {string}
      */
     static #layer(commands) {
-        const apertures = [...new Set(commands.filter((row) => row[0] === '%'))]
+        // Rows with a percent sign name apertures, except for the polarity.
+        const apertures = [
+            ...new Set(commands.filter((row) => /^%(?!LP[CD]\*)/.test(row)))
+        ]
         const numbers = new Map(
             apertures.map((aperture, index) => [aperture, 10 + index])
         )

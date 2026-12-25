@@ -588,6 +588,9 @@ npm run build:static
 - `tests/core/ecad-gerber-open-copper.test.mjs`: bare and covered pads and vias of an opened
   package in 3D, on both sides, the plating of every tool, a milled half circle, and an
   exported board without holes where the package has no drill file
+- `tests/core/ecad-gerber-clear-shapes.test.mjs`: circles, lines, and areas that a Gerber file
+  clears, in an area, a pad, a track, and the silkscreen, and dots of the silkscreen, point by
+  point in the 3D scene and in an exported board
 - `tests/core/ecad-gerber-round-boards.test.mjs`: drill files in the Excellon and in the Gerber
   format give the same holes, drawing, and 3D scene, and a round board has a surface
 - `tests/ui/pcb-board-side-clicks.test.mjs`: clicks on both sides of opened KiCad, Altium,
@@ -741,6 +744,12 @@ the solder mask. Export it once with one and once with several drill files. The 
 `kicad-cli pcb render` show which copper is bare on each side, and the 3D view has to show the
 same. Open a package with milled arcs and a milled ring: both have to be open along their
 whole way.
+
+After changes to clear shapes, open a made-up package that clears circles, lines, and arcs out of
+areas, pads, and tracks, and a text out of a field of the silkscreen. The 3D view has to have the
+gaps of the board view, and lines that are cut have to be as wide as whole ones. Export the board
+as GLB and as STEP, and look at both faces. Open a board with an area of copper on each side and
+5,000 cleared circles in each. Its 3D view should take about ten seconds.
 
 After changes to the sliders of objects, move every slider to 0 % on a KiCad, an Altium, a
 CircuitJSON, and a Gerber board. Point at and click on what has disappeared: the pointer has to
