@@ -1,6 +1,9 @@
 /** Parts of these elements lie above each other, so they fade as a whole. */
 const LAYERED_ELEMENTS = 'g, text'
 
+/** Opacity of the area and of the line of a shape. */
+const COLOR_PROPERTIES = ['fill-opacity', 'stroke-opacity']
+
 /**
  * Writes rules that fade elements of an SVG drawing.
  *
@@ -10,48 +13,69 @@ const LAYERED_ELEMENTS = 'g, text'
  */
 export class SvgFadeCss {
     /** Declarations that show elements without any fading. */
-    static OPAQUE =
-        'opacity: 1 !important; fill-opacity: 1 !important;' +
-        ' stroke-opacity: 1 !important;'
+    static OPAQUE = SvgFadeCss.declarations(
+        ['opacity', ...COLOR_PROPERTIES],
+        1,
+        { isImportant: true }
+    )
+
+    /**
+     * Variable that holds the opacity of an element without any fading. The
+     * style sheet of the page states it for the shapes of a drawing.
+     */
+    static OWN_OPACITY = '--pcb-own-opacity'
 
     /**
      * Renders the rules for elements that match one of the selectors.
      * @param {string[]} selectors CSS selectors of the elements.
      * @param {number} opacity Opacity from 0 to 1.
-     * @param {{ isImportant?: boolean, isWhole?: boolean }} [options] Whether the rules win over others, and whether shapes with own translucent colors fade as a whole, too.
+     * @param {{ isImportant?: boolean, isWhole?: boolean, isShare?: boolean }} [options] Whether the rules win over others, whether shapes with own translucent colors fade as a whole, too, and whether the opacity is a share of the own one of an element instead of replacing it.
      * @returns {string}
      */
     static render(selectors, opacity, options = {}) {
-        const { isImportant = false, isWhole = false } = options
-        const value = opacity + (isImportant ? ' !important;' : ';')
         // What cannot be seen is not painted at all.
-        if (opacity === 0 || isWhole) {
-            return selectors.join(', ') + ' { opacity: ' + value + ' }'
+        if (opacity === 0 || options.isWhole) {
+            return `${selectors.join(', ')} { ${SvgFadeCss.declarations(['opacity'], opacity, options)} }`
         }
 
+        const { isImportant } = options
+        const whole = SvgFadeCss.declarations(['opacity'], opacity, {
+            isImportant
+        })
+        const colors = (value) =>
+            SvgFadeCss.declarations(COLOR_PROPERTIES, value, options)
         return (
             SvgFadeCss.#narrow(selectors, ':is(' + LAYERED_ELEMENTS + ')') +
-            ' { opacity: ' +
-            value +
-            SvgFadeCss.#colors(1, isImportant) +
-            ' }' +
+            ` { ${whole} ${colors(1)} }` +
             SvgFadeCss.#narrow(selectors, ':not(' + LAYERED_ELEMENTS + ')') +
-            ' {' +
-            SvgFadeCss.#colors(opacity, isImportant) +
-            ' }'
+            ` { ${colors(opacity)} }`
         )
     }
 
     /**
-     * Renders the opacity of the colors. It replaces the one that an element
-     * has without fading.
+     * Renders declarations of an opacity. For a share of the own opacity of an
+     * element, the plain values stand in front. They are for programs that open
+     * an exported drawing and do not know variables.
+     * @param {string[]} properties CSS properties.
      * @param {number} opacity Opacity from 0 to 1.
-     * @param {boolean} isImportant Whether it wins over other rules.
+     * @param {{ isImportant?: boolean, isShare?: boolean }} [options] Whether they win over other rules, and whether the opacity is a share of the own one.
      * @returns {string}
      */
-    static #colors(opacity, isImportant) {
-        const value = opacity + (isImportant ? ' !important;' : ';')
-        return ' fill-opacity: ' + value + ' stroke-opacity: ' + value
+    static declarations(properties, opacity, options = {}) {
+        const { isImportant = false, isShare = false } = options
+        const values = [opacity]
+        if (isShare && opacity) {
+            values.push(`calc(${opacity} * var(${SvgFadeCss.OWN_OPACITY}, 1))`)
+        }
+
+        return values
+            .flatMap((value) =>
+                properties.map(
+                    (property) =>
+                        `${property}: ${value}${isImportant ? ' !important' : ''};`
+                )
+            )
+            .join(' ')
     }
 
     /**

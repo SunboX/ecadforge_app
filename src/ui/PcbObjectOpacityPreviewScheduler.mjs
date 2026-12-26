@@ -4,6 +4,7 @@ const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
 const OBJECT_OPACITY_PREVIEW_STYLE_CLASS = 'pcb-object-opacity-preview-style'
 const MODE_DEFERRED_PREVIEW = 'deferred-preview'
 const MODE_COMMIT_ONLY = 'commit-only'
+const OPACITY_SLIDER = '[data-pcb-object-opacity-key]'
 
 /**
  * Coalesces live PCB object opacity previews so slider input stays responsive.
@@ -26,7 +27,7 @@ export class PcbObjectOpacityPreviewScheduler {
 
     /**
      * @param {object} [options] Scheduler options.
-     * @param {(hiddenObjectKeys: string[], objectOpacities: { [objectKey: string]: number }) => string} [options.cssRenderer] CSS render callback.
+     * @param {(hiddenObjectKeys: string[], objectOpacities: { [objectKey: string]: number }, otherOpacities: { [objectKey: string]: number }) => string} [options.cssRenderer] CSS render callback.
      * @param {(callback: FrameRequestCallback | Function) => number | NodeJS.Timeout} [options.frameScheduler] Frame scheduling callback.
      * @param {(frameId: number | NodeJS.Timeout | null) => void} [options.cancelFrame] Frame cancellation callback.
      * @param {string} [options.mode] Preview mode.
@@ -35,7 +36,7 @@ export class PcbObjectOpacityPreviewScheduler {
      * @param {URL} [options.workerUrl] Worker module URL.
      */
     constructor({
-        cssRenderer = PcbObjectOpacityCssRenderer.render,
+        cssRenderer = PcbObjectOpacityCssRenderer.renderPreview,
         frameScheduler = PcbObjectOpacityPreviewScheduler
             .#defaultFrameScheduler,
         cancelFrame = PcbObjectOpacityPreviewScheduler.#defaultCancelFrame,
@@ -100,6 +101,10 @@ export class PcbObjectOpacityPreviewScheduler {
             objectKey: normalizedObjectKey,
             opacity:
                 PcbObjectOpacityPreviewScheduler.#normalizeOpacity(opacity),
+            otherOpacities: PcbObjectOpacityPreviewScheduler.#otherOpacities(
+                mount,
+                normalizedObjectKey
+            ),
             svg
         }
         this.#scheduleFrame()
@@ -159,15 +164,17 @@ export class PcbObjectOpacityPreviewScheduler {
 
         if (this.#postWorkerPreview(preview)) return
 
-        const css = this.#cssRenderer([], {
-            [preview.objectKey]: preview.opacity
-        })
+        const css = this.#cssRenderer(
+            [],
+            { [preview.objectKey]: preview.opacity },
+            preview.otherOpacities
+        )
         this.#applyPreviewCss(preview.svg, css)
     }
 
     /**
      * Posts one preview render to the worker when available.
-     * @param {{ objectKey: string, opacity: number, svg: any }} preview Preview request.
+     * @param {{ objectKey: string, opacity: number, otherOpacities: { [objectKey: string]: number }, svg: any }} preview Preview request.
      * @returns {boolean}
      */
     #postWorkerPreview(preview) {
@@ -188,6 +195,7 @@ export class PcbObjectOpacityPreviewScheduler {
             this.#worker.postMessage({
                 objectKey: preview.objectKey,
                 opacity: preview.opacity,
+                otherOpacities: preview.otherOpacities,
                 requestId
             })
             return true
@@ -275,6 +283,25 @@ export class PcbObjectOpacityPreviewScheduler {
      */
     static #findDrawing(mount) {
         return mount?.ownerDocument?.querySelector?.('.pcb-view .pcb-svg')
+    }
+
+    /**
+     * Reads the other sliders of the sidebar that are lowered. Objects of a
+     * board can follow several sliders, and the lowest one counts.
+     * @param {HTMLElement | null} mount Sidebar mount node.
+     * @param {string} objectKey Category of the moving slider.
+     * @returns {{ [objectKey: string]: number }} Percentages by object category.
+     */
+    static #otherOpacities(mount, objectKey) {
+        const opacities = {}
+        for (const slider of mount?.querySelectorAll?.(OPACITY_SLIDER) || []) {
+            const key = slider.getAttribute('data-pcb-object-opacity-key')
+            const opacity = PcbObjectOpacityPreviewScheduler.#normalizeOpacity(
+                slider.value
+            )
+            if (key !== objectKey && opacity < 100) opacities[key] = opacity
+        }
+        return opacities
     }
 
     /**

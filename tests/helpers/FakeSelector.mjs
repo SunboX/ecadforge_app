@@ -5,6 +5,13 @@
  */
 export class FakeSelector {
     /**
+     * Selectors that were read before. A test asks for the same rules for every
+     * shape of a drawing.
+     * @type {{ lists: Map<string, string[]>, steps: Map<string, { compound: string, isChild: boolean }[]> }}
+     */
+    static #known = { lists: new Map(), steps: new Map() }
+
+    /**
      * Tells whether an element matches a selector list.
      * @param {any} element Fake element.
      * @param {string} selector Selector list.
@@ -12,7 +19,7 @@ export class FakeSelector {
      * @returns {boolean}
      */
     static matches(element, selector, scope = null) {
-        return FakeSelector.#split(selector, ',').some((part) =>
+        return FakeSelector.#list(selector).some((part) =>
             FakeSelector.#matchesSteps(
                 element,
                 FakeSelector.#steps(part),
@@ -29,7 +36,7 @@ export class FakeSelector {
      * @returns {number} Weight of the heaviest matching selector, or -1 when none matches.
      */
     static weight(element, selector) {
-        const weights = FakeSelector.#split(selector, ',')
+        const weights = FakeSelector.#list(selector)
             .filter((part) => FakeSelector.matches(element, part))
             .map((part) => FakeSelector.#specificity(part))
         return Math.max(-1, ...weights)
@@ -54,7 +61,7 @@ export class FakeSelector {
                 if (pseudo) {
                     // `:is()` and `:not()` weigh as much as what they hold.
                     weight += Math.max(
-                        ...FakeSelector.#split(list, ',').map((part) =>
+                        ...FakeSelector.#list(list).map((part) =>
                             FakeSelector.#specificity(part)
                         )
                     )
@@ -66,11 +73,25 @@ export class FakeSelector {
     }
 
     /**
+     * Splits a selector list into its selectors.
+     * @param {string} list Selector list.
+     * @returns {string[]}
+     */
+    static #list(list) {
+        const { lists } = FakeSelector.#known
+        if (!lists.has(list)) lists.set(list, FakeSelector.#split(list, ','))
+        return lists.get(list)
+    }
+
+    /**
      * Splits a selector into compounds and the combinators in front of them.
      * @param {string} selector Selector without commas at its top level.
      * @returns {{ compound: string, isChild: boolean }[]}
      */
     static #steps(selector) {
+        const known = FakeSelector.#known.steps.get(selector)
+        if (known) return known
+
         const steps = []
         let isChild = false
         for (const part of FakeSelector.#split(
@@ -84,6 +105,7 @@ export class FakeSelector {
             steps.push({ compound: part, isChild })
             isChild = false
         }
+        FakeSelector.#known.steps.set(selector, steps)
         return steps
     }
 

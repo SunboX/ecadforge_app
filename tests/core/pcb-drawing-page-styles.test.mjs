@@ -63,6 +63,30 @@ test('a drawing takes the look of the page along', () => {
     )
 })
 
+test('shapes of a file keep an opacity that differs from shape to shape', () => {
+    const page = createPage(
+        [
+            '.pcb-a{--pcb-own-opacity:0.8;}',
+            '.pcb-b{--pcb-own-opacity:var(--b);}'
+        ],
+        { '--b': '0.6' }
+    )
+    const rule = 'opacity:0.5;opacity:calc(0.5 * var(--pcb-own-opacity, 1));'
+
+    assert.match(
+        PcbDrawingPageStyles.embed(
+            `<svg><style>.x{${rule}fill:var(--none, red)}</style></svg>`,
+            page,
+            DRAWING
+        ),
+        new RegExp(
+            '\\{--pcb-own-opacity:0\\.8;\\}[^]*\\{--pcb-own-opacity:0\\.6;\\}' +
+                `[^]*\\.x\\{${rule.replace(/[.*()]/gu, '\\$&')}fill:red\\}`,
+            'u'
+        )
+    )
+})
+
 test('a drawing without a page stays as it is', () => {
     const svg = '<svg class="pcb-svg"><g fill="var(--line)"/></svg>'
 

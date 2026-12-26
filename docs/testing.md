@@ -585,6 +585,11 @@ npm run build:static
   sides of opened KiCad, Altium, CircuitJSON, and Gerber boards: clicks, the pointer, and a
   measured area reach what is visible, and nothing else. `tests/helpers/FakeBoardApp.mjs`
   runs the view and decides with the rules of the page what is visible
+- `tests/ui/native-object-sliders.test.mjs`: every slider of the objects on both sides of
+  opened KiCad and Altium boards leaves its own objects the stated share of their strength, and
+  all others stay as they are. Of two lowered sliders the lower one counts, in whatever order
+  they were moved, and a moving slider looks like it will after its release. The boards come
+  from `tests/helpers/FakeSliderBoards.mjs` and hold every kind of object
 - `tests/ui/gerber-drill-layer-names.test.mjs`: names of the drill files in the layer list,
   for packages with one file, with several, and with files that hold both kinds of holes
 - `tests/core/ecad-gerber-open-copper.test.mjs`: bare and covered pads and vias of an opened
@@ -753,9 +758,13 @@ gaps of the board view, and lines that are cut have to be as wide as whole ones.
 as GLB and as STEP, and look at both faces. Open a board with an area of copper on each side and
 5,000 cleared circles in each. Its 3D view should take about ten seconds.
 
-After changes to the sliders of objects, move every slider to 0 % on a KiCad, an Altium, a
-CircuitJSON, and a Gerber board. Point at and click on what has disappeared: the pointer has to
-stay as it is, and nothing may be selected. At 5 % clicks have to work again.
+After changes to the sliders of objects, move every slider to 50 % and to 0 % on a KiCad, an
+Altium, a CircuitJSON, and a Gerber board, on both sides. Its objects have to become pale and
+disappear, and nothing else may change. Point at and click on what has disappeared: the pointer
+has to stay as it is, and nothing may be selected. At 5 % clicks have to work again. Move a slider
+up from 0 % without letting go: its objects have to appear at once. At 90 % no object of the KiCad
+and the Altium board may be stronger than at 100 %. Lower the sliders of the parts and of the
+silkscreen in both orders: lines that belong to a part have to follow the lower one.
 
 After changes to the direction of schematics, open a made-up CircuitJSON sheet that names
 no KiCad or Altium tool, with parts, nets, a table, and an arc. High `y` has to be at the

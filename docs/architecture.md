@@ -640,12 +640,29 @@ footprint and the sheets hold the symbol.
   hides: those of copper and holes at their shapes, and those of silkscreen, solder mask,
   and paste at their layers. The hit test gets the hidden layers and objects as well, so
   clicks and hovering reach nothing that is hidden.
+- An object of a KiCad or an Altium board can follow several sliders: a line of the
+  silkscreen that belongs to a part follows the one of the silkscreen and the one of the
+  parts. The drawings mark every object with the side of its part (`data-component-side`)
+  and with what its layer is for (`data-layer-role`). `PcbMarkedObjectCss` writes rules for
+  these marks, and the lowest slider counts. Only the outermost element of an object carries
+  marks, so nothing fades twice. Drawings of CircuitJSON and Gerber boards have no marks and
+  follow the rules for classes alone.
+- A slider leaves an object of a KiCad or an Altium board a share of the strength that it has
+  without sliders. Many shapes are translucent on their own, so the style sheet repeats this
+  opacity in `--pcb-own-opacity`, and the rules of `SvgFadeCss` multiply by it. The plain share
+  stands in front, for programs that know no variables. `PcbDrawingPageStyles` replaces all
+  variables of an exported drawing except this one, which differs from shape to shape. For
+  CircuitJSON and Gerber boards the style sheet states no such value, and there the share
+  replaces the own opacity of a shape.
+- While a slider moves, `PcbObjectOpacityPreviewScheduler` lays rules of
+  `PcbObjectOpacityCssRenderer.renderPreview` over the stored ones. They know the values of
+  the other sliders, and they show what a stored value of 0 % has hidden.
 - `PcbObjectVisibilityModel.resolveInvisibleKeys` names the objects whose slider stands at
   0 %. `PcbViewController` hands them to hit tests and to the measured area, for boards of
   every format. The sliders for parts name a side, which no toolkit knows:
-  `EcadPcbHiddenParts` leaves the parts of a hidden side out. Drawings of KiCad and Altium
-  boards keep showing the pads of these parts, so a click on such a pad selects its part.
-  Drawings of CircuitJSON boards hide a part with all that belongs to it.
+  `EcadPcbHiddenParts` leaves the parts of a hidden side out, together with their pads,
+  since the drawing hides a part with all that belongs to it. Only drawings of Gerber files
+  keep showing it, because their shapes do not tell the side of a part.
 - Every pad of a Gerber drawing is one element, also when its file puts it together from
   several shapes. So a pad needs no rules for its parts, and it is as translucent as a pad
   in one piece. The block of a panel is no pad, but the shapes in it are pads and tracks.

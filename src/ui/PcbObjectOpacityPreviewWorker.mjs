@@ -26,9 +26,11 @@ class PcbObjectOpacityPreviewWorker {
         try {
             const objectKey = String(data.objectKey || '')
             const opacity = Number(data.opacity ?? 100)
-            const css = PcbObjectOpacityCssRenderer.render([], {
-                [objectKey]: opacity
-            })
+            const css = PcbObjectOpacityCssRenderer.renderPreview(
+                [],
+                { [objectKey]: opacity },
+                data.otherOpacities
+            )
 
             PcbObjectOpacityPreviewWorker.postPreviewResponse({
                 css,

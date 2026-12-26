@@ -13,7 +13,7 @@ const SLIDERS = PcbObjectVisibilityModel.resolveObjectCategories().map(
     ({ key }) => key
 )
 
-/** An invented board with a part and a track on each side, a via, and a part with a drilled pad. */
+/** An invented board with a part and a track on each side, a via, and a part on the top with a drilled pad. */
 const KICAD = `(kicad_pcb (version 20221018) (generator pcbnew)
  (layers (0 "F.Cu" signal) (31 "B.Cu" signal) (37 "F.SilkS" user) (44 "Edge.Cuts" user))
  (net 0 "") ${NET}
@@ -35,45 +35,60 @@ const KICAD = `(kicad_pcb (version 20221018) (generator pcbnew)
   (pad "1" thru_hole circle (at 0 0) (size 2 2) (drill 1) (layers "*.Cu") ${NET}))
  (via (at 130 98) (size 1.6) (drill 0.8) (layers "F.Cu" "B.Cu") (net 1)))`
 
+/** A part on the top of an Altium board with a drilled pad. */
+const ALTIUM_PIN = {
+    designator: 'J1',
+    footprint: 'PIN',
+    side: 'top',
+    pads: [{ name: '1', x: 1500, y: 1200, layer: 74, hole: 20 }]
+}
+
 /**
  * Writes an invented Altium board with a part and a track on each side and a
  * via. All parts lie at the same place, beside their pads.
- * @returns {ArrayBuffer}
+ * @param {object[]} [others] Further parts.
+ * @returns {{ [path: string]: Uint8Array }} Content by path.
  */
-const altium = () =>
-    createNativePcbBuffer(
-        ['top', 'bottom'].map((side, index) => ({
-            designator: `R${index + 1}`,
-            footprint: 'BOX',
-            side,
-            pads: [{ name: '1', x: 300 + 600 * index, y: 1000 }]
-        })),
-        {
-            outline: [
-                { x: 0, y: 0 },
-                { x: 2000, y: 0 },
-                { x: 2000, y: 1400 },
-                { x: 0, y: 1400 }
+const altium = (others = []) => ({
+    'made/board.PcbDoc': new Uint8Array(
+        createNativePcbBuffer(
+            [
+                ...['top', 'bottom'].map((side, index) => ({
+                    designator: `R${index + 1}`,
+                    footprint: 'BOX',
+                    side,
+                    pads: [{ name: '1', x: 300 + 600 * index, y: 1000 }]
+                })),
+                ...others
             ],
-            records: {
-                Tracks6: [1, 32].map((layer, index) =>
-                    FakeNativePcbDrawings.track(
-                        { layer, owner: NO_PART, width: 20 },
-                        [
-                            [1000, 400 + 200 * index],
-                            [1500, 400 + 200 * index]
-                        ]
-                    )
-                ),
-                Vias6: [FakeNativePcbDrawings.via({}, [1700, 1000])]
+            {
+                outline: [
+                    { x: 0, y: 0 },
+                    { x: 2000, y: 0 },
+                    { x: 2000, y: 1400 },
+                    { x: 0, y: 1400 }
+                ],
+                records: {
+                    Tracks6: [1, 32].map((layer, index) =>
+                        FakeNativePcbDrawings.track(
+                            { layer, owner: NO_PART, width: 20 },
+                            [
+                                [1000, 400 + 200 * index],
+                                [1500, 400 + 200 * index]
+                            ]
+                        )
+                    ),
+                    Vias6: [FakeNativePcbDrawings.via({}, [1700, 1000])]
+                }
             }
-        }
+        )
     )
+})
 
 /**
  * The objects at some places of a board in each format, by the sliders that hide
- * them. `parts` stands for the parts on the shown side. Only drawings of
- * CircuitJSON hide a part with its pads.
+ * them. `parts` stands for the parts on the shown side. A hidden part takes its
+ * pads along.
  */
 const FORMATS = {
     KiCad: {
@@ -81,16 +96,16 @@ const FORMATS = {
         places: {
             track: [['tracks']],
             via: [['vias']],
-            pad: [['pads'], ['parts']],
+            pad: [['pads', 'parts'], ['parts']],
             body: [['parts']]
         }
     },
     Altium: {
-        open: () => ({ 'made/board.PcbDoc': new Uint8Array(altium()) }),
+        open: () => altium(),
         places: {
             track: [['tracks']],
             via: [['vias']],
-            pad: [['pads']],
+            pad: [['pads', 'parts']],
             body: [['parts']]
         }
     },
@@ -114,10 +129,13 @@ const FORMATS = {
 /**
  * Opens a board.
  * @param {string} format Name of the format.
+ * @param {{ [path: string]: string | Uint8Array }} [files] Content by path, if it is not the board of the format.
  * @returns {Promise<{ app: FakeBoardApp, id: string, rows: object[] }>}
  */
-async function openBoard(format) {
-    const documents = await FakeViewerPage.open(await FORMATS[format].open())
+async function openBoard(format, files) {
+    const documents = await FakeViewerPage.open(
+        files ?? (await FORMATS[format].open())
+    )
     return {
         app: new FakeBoardApp(documents),
         id: documents[0].id,
@@ -214,27 +232,40 @@ test('What is nearly invisible can still be clicked', async () => {
     }
 })
 
-test('Visible pads select their part, even if the parts are hidden', async () => {
-    const board = await openBoard('KiCad')
-    const { pad, body } = placesOn(board.rows, 'top')
-
-    for (const [opacities, atPad, atBody] of [
-        [{}, 'R1', 'R1'],
-        [{ 'components-top': 0 }, 'R1', undefined],
-        [{ pads: 0 }, 'R1', 'R1'],
-        [{ 'components-top': 0, pads: 0 }, undefined, undefined]
+test('A hidden part cannot be selected, not even at its pads', async () => {
+    for (const [format, files] of [
+        ['KiCad', FORMATS.KiCad.open()],
+        ['Altium', altium([ALTIUM_PIN])]
     ]) {
-        for (const [{ x, y }, expected] of [
-            [pad, atPad],
-            [body, atBody]
+        const board = await openBoard(format, files)
+        for (const [side, own, hidesOwn, hidesOther] of [
+            ['top', 'R1', 'components-top', 'components-bottom'],
+            ['bottom', 'R2', 'components-bottom', 'components-top']
         ]) {
-            slide(board, opacities)
-            board.app.click(x, y)
-            assert.equal(
-                board.app.snapshot.selectedPcbComponents[board.id],
-                expected,
-                JSON.stringify(opacities)
-            )
+            const { pad, drill } = placesOn(board.rows, side)
+            // Drilled pads are seen from both sides. This part lies on the top.
+            const atDrill = (hidden) =>
+                hidden === 'components-top' ? undefined : 'J1'
+
+            for (const [opacities, atPad, atHole] of [
+                [{}, own, 'J1'],
+                [{ [hidesOwn]: 1 }, own, 'J1'],
+                [{ [hidesOwn]: 0 }, undefined, atDrill(hidesOwn)],
+                [{ [hidesOther]: 0 }, own, atDrill(hidesOther)]
+            ]) {
+                for (const [{ x, y }, expected] of [
+                    [pad, atPad],
+                    [drill, atHole]
+                ]) {
+                    slide(board, opacities, { side })
+                    board.app.click(x, y)
+                    assert.equal(
+                        board.app.snapshot.selectedPcbComponents[board.id],
+                        expected,
+                        [format, side, JSON.stringify(opacities)].join(' ')
+                    )
+                }
+            }
         }
     }
 })
@@ -270,13 +301,32 @@ test('A measured area leaves invisible objects out', async () => {
         ({ kind }) =>
             kind === name
 
-    for (const [format, isOfHiddenPart] of [
-        ['CircuitJSON', isPart('R1', 'J1')],
-        // Its drawing keeps the pads and the silkscreen of these parts.
-        ['KiCad', () => false]
+    for (const [format, corners, files] of [
+        [
+            'CircuitJSON',
+            [
+                [101, 81],
+                [149, 114]
+            ]
+        ],
+        [
+            'KiCad',
+            [
+                [101, 81],
+                [149, 114]
+            ]
+        ],
+        [
+            'Altium',
+            [
+                [1, 1],
+                [50, 35]
+            ],
+            altium([ALTIUM_PIN])
+        ]
     ]) {
-        const board = await openBoard(format)
-        const select = () => board.app.selectArea([101, 81], [149, 114])
+        const board = await openBoard(format, files)
+        const select = () => board.app.selectArea(...corners)
         slide(board, {})
         const all = select()
         assert.ok(
@@ -288,7 +338,7 @@ test('A measured area leaves invisible objects out', async () => {
             ['tracks', isKind('track')],
             ['vias', isKind('via')],
             ['pads', isKind('pad')],
-            ['components-top', isOfHiddenPart]
+            ['components-top', isPart('R1', 'J1')]
         ]) {
             slide(board, { [slider]: 0 })
             assert.deepEqual(

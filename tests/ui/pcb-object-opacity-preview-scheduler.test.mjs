@@ -204,6 +204,7 @@ test('PcbObjectOpacityPreviewScheduler posts coalesced previews to a worker', ()
         {
             objectKey: 'tracks',
             opacity: 15,
+            otherOpacities: {},
             requestId: 1
         }
     ])
@@ -244,14 +245,19 @@ test('PcbObjectOpacityPreviewScheduler supports commit-only fallback mode', () =
 })
 
 /**
- * Shows a board drawing beside a sidebar with one slider.
+ * Shows a board drawing beside a sidebar with a slider that moves.
+ * @param {{ [objectKey: string]: number }} [others] Percentages of further sliders.
  * @returns {{ rail: any, slider: any, previewStyle: () => any }}
  */
-function createSliderPage() {
+function createSliderPage(others = {}) {
+    const sliders = Object.entries({ pads: 40, ...others }).map(
+        ([key, value]) =>
+            '<div class="viewer-sidebar__object-slider">' +
+            `<input data-document-id="doc" data-pcb-object-opacity-key="${key}" value="${value}"/>` +
+            '<span class="viewer-sidebar__object-opacity-value"></span></div>'
+    )
     const page = FakePage.mount(
-        '<main><aside><div class="viewer-sidebar__object-slider">' +
-            '<input data-document-id="doc" data-pcb-object-opacity-key="pads" value="40"/>' +
-            '<span class="viewer-sidebar__object-opacity-value"></span></div></aside>' +
+        `<main><aside>${sliders.join('')}</aside>` +
             '<div class="pcb-view"><svg class="pcb-svg"></svg></div></main>'
     )
     return {
@@ -315,4 +321,35 @@ test('A late answer of the worker does not cover the stored opacity', () => {
         css: '.pcb-pad { opacity: 0.7 }'
     })
     assert.match(previewStyle().textContent, /opacity: 0\.7/)
+})
+
+test('A preview knows the other lowered sliders', () => {
+    const others = { silkscreen: 0, tracks: 30, vias: 100 }
+    const { rail, slider } = createSliderPage(others)
+    const worker = new FakeWorker()
+    const requests = []
+    for (const options of [
+        { workerFactory: () => worker },
+        {
+            useWorker: false,
+            cssRenderer: (...request) => {
+                requests.push(request)
+                return ''
+            }
+        }
+    ]) {
+        const scheduler = new PcbObjectOpacityPreviewScheduler({
+            frameScheduler: (callback) => callback(),
+            ...options
+        })
+        scheduler.preview(rail, slider, 'pads', 40)
+    }
+
+    assert.deepEqual(worker.messages.at(-1).otherOpacities, {
+        silkscreen: 0,
+        tracks: 30
+    })
+    assert.deepEqual(requests, [
+        [[], { pads: 40 }, { silkscreen: 0, tracks: 30 }]
+    ])
 })

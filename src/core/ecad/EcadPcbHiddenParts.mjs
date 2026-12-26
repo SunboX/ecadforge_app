@@ -1,6 +1,5 @@
-import { AltiumExtensionResolver } from 'altium-toolkit/extensions'
-import { KicadExtensionResolver } from 'kicad-toolkit/extensions'
 import { PcbComponentSelectionModel } from '../PcbComponentSelectionModel.mjs'
+import { EcadDocumentComponents } from './EcadDocumentComponents.mjs'
 import { EcadGerberFabrication } from './EcadGerberFabrication.mjs'
 
 const SIDES = Object.freeze(['top', 'bottom'])
@@ -11,24 +10,10 @@ const SIDES = Object.freeze(['top', 'bottom'])
  */
 export class EcadPcbHiddenParts {
     /**
-     * Names the hidden objects for the hit tests of native boards. They look
-     * for the parts of the shown side only, and call them `components`. The pads
-     * of these parts are objects of their own there, like in the drawing.
-     * @param {unknown} hiddenObjects Hidden object categories.
-     * @param {'top' | 'bottom'} side Shown side.
-     * @returns {string[]}
-     */
-    static nativeObjects(hiddenObjects, side) {
-        const keys = EcadPcbHiddenParts.#keys(hiddenObjects)
-        return keys.includes(EcadPcbHiddenParts.#category(side))
-            ? [...keys, 'components']
-            : keys
-    }
-
-    /**
-     * Leaves out candidates of hidden parts. Drawings of CircuitJSON hide a
-     * part with all that belongs to it, so also with its drilled pads, which lie
-     * on neither side. Drawings of native boards keep showing the pads.
+     * Leaves out candidates of hidden parts. A drawing hides a part with all
+     * that belongs to it, so also with its drilled pads, which lie on neither
+     * side. Only drawings of Gerber files keep showing it, since their shapes
+     * do not tell the side of a part.
      * @template {{ componentKey?: string }} T
      * @param {object} documentModel Board document.
      * @param {T[]} candidates Candidates with the keys of their parts.
@@ -36,57 +21,33 @@ export class EcadPcbHiddenParts {
      * @returns {T[]}
      */
     static withoutHidden(documentModel, candidates, hiddenObjects) {
-        const keys = EcadPcbHiddenParts.#keys(hiddenObjects)
+        const keys = Array.isArray(hiddenObjects)
+            ? hiddenObjects.map(String)
+            : []
         const sides = SIDES.filter((side) =>
-            keys.includes(EcadPcbHiddenParts.#category(side))
+            keys.includes('components-' + side)
         )
-        if (!sides.length || EcadPcbHiddenParts.#isNative(documentModel)) {
+        if (
+            !sides.length ||
+            EcadGerberFabrication.nativeDocument(documentModel)
+        ) {
             return candidates
         }
 
-        // Many candidates share a part, and each lookup goes through all parts.
-        const isHidden = new Map()
-        return candidates.filter(({ componentKey }) => {
-            if (!isHidden.has(componentKey)) {
-                const side =
-                    PcbComponentSelectionModel.resolveSelectedComponentSide(
-                        documentModel,
-                        componentKey
-                    )
-                isHidden.set(componentKey, sides.includes(side))
+        const hidden = new Set()
+        EcadDocumentComponents.resolve(documentModel).forEach((part, index) => {
+            if (
+                sides.includes(
+                    PcbComponentSelectionModel.resolveComponentSide(part)
+                )
+            ) {
+                hidden.add(
+                    PcbComponentSelectionModel.resolveComponentKey(part, index)
+                )
             }
-            return !isHidden.get(componentKey)
         })
-    }
-
-    /**
-     * Tells whether the board is drawn from the model of its own format.
-     * @param {object} documentModel Board document.
-     * @returns {boolean}
-     */
-    static #isNative(documentModel) {
-        return Boolean(
-            EcadGerberFabrication.nativeDocument(documentModel) ||
-            AltiumExtensionResolver.nativeModel(documentModel) ||
-            KicadExtensionResolver.nativeModel(documentModel)
+        return candidates.filter(
+            ({ componentKey }) => !hidden.has(componentKey)
         )
-    }
-
-    /**
-     * Returns the category of the parts on one side.
-     * @param {string} side Board side.
-     * @returns {string}
-     */
-    static #category(side) {
-        return 'components-' + side
-    }
-
-    /**
-     * Reads a list of object categories.
-     * @param {unknown} hiddenObjects Hidden object categories.
-     * @returns {string[]}
-     */
-    static #keys(hiddenObjects) {
-        return Array.isArray(hiddenObjects) ? hiddenObjects.map(String) : []
     }
 }

@@ -90,7 +90,7 @@ function createTextRecord(componentIndex, text, role) {
 /**
  * Encodes one pad as the six blocks of a native record.
  * @param {number} componentIndex Index of the owning component.
- * @param {{ name: string, x: number, y: number, layer?: number, sizes?: (number | [number, number])[], isRound?: boolean, rotation?: number }} pad Name and place in mil, its layer if it is not on the side of the part, its sizes on the top, inner, and bottom layers, as one number for square pads or as width and height, whether it has round ends, and its angle.
+ * @param {{ name: string, x: number, y: number, layer?: number, sizes?: (number | [number, number])[], hole?: number, isRound?: boolean, rotation?: number }} pad Name and place in mil, its layer if it is not on the side of the part, its sizes on the top, inner, and bottom layers, as one number for square pads or as width and height, the width of its hole, whether it has round ends, and its angle.
  * @param {'top' | 'bottom'} side Side of the board.
  * @returns {Uint8Array}
  */
@@ -102,6 +102,7 @@ function createPadRecord(
         y,
         layer,
         sizes = [PAD_SIZE, PAD_SIZE, PAD_SIZE],
+        hole = 0,
         isRound = false,
         rotation = 0
     },
@@ -123,6 +124,7 @@ function createPadRecord(
         view.setInt32(21 + index * 8, width * 10000, true)
         view.setInt32(25 + index * 8, height * 10000, true)
     })
+    view.setInt32(45, hole * 10000, true)
     main.fill(isRound ? 1 : 2, 49, 52)
     view.setFloat64(52, rotation, true)
     main[60] = 1
@@ -204,7 +206,7 @@ function createOutlineRecord(corners, layerNames) {
  * Creates a generated native board file with placed parts. Every part owns
  * its designator, a free footprint text, its comment if it has one, and its
  * pads.
- * @param {{ designator: string, footprint: string, comment?: string, side?: 'top' | 'bottom', rotation?: number, pads?: { name: string, x: number, y: number, layer?: number, sizes?: (number | [number, number])[], isRound?: boolean, rotation?: number }[] }[]} parts Placed parts.
+ * @param {{ designator: string, footprint: string, comment?: string, side?: 'top' | 'bottom', rotation?: number, pads?: { name: string, x: number, y: number, layer?: number, sizes?: (number | [number, number])[], hole?: number, isRound?: boolean, rotation?: number }[] }[]} parts Placed parts.
  * @param {{ outline?: { x: number, y: number, arc?: { x: number, y: number, radius: number, startAngle: number, endAngle: number } }[], layerNames?: Record<number, string>, regions?: { x: number, y: number }[][], records?: Record<string, Uint8Array[]> }} [options] Corners of the board, names of the layers of a board with corners, corners of copper areas on its top layer, and further records by the name of their storage.
  * @returns {ArrayBuffer}
  */

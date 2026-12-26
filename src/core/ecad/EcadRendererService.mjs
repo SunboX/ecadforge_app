@@ -240,7 +240,15 @@ export class EcadRendererService {
     static hitTestPcb(documentModel, point, options = {}) {
         return EcadPcbNetIdentity.withNetKeys(
             documentModel,
-            EcadRendererService.#hitTestParts(documentModel, point, options)
+            EcadPcbHiddenParts.withoutHidden(
+                documentModel,
+                EcadRendererService.#hitTestParts(
+                    documentModel,
+                    point,
+                    options
+                ),
+                options.hiddenObjects
+            )
         )
     }
     /**
@@ -267,13 +275,6 @@ export class EcadRendererService {
                 )
             )
         }
-        const nativeOptions = {
-            ...options,
-            hiddenObjects: EcadPcbHiddenParts.nativeObjects(
-                options.hiddenObjects,
-                side
-            )
-        }
         const altiumDocument =
             AltiumExtensionResolver.nativeModel(documentModel)
         if (altiumDocument) {
@@ -287,7 +288,7 @@ export class EcadRendererService {
                         AltiumPcbInteractionIndex
                     ),
                     point,
-                    { ...nativeOptions, side }
+                    { ...options, side }
                 )
             )
         }
@@ -307,29 +308,25 @@ export class EcadRendererService {
                     ),
                     point,
                     {
-                        ...nativeOptions,
+                        ...options,
                         side: side === 'bottom' ? 'back' : 'front'
                     }
                 )
             )
         }
         if (EcadRendererService.#isCircuitJson(documentModel)) {
-            return EcadPcbHiddenParts.withoutHidden(
+            return EcadPcbPartIdentity.withComponentKeys(
                 documentModel,
-                EcadPcbPartIdentity.withComponentKeys(
+                EcadCircuitJsonRendererService.hitTestPcb(
                     documentModel,
-                    EcadCircuitJsonRendererService.hitTestPcb(
-                        documentModel,
-                        point,
-                        {
-                            side,
-                            hiddenLayers: options.hiddenLayers,
-                            hiddenObjects: options.hiddenObjects,
-                            tolerance: options.tolerance
-                        }
-                    )
-                ),
-                options.hiddenObjects
+                    point,
+                    {
+                        side,
+                        hiddenLayers: options.hiddenLayers,
+                        hiddenObjects: options.hiddenObjects,
+                        tolerance: options.tolerance
+                    }
+                )
             )
         }
 
@@ -355,11 +352,11 @@ export class EcadRendererService {
             : AltiumPcbInteractionIndex
         const hitTestOptions = isKiCad
             ? {
-                  ...nativeOptions,
+                  ...options,
                   side: side === 'bottom' ? 'back' : 'front'
               }
             : {
-                  ...nativeOptions,
+                  ...options,
                   side
               }
 

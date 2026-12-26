@@ -1,3 +1,4 @@
+import { SvgFadeCss } from './SvgFadeCss.mjs'
 import { SvgMarkupScanner } from './SvgMarkupScanner.mjs'
 
 const DRAWING_SELECTOR = /\.(?:pcb|gerber|board)-/u
@@ -122,6 +123,9 @@ export class PcbDrawingPageStyles {
             if (end < 0) break
 
             const [name, ...fallback] = text.slice(from, end).split(',')
+            // Every shape has a value of its own, which the rules bring along.
+            if (name.trim() === SvgFadeCss.OWN_OPACITY) continue
+
             result +=
                 text.slice(position, index) +
                 (valueOf(name.trim()) ||
