@@ -5,19 +5,30 @@ import { PcbComponentSelectionModel } from '../core/PcbComponentSelectionModel.m
  */
 export class PcbViewSideModel {
     /**
-     * Resolves the first rendered side for a selected component.
+     * Resolves the side to show for a state of the view. A component turns the
+     * board to its side once, when it gets selected. After that, the side stays
+     * as the user has chosen it.
      * @param {object} documentModel PCB document model.
      * @param {unknown} requestedSide Caller-requested side.
      * @param {string} selectedComponentKey Selected component key.
+     * @param {string} [shownComponentKey] Component that the view has shown as selected before.
      * @returns {'top' | 'bottom'}
      */
-    static initialSide(documentModel, requestedSide, selectedComponentKey) {
-        return (
-            PcbComponentSelectionModel.resolveSelectedComponentSide(
-                documentModel,
-                selectedComponentKey
-            ) || PcbViewSideModel.normalize(requestedSide)
-        )
+    static resolve(
+        documentModel,
+        requestedSide,
+        selectedComponentKey,
+        shownComponentKey = ''
+    ) {
+        const componentSide =
+            selectedComponentKey === shownComponentKey
+                ? ''
+                : PcbComponentSelectionModel.resolveSelectedComponentSide(
+                      documentModel,
+                      selectedComponentKey
+                  )
+
+        return componentSide || PcbViewSideModel.normalize(requestedSide)
     }
 
     /**

@@ -78,7 +78,7 @@ export class PcbViewController {
     /**
      * @param {HTMLElement} contentNode PCB panel mount node.
      * @param {object} documentModel Document model.
-     * @param {{ documentId?: string, side?: 'top' | 'bottom', keepsSide?: boolean, hiddenLayers?: string[], hiddenObjects?: string[], objectOpacities?: { [objectKey: string]: number }, selectedComponentKey?: string, selectedNetName?: string, showTraceLengths?: boolean, gerberRenderMode?: string, gerberLayerId?: string, gerberLayerIds?: string[], onComponentSelectionChange?: ((change: { documentId: string, componentKey: string, source?: string }) => void) | null, onNetSelectionChange?: ((change: { documentId: string, netName: string, source?: string }) => void) | null, onInteractionCandidatesChange?: ((change: { documentId: string, point: { x: number, y: number }, candidates: object[], selectedCandidate: object | null, source?: string }) => void) | null, downloadBytes?: ((fileName: string, bytes: Uint8Array, contentType: string) => void) | null, showStatus?: ((message: string, status?: string) => void) | null, translate?: ((key: string) => string) | null, mount?: PcbViewMount | null }} [options] Initial options, with the mount when it shows the drawing already.
+     * @param {{ documentId?: string, side?: 'top' | 'bottom', keepsSide?: boolean, shownComponentKey?: string, hiddenLayers?: string[], hiddenObjects?: string[], objectOpacities?: { [objectKey: string]: number }, selectedComponentKey?: string, selectedNetName?: string, showTraceLengths?: boolean, gerberRenderMode?: string, gerberLayerId?: string, gerberLayerIds?: string[], onComponentSelectionChange?: ((change: { documentId: string, componentKey: string, source?: string }) => void) | null, onNetSelectionChange?: ((change: { documentId: string, netName: string, source?: string }) => void) | null, onInteractionCandidatesChange?: ((change: { documentId: string, point: { x: number, y: number }, candidates: object[], selectedCandidate: object | null, source?: string }) => void) | null, downloadBytes?: ((fileName: string, bytes: Uint8Array, contentType: string) => void) | null, showStatus?: ((message: string, status?: string) => void) | null, translate?: ((key: string) => string) | null, mount?: PcbViewMount | null }} [options] Initial options, with the mount when it shows the drawing already.
      */
     constructor(contentNode, documentModel, options = {}) {
         this.#contentNode = contentNode
@@ -101,13 +101,14 @@ export class PcbViewController {
                 this.#renderSide(this.#side, { preserveViewport: true })
         })
         this.#applyState(options)
-        this.#side = PcbViewSideModel.initialSide(
+        this.#side = PcbViewSideModel.resolve(
             documentModel,
             // The user may have turned over a chosen file of this document.
             options.keepsSide
                 ? options.side
                 : this.#gerberFiles.side || options.side,
-            this.#selectedComponentKey
+            this.#selectedComponentKey,
+            options.keepsSide ? options.shownComponentKey : ''
         )
         this.#onComponentSelectionChange =
             typeof options.onComponentSelectionChange === 'function'
@@ -193,6 +194,13 @@ export class PcbViewController {
         return this.#side
     }
     /**
+     * Returns the key of the selected component.
+     * @returns {string}
+     */
+    get selectedComponentKey() {
+        return this.#selectedComponentKey
+    }
+    /**
      * Returns the id of the shown document.
      * @returns {string}
      */
@@ -210,10 +218,11 @@ export class PcbViewController {
         const previousBoundsKey = this.#viewportBoundsKey
         const showsOtherFiles = this.#applyState(state)
         this.#layerShortcuts.hiddenLayers = this.#hiddenLayers
-        const side = PcbViewSideModel.initialSide(
+        const side = PcbViewSideModel.resolve(
             this.#documentModel,
             (showsOtherFiles && this.#gerberFiles.side) || this.#side,
-            this.#selectedComponentKey
+            this.#selectedComponentKey,
+            previousComponentKey
         )
         const keepsViewport =
             (showsOtherFiles || side === this.#side) &&

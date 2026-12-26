@@ -841,6 +841,8 @@ export class AppView {
         const keepsPcbSide =
             this.#pcbViewController?.documentId ===
             String(snapshot.activeDocumentId || '')
+        const shownComponentKey =
+            this.#pcbViewController?.selectedComponentKey || ''
         this.#disposeSchematicViewController()
         const mount = this.#earlyDrawingPanel.release(
             this.#contentNode,
@@ -908,6 +910,7 @@ export class AppView {
                 snapshot,
                 side: previousPcbSide,
                 keepsSide: keepsPcbSide,
+                shownComponentKey,
                 mount,
                 onComponentSelectionChange,
                 onNetSelectionChange: this.#pcbNetSelectionCallback,

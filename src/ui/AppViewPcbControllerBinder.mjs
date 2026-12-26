@@ -46,6 +46,7 @@ export class AppViewPcbControllerBinder {
      * @param {object} options.snapshot App state snapshot.
      * @param {'top' | 'bottom'} options.side Requested PCB side.
      * @param {boolean} [options.keepsSide] Whether the side stays, even if a chosen Gerber file belongs to the other one.
+     * @param {string} [options.shownComponentKey] Component that the view has shown as selected before, when the side stays.
      * @param {import('./PcbViewMount.mjs').PcbViewMount | null} [options.mount] Mount that shows the drawing already.
      * @param {((change: { documentId: string, componentKey: string, source?: string }) => void) | null} options.onComponentSelectionChange Component selection callback.
      * @param {((change: { documentId: string, netName: string, source?: string }) => void) | null} options.onNetSelectionChange Net selection callback.
@@ -59,6 +60,7 @@ export class AppViewPcbControllerBinder {
         snapshot,
         side,
         keepsSide = false,
+        shownComponentKey = '',
         mount = null,
         onComponentSelectionChange,
         onNetSelectionChange,
@@ -74,6 +76,7 @@ export class AppViewPcbControllerBinder {
                 documentId: String(snapshot?.activeDocumentId || ''),
                 side,
                 keepsSide,
+                shownComponentKey,
                 mount,
                 onComponentSelectionChange,
                 onNetSelectionChange,

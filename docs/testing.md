@@ -261,6 +261,9 @@ npm run build:static
 - `tests/ui/heavy-drawing-gestures.test.mjs`, `tests/ui/svg-viewport-geometry.test.mjs`,
   `tests/ui/svg-viewport-presenter.test.mjs`, and `tests/ui/svg-paint-cover.test.mjs`:
   large drawings are moved as a finished picture and painted when the gesture rests
+- `tests/ui/pcb-side-with-selected-part.test.mjs`: a newly selected part turns the board to
+  its side once; after that the side chosen by hand stays with hidden layers and objects,
+  sliders, nets, sidebar tabs, and languages
 - `tests/ui/pcb-opposite-side-pad-palette.test.mjs`: pads of the other side have the color
   and strength of the tracks there, and keep them while a part is chosen, also as groups
 - `tests/ui/kicad-pad-paint.test.mjs`: every shape of a KiCad pad in every place on a board has the
