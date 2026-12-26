@@ -20,11 +20,6 @@
     color: var(--muted);
 }
 
-.bom-panel__search:focus-within {
-    outline: 3px solid var(--focus-ring);
-    outline-offset: 2px;
-}
-
 .bom-panel__search .icon {
     width: 1rem;
     height: 1rem;
@@ -85,23 +80,17 @@
     color: var(--text);
 }
 
-.bom-table__sort:focus-visible {
-    outline: 3px solid var(--focus-ring);
-    outline-offset: 1px;
+.bom-table__sort-indicator {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex: none;
+    color: var(--muted);
+    opacity: 0.72;
 }
 
-.bom-table__sort-indicator::before {
-    content: '\2195';
-    opacity: 0.4;
-}
-
-.bom-table th[aria-sort='ascending'] .bom-table__sort-indicator::before {
-    content: '\25B2';
-    opacity: 1;
-}
-
-.bom-table th[aria-sort='descending'] .bom-table__sort-indicator::before {
-    content: '\25BC';
+.bom-table th[aria-sort] .bom-table__sort-indicator,
+.bom-table__sort:is(:hover, :focus-visible) .bom-table__sort-indicator {
+    color: var(--accent);
     opacity: 1;
 }
 

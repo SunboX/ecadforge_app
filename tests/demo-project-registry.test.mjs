@@ -49,6 +49,14 @@ test('demo registry returns null for unknown demo ids', () => {
     assert.equal(DemoProjectRegistry.get('missing'), null)
 })
 
+test('the KiCad demo marks its bundled models for deferred preview loading', () => {
+    const { files } = DemoProjectRegistry.get('kicad')
+    assert.deepEqual(
+        files.filter((file) => file.role === 'models'),
+        [{ name: 'models.zip', path: '/demo/kicad/models.zip', role: 'models' }]
+    )
+})
+
 test('demo registry points to bundled files that exist in src/demo', async () => {
     for (const demo of DemoProjectRegistry.list()) {
         for (const file of demo.files) {

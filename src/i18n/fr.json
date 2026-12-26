@@ -466,5 +466,13 @@
     "analytics.title": "Analyse facultative",
     "analytics.description": "Autoriser l’analyse détaillée et l’empreinte de l’appareil pour améliorer ECAD Forge ? Le visualiseur fonctionne sans. Des statistiques agrégées côté serveur fonctionnent quel que soit votre choix ; la politique de confidentialité explique comment vous y opposer. Modifiez votre choix en bas de page.",
     "analytics.decline": "Refuser l’analyse",
-    "analytics.accept": "Autoriser l’analyse"
+    "analytics.accept": "Autoriser l’analyse",
+    "home.title": "Ouvrir un projet",
+    "home.copy": "Déposez vos fichiers ici ou sélectionnez-les sur votre appareil.",
+    "home.examples": "Exemples de projets",
+    "home.local": "Vos fichiers restent sur votre appareil.",
+    "home.close": "Fermer l’aperçu",
+    "home.board": "Pistes en cuivre de la carte RP2040",
+    "home.open": "Ouvrir des fichiers",
+    "home.git": "URL GitHub ou GitLab"
 }

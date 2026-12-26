@@ -82,12 +82,6 @@
     background: #9a3412;
     border-color: #9a3412;
 }
-.analytics-consent button:focus-visible,
-.analytics-settings:focus-visible,
-.legal-links a:focus-visible {
-    outline: 3px solid #b65b00;
-    outline-offset: 3px;
-}
 [data-theme='dark'] .analytics-consent {
     color: #e1eaf0;
     background: #172630;

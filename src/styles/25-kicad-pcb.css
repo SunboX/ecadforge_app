@@ -691,16 +691,14 @@
     text-align: left;
 }
 
-.pcb-view-settings__item::after {
-    color: rgba(15, 116, 108, 0.92);
-    content: '+';
-    font-weight: 700;
-    margin-left: 16px;
+.pcb-view-settings__item .icon {
+    flex: none;
+    color: var(--accent);
+    margin-inline-start: 1rem;
 }
 
-.pcb-view-settings__item[aria-pressed='false']::after {
-    color: rgba(36, 65, 80, 0.42);
-    content: '-';
+.pcb-view-settings__item[aria-pressed='false'] .icon {
+    color: var(--muted);
 }
 
 .pcb-view-settings__item:is(:hover, :focus-visible) {

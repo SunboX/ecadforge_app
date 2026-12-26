@@ -190,7 +190,7 @@
       (net 5 "+3V3") (pintype "passive") (tstamp ffaa0848-732c-4592-9d4b-6487a8de55b7))
     (pad "2" smd roundrect (at 0.95 0) (size 1 1.45) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 1 "GND") (pintype "passive") (tstamp c56b0d1c-3403-486c-842f-e2f64ae7a84e))
-    (model "${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0805_2012Metric.wrl"
+    (model "${KIPRJMOD}/models/C-0805.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -294,10 +294,10 @@
       (net 1 "GND") (pinfunction "Shield") (pintype "passive") (tstamp 180debfe-b529-48b5-9d5b-9acee653f61f))
     (pad "6" smd rect (at 2.9875 -1.7 180) (size 1.825 0.7) (layers "F.Cu" "F.Paste" "F.Mask")
       (net 1 "GND") (pinfunction "Shield") (pintype "passive") (tstamp c8dbdb6c-332a-404f-82d6-c8ba5fc475c2))
-    (model "10103594.stp"
-      (offset (xyz 0 0.2 2.2))
+    (model "${KIPRJMOD}/models/USB-Micro-B.wrl"
+      (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
-      (rotate (xyz 90 0 180))
+      (rotate (xyz 0 0 0))
     )
   )
 
@@ -358,7 +358,7 @@
       (net 8 "/~{USB_BOOT}") (pinfunction "Pin_1") (pintype "passive") (tstamp bdbc5df0-a300-49c2-938f-18ae468f1a07))
     (pad "2" thru_hole oval (at 0 2.54 180) (size 1.7 1.7) (drill 1) (layers "*.Cu" "*.Mask")
       (net 1 "GND") (pinfunction "Pin_2") (pintype "passive") (tstamp ee5a3514-a2f5-4372-9dab-3adae4981717))
-    (model "${KICAD6_3DMODEL_DIR}/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x02_P2.54mm_Vertical.wrl"
+    (model "${KIPRJMOD}/models/Header-1x02.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -494,7 +494,7 @@
       (net 1 "GND") (pinfunction "Pin_35") (pintype "passive") (tstamp 4a4d0405-1fa9-40ff-92bc-92e8318ef363))
     (pad "36" thru_hole oval (at 2.54 43.18) (size 1.7 1.7) (drill 1) (layers "*.Cu" "*.Mask")
       (net 1 "GND") (pinfunction "Pin_36") (pintype "passive") (tstamp 0181560e-0fa0-4f30-b519-0dedc03afe4c))
-    (model "${KICAD6_3DMODEL_DIR}/Connector_PinHeader_2.54mm.3dshapes/PinHeader_2x18_P2.54mm_Vertical.wrl"
+    (model "${KIPRJMOD}/models/Header-2x18.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -548,7 +548,7 @@
       (net 5 "+3V3") (pintype "passive") (tstamp 5424685b-5703-4e5c-8057-6d701f6bb0a1))
     (pad "2" smd roundrect (at 0.48 0 90) (size 0.56 0.62) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 1 "GND") (pintype "passive") (tstamp 303ad7fe-f031-4725-bed8-212453a506b2))
-    (model "${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.wrl"
+    (model "${KIPRJMOD}/models/C-0402.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -602,7 +602,7 @@
       (net 6 "+1V1") (pintype "passive") (tstamp e145db38-c65c-4153-8b15-026dbcf6e8ab))
     (pad "2" smd roundrect (at 0.48 0 90) (size 0.56 0.62) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 1 "GND") (pintype "passive") (tstamp 37d9134a-d97f-402c-85b5-75d33e24bec9))
-    (model "${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.wrl"
+    (model "${KIPRJMOD}/models/C-0402.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -656,7 +656,7 @@
       (net 5 "+3V3") (pintype "passive") (tstamp 1c435661-dcde-4db9-9f20-429c47936f5a))
     (pad "2" smd roundrect (at 0.48 0 180) (size 0.56 0.62) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 1 "GND") (pintype "passive") (tstamp b361859b-4a10-4b57-bca4-36214a9bd7e9))
-    (model "${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.wrl"
+    (model "${KIPRJMOD}/models/C-0402.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -710,7 +710,7 @@
       (net 5 "+3V3") (pintype "passive") (tstamp 1bd12b83-631a-40a0-aca5-0c59f9181487))
     (pad "2" smd roundrect (at 0.48 0 180) (size 0.56 0.62) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 1 "GND") (pintype "passive") (tstamp b7334f97-dbf1-4ee9-8e49-8b4a21afa60a))
-    (model "${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.wrl"
+    (model "${KIPRJMOD}/models/C-0402.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -764,11 +764,6 @@
       (net 5 "+3V3") (pintype "passive") (tstamp 6d2d8cb5-468d-4255-9c7a-d6df5df9e90e))
     (pad "2" smd roundrect (at 0.48 0 270) (size 0.56 0.62) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 42 "/QSPI_SS") (pintype "passive") (tstamp 8d812784-5c32-4cac-8bdf-d75df6cdb551))
-    (model "${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.wrl"
-      (offset (xyz 0 0 0))
-      (scale (xyz 1 1 1))
-      (rotate (xyz 0 0 0))
-    )
   )
 
   (footprint "Connector_PinHeader_2.54mm:PinHeader_2x18_P2.54mm_Vertical" (layer "F.Cu")
@@ -900,7 +895,7 @@
       (net 1 "GND") (pinfunction "Pin_35") (pintype "passive") (tstamp 0b00ec58-a667-407d-9e13-7c54cbef4b10))
     (pad "36" thru_hole oval (at 2.54 43.18) (size 1.7 1.7) (drill 1) (layers "*.Cu" "*.Mask")
       (net 1 "GND") (pinfunction "Pin_36") (pintype "passive") (tstamp 1568526a-1b05-4a9e-ac69-e336a0b6c9bd))
-    (model "${KICAD6_3DMODEL_DIR}/Connector_PinHeader_2.54mm.3dshapes/PinHeader_2x18_P2.54mm_Vertical.wrl"
+    (model "${KIPRJMOD}/models/Header-2x18.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -964,7 +959,7 @@
       (net 5 "+3V3") (pinfunction "VO") (pintype "power_out") (tstamp dae12646-3307-497e-8fbd-810dd6ff4e8d))
     (pad "3" smd rect (at -3.15 2.3 270) (size 2 1.5) (layers "F.Cu" "F.Paste" "F.Mask")
       (net 2 "VBUS") (pinfunction "VI") (pintype "power_in") (tstamp a0ce41fb-e978-4258-b745-dd4e54ff4e9f))
-    (model "${KICAD6_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-223.wrl"
+    (model "${KIPRJMOD}/models/SOT-223.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -1044,7 +1039,7 @@
       (net 45 "/QSPI_SD3") (pinfunction "IO3") (pintype "bidirectional") (tstamp bc80909e-3cb9-4077-b03c-3c5aabbe71dc))
     (pad "8" smd roundrect (at 3.6 -1.905) (size 1.6 0.6) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 5 "+3V3") (pinfunction "VCC") (pintype "power_in") (tstamp efe80e28-0756-49b1-b7e4-930bb938a9ae))
-    (model "${KICAD6_3DMODEL_DIR}/Package_SO.3dshapes/SOIC-8_5.23x5.23mm_P1.27mm.wrl"
+    (model "${KIPRJMOD}/models/SOIC-8.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -1098,7 +1093,7 @@
       (net 7 "Net-(C14-Pad1)") (pintype "passive") (tstamp 487168b7-dd87-400e-bbac-9d02b3683876))
     (pad "2" smd roundrect (at 0.48 0) (size 0.56 0.62) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 1 "GND") (pintype "passive") (tstamp 137761dd-5266-4071-a1ce-957f6cfe2b24))
-    (model "${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.wrl"
+    (model "${KIPRJMOD}/models/C-0402.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -1152,7 +1147,7 @@
       (net 42 "/QSPI_SS") (pintype "passive") (tstamp 6ce34ba6-38d2-4e31-b63d-bf31936d4092))
     (pad "2" smd roundrect (at 0.48 0 90) (size 0.56 0.62) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 8 "/~{USB_BOOT}") (pintype "passive") (tstamp 419c1821-b2b7-49e8-b2bc-1391cc7fd241))
-    (model "${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.wrl"
+    (model "${KIPRJMOD}/models/R-0402.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -1206,7 +1201,7 @@
       (net 5 "+3V3") (pintype "passive") (tstamp a10937dd-63b0-46bb-a00c-3b8469c70671))
     (pad "2" smd roundrect (at 0.48 0 90) (size 0.56 0.62) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 1 "GND") (pintype "passive") (tstamp 00865a7f-31fd-4562-a4c8-8595c8b86692))
-    (model "${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.wrl"
+    (model "${KIPRJMOD}/models/C-0402.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -1260,7 +1255,7 @@
       (net 5 "+3V3") (pintype "passive") (tstamp 35baa338-857f-46f9-a33d-77fca51fbead))
     (pad "2" smd roundrect (at 0.48 0) (size 0.56 0.62) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 1 "GND") (pintype "passive") (tstamp 0dcb7f42-c451-40fe-8783-234bbf1d6b8f))
-    (model "${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.wrl"
+    (model "${KIPRJMOD}/models/C-0402.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -1314,7 +1309,7 @@
       (net 5 "+3V3") (pintype "passive") (tstamp d0e4c545-2347-4472-aa14-2ab6e8199b4d))
     (pad "2" smd roundrect (at 0.48 0 270) (size 0.56 0.62) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 1 "GND") (pintype "passive") (tstamp 6c88a8f7-d309-41e5-b9f9-05530cd6530f))
-    (model "${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.wrl"
+    (model "${KIPRJMOD}/models/C-0402.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -1368,7 +1363,7 @@
       (net 50 "/USB_D+") (pintype "passive") (tstamp efb11b55-71dd-42a5-8a85-605484ab7a98))
     (pad "2" smd roundrect (at 0.48 0 270) (size 0.56 0.62) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 43 "Net-(U3-USB_DP)") (pintype "passive") (tstamp 631f4ea3-cce6-4766-a921-077965d08fa5))
-    (model "${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.wrl"
+    (model "${KIPRJMOD}/models/R-0402.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -1422,7 +1417,7 @@
       (net 6 "+1V1") (pintype "passive") (tstamp fc396026-81d6-4087-bc8a-791d224662dc))
     (pad "2" smd roundrect (at 0.48 0 270) (size 0.56 0.62) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 1 "GND") (pintype "passive") (tstamp 24980565-f049-434d-b2b4-5fbb24af57c8))
-    (model "${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.wrl"
+    (model "${KIPRJMOD}/models/C-0402.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -1476,7 +1471,7 @@
       (net 2 "VBUS") (pintype "passive") (tstamp b7f2d9ce-00f2-4065-8818-3ff3af85c9da))
     (pad "2" smd roundrect (at 0.95 0) (size 1 1.45) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 1 "GND") (pintype "passive") (tstamp 7a0d6453-342c-4639-b871-4bc94a5ef4f8))
-    (model "${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0805_2012Metric.wrl"
+    (model "${KIPRJMOD}/models/C-0805.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -1530,7 +1525,7 @@
       (net 5 "+3V3") (pintype "passive") (tstamp d86092eb-50ab-4d8b-907e-04f78a8db49b))
     (pad "2" smd roundrect (at 0.48 0 180) (size 0.56 0.62) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 1 "GND") (pintype "passive") (tstamp 35a3ccc6-c47e-4cf0-b03c-8e4c8dd3a35d))
-    (model "${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.wrl"
+    (model "${KIPRJMOD}/models/C-0402.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -1584,7 +1579,7 @@
       (net 5 "+3V3") (pintype "passive") (tstamp 45a8c0ab-4a97-4f90-8318-a90ce03b86d0))
     (pad "2" smd roundrect (at 0.48 0) (size 0.56 0.62) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 1 "GND") (pintype "passive") (tstamp 1cab9671-735e-49ca-89d6-03ca919ed2a2))
-    (model "${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.wrl"
+    (model "${KIPRJMOD}/models/C-0402.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -1780,7 +1775,7 @@
       (net 1 "GND") (pinfunction "GND") (pintype "power_in") (tstamp b2344153-53d4-485e-87dc-1dccf7e0ccb3))
     (pad "57" thru_hole circle (at 1.275 1.275) (size 0.6 0.6) (drill 0.35) (layers "*.Cu")
       (net 1 "GND") (pinfunction "GND") (pintype "power_in") (tstamp 59cd2fe4-3feb-4a18-8731-37d52bc822ec))
-    (model "${KISYS3DMOD}/Package_DFN_QFN.3dshapes/QFN-56-1EP_7x7mm_P0.4mm_EP5.6x5.6mm.wrl"
+    (model "${KIPRJMOD}/models/QFN-56.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -1834,7 +1829,7 @@
       (net 3 "/XIN") (pintype "passive") (tstamp 13748d9d-63a5-4c5f-b039-a7f9f6b3b1d1))
     (pad "2" smd roundrect (at 0.48 0 180) (size 0.56 0.62) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 1 "GND") (pintype "passive") (tstamp 45a84965-bd06-4305-9072-9c7e64a215d6))
-    (model "${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.wrl"
+    (model "${KIPRJMOD}/models/C-0402.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -1918,7 +1913,7 @@
       (net 51 "/USB_D-") (pintype "passive") (tstamp 5b5b78b9-9d22-4beb-ae81-29d117851e78))
     (pad "2" smd roundrect (at 0.48 0 270) (size 0.56 0.62) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 44 "Net-(U3-USB_DM)") (pintype "passive") (tstamp 82f4d8d3-f363-4bed-b0cd-d5e2623b8e73))
-    (model "${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.wrl"
+    (model "${KIPRJMOD}/models/R-0402.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -2002,7 +1997,7 @@
       (net 6 "+1V1") (pintype "passive") (tstamp 1b18b124-dc3c-4ba8-8311-4b2876855a81))
     (pad "2" smd roundrect (at 0.48 0 90) (size 0.56 0.62) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 1 "GND") (pintype "passive") (tstamp 3f563ecf-c231-4ad2-b4f3-f95bf13d4fa8))
-    (model "${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.wrl"
+    (model "${KIPRJMOD}/models/C-0402.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -2056,7 +2051,7 @@
       (net 5 "+3V3") (pintype "passive") (tstamp cebe7e01-12ff-4ca0-b52e-e4bf99595fa6))
     (pad "2" smd roundrect (at 0.48 0) (size 0.56 0.62) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 1 "GND") (pintype "passive") (tstamp 08645fd2-0c04-4553-8849-a7da900c54ac))
-    (model "${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.wrl"
+    (model "${KIPRJMOD}/models/C-0402.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -2110,7 +2105,7 @@
       (net 4 "/XOUT") (pintype "passive") (tstamp 6587df24-94ed-4b07-b20b-de6fa4d85b34))
     (pad "2" smd roundrect (at 0.48 0 270) (size 0.56 0.62) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 7 "Net-(C14-Pad1)") (pintype "passive") (tstamp 96b16587-8d5d-486e-bc63-1dc9e4f6d3c9))
-    (model "${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.wrl"
+    (model "${KIPRJMOD}/models/R-0402.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -2236,7 +2231,7 @@
       (net 3 "/XIN") (pinfunction "1") (pintype "passive") (tstamp b4ea311a-7f2f-4897-83c4-a02475504f33))
     (pad "2" smd rect (at 4.5 0) (size 5.6 2.1) (layers "F.Cu" "F.Paste" "F.Mask")
       (net 7 "Net-(C14-Pad1)") (pinfunction "2") (pintype "passive") (tstamp a2b5aa0e-2f17-435e-ac87-b24b2ad84e50))
-    (model "${KISYS3DMOD}/Crystal.3dshapes/Crystal_SMD_HC49-SD.wrl"
+    (model "${KIPRJMOD}/models/Crystal-HC49.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))
@@ -2290,7 +2285,7 @@
       (net 5 "+3V3") (pintype "passive") (tstamp 245eb4a9-af83-45e0-8cea-b5164995e721))
     (pad "2" smd roundrect (at 0.95 0) (size 1 1.45) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25)
       (net 1 "GND") (pintype "passive") (tstamp 96dd71bd-7e34-48c4-bf53-91d41cff9523))
-    (model "${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0805_2012Metric.wrl"
+    (model "${KIPRJMOD}/models/C-0805.wrl"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz 0 0 0))

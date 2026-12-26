@@ -420,20 +420,13 @@
     transition:
         background 140ms ease,
         border-color 140ms ease,
-        color 140ms ease,
-        transform 140ms ease;
+        color 140ms ease;
 }
 
 .hero-proof__views button:hover,
 .hero-proof__views button:focus-visible {
     border-color: rgba(20, 125, 116, 0.34);
     color: var(--accent-strong);
-    transform: translateY(-1px);
-}
-
-.hero-proof__views button:focus-visible {
-    outline: 3px solid var(--focus-ring);
-    outline-offset: 3px;
 }
 
 .hero-proof__views button[aria-pressed='true'] {

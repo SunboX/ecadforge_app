@@ -1,10 +1,13 @@
 /**
- * Registry for bundled demo projects that are safe to ship with the app.
+ * @typedef {{ name: string, path: string, role?: 'models' }} DemoFile
+ * @typedef {{ id: string, title: string, formatFamily: string, license: string, sourceUrl: string, licenseUrl: string, files: DemoFile[] }} DemoProject
  */
+
+/** Registry for bundled demo projects that are safe to ship with the app. */
 export class DemoProjectRegistry {
     /**
      * Returns every bundled demo descriptor.
-     * @returns {{ id: string, title: string, formatFamily: string, license: string, sourceUrl: string, licenseUrl: string, files: { name: string, path: string }[] }[]}
+     * @returns {DemoProject[]}
      */
     static list() {
         return DemoProjectRegistry.#demos.map((demo) =>
@@ -15,7 +18,7 @@ export class DemoProjectRegistry {
     /**
      * Resolves a bundled demo by id.
      * @param {string} id Demo id.
-     * @returns {{ id: string, title: string, formatFamily: string, license: string, sourceUrl: string, licenseUrl: string, files: { name: string, path: string }[] } | null}
+     * @returns {DemoProject | null}
      */
     static get(id) {
         const normalizedId = String(id || '').toLowerCase()
@@ -27,9 +30,9 @@ export class DemoProjectRegistry {
     }
 
     /**
-     * Returns an immutable clone so callers cannot mutate registry data.
-     * @param {{ id: string, title: string, formatFamily: string, license: string, sourceUrl: string, licenseUrl: string, files: { name: string, path: string }[] }} demo Demo descriptor.
-     * @returns {{ id: string, title: string, formatFamily: string, license: string, sourceUrl: string, licenseUrl: string, files: { name: string, path: string }[] }}
+     * Returns a copy so callers cannot mutate registry data.
+     * @param {DemoProject} demo Demo descriptor.
+     * @returns {DemoProject}
      */
     static #cloneDemo(demo) {
         return {
@@ -38,7 +41,7 @@ export class DemoProjectRegistry {
         }
     }
 
-    /** @type {{ id: string, title: string, formatFamily: string, license: string, sourceUrl: string, licenseUrl: string, files: { name: string, path: string }[] }[]} */
+    /** @type {DemoProject[]} */
     static #demos = [
         {
             id: 'altium',
@@ -80,6 +83,11 @@ export class DemoProjectRegistry {
                 {
                     name: 'RP2040_minimal.kicad_pcb',
                     path: '/demo/kicad/RP2040_minimal.kicad_pcb'
+                },
+                {
+                    name: 'models.zip',
+                    path: '/demo/kicad/models.zip',
+                    role: 'models'
                 }
             ]
         }

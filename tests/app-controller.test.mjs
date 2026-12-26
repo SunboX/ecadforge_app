@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AppController } from '../src/AppController.mjs'
 import { AppState } from '../src/core/AppState.mjs'
+import { DemoProjectRegistry } from '../src/DemoProjectRegistry.mjs'
 /**
  * Minimal view fake for controller integration tests.
  */
@@ -866,8 +867,8 @@ test('AppController loads a bundled demo startup source through the parser', asy
     const analytics = new RecordingAnalytics()
     const parser = new BatchParser({
         documents: [
-            createSchematicDocument('RP2040_minimal.kicad_sch'),
-            createPcbDocument('RP2040_minimal.kicad_pcb')
+            createSchematicDocument('fixture.kicad_sch'),
+            createPcbDocument('fixture.kicad_pcb')
         ],
         assets: []
     })
@@ -886,13 +887,7 @@ test('AppController loads a bundled demo startup source through the parser', asy
 
     assert.deepEqual(
         parser.seenNames,
-        [
-            'NODEMCU_ESP12.SchDoc',
-            'NODEMCU_ESP12.PcbDoc',
-            'RP2040_minimal.kicad_pro',
-            'RP2040_minimal.kicad_sch',
-            'RP2040_minimal.kicad_pcb'
-        ].slice(2)
+        DemoProjectRegistry.get('kicad').files.map((file) => file.name)
     )
     assert.equal(snapshot.documents.length, 2)
     assert.equal(snapshot.parseStatus, 'ready')
@@ -965,7 +960,7 @@ test('AppController uses a bound browser fetch for bundled demo startup', async 
             state,
             view: new FakeView(),
             parser: new BatchParser({
-                documents: [createPcbDocument('RP2040_minimal.kicad_pcb')],
+                documents: [createPcbDocument('fixture.kicad_pcb')],
                 assets: []
             }),
             analytics: new RecordingAnalytics(),
@@ -975,7 +970,8 @@ test('AppController uses a bound browser fetch for bundled demo startup', async 
         await controller.init()
 
         assert.equal(state.getSnapshot().parseStatus, 'ready')
-        assert.equal(seenUrls.length, 3)
+        assert.equal(seenUrls.length, 4)
+        assert.ok(seenUrls.includes('/demo/kicad/models.zip'))
     } finally {
         globalThis.fetch = originalFetch
     }

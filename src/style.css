@@ -1,4 +1,5 @@
 @import './styles/00-core.css';
+@import './styles/01-icon-masks.css';
 @import './styles/10-layout.css';
 @import './styles/15-hero.css';
 @import './styles/20-viewer.css';
@@ -21,8 +22,14 @@
 @import './styles/30-scene3d.css';
 @import './styles/31-scene3d-controls-toggle.css';
 @import './styles/32-viewer-small-windows.css';
-@import './styles/33-focus-rings.css';
 @import './styles/40-theme.css';
 @import './styles/41-theme-viewer.css';
 @import './styles/49-privacy-controls.css';
 @import './styles/51-legal-dialog.css';
+@import './styles/60-foundations.css';
+@import './styles/61-workspace.css';
+@import './styles/62-inspector.css';
+@import './styles/63-drawing.css';
+@import './styles/64-start.css';
+@import './styles/65-preview.css';
+@import './styles/66-focus.css';

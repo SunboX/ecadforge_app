@@ -466,5 +466,13 @@
     "analytics.title": "可选使用分析",
     "analytics.description": "是否允许详细使用分析和设备指纹来改进 ECAD Forge？拒绝不影响查看器。无论您如何选择，服务器都会进行汇总统计；隐私政策说明了统计内容和反对方式。您可以在页脚更改选择。",
     "analytics.decline": "拒绝分析",
-    "analytics.accept": "允许分析"
+    "analytics.accept": "允许分析",
+    "home.title": "打开项目",
+    "home.copy": "将文件拖到此处，或从设备中选择文件。",
+    "home.examples": "示例项目",
+    "home.local": "文件保留在你的设备上。",
+    "home.close": "关闭预览",
+    "home.board": "RP2040 电路板上的铜走线",
+    "home.open": "打开文件",
+    "home.git": "GitHub 或 GitLab 网址"
 }

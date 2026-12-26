@@ -52,6 +52,7 @@
     position: relative;
     grid-area: 1 / 1;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     place-items: center;
     width: 0.95rem;
     height: 3rem;
@@ -66,9 +67,8 @@
 }
 
 .viewer-sidebar-resize__grip svg {
-    width: 0.5rem;
-    height: 1.5rem;
-    fill: currentColor;
+    width: 1.2rem;
+    height: 1.2rem;
 }
 
 .viewer-sidebar-resize:is(:hover, :focus-visible, .is-dragging)::before {
@@ -83,11 +83,6 @@
 
 .viewer-sidebar-resize:focus-visible {
     outline: none;
-}
-
-.viewer-sidebar-resize:focus-visible .viewer-sidebar-resize__grip {
-    outline: 3px solid var(--accent);
-    outline-offset: 2px;
 }
 
 [data-theme='dark'] .viewer-sidebar-resize {

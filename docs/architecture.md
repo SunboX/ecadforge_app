@@ -844,10 +844,54 @@ schematic connectivity is unavailable.
 - `src/styles/32-viewer-small-windows.css` keeps the drawing usable in low
   windows: where the page around it leaves less room than the drawing needs, the
   page becomes longer than the window and scrolls
-- `src/styles/33-focus-rings.css` draws the keyboard focus of the controls in the
-  viewer. The rings lie inside of the controls, because scrolling panels, rounded
-  groups, and sticky headers cut off or cover what lies outside. Every ring of
-  the app uses `--focus-ring`, which each theme defines in full color
+- `src/styles/66-focus.css` marks keyboard focus on text with an underline
+  and on controls with a bottom line. Hidden inputs pass that indication to
+  the visible labels for opening files and switching themes.
+- Layer rows use the color swatch and name alongside an eye button. Both the
+  name and the eye toggle the same visibility state.
+- `src/styles/60-foundations.css` defines the light and dark colors, shared controls and page chrome.
+- `src/styles/61-workspace.css`, `62-inspector.css` and `63-drawing.css` arrange
+  the tabs, inspector and document views. Small screens stack the inspector
+  below the drawing. The current file appears beside the tabs when space allows.
+- `src/styles/64-start.css` keeps the project controls and preview switcher
+  in place. `65-preview.css` gives the cover and live views the same uncluttered
+  drawing area. Small screens place it below the project controls.
+  `LoadActivityIndicator` shows folder discovery in the intake area until
+  the loading panel or viewer takes over.
+- `HeroPreviewDemoLoader` supplies the same KiCad project to all five previews.
+  The first 3D selection loads the sample's local model archive. The controller
+  caches the models and passes them to the scene alongside the original board.
+  Only this controller requests a dark board and copper tracks via
+  `boardColors`. The library applies those colors to the generated materials
+  on both faces, including separate board contours. The rest of the app
+  uses the original board materials. Version 2.1.9 of `pcb-scene3d-viewer`
+  adds this option without changing the model data used for export.
+  Leaving 3D cancels pending work and disposes the scene. The full demo opens
+  the archive through the project parser. User projects keep their own assets.
+- The empty viewer takes no space while the home page is visible.
+  `npm run sync:structured-data` also refreshes the initial labels in
+  `src/index.html` from the locale files. Both the initial page and the full
+  app use `LocalePreference` to select the language. Run the sync after editing
+  a landing page translation.
+
+### Interface icons
+
+The home page includes the SVG symbols directly in `src/index.html`. The
+browser can draw the icons before the application modules load. Each icon
+uses a 24-unit view box, rounded strokes and the foreground color of the
+surrounding control. Static controls and `UiIcon.render(name, classes, size)`
+use local `#ui-icon-…` references. The control provides the accessible name,
+focus handling and state such as `aria-sort`. The view tabs use an underline
+for keyboard focus and the same type weight in all states.
+
+Choose an outline from [Tabler Icons](https://tabler.io/icons), add its name
+to `scripts/UiIconSprite.mjs`, run `npm run sync:icons` and commit the updated
+`src/index.html` and generated masks in `src/styles/01-icon-masks.css` and
+`src/styles/51-legal-dialog.css`. The masks reuse the paths for native
+controls, the 3D inspector and the legal dialog on standalone pages.
+The generator includes the upstream MIT notice. The PCB and German flag
+are custom artwork on the same grid. Only the flag keeps fixed colors.
+The Tabler package is a development dependency.
 
 ## Server Endpoints
 

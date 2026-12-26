@@ -119,19 +119,6 @@ body.is-viewer-mode.is-viewer-report
     height: 1.35rem;
 }
 
-.viewer-sidebar__icon path,
-.viewer-sidebar__icon circle,
-.viewer-sidebar__icon rect,
-.viewer-sidebar__overview-icon .icon path,
-.viewer-sidebar__overview-icon .icon circle,
-.viewer-sidebar__overview-icon .icon rect {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
 .viewer-sidebar__panel {
     min-width: 0;
     min-height: 0;
@@ -201,20 +188,6 @@ body.is-viewer-mode.is-viewer-report
     height: 1.25rem;
 }
 
-.viewer-sidebar__hide-icon path,
-.viewer-sidebar__hide-icon rect {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
-.viewer-sidebar__hide-icon--restore {
-    transform: rotate(180deg);
-    transform-origin: center;
-}
-
 .viewer-sidebar__panel-header h3,
 .viewer-sidebar__section h4 {
     margin: 0;
@@ -260,46 +233,9 @@ body.is-viewer-mode.is-viewer-report
 }
 
 .viewer-sidebar__miniature {
-    width: 100%;
-    height: 100%;
-}
-
-.viewer-sidebar__miniature--pcb rect:first-child {
-    fill: #d8e8e4;
-    stroke: #0f746c;
-    stroke-width: 1.4;
-}
-
-.viewer-sidebar__miniature--pcb path {
-    fill: none;
-    stroke: rgba(199, 82, 45, 0.9);
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
-.viewer-sidebar__miniature--pcb circle {
-    fill: #0f746c;
-    stroke: rgba(255, 255, 255, 0.9);
-    stroke-width: 1.4;
-}
-
-.viewer-sidebar__miniature--pcb rect:not(:first-child) {
-    fill: rgba(203, 139, 96, 0.54);
-    stroke: rgba(110, 64, 38, 0.24);
-}
-
-.viewer-sidebar__miniature--schematic rect {
-    fill: rgba(255, 255, 255, 0.72);
-    stroke: rgba(95, 112, 124, 0.4);
-}
-
-.viewer-sidebar__miniature--schematic path,
-.viewer-sidebar__miniature--schematic circle {
-    fill: none;
-    stroke: #0091ac;
-    stroke-width: 2;
-    stroke-linecap: round;
+    width: 2rem;
+    height: 2rem;
+    color: var(--accent);
 }
 
 /* In a narrow sidebar the name stands under the picture. */
@@ -399,14 +335,6 @@ body.is-viewer-mode.is-viewer-report
     flex: 0 0 auto;
     width: 1rem;
     height: 1rem;
-}
-
-.viewer-sidebar__model-export-icon path {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
 }
 
 .viewer-sidebar__model-export-label {

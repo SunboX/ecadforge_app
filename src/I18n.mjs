@@ -1,12 +1,8 @@
+import { LocalePreference } from './LocalePreference.mjs'
+
 /**
  * @typedef {'en' | 'de' | 'zh-CN' | 'vi' | 'fr' | 'es' | 'pt-BR'} AppLocale
  */
-
-/**
- * Browser storage key for the selected locale.
- * @type {string}
- */
-const BROWSER_LOCALE_STORAGE_KEY = 'ecadforge.locale'
 
 /**
  * Runtime translation service backed by JSON bundles.
@@ -56,9 +52,7 @@ export class I18nService {
     static async createFromBrowserStorage(
         storage = I18nService.#resolveBrowserStorage()
     ) {
-        const preferredLocale =
-            I18nService.#readStoredLocale(storage) ||
-            I18nService.#readBrowserLocale()
+        const preferredLocale = LocalePreference.read(storage)
         return I18nService.#createWithStorage(preferredLocale, storage)
     }
 
@@ -207,48 +201,6 @@ export class I18nService {
     }
 
     /**
-     * Reads the stored locale from a browser storage-like object.
-     * @param {{ getItem?: (key: string) => string | null } | null} storage
-     * @returns {AppLocale | null}
-     */
-    static #readStoredLocale(storage) {
-        try {
-            if (!storage || typeof storage.getItem !== 'function') {
-                return null
-            }
-
-            return I18nService.#normalizeSupportedLocale(
-                storage.getItem(BROWSER_LOCALE_STORAGE_KEY)
-            )
-        } catch (_error) {
-            return null
-        }
-    }
-
-    /**
-     * Reads the best supported locale from browser language preferences.
-     * @returns {AppLocale}
-     */
-    static #readBrowserLocale() {
-        if (typeof globalThis === 'undefined' || !globalThis.navigator) {
-            return 'en'
-        }
-
-        const navigatorRef = globalThis.navigator
-        const languages = Array.isArray(navigatorRef.languages)
-            ? navigatorRef.languages
-            : []
-        const browserLocales = [...languages, navigatorRef.language]
-
-        for (const browserLocale of browserLocales) {
-            const locale = I18nService.#normalizeSupportedLocale(browserLocale)
-            if (locale) return locale
-        }
-
-        return 'en'
-    }
-
-    /**
      * Writes the active locale to browser storage when available.
      * @param {AppLocale} locale
      * @returns {void}
@@ -259,7 +211,7 @@ export class I18nService {
                 return
             }
 
-            this.#storage.setItem(BROWSER_LOCALE_STORAGE_KEY, locale)
+            this.#storage.setItem(LocalePreference.storageKey, locale)
         } catch (_error) {
             // Some privacy modes expose storage but reject writes.
         }
@@ -271,48 +223,6 @@ export class I18nService {
      * @returns {AppLocale}
      */
     static #normalizeLocale(locale) {
-        return I18nService.#normalizeSupportedLocale(locale) || 'en'
-    }
-
-    /**
-     * Normalizes one locale identifier when a matching bundle exists.
-     * @param {string | null | undefined} locale
-     * @returns {AppLocale | null}
-     */
-    static #normalizeSupportedLocale(locale) {
-        const normalizedLocale = String(locale || '')
-            .trim()
-            .replace('_', '-')
-        const language = normalizedLocale.toLowerCase()
-
-        if (language === 'en' || language.startsWith('en-')) {
-            return 'en'
-        }
-
-        if (language === 'de' || language.startsWith('de-')) {
-            return 'de'
-        }
-
-        if (language === 'zh' || language === 'zh-cn') {
-            return 'zh-CN'
-        }
-
-        if (language === 'vi' || language.startsWith('vi-')) {
-            return 'vi'
-        }
-
-        if (language === 'fr' || language.startsWith('fr-')) {
-            return 'fr'
-        }
-
-        if (language === 'es' || language.startsWith('es-')) {
-            return 'es'
-        }
-
-        if (language === 'pt' || language.startsWith('pt-')) {
-            return 'pt-BR'
-        }
-
-        return null
+        return LocalePreference.normalize(locale) || 'en'
     }
 }

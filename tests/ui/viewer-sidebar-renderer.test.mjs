@@ -245,9 +245,11 @@ test('ViewerSidebarRenderer renders sidebar collapse controls', () => {
     assert.match(html, /data-sidebar-collapse/)
     assert.match(html, /aria-label="Hide sidebar"/)
     assert.match(html, /viewer-sidebar__hide-icon/)
+    assert.match(html, /data-icon="layout-sidebar-left-collapse"/)
     assert.match(collapsedHtml, /data-sidebar-expand/)
     assert.match(collapsedHtml, /aria-label="Show sidebar"/)
     assert.match(collapsedHtml, /viewer-sidebar__hide-icon/)
+    assert.match(collapsedHtml, /data-icon="layout-sidebar-left-expand"/)
 
     for (const tab of tabs) {
         const tabHtml = ViewerSidebarRenderer.render(
@@ -473,6 +475,16 @@ test('ViewerSidebarRenderer renders layer visibility controls', () => {
     )
     assert.match(html, /aria-pressed="false"/)
     assert.match(html, /viewer-sidebar__visibility-icon/)
+    assert.doesNotMatch(html, /layer-check|data-icon="check"|type="checkbox"/u)
+    const eyes = html.match(
+        /<button class="viewer-sidebar__layer-visibility [^>]+>.*?<\/button>/gu
+    )
+    for (const eye of eyes) {
+        const shown = eye.includes('data-pcb-layer-visible="true"')
+        assert.match(eye, /aria-label="[^"]+"/u)
+        assert.ok(eye.includes('aria-pressed="' + shown + '"'))
+        assert.match(eye, shown ? /data-icon="eye"/u : /data-icon="eye-off"/u)
+    }
     assert.match(html, /data-pcb-layer-preset="all"/)
     assert.match(html, /data-pcb-layer-preset="front"/)
     assert.match(html, /data-pcb-layer-preset="copper"/)
@@ -778,7 +790,7 @@ test('ViewerSidebarRenderer renders component detail copy buttons', () => {
         html,
         /data-component-copy-text="RP2040_minimal:USB_Micro-B_A &amp; full detail"/
     )
-    assert.match(html, /<rect x="9" y="9" width="13" height="13"/)
+    assert.match(html, /data-icon="copy"/)
 })
 
 /**

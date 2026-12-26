@@ -1,0 +1,54 @@
+/* A short line or underline marks keyboard focus. It must not change the
+   control's dimensions or draw a box when a click replaces its contents. */
+:focus {
+    outline: none;
+}
+
+a:focus-visible,
+#viewTabs .view-tab:focus-visible > span,
+#dropZone #heroViewChips button:focus-visible > span {
+    text-decoration: underline 2px;
+    text-underline-offset: 0.18em;
+}
+
+/* Include icon-only actions. The selected tab already has a bottom bar.
+   File and theme inputs are hidden, so mark their visible labels.
+   The indicator takes precedence over component hover and shadow resets. */
+button:not(.view-tab, [data-view-chip]):focus-visible,
+:is(select, summary, textarea, [role='button'], [tabindex]):not(
+        .view-tab,
+        [data-view-chip],
+        [tabindex='-1']
+    ):focus-visible,
+a:has(svg):focus-visible,
+input:not(
+        .sr-only,
+        .theme-switch input,
+        .github-open input,
+        .viewer-sidebar__search input,
+        .bom-panel__search input
+    ):focus-visible,
+.theme-switch:has(input:focus-visible),
+.file-pill:has(+ .sr-only:focus-visible),
+body:has(#fileInput:focus-visible) #dropZone [for='fileInput'],
+body:has(#folderInput:focus-visible) #dropZone [for='folderInput'] {
+    box-shadow: inset 0 -2px currentColor !important;
+}
+
+.github-open__row:has(input:focus-visible),
+.viewer-sidebar__search:has(input:focus-visible),
+.bom-panel__search:has(input:focus-visible) {
+    box-shadow: inset 0 -2px var(--muted) !important;
+}
+
+/* High contrast mode suppresses shadows. Use system colors for the line. */
+@media (forced-colors: active) {
+    :focus-visible,
+    .file-pill:has(+ .sr-only:focus-visible),
+    .theme-switch:has(input:focus-visible),
+    body:has(#fileInput:focus-visible) #dropZone [for='fileInput'],
+    body:has(#folderInput:focus-visible) #dropZone [for='folderInput'] {
+        border-bottom-color: Highlight;
+        text-decoration: underline 2px;
+    }
+}

@@ -115,6 +115,8 @@ export class LegalDialogController {
         this.#title.id = 'legal-dialog-title'
         const close = this.#document.createElement('button')
         close.type = 'button'
+        // Standalone legal and landing pages load just the dialog stylesheet.
+        close.innerHTML = '<span data-icon="x" aria-hidden="true"></span>'
         close.className = 'legal-dialog__close'
         close.setAttribute('aria-label', 'Close / Schließen')
         close.setAttribute('autofocus', '')

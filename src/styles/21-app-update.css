@@ -31,8 +31,3 @@
 .app-update__reload:hover {
     background: rgba(184, 90, 37, 0.12);
 }
-
-.app-update__reload:focus-visible {
-    outline: 3px solid currentColor;
-    outline-offset: 2px;
-}

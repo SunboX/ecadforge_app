@@ -146,3 +146,23 @@ test('AppViewRenderGraph keeps worker assets cloneable and tracks asset replacem
         'part.step'
     )
 })
+
+test('the file beside the tabs follows document changes within the same view', () => {
+    const file = {}
+    const graph = new AppViewRenderGraph({
+        document: { body: null, querySelector: () => null },
+        tabsNode: {
+            querySelector: (selector) =>
+                selector === '.view-tabs__file' ? file : null,
+            querySelectorAll: () => []
+        },
+        renderSidebar: () => {},
+        renderContent: () => {}
+    })
+    for (const fileName of ['one.kicad_pcb', 'two.PcbDoc', '']) {
+        const documentModel = fileName ? { source: { fileName } } : null
+        graph.render({ activeView: 'pcb', documentModel })
+        assert.equal(file.textContent, fileName)
+        assert.equal(file.title, fileName)
+    }
+})

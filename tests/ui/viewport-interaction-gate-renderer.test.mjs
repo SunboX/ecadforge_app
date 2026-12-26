@@ -14,4 +14,9 @@ test('ViewportInteractionGateRenderer emits hidden gate markup by default', () =
         /<div class="viewport-interaction-gate" hidden data-viewport-interaction-gate="locked">/
     )
     assert.match(html, /data-viewport-interaction-unlock="true"/)
+    assert.match(html, /aria-label="Interact with view"/)
+    assert.match(
+        html,
+        /<svg[^>]*aria-hidden="true"[^>]*data-icon="hand-click"/u
+    )
 })

@@ -239,26 +239,20 @@ body.is-viewer-mode.is-viewer-3d .viewer-stage.is-sidebar-visible .viewer-main {
     color: var(--accent);
 }
 
+/* The scene renderer owns the button markup. Use the same visibility
+   symbols as the layer list for every part selected in the 3D view. */
 .scene-3d__selection-eye-icon {
-    width: 1.1rem;
-    height: 1.1rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    display: block;
+    width: 1.125rem;
+    height: 1.125rem;
+    background: currentColor;
+    mask: var(--icon-mask-eye) center / contain no-repeat;
 }
-
+.scene-3d__selection-eye-off-icon {
+    mask-image: var(--icon-mask-eye-off);
+}
 .scene-3d__selection-eye-icon .icon {
-    width: 1.05rem;
-    height: 1.05rem;
-}
-
-.scene-3d__selection-eye-icon .icon path,
-.scene-3d__selection-eye-icon .icon circle {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    display: none;
 }
 
 .scene-3d__selection-empty {
@@ -365,11 +359,6 @@ body.is-viewer-mode.is-viewer-3d .viewer-stage.is-sidebar-visible .viewer-main {
     font-variant-numeric: tabular-nums;
 }
 
-.scene-3d__adjustment-row input:focus {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 1px;
-}
-
 .scene-3d__adjustment-stepper {
     position: absolute;
     top: 0.22rem;
@@ -403,21 +392,13 @@ body.is-viewer-mode.is-viewer-3d .viewer-stage.is-sidebar-visible .viewer-main {
 .scene-3d__adjustment-stepper button::before {
     content: '';
     position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 0;
-    height: 0;
-    transform: translate(-50%, -50%);
-    border-right: 0.22rem solid transparent;
-    border-left: 0.22rem solid transparent;
-}
-
-.scene-3d__adjustment-stepper [data-scene-3d-adjustment-step='up']::before {
-    border-bottom: 0.28rem solid currentColor;
+    inset: 0;
+    background: currentColor;
+    mask: var(--icon-mask-chevron-up) center / 1rem no-repeat;
 }
 
 .scene-3d__adjustment-stepper [data-scene-3d-adjustment-step='down']::before {
-    border-top: 0.28rem solid currentColor;
+    mask-image: var(--icon-mask-chevron-down);
 }
 
 .scene-3d__adjustment-reset {

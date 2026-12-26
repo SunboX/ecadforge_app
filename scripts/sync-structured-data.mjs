@@ -1,6 +1,7 @@
 import { readFile, rename, writeFile } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { format, resolveConfig } from 'prettier'
+import { LandingPageText } from './LandingPageText.mjs'
 import { SeoStructuredDataBuilder } from '../src/SeoStructuredDataBuilder.mjs'
 
 const projectRoot = new URL('../', import.meta.url)
@@ -51,7 +52,7 @@ export class StructuredDataSync {
                       { softwareVersion }
                   )
         const updatedHtml = StructuredDataSync.#replaceStructuredData(
-            html,
+            route === '/' ? await LandingPageText.apply(html) : html,
             structuredData
         )
         const formattedHtml = await StructuredDataSync.#formatHtml(

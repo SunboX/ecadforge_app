@@ -466,5 +466,13 @@
     "analytics.title": "Optional analytics",
     "analytics.description": "Allow detailed usage analytics and device fingerprinting to improve ECAD Forge? The viewer works without it. Aggregated server statistics run regardless of your choice; the privacy policy explains them and how to object. You can change your choice in the footer.",
     "analytics.decline": "Decline analytics",
-    "analytics.accept": "Allow analytics"
+    "analytics.accept": "Allow analytics",
+    "home.title": "Open a project",
+    "home.copy": "Drop your files here or select them from your device.",
+    "home.examples": "Sample projects",
+    "home.local": "Your files stay on your device.",
+    "home.close": "Close preview",
+    "home.board": "Copper traces on the RP2040 board",
+    "home.open": "Open files",
+    "home.git": "GitHub or GitLab URL"
 }

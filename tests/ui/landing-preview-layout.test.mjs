@@ -71,3 +71,23 @@ test('files over the page mark the panel of the viewer above its content', async
     // The mark must not become the target of the drag itself.
     assert.match(mark, /pointer-events: none;/u)
 })
+
+test('the switcher and live previews use a single full-width illustration area', async () => {
+    const start = await readStyles('64-start.css')
+    const art = await readStyles('65-preview.css')
+    const screen = rule(start, '#heroPreviewScreen')
+    assert.match(screen, /position: absolute;/u)
+    assert.match(screen, /grid-area: 1\s*\/\s*1\s*\/\s*2\s*\/\s*-1;/u)
+    assert.match(screen, /border: 0;/u)
+    assert.doesNotMatch(start, /#heroPreviewScreen:has\(img\)/u)
+    assert.match(start, /#heroPreviewClose \{[^}]*position: absolute;/u)
+    assert.match(
+        rule(art, '#heroPreviewScreen .hero-proof__scene'),
+        /pointer-events: auto;/u
+    )
+    assert.match(
+        rule(art, '#heroPreviewScreen .scene-3d'),
+        /grid-template-areas: 'stage';/u
+    )
+    assert.match(art, /prefers-reduced-motion: no-preference/u)
+})

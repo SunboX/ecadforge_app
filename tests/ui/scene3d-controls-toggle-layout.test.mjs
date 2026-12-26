@@ -46,6 +46,8 @@ test('the toolbar of the 3D view ends with the buttons for its sidebar', () => {
     )
 
     assert.equal(buttons.length, 2)
+    assert.match(buttons[0], /data-icon="layout-sidebar-right-collapse"/)
+    assert.match(buttons[1], /data-icon="layout-sidebar-right-expand"/)
     assert.ok(
         toolbar.endsWith(buttons[1] + '</div><div class="scene-3d__stage"')
     )

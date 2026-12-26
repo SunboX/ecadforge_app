@@ -1,5 +1,6 @@
 import { EcadPcbPrimitives } from '../core/ecad/EcadPcbPrimitives.mjs'
 import { PcbBoardFrame } from '../core/PcbBoardFrame.mjs'
+import { UiIcon } from '../UiIcon.mjs'
 import { UiText } from './UiText.mjs'
 
 // Sizes on the screen in pixels. `PcbMeasurementLayout` keeps them at any zoom.
@@ -163,12 +164,12 @@ export class PcbMeasurementRenderer {
      */
     static #icon(tool) {
         if (tool === 'bounds') {
-            return '<svg aria-hidden="true" viewBox="0 0 18 18" width="16" height="16"><rect x="4" y="5" width="10" height="8" rx="1.2"></rect><path d="M4 3v12M14 3v12"></path></svg>'
+            return UiIcon.render('dimensions')
         }
         if (tool === 'clear') {
-            return '<svg aria-hidden="true" viewBox="0 0 18 18" width="16" height="16"><path d="M5 5l8 8M13 5l-8 8"></path></svg>'
+            return UiIcon.render('x')
         }
-        return '<svg aria-hidden="true" viewBox="0 0 18 18" width="16" height="16"><path d="M4 13L14 5"></path><circle cx="4" cy="13" r="1.6"></circle><circle cx="14" cy="5" r="1.6"></circle></svg>'
+        return UiIcon.render('ruler-2')
     }
 
     /**
@@ -471,7 +472,9 @@ export class PcbMeasurementRenderer {
             PcbMeasurementRenderer.#escapeHtml(label) +
             '" title="' +
             PcbMeasurementRenderer.#escapeHtml(label) +
-            '"><svg aria-hidden="true" viewBox="0 0 18 18" width="16" height="16"><rect x="6" y="5" width="8" height="10" rx="1"></rect><path d="M4 12V3h8"></path></svg></button>'
+            '">' +
+            UiIcon.render('copy', 'icon', 18) +
+            '</button>'
         )
     }
 
@@ -534,15 +537,15 @@ export class PcbMeasurementRenderer {
      */
     static #actionIcon(action) {
         if (action === 'select') {
-            return '<svg aria-hidden="true" viewBox="0 0 18 18" width="16" height="16"><path d="M5 4h8v8H5z"></path><path d="m7 14 2-2 2 2"></path></svg>'
+            return UiIcon.render('marquee-2', 'icon', 18)
         }
         if (action === 'export-svg') {
-            return '<svg aria-hidden="true" viewBox="0 0 18 18" width="16" height="16"><path d="M9 3v8"></path><path d="m6 8 3 3 3-3"></path><path d="M4 14h10"></path></svg>'
+            return UiIcon.render('file-vector', 'icon', 18)
         }
         if (action === 'export-png') {
-            return '<svg aria-hidden="true" viewBox="0 0 18 18" width="16" height="16"><rect x="4" y="4" width="10" height="10" rx="1"></rect><circle cx="7" cy="7" r="1"></circle><path d="m5 13 3-3 2 2 1-1 2 2"></path></svg>'
+            return UiIcon.render('photo', 'icon', 18)
         }
-        return '<svg aria-hidden="true" viewBox="0 0 18 18" width="16" height="16"><path d="M6 4h8v8"></path><path d="M14 4 5 13"></path><path d="M5 8v5h5"></path></svg>'
+        return UiIcon.render('zoom-in-area', 'icon', 18)
     }
 
     /**

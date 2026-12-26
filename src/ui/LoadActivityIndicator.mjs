@@ -116,6 +116,10 @@ export class LoadActivityIndicator {
                 '.viewer-loading, [data-scene-3d-loading]:not([hidden]) .scene-3d__loading-content'
             ) ||
             this.#content.querySelector('.scene-3d__toolbar') ||
+            // Folder discovery can start before a parser opens the viewer.
+            this.#node.ownerDocument?.querySelector?.(
+                'body:not(.is-viewer-mode) #dropZone .intake'
+            ) ||
             (this.#scrollingTabs?.matches ? this.#content : this.#home)
         if (host && this.#node.parentElement !== host)
             host.appendChild(this.#node)

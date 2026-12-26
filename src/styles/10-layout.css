@@ -146,11 +146,6 @@ body.is-viewer-mode.is-viewer-report .app-shell {
     background: var(--brand);
 }
 
-.support-button:focus-visible {
-    outline: 3px solid var(--accent);
-    outline-offset: 3px;
-}
-
 .support-button .icon {
     width: 1.2rem;
     height: 1.2rem;
@@ -182,13 +177,6 @@ body.is-viewer-mode.is-viewer-report .app-shell {
     cursor: pointer;
     font-weight: 800;
     text-decoration: none;
-}
-
-.file-pill--altium {
-    color: #fff;
-    background: linear-gradient(180deg, #d85d19, #b9420c);
-    border-color: #c64a0d;
-    box-shadow: 0 14px 24px rgba(184, 90, 37, 0.18);
 }
 
 .file-pill--kicad {
@@ -348,13 +336,10 @@ body.is-viewer-mode.is-viewer-report .app-shell {
     font-weight: 600;
 }
 
-.germany-flag {
-    width: 1.1rem;
-    height: 0.72rem;
-    display: inline-block;
-    border-radius: 0.12rem;
-    background: linear-gradient(#111 0 33%, #dd0000 33% 66%, #ffce00 66%);
-    box-shadow: 0 0 0 1px rgba(35, 44, 50, 0.1);
+.germany-flag svg {
+    display: block;
+    width: 1.25rem;
+    height: 1.25rem;
 }
 
 .footer-actions {
@@ -393,23 +378,6 @@ body.is-viewer-mode.is-viewer-report .app-shell {
     width: 1.1rem;
     height: 1.1rem;
     fill: currentColor;
-}
-
-.file-pill:focus-visible,
-.inline-field:focus-within,
-.brand-lockup:focus-visible,
-.github-open__input-wrap:focus-within,
-.github-open button:focus-visible,
-.icon-link:focus-visible {
-    outline: 3px solid var(--focus-ring);
-    outline-offset: 3px;
-}
-
-/* The visible open buttons are labels, the hidden file input right behind each
-   of them takes the keyboard focus. */
-.file-pill:has(+ .sr-only:focus-visible) {
-    outline: 3px solid var(--focus-ring);
-    outline-offset: 3px;
 }
 
 @media (max-width: 1279px) {

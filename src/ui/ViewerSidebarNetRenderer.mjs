@@ -1,3 +1,4 @@
+import { UiIcon } from '../UiIcon.mjs'
 import { FrozenDocumentCache } from '../core/FrozenDocumentCache.mjs'
 import { NaturalTextOrder } from '../core/NaturalTextOrder.mjs'
 import { NetSelectionModel } from '../core/NetSelectionModel.mjs'
@@ -344,10 +345,10 @@ export class ViewerSidebarNetRenderer {
         return (
             '<label class="viewer-sidebar__search"><span class="sr-only">' +
             ViewerSidebarNetRenderer.#escapeHtml(label) +
-            '</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' +
-            '<circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" /></svg>' +
+            '</span>' +
+            UiIcon.render('search', 'icon', 16) +
             '<input type="search" data-net-filter placeholder="' +
-            ViewerSidebarNetRenderer.#escapeHtml(translate('sidebar.search')) +
+            ViewerSidebarNetRenderer.#escapeHtml(label) +
             '" aria-label="' +
             ViewerSidebarNetRenderer.#escapeHtml(label) +
             '"></label>'
@@ -420,7 +421,11 @@ export class ViewerSidebarNetRenderer {
             '" aria-label="' +
             ViewerSidebarNetRenderer.#escapeHtml(copyLabel) +
             '">' +
-            ViewerSidebarNetRenderer.#renderCopyIcon() +
+            UiIcon.render(
+                'copy',
+                'icon viewer-sidebar__component-copy-icon',
+                16
+            ) +
             '</button></div>'
         )
     }
@@ -467,19 +472,6 @@ export class ViewerSidebarNetRenderer {
     static #safeColor(value) {
         const text = String(value || '').trim()
         return /^#[0-9a-f]{3,8}$/iu.test(text) ? text : ''
-    }
-
-    /**
-     * Renders the standard copy action icon.
-     * @returns {string}
-     */
-    static #renderCopyIcon() {
-        return (
-            '<svg class="icon viewer-sidebar__component-copy-icon" viewBox="0 0 24 24" aria-hidden="true">' +
-            '<rect x="9" y="9" width="13" height="13" rx="2" ry="2" />' +
-            '<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />' +
-            '</svg>'
-        )
     }
 
     /**

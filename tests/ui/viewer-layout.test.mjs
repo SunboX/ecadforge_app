@@ -447,7 +447,11 @@ test('3D component inspector styles the selected component eye toggle', async ()
     )
     assert.match(
         sceneCss,
-        /\.scene-3d__selection-eye-icon \.icon path,[\s\S]*\.scene-3d__selection-eye-icon \.icon circle\s*\{[\s\S]*stroke:\s*currentColor;/
+        /\.scene-3d__selection-eye-icon\s*\{[^}]*mask:\s*var\(--icon-mask-eye\)/
+    )
+    assert.match(
+        sceneCss,
+        /\.scene-3d__selection-eye-off-icon\s*\{[^}]*mask-image:\s*var\(--icon-mask-eye-off\)/
     )
 })
 
@@ -566,9 +570,22 @@ test('sample CTA styles use explicit Altium and KiCad color classes', async () =
     const heroCss = await readStylesheet('15-hero.css')
     const viewerCss = await readStylesheet('20-viewer.css')
 
+    const foundations = await readStylesheet('60-foundations.css')
     assert.match(
-        layoutCss,
-        /\.file-pill--altium\s*\{[\s\S]*background:\s*linear-gradient\(180deg,\s*#d85d19,\s*#b9420c\);/
+        foundations,
+        /:root\s*\{[^}]*--button-orange: #e96212;\s*--button-orange-hover: #d15309;/
+    )
+    assert.match(
+        foundations,
+        /:root\[data-theme='dark'\]\s*\{[^}]*--button-orange: #c65107;\s*--button-orange-hover: #ae4304;/
+    )
+    assert.match(
+        foundations,
+        /\.toolbar \.file-pill\[for='fileInput'\],\s*#dropZone \.hero-actions \.file-pill\[for='fileInput'\],\s*\.file-pill\.file-pill--altium\s*\{\s*background: var\(--button-orange\);\s*color: #fff;/
+    )
+    assert.match(
+        foundations,
+        /\.file-pill--altium:hover\s*\{\s*background: var\(--button-orange-hover\);/
     )
     assert.match(
         layoutCss,
@@ -739,24 +756,13 @@ test('landing hero separates GitHub URL intake from sample CTAs', async () => {
  */
 test('landing GitHub URL input uses wrapper focus styling', async () => {
     const heroCss = await readStylesheet('15-hero.css')
-    const layoutCss = await readStylesheet('10-layout.css')
-    const focusBlock =
-        layoutCss.match(
-            /\.file-pill:focus-visible,[\s\S]*?\.icon-link:focus-visible\s*\{(?<rules>[\s\S]*?)\}/
-        )?.[0] || ''
-    const inputWrapFocusBlock =
-        heroCss.match(
-            /\.github-open__input-wrap:focus-within\s*\{(?<rules>[\s\S]*?)\}/
-        )?.groups?.rules || ''
-
-    assert.match(focusBlock, /\.github-open__input-wrap:focus-within/)
-    assert.doesNotMatch(focusBlock, /\.github-open input:focus-visible/)
-    assert.match(focusBlock, /outline:\s*3px solid var\(--focus-ring\);/)
-    assert.match(focusBlock, /outline-offset:\s*3px;/)
+    const focusCss = await readStylesheet('66-focus.css')
+    assert.match(heroCss, /\.github-open input\s*\{[^}]*outline: none;/u)
     assert.match(
-        inputWrapFocusBlock,
-        /border-color:\s*rgba\(15,\s*116,\s*108,\s*0\.42\);/
+        focusCss,
+        /\.github-open__row:has\(input:focus-visible\)[^{]*\{[^}]*box-shadow: inset 0 -2px/u
     )
+    assert.doesNotMatch(focusCss, /\.github-open input:focus-visible/u)
 })
 
 /**

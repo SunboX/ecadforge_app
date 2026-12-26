@@ -311,7 +311,7 @@ test('BOM panel sorts by the clicked column and flips on the second click', () =
     ])
     assert.match(
         contentNode.innerHTML,
-        /<th scope="col" aria-sort="ascending"><button[^>]*data-bom-sort="value"/
+        /<th scope="col" aria-sort="ascending"><button[^>]*data-bom-sort="value"[^>]*>[^<]*<svg[^>]*data-icon="arrow-up"/
     )
     assert.equal(
         contentNode.focusedElement?.getAttribute('data-bom-sort'),
@@ -328,10 +328,18 @@ test('BOM panel sorts by the clicked column and flips on the second click', () =
     ])
     assert.match(
         contentNode.innerHTML,
-        /<th scope="col" aria-sort="descending"><button[^>]*data-bom-sort="value"/
+        /<th scope="col" aria-sort="descending"><button[^>]*data-bom-sort="value"[^>]*>[^<]*<svg[^>]*data-icon="arrow-down"/
     )
 
     contentNode.clickSort('quantity')
+    assert.match(
+        contentNode.innerHTML,
+        /data-bom-sort="quantity"[^>]*>[^<]*<svg[^>]*data-icon="arrow-up"/
+    )
+    assert.match(
+        contentNode.innerHTML,
+        /data-bom-sort="value"[^>]*>[^<]*<svg[^>]*data-icon="selector"/
+    )
 
     assert.deepEqual(contentNode.visibleDesignators(), [
         'r2',

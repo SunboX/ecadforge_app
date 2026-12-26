@@ -1,3 +1,4 @@
+import { UiIcon } from '../UiIcon.mjs'
 import { ViewerSidebarManufacturingActions } from './ViewerSidebarManufacturingActions.mjs'
 import { ViewerSidebarSupportCoverageRenderer } from './ViewerSidebarSupportCoverageRenderer.mjs'
 import { SimulationResultPanelRenderer } from './SimulationResultPanelRenderer.mjs'
@@ -102,7 +103,11 @@ export class ViewerSidebarOverviewRenderer {
                         '" ' +
                         action.attribute +
                         '>' +
-                        ViewerSidebarOverviewRenderer.#renderOverviewActionIcon() +
+                        UiIcon.render(
+                            'download',
+                            'icon viewer-sidebar__model-export-icon',
+                            16
+                        ) +
                         '<span class="viewer-sidebar__model-export-label">' +
                         ViewerSidebarOverviewRenderer.#escapeHtml(
                             action.label
@@ -182,7 +187,7 @@ export class ViewerSidebarOverviewRenderer {
             ViewerSidebarOverviewRenderer.#escapeHtml(row.key) +
             '">' +
             '<span class="viewer-sidebar__overview-icon" aria-hidden="true">' +
-            ViewerSidebarOverviewRenderer.#renderIcon(row.icon) +
+            UiIcon.render(row.icon, 'icon', 16) +
             '</span><span class="viewer-sidebar__overview-label">' +
             ViewerSidebarOverviewRenderer.#escapeHtml(row.label) +
             '</span>' +
@@ -238,7 +243,7 @@ export class ViewerSidebarOverviewRenderer {
                 },
                 {
                     key: 'diagnostics',
-                    icon: 'status',
+                    icon: 'activity',
                     label: translate('app.diagnostics'),
                     value: ViewerSidebarOverviewRenderer.#formatDiagnosticsCount(
                         documentModel,
@@ -256,14 +261,14 @@ export class ViewerSidebarOverviewRenderer {
                 },
                 {
                     key: 'footprint',
-                    icon: 'target',
+                    icon: 'dimensions',
                     label: translate('scene3d.footprint'),
                     value: boardDimensions.value,
                     secondaryValue: boardDimensions.secondaryValue
                 },
                 {
                     key: 'placements',
-                    icon: 'chip',
+                    icon: 'cpu',
                     label: translate('scene3d.placements'),
                     value: ViewerSidebarOverviewRenderer.#formatPlacementCount(
                         documentModel,
@@ -272,7 +277,7 @@ export class ViewerSidebarOverviewRenderer {
                 },
                 {
                     key: 'bom-groups',
-                    icon: 'list',
+                    icon: 'list-details',
                     label: translate('scene3d.bomGroups'),
                     value: String(
                         ViewerSidebarOverviewRenderer.#bomGroupCount(
@@ -282,13 +287,13 @@ export class ViewerSidebarOverviewRenderer {
                 },
                 {
                     key: 'layers',
-                    icon: 'layers',
+                    icon: 'stack-2',
                     label: translate('summary.layers'),
                     value: String(summary.layerCount || 0)
                 },
                 {
                     key: 'outline',
-                    icon: 'outline',
+                    icon: 'polygon',
                     label: translate('summary.outlineSegments'),
                     value: String(
                         ViewerSidebarOverviewRenderer.#outlineSegmentCount(
@@ -298,7 +303,7 @@ export class ViewerSidebarOverviewRenderer {
                 },
                 {
                     key: 'line-segments',
-                    icon: 'list',
+                    icon: 'line',
                     label: translate('summary.lineSegments'),
                     value: String(
                         ViewerSidebarOverviewRenderer.#lineSegmentCount(
@@ -308,13 +313,13 @@ export class ViewerSidebarOverviewRenderer {
                 },
                 {
                     key: 'tracks',
-                    icon: 'nets',
+                    icon: 'share',
                     label: translate('sidebar.objectTracks'),
                     value: String(summary.trackCount || 0)
                 },
                 {
                     key: 'vias',
-                    icon: 'objects',
+                    icon: 'circle-dot',
                     label: translate('sidebar.objectVias'),
                     value: String(summary.viaCount || 0)
                 }
@@ -330,7 +335,7 @@ export class ViewerSidebarOverviewRenderer {
             },
             {
                 key: 'diagnostics',
-                icon: 'status',
+                icon: 'activity',
                 label: translate('app.diagnostics'),
                 value: ViewerSidebarOverviewRenderer.#formatDiagnosticsCount(
                     documentModel,
@@ -348,19 +353,19 @@ export class ViewerSidebarOverviewRenderer {
             },
             {
                 key: 'size',
-                icon: 'outline',
+                icon: 'dimensions',
                 label: translate('sidebar.infoSize'),
                 value: summary.sheetSize || '-'
             },
             {
                 key: 'components',
-                icon: 'chip',
+                icon: 'cpu',
                 label: translate('sidebar.symbols'),
                 value: String(summary.componentCount || 0)
             },
             {
                 key: 'line-segments',
-                icon: 'list',
+                icon: 'line',
                 label: translate('summary.lineSegments'),
                 value: String(
                     ViewerSidebarOverviewRenderer.#lineSegmentCount(
@@ -370,7 +375,7 @@ export class ViewerSidebarOverviewRenderer {
             },
             {
                 key: 'texts',
-                icon: 'list',
+                icon: 'typography',
                 label: translate('summary.texts'),
                 value: String(summary.textCount || 0)
             }
@@ -411,29 +416,10 @@ export class ViewerSidebarOverviewRenderer {
      * @returns {string}
      */
     static #renderMiniature(documentModel) {
-        if (!EcadDocumentType.isPcb(documentModel)) {
-            return (
-                '<svg viewBox="0 0 120 90" class="viewer-sidebar__miniature viewer-sidebar__miniature--schematic">' +
-                '<rect x="18" y="16" width="84" height="58" rx="4" />' +
-                '<path d="M30 34h18m12 0h20M42 52h32" />' +
-                '<circle cx="54" cy="34" r="3" /><circle cx="82" cy="52" r="3" />' +
-                '</svg>'
-            )
-        }
-
-        return (
-            '<svg viewBox="0 0 120 90" class="viewer-sidebar__miniature viewer-sidebar__miniature--pcb">' +
-            '<rect x="20" y="12" width="80" height="66" rx="7" />' +
-            '<path d="M36 22v56M84 22v56" />' +
-            '<path d="M38 32h18l9 10h18M38 45h24l10 12h12M38 58h16l11-9h18" />' +
-            '<path d="M56 42h18M55 57h17" />' +
-            '<circle cx="35" cy="25" r="3" /><circle cx="35" cy="37" r="3" />' +
-            '<circle cx="35" cy="49" r="3" /><circle cx="35" cy="61" r="3" />' +
-            '<circle cx="85" cy="25" r="3" /><circle cx="85" cy="37" r="3" />' +
-            '<circle cx="85" cy="49" r="3" /><circle cx="85" cy="61" r="3" />' +
-            '<rect x="55" y="34" width="20" height="20" rx="3" />' +
-            '</svg>'
-        )
+        const name = EcadDocumentType.isPcb(documentModel)
+            ? 'pcb'
+            : 'circuit-capacitor'
+        return UiIcon.render(name, 'icon viewer-sidebar__miniature', 36)
     }
 
     /**
@@ -640,47 +626,6 @@ export class ViewerSidebarOverviewRenderer {
         }
 
         return ''
-    }
-
-    /**
-     * Renders a compact icon.
-     * @param {string} icon Icon id.
-     * @returns {string}
-     */
-    static #renderIcon(icon) {
-        const paths = {
-            file: '<path d="M7 3h7l4 4v14H7z" /><path d="M14 3v5h5" />',
-            outline:
-                '<rect x="5" y="5" width="14" height="14" rx="3" /><path d="M9 5V3" /><path d="M15 19v2" /><path d="M19 9h2" /><path d="M3 15h2" />',
-            chip: '<rect x="7" y="7" width="10" height="10" rx="2" /><path d="M4 10h3" /><path d="M4 14h3" /><path d="M17 10h3" /><path d="M17 14h3" />',
-            layers: '<path d="m12 3 8 4.5-8 4.5-8-4.5z" /><path d="m4 12 8 4.5 8-4.5" />',
-            nets: '<circle cx="6" cy="12" r="2" /><circle cx="18" cy="6" r="2" /><circle cx="18" cy="18" r="2" /><path d="M8 11 16 7" /><path d="M8 13 16 17" />',
-            objects:
-                '<path d="M12 3v5" /><path d="M12 16v5" /><path d="M3 12h5" /><path d="M16 12h5" /><circle cx="12" cy="12" r="4" />',
-            list: '<path d="M8 6h13" /><path d="M8 12h13" /><path d="M8 18h13" />',
-            status: '<path d="M4 12h4l2-6 4 12 2-6h4" />',
-            target: '<circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" />'
-        }
-
-        return (
-            '<svg class="icon" viewBox="0 0 24 24">' +
-            (paths[icon] || paths.file) +
-            '</svg>'
-        )
-    }
-
-    /**
-     * Renders the overview action download icon.
-     * @returns {string}
-     */
-    static #renderOverviewActionIcon() {
-        return (
-            '<svg class="icon viewer-sidebar__model-export-icon" viewBox="0 0 24 24" aria-hidden="true">' +
-            '<path d="M12 3v12" />' +
-            '<path d="m7 10 5 5 5-5" />' +
-            '<path d="M5 21h14" />' +
-            '</svg>'
-        )
     }
 
     /**

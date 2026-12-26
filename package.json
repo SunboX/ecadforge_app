@@ -1,6 +1,6 @@
 {
     "name": "ecadforge_app",
-    "version": "1.15.0",
+    "version": "1.16.0",
     "description": "Browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design files",
     "private": true,
     "serverStatisticsEnabled": true,
@@ -17,7 +17,8 @@
         "format": "prettier --write .",
         "check:format": "prettier --check .",
         "sync:legal": "node scripts/sync-legal-pages.mjs",
-        "check:legal": "node scripts/sync-legal-pages.mjs --check"
+        "check:legal": "node scripts/sync-legal-pages.mjs --check",
+        "sync:icons": "node scripts/sync-icons.mjs"
     },
     "dependencies": {
         "@mcp-b/global": "^6.2.0",
@@ -34,6 +35,7 @@
         "trislate": "^1.3.3"
     },
     "devDependencies": {
+        "@tabler/icons": "3.62.0",
         "basic-ftp": "^6.2.6",
         "esbuild": "0.28.2",
         "prettier": "^3.4.2"

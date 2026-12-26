@@ -1,0 +1,205 @@
+/* A single uninterrupted workbench. Short screens can still scroll, while
+   tall screens give the remaining space to the selected document. */
+body.is-viewer-mode.is-viewer-visual:not(.is-viewer-fullscreen) .app-shell {
+    min-height: 100dvh;
+    grid-template-rows: auto auto minmax(min-content, 1fr) auto;
+}
+body.is-viewer-mode .app-shell .topbar {
+    min-height: 4rem;
+    padding: 0.6rem 1.25rem;
+}
+.is-viewer-mode .brand-lockup h1 {
+    font-size: 1.55rem;
+}
+.is-viewer-mode .brand-lockup .brand-mark {
+    width: 2.85rem;
+    height: 2.85rem;
+}
+.app-shell #viewerStage,
+.app-shell #viewerStage .viewer-main,
+.app-shell #viewTabs {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--panel);
+    box-shadow: none;
+    backdrop-filter: none;
+    gap: 0;
+}
+.app-shell #viewerStage .viewer-main {
+    background: var(--canvas);
+}
+.app-shell #viewTabs {
+    border-bottom: 1px solid var(--border);
+    padding-inline: 0.45rem;
+}
+.app-shell .view-tabs .view-tab,
+.app-shell .view-tabs__fullscreen {
+    background: var(--panel);
+    border: 0;
+    border-radius: 0;
+    min-height: 3.1rem;
+    min-width: 0;
+    padding: 0.1rem clamp(1rem, 1.65vw, 2rem) 0;
+    font-weight: 525;
+    font-size: 0.96rem;
+    color: var(--muted);
+    gap: 0.6rem;
+}
+.view-tabs .view-tab .icon {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+#viewTabs .view-tab[aria-selected='true'] {
+    color: var(--accent);
+    background: var(--panel);
+    box-shadow: inset 0 -3px var(--orange);
+}
+#viewTabs :is(.view-tab, .view-tabs__fullscreen):hover {
+    color: var(--text);
+    background: var(--surface);
+}
+#viewTabs .view-tabs__fullscreen {
+    margin: 0;
+    padding: 0.4rem 1rem;
+}
+#viewTabs .view-tabs__file {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--muted);
+    font-size: 0.88rem;
+    margin-left: auto;
+    padding: 0 0.8rem;
+}
+/* Moving the progress indicator into the drawing leaves whitespace in
+   this container. Do not reserve a third of a phone screen for it. */
+#viewTabs .view-tabs__activity:not(:has(.load-activity:not([hidden]))) {
+    display: none;
+}
+#viewTabs .view-tabs__activity {
+    margin-left: auto;
+}
+#viewTabs .view-tabs__status,
+#viewTabs
+    .view-tabs__activity:has(.load-activity:not([hidden]))
+    ~ .view-tabs__file {
+    display: none;
+}
+#viewTabs
+    .view-tabs__activity:has(.load-activity:not([hidden]))
+    ~ .view-tabs__fullscreen {
+    margin-left: auto;
+}
+#viewerStage .pcb-styler-cta {
+    padding: 0.48rem 1.25rem;
+    background: var(--surface);
+    font-size: 0.85rem;
+    border: 0;
+    border-radius: 0;
+    border-top: 1px solid var(--border);
+}
+#viewerStage .pcb-styler-cta a {
+    color: var(--accent);
+    font-weight: 600;
+    border: 0;
+}
+#viewerStage .pcb-styler-cta a:hover {
+    text-decoration: underline;
+}
+#viewerStage .pcb-styler-cta__dismiss {
+    inset: 50% 0.6rem auto auto;
+    transform: translateY(-50%);
+}
+#viewerStatus[data-status] {
+    align-items: center;
+    background: var(--panel-strong);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--orange);
+    box-shadow: 0 6px 22px #0002;
+}
+#viewerStatus[data-status='error'] {
+    border-left-color: #df3838;
+}
+#viewerStatus p {
+    font-weight: 500;
+}
+body.is-viewer-mode .page-footer {
+    padding: 0.35rem 1.25rem;
+    font-size: 0.74rem;
+}
+@media (max-width: 1060px) {
+    body.is-viewer-mode .footer-inline__main {
+        display: none;
+    }
+}
+@media (max-width: 860px) {
+    body.is-viewer-mode.is-viewer-visual:not(.is-viewer-fullscreen) .app-shell {
+        grid-template-rows: auto auto auto auto;
+    }
+    body.is-viewer-mode:not(.is-viewer-fullscreen)
+        #viewerStage.is-sidebar-visible {
+        grid-template-rows: minmax(22rem, 55dvh) auto auto;
+    }
+    body.is-viewer-mode.is-viewer-visual:not(.is-viewer-fullscreen)
+        #viewerStage
+        .viewer-main {
+        min-height: 0;
+    }
+    #viewTabs .view-tabs__file {
+        display: none;
+    }
+    .app-shell #viewTabs .view-tabs__fullscreen {
+        margin-left: auto;
+        padding-inline: 0.8rem;
+    }
+    .app-shell .view-tabs .view-tab {
+        padding-inline: clamp(0.65rem, 2vw, 1rem);
+        gap: 0.42rem;
+    }
+}
+@media (max-width: 680px) {
+    body.is-viewer-mode .app-shell .topbar {
+        min-height: 3.5rem;
+        padding: 0.4rem 0.65rem;
+    }
+    body.is-viewer-mode .brand-lockup h1 {
+        font-size: 1.16rem;
+    }
+    .app-shell #viewTabs {
+        padding: 0;
+    }
+    #viewTabs .view-tab {
+        flex: 1 0 auto;
+        min-width: 2.8rem;
+        flex-direction: column;
+        font-size: clamp(0.68rem, 2.6vw, 0.78rem);
+        padding: 0.45rem 0.3rem;
+        gap: 0.16rem;
+        min-height: 3.3rem;
+    }
+    #viewTabs .view-tab .icon {
+        width: 1.16rem;
+        height: 1.16rem;
+    }
+    #viewTabs .view-tabs__fullscreen {
+        align-self: stretch;
+    }
+    #viewerStage .pcb-styler-cta {
+        padding: 0.65rem 0.8rem;
+    }
+    body.is-viewer-mode .page-footer {
+        padding: 0.75rem;
+    }
+}
+@media (max-width: 355px) {
+    #viewTabs .view-tab {
+        padding-inline: 0.14rem;
+        min-width: 2.45rem;
+    }
+    .app-shell #viewTabs .view-tabs__fullscreen {
+        padding-inline: 0.5rem;
+    }
+}

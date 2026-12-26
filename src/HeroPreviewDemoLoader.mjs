@@ -1,7 +1,10 @@
+import { EcadArchiveFiles } from './core/ecad/EcadArchiveFiles.mjs'
+import { EcadFormatRegistry } from './core/ecad/EcadFormatRegistry.mjs'
 import { EcadParserService } from './core/ecad/EcadParserService.mjs'
 import { DemoProjectRegistry } from './DemoProjectRegistry.mjs'
 
 /**
+ * @typedef {(documentModels: any[], loadModelAssets?: (signal: AbortSignal) => Promise<object[]>) => void} DeliverPreview
  * @typedef {{ documentModel?: object | null, parseStatus?: string }} PreviewSnapshot
  * @typedef {{ getSnapshot: () => PreviewSnapshot, subscribe: (listener: (snapshot: PreviewSnapshot) => void) => (() => void) }} PreviewState
  * @typedef {{ requestIdleCallback?: Function, cancelIdleCallback?: Function, setTimeout?: Function, clearTimeout?: Function }} PreviewScheduler
@@ -16,6 +19,7 @@ export class HeroPreviewDemoLoader {
 
     #view
     #options
+    #demo = DemoProjectRegistry.get('kicad')
     #eligible = true
     #watching = false
     #unsubscribe = null
@@ -25,7 +29,7 @@ export class HeroPreviewDemoLoader {
     #delivered = false
 
     /**
-     * @param {{ setHeroPreviewDocuments: (documentModels: any[]) => void }} view App view.
+     * @param {{ setHeroPreviewDocuments: DeliverPreview }} view App view.
      * @param {PreviewLoaderOptions} options Loader dependencies.
      */
     constructor(view, options) {
@@ -36,7 +40,7 @@ export class HeroPreviewDemoLoader {
     /**
      * Schedules preview work when no document or foreground import is active.
      * With no state source, retains the original one-shot startup scheduling.
-     * @param {{ setHeroPreviewDocuments?: (documentModels: any[]) => void }} view App view.
+     * @param {{ setHeroPreviewDocuments?: DeliverPreview }} view App view.
      * @param {PreviewLoaderOptions} [options] Loader options, retained for this view.
      * @returns {boolean}
      */
@@ -54,7 +58,7 @@ export class HeroPreviewDemoLoader {
     /**
      * Loads immediately if landing is eligible, sharing pending or cached work.
      * Returns false when delivery is deferred or the load fails.
-     * @param {{ setHeroPreviewDocuments?: (documentModels: any[]) => void }} view App view.
+     * @param {{ setHeroPreviewDocuments?: DeliverPreview }} view App view.
      * @param {PreviewLoaderOptions} [options] Loader options, retained for this view.
      * @returns {Promise<boolean>}
      */
@@ -71,7 +75,7 @@ export class HeroPreviewDemoLoader {
 
     /**
      * Resolves a single owner for a view's preview work and parsed documents.
-     * @param {{ setHeroPreviewDocuments?: (documentModels: any[]) => void }} view App view.
+     * @param {{ setHeroPreviewDocuments?: DeliverPreview }} view App view.
      * @param {PreviewLoaderOptions} options Loader options.
      * @returns {HeroPreviewDemoLoader | null}
      */
@@ -218,14 +222,19 @@ export class HeroPreviewDemoLoader {
                 (typeof globalThis.fetch === 'function'
                     ? globalThis.fetch.bind(globalThis)
                     : null)
-            const demo = DemoProjectRegistry.get('kicad')
-            if (!fetcher || !demo) {
+            if (!fetcher || !this.#demo) {
                 return false
             }
             const entries = await Promise.all(
-                demo.files.map((file) =>
-                    HeroPreviewDemoLoader.#fetchParserEntry(fetcher, file, task)
-                )
+                this.#demo.files
+                    .filter((file) => file.role !== 'models')
+                    .map((file) =>
+                        HeroPreviewDemoLoader.#fetchEntry(
+                            fetcher,
+                            file,
+                            task.controller?.signal
+                        )
+                    )
             )
             if (task.aborted || !this.#eligible) {
                 return false
@@ -256,7 +265,9 @@ export class HeroPreviewDemoLoader {
             return false
         }
         try {
-            this.#view.setHeroPreviewDocuments(this.#documents)
+            this.#view.setHeroPreviewDocuments(this.#documents, (signal) =>
+                this.#loadModelAssets(signal)
+            )
             this.#delivered = true
             this.#unsubscribe?.()
             this.#unsubscribe = null
@@ -267,17 +278,47 @@ export class HeroPreviewDemoLoader {
     }
 
     /**
-     * Fetches one bundled demo file as a parser entry.
+     * Load the project-relative models for the already parsed board on demand.
+     * The archive folder is part of the path, just as in a full project import.
+     * @param {AbortSignal} signal Cancel when the visitor switches away.
+     * @returns {Promise<object[]>} Session assets for the 3D scene.
+     */
+    async #loadModelAssets(signal) {
+        const assets = []
+        for (const file of this.#demo.files) {
+            if (file.role !== 'models') continue
+            if (signal.aborted) return []
+            const archive = await HeroPreviewDemoLoader.#fetchEntry(
+                this.#options.fetcher || globalThis.fetch.bind(globalThis),
+                file,
+                signal
+            )
+            if (!archive || signal.aborted) return []
+            for (const member of EcadArchiveFiles.list(archive)) {
+                if (!EcadFormatRegistry.isModelFile(member.name)) continue
+                const { name, buffer } = EcadArchiveFiles.read(member)
+                assets.push({
+                    name,
+                    relativePath: name,
+                    aliases: ['${KIPRJMOD}/' + name],
+                    format: EcadFormatRegistry.resolveCompanionFormat(name),
+                    bytes: new Uint8Array(buffer)
+                })
+            }
+        }
+        return assets
+    }
+
+    /**
+     * Fetches one bundled demo file as a project entry.
      * @param {(url: string, init?: RequestInit) => Promise<Response>} fetcher Browser fetch function.
      * @param {{ path: string, name: string }} file Demo file descriptor.
-     * @param {{ aborted: boolean, controller: AbortController | null }} task Current work.
+     * @param {AbortSignal} [signal] Optional cancellation signal.
      * @returns {Promise<{ name: string, buffer: ArrayBuffer } | null>}
      */
-    static async #fetchParserEntry(fetcher, file, task) {
-        const response = await fetcher(file.path, {
-            signal: task.controller?.signal
-        })
-        if (task.aborted) {
+    static async #fetchEntry(fetcher, file, signal) {
+        const response = await fetcher(file.path, { signal })
+        if (signal?.aborted) {
             return null
         }
         if (!response?.ok) {

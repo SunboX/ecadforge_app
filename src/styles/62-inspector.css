@@ -1,0 +1,623 @@
+/* The tool rail and the active inspector share a single edge with the canvas.
+   A stored width from the resize controller always wins on wide displays. */
+@media (min-width: 861px) {
+    .viewer-stage.is-sidebar-visible:not(.is-sidebar-collapsed) {
+        grid-template-columns:
+            var(--viewer-sidebar-width, clamp(320px, 26vw, 25rem))
+            minmax(0, 1fr);
+        column-gap: 0;
+    }
+
+    .viewer-stage.is-sidebar-visible.is-sidebar-collapsed {
+        grid-template-columns: 3.75rem minmax(0, 1fr);
+        column-gap: 0;
+    }
+
+    .document-rail .viewer-sidebar {
+        grid-template-columns: 3.75rem minmax(0, 1fr);
+    }
+
+    .document-rail .viewer-sidebar__tabs {
+        border-right: 1px solid var(--border);
+        gap: 1rem;
+        overflow-y: auto;
+        padding: 0.6rem 0;
+        scrollbar-width: thin;
+    }
+
+    .viewer-sidebar__tabs .viewer-sidebar__tab-group {
+        justify-items: center;
+        flex-shrink: 0;
+        gap: 0.36rem;
+    }
+
+    /* Keep a target on both sides of the divider without a visible gutter. */
+    .viewer-stage .viewer-sidebar-resize {
+        --viewer-workbench-gap: 0px;
+        --viewer-sidebar-resize-reach: 0.3rem;
+        color: var(--muted);
+    }
+
+    .viewer-stage .viewer-sidebar-resize__grip {
+        width: 0.72rem;
+        height: 2.4rem;
+        box-shadow: none;
+        background: var(--panel-strong);
+        border-radius: 0.25rem;
+        border-color: var(--border);
+    }
+}
+
+@media (pointer: coarse) {
+    .viewer-stage .viewer-sidebar-resize {
+        --viewer-sidebar-resize-reach: 0.6rem;
+    }
+}
+
+.viewer-stage .document-rail {
+    --inspector-inset: 0.92rem;
+    background: var(--panel);
+    border: 0;
+    border-right: 1px solid var(--border);
+    border-radius: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.document-rail.is-sidebar-collapsed {
+    padding: 0.75rem;
+}
+
+.document-rail
+    :is(
+        .viewer-sidebar__tabs,
+        .viewer-sidebar__panel,
+        .viewer-sidebar__panel-header
+    ) {
+    background: var(--panel);
+}
+
+.document-rail .viewer-sidebar__tab {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 0.45rem;
+    color: var(--text);
+}
+
+.viewer-sidebar__tabs .viewer-sidebar__icon {
+    width: 1.62rem;
+    height: 1.62rem;
+}
+
+.document-rail .viewer-sidebar__tab:hover {
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--text);
+}
+
+.document-rail .viewer-sidebar__tab.is-active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: transparent;
+    box-shadow: none;
+}
+
+.document-rail .viewer-sidebar__panel {
+    container-type: inline-size;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+    scroll-padding-top: 3.5rem;
+}
+
+.viewer-sidebar__panel .viewer-sidebar__panel-header {
+    padding: 0.75rem var(--inspector-inset);
+}
+
+.viewer-sidebar__panel-header h3 {
+    font-size: 1.07rem;
+    letter-spacing: -0.02em;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.document-rail
+    :is(
+        .viewer-sidebar__collapse,
+        .viewer-sidebar__expand,
+        .viewer-sidebar__component-copy,
+        .viewer-sidebar__layer-only
+    ) {
+    border-radius: 0.375rem;
+    color: var(--muted);
+}
+
+.document-rail
+    :is(
+        .viewer-sidebar__collapse,
+        .viewer-sidebar__expand,
+        .viewer-sidebar__component-copy,
+        .viewer-sidebar__layer-only
+    ):is(:hover, :focus-visible) {
+    color: var(--accent);
+    background: var(--accent-soft);
+}
+
+.viewer-sidebar__panel .viewer-sidebar__search {
+    margin: 0 var(--inspector-inset) 0.8rem;
+    padding: 0.5rem 0.625rem;
+    border-radius: 0.375rem;
+    border-color: color-mix(in srgb, var(--border) 68%, var(--muted));
+    background: transparent;
+    font-size: 0.875rem;
+}
+
+.viewer-sidebar__panel .viewer-sidebar__search input::placeholder {
+    color: var(--muted);
+}
+
+.viewer-sidebar__panel .viewer-sidebar__search .icon {
+    width: 1.1rem;
+    height: 1.1rem;
+    stroke-linecap: round;
+}
+
+/* Collapsible layer groups, component and net lists. */
+.viewer-sidebar__panel .viewer-sidebar__component-group > h4 {
+    color: var(--text);
+    background: var(--surface);
+    border-color: var(--border);
+    padding-inline: var(--inspector-inset);
+    font-weight: 600;
+}
+
+.viewer-sidebar__panel .viewer-sidebar__layer-group {
+    margin: 0 0.5rem 0.25rem;
+    background: transparent;
+    border: 0;
+    border-top: 1px solid var(--border);
+}
+
+.viewer-sidebar__layer-group .viewer-sidebar__layer-group-summary {
+    background: transparent;
+    padding: 0.15rem 0 0;
+    column-gap: 0.125rem;
+    min-height: 2.2rem;
+}
+
+.viewer-sidebar__layer-heading {
+    display: flex;
+    align-items: baseline;
+    gap: 0.3rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+}
+
+.viewer-sidebar__panel .viewer-sidebar__layer-group-summary h4 {
+    font-size: 0.875rem;
+    color: var(--text);
+    font-weight: 620;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* Allow long translated names in a hand-resized inspector. */
+@container (max-width: 17.5rem) {
+    .viewer-sidebar__panel .viewer-sidebar__layer-group-summary h4 {
+        font-size: 0.815rem;
+        hyphens: auto;
+    }
+}
+
+.viewer-sidebar__panel .viewer-sidebar__layer-group-disclosure {
+    color: var(--text);
+}
+
+.viewer-sidebar__panel .viewer-sidebar__layer-row-shell {
+    border: none;
+    border-radius: 0.35rem;
+}
+
+.viewer-sidebar__panel .viewer-sidebar__row--layer {
+    padding: 0.25rem 0.35rem;
+    min-height: 2rem;
+    gap: 0.7rem;
+    background: transparent;
+}
+
+.viewer-sidebar__row--layer strong {
+    font-size: 0.845rem;
+    font-weight: 450;
+}
+
+.viewer-sidebar__panel .viewer-sidebar__row--layer.is-hidden {
+    color: var(--muted);
+}
+
+.viewer-sidebar__row--layer .viewer-sidebar__swatch {
+    width: 1.08rem;
+    height: 1.08rem;
+    border-radius: 0.2rem;
+    border-color: color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+/* The dark viewer uses brighter copper traces. Preserve authored swatches. */
+[data-theme='dark'] [data-swatch-palette='surface'] {
+    background: #ff6d52;
+}
+
+[data-theme='dark'] [data-swatch-palette='subsurface'] {
+    background: #48ccf0;
+}
+
+[data-theme='dark'] [data-swatch-palette='footprint'] {
+    background: #a4d5f5;
+}
+
+[data-layer-group='solder-mask'] [data-swatch-palette='footprint'] {
+    background: #169570;
+}
+
+[data-layer-group='paste-mask'] [data-swatch-palette='footprint'] {
+    background: #a58ac5;
+}
+
+[data-layer-group='adhesive'] [data-swatch-palette='footprint'] {
+    background: #cc9744;
+}
+
+[data-layer-group='mechanical'] [data-swatch-palette='footprint'] {
+    background: #ad72ae;
+}
+
+.viewer-sidebar__panel .viewer-sidebar__layer-only {
+    font-weight: 500;
+    min-width: 2rem;
+    font-size: 0.75rem;
+}
+
+.viewer-sidebar__panel .viewer-sidebar__visibility-icon {
+    color: currentColor;
+}
+
+.viewer-sidebar__panel .viewer-sidebar__component-row-shell {
+    border-color: var(--border);
+    padding-right: 0.4rem;
+}
+
+.viewer-sidebar__panel .viewer-sidebar__component-row {
+    min-height: 2.4rem;
+    padding: 0.5rem 0.4rem 0.5rem var(--inspector-inset);
+    font-size: 0.84rem;
+}
+
+.viewer-sidebar__component-ref,
+.viewer-sidebar__component-value {
+    font-weight: 600;
+}
+
+.viewer-sidebar__panel
+    :is(
+        .viewer-sidebar__component-row-shell:hover,
+        .viewer-sidebar__layer-row-shell:hover,
+        .viewer-sidebar__layer-row-shell:focus-within,
+        .viewer-sidebar__row--object:hover,
+        .viewer-sidebar__row--button:hover
+    ) {
+    background: var(--surface);
+}
+
+.viewer-sidebar__panel .viewer-sidebar__row--layer:hover,
+.viewer-sidebar__panel .viewer-sidebar__component-row.is-active {
+    background: transparent;
+}
+
+.viewer-sidebar__panel
+    :is(
+        .viewer-sidebar__component-row-shell.is-active,
+        .viewer-sidebar__row--button.is-active
+    ) {
+    background: var(--accent-soft);
+}
+
+.viewer-sidebar__panel
+    :is(
+        .viewer-sidebar__component-row.is-active,
+        .viewer-sidebar__row--button.is-active
+    ) {
+    box-shadow: inset 3px 0 var(--orange);
+}
+
+/* Lists, document overview, export and object controls. */
+.viewer-sidebar__panel
+    :is(
+        .viewer-sidebar__list--documents,
+        .viewer-sidebar__section,
+        .viewer-sidebar__overview-grid,
+        .viewer-sidebar__model-export,
+        .viewer-sidebar__scene3d-adjustments
+    ) {
+    padding-inline: var(--inspector-inset);
+}
+
+.viewer-sidebar__panel
+    :is(
+        .viewer-sidebar__preview-card,
+        .viewer-sidebar__model-summary,
+        .viewer-sidebar__empty,
+        .viewer-sidebar__overview-meta,
+        .viewer-sidebar__support-coverage,
+        .viewer-sidebar__simulation-setup,
+        .viewer-sidebar__simulation-results
+    ) {
+    margin-inline: var(--inspector-inset);
+}
+
+.viewer-sidebar__panel
+    :is(.viewer-sidebar__list--objects, .viewer-sidebar__overview-grid) {
+    gap: 0;
+}
+
+.viewer-sidebar__panel
+    :is(
+        .viewer-sidebar__overview-row,
+        .viewer-sidebar__row,
+        .viewer-sidebar__empty,
+        .viewer-sidebar__preview-card,
+        .viewer-sidebar__model-summary,
+        .viewer-sidebar__support-coverage,
+        .viewer-sidebar__simulation-setup,
+        .viewer-sidebar__simulation-results
+    ) {
+    border: 0;
+    background: transparent;
+    border-radius: 0;
+}
+
+.viewer-sidebar__panel .viewer-sidebar__row--button {
+    border-radius: 0.375rem;
+}
+
+.viewer-sidebar__panel .viewer-sidebar__gerber-files {
+    margin-left: 0.5rem;
+    padding-left: 0.5rem;
+    border-color: var(--border);
+}
+
+.viewer-sidebar__panel .viewer-sidebar__row--button strong,
+.viewer-sidebar__panel .viewer-sidebar__model-export-button {
+    font-size: 0.86rem;
+    font-weight: 600;
+}
+
+.viewer-sidebar__panel .viewer-sidebar__row--object {
+    padding: 0.55rem var(--inspector-inset);
+    gap: 0.5rem;
+    min-height: 2.7rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.viewer-sidebar__row--object strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 0.84rem;
+    font-weight: 500;
+}
+
+.viewer-sidebar__object-slider {
+    grid-template-columns: minmax(0, 1fr) 2.65rem;
+    gap: 0.3rem;
+}
+
+.viewer-sidebar__row .viewer-sidebar__object-opacity {
+    min-width: 0;
+}
+
+.viewer-sidebar__object-opacity {
+    margin: 0;
+    accent-color: var(--accent);
+}
+
+.viewer-sidebar__panel .viewer-sidebar__empty {
+    padding: 0;
+    line-height: 1.6;
+}
+
+.viewer-sidebar__panel
+    :is(
+        .viewer-sidebar__overview-row,
+        .viewer-sidebar__preview-card,
+        .viewer-sidebar__model-summary,
+        .viewer-sidebar__support-coverage,
+        .viewer-sidebar__simulation-setup,
+        .viewer-sidebar__simulation-results
+    ) {
+    padding: 0.55rem 0;
+    min-height: 2.5rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.viewer-sidebar__panel .viewer-sidebar__preview-viewport {
+    background: var(--surface);
+    border-color: var(--border);
+    border-radius: 0.375rem;
+    width: 4.5rem;
+}
+
+.viewer-sidebar__preview-copy strong {
+    font-size: 0.9rem;
+}
+
+.viewer-sidebar__panel .viewer-sidebar__revision {
+    color: var(--muted);
+    background: var(--surface);
+    border-radius: 0.2rem;
+}
+
+.viewer-sidebar__panel
+    :is(
+        .viewer-sidebar__overview-label,
+        .viewer-sidebar__overview-icon,
+        .viewer-sidebar__overview-meta,
+        .viewer-sidebar__model-summary span
+    ) {
+    color: var(--muted);
+    font-weight: 500;
+}
+
+.viewer-sidebar__panel .viewer-sidebar__overview-label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.viewer-sidebar__panel .viewer-sidebar__overview-icon {
+    width: 1.125rem;
+    height: 1.125rem;
+}
+
+.viewer-sidebar__overview-row strong {
+    font-size: 0.86rem;
+    font-weight: 600;
+}
+
+.viewer-sidebar__panel
+    :is(
+        .viewer-sidebar__chip,
+        .viewer-sidebar__model-export-button,
+        .scene-3d__adjustment-reset,
+        .scene-3d__adjustment-row input,
+        .scene-3d__selection-visibility
+    ) {
+    color: var(--text);
+    background: var(--panel-strong);
+    border: 1px solid var(--border);
+    border-radius: 0.375rem;
+}
+
+.viewer-sidebar__panel .viewer-sidebar__chip {
+    padding: 0.4rem 0.7rem;
+}
+
+.viewer-sidebar__panel
+    :is(
+        .viewer-sidebar__chip,
+        .viewer-sidebar__model-export-button,
+        .scene-3d__adjustment-reset,
+        .scene-3d__selection-visibility
+    ):hover {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: var(--accent-soft);
+}
+
+.viewer-sidebar__table {
+    width: calc(100% - var(--inspector-inset) * 2);
+    margin-inline: var(--inspector-inset);
+    border-spacing: 0;
+    table-layout: fixed;
+}
+
+.viewer-sidebar__panel .viewer-sidebar__table th {
+    width: 38%;
+}
+
+.viewer-sidebar__panel .viewer-sidebar__table :is(th, td) {
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    padding: 0.65rem 0.35rem;
+    font-size: 0.83rem;
+}
+
+.viewer-sidebar__panel
+    :is(
+        .viewer-sidebar__interaction,
+        .viewer-sidebar__interaction-row,
+        .viewer-sidebar__interaction-group,
+        .viewer-sidebar__simulation-graph svg
+    ) {
+    background: var(--surface);
+    border-color: var(--border);
+}
+
+.viewer-sidebar__panel
+    :is(
+        .viewer-sidebar__interaction h4,
+        .viewer-sidebar__interaction-group strong,
+        .viewer-sidebar__support-coverage h4,
+        .viewer-sidebar__simulation-setup h4,
+        .viewer-sidebar__simulation-results h4
+    ) {
+    color: var(--text);
+}
+
+/* Below the drawing the rail becomes a horizontal tab strip. */
+@media (max-width: 860px) {
+    .viewer-stage .document-rail {
+        border-top: 1px solid var(--border);
+        border-right: 0;
+        max-height: min(45dvh, 26rem);
+    }
+
+    .viewer-stage .document-rail.is-sidebar-collapsed {
+        max-height: 3.25rem;
+        padding: 0.5rem;
+    }
+
+    .document-rail .viewer-sidebar {
+        grid-template-columns: minmax(0, 1fr);
+        max-height: inherit;
+    }
+
+    .document-rail .viewer-sidebar__tabs {
+        border-color: var(--border);
+        padding: 0.35rem;
+        gap: 0.25rem;
+        scrollbar-width: thin;
+    }
+
+    .viewer-sidebar__tabs .viewer-sidebar__tab-group {
+        gap: 0.125rem;
+    }
+
+    .viewer-sidebar__tabs .viewer-sidebar__tab {
+        width: clamp(1.75rem, 10vw - 0.2rem, 2.5rem);
+        padding-inline: 0;
+        height: 2.5rem;
+    }
+
+    .viewer-sidebar__tabs .viewer-sidebar__icon {
+        width: 1.35rem;
+        height: 1.35rem;
+    }
+
+    .viewer-sidebar__panel .viewer-sidebar__panel-header {
+        padding-block: 0.5rem;
+    }
+}
+
+/* Help text and filenames stay readable even at minimum inspector width. */
+.viewer-sidebar__panel
+    .viewer-sidebar__row:not(.viewer-sidebar__row--layer)
+    > strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+[data-active-sidebar-tab='help'] .viewer-sidebar__row {
+    margin-inline: var(--inspector-inset);
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--border);
+}
+
+[data-active-sidebar-tab='help'] .viewer-sidebar__row strong {
+    font-size: 0.875rem;
+    line-height: 1.5;
+    font-weight: 450;
+}
+
+.viewer-sidebar__scene3d-adjustments .viewer-sidebar__empty {
+    margin-inline: 0;
+}

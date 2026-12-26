@@ -126,6 +126,34 @@ test('the message box fits on narrow screens', async () => {
     assert.match(message['max-height'], /^\d+vh$/u)
 })
 
+test('analytics consent keeps the green accept action and a neutral decline action', async () => {
+    const privacy = await readSource('styles/49-privacy-controls.css')
+    const shell = await readSource('styles/60-foundations.css')
+    const accept = '.analytics-consent__actions [data-analytics-accept]'
+    const decline =
+        '.app-shell .analytics-consent__actions [data-analytics-decline]'
+
+    assert.equal(readRule(privacy, accept).color, '#fff')
+    for (const [state, green] of [
+        ['', '#15803d'],
+        [':hover', '#166534']
+    ]) {
+        const rule = readRule(privacy, accept + state)
+        assert.equal(rule.background, green)
+        assert.equal(rule['border-color'], green)
+    }
+    assert.equal(readRule(shell, decline).background, 'var(--surface)')
+    assert.equal(
+        readRule(shell, decline + ':hover').background,
+        'var(--accent-soft)'
+    )
+    // A shell-wide color override would mask the accept action in both themes.
+    assert.doesNotMatch(
+        shell,
+        /\.analytics-consent__actions button(?::hover)?\s*\{[^}]*(?:background|color)\s*:/u
+    )
+})
+
 test('the message box covers the viewer but not the consent request', async () => {
     const css = await readSource('styles/21-viewer-status.css')
     const level = Number(readRule(css, '.viewer-status')['z-index'])

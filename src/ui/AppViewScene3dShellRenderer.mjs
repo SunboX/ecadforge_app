@@ -2,6 +2,7 @@ import {
     PcbScene3dShellRenderer as Scene3dRenderer,
     PcbScene3dTextBinding
 } from 'pcb-scene3d-viewer'
+import { UiIcon } from '../UiIcon.mjs'
 import { SvgPanelChromeStripper } from './SvgPanelChromeStripper.mjs'
 import { UiText } from './UiText.mjs'
 import { ViewportInteractionGateRenderer } from './ViewportInteractionGateRenderer.mjs'
@@ -52,13 +53,13 @@ export class AppViewScene3dShellRenderer {
             AppViewScene3dShellRenderer.#renderControlsButton(
                 'hide',
                 'scene3d.hideControls',
-                '<path d="M7 12h5" /><path d="m10 9 3 3-3 3" />',
+                UiIcon.render('layout-sidebar-right-collapse'),
                 t
             ) +
             AppViewScene3dShellRenderer.#renderControlsButton(
                 'show',
                 'scene3d.showControls',
-                '<path d="M12 12H7" /><path d="m9 9-3 3 3 3" />',
+                UiIcon.render('layout-sidebar-right-expand'),
                 t
             )
 
@@ -72,11 +73,11 @@ export class AppViewScene3dShellRenderer {
      * Renders one button for the 3D sidebar.
      * @param {'hide' | 'show'} action Action of the button.
      * @param {string} key Translation key of its name.
-     * @param {string} arrow Arrow beside the sidebar edge of the icon.
+     * @param {string} icon Rendered sidebar icon.
      * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
-    static #renderControlsButton(action, key, arrow, translate) {
+    static #renderControlsButton(action, key, icon, translate) {
         const label = AppViewScene3dShellRenderer.#escapeHtml(translate(key))
 
         return (
@@ -88,11 +89,9 @@ export class AppViewScene3dShellRenderer {
             label +
             '"' +
             PcbScene3dTextBinding.attribute({ title: key, 'aria-label': key }) +
-            '><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' +
-            '<rect x="4" y="5" width="16" height="14" rx="2" />' +
-            '<path d="M15 5v14" />' +
-            arrow +
-            '</svg></button>'
+            '>' +
+            icon +
+            '</button>'
         )
     }
 

@@ -1,4 +1,5 @@
 import { PcbObjectVisibilityModel } from '../core/PcbObjectVisibilityModel.mjs'
+import { UiIcon } from '../UiIcon.mjs'
 
 /**
  * Renders read-only PCB view setting controls for in-board toolbar use.
@@ -76,7 +77,9 @@ export class PcbViewSettingsRenderer {
             (visible ? 'true' : 'false') +
             '"><span>' +
             PcbViewSettingsRenderer.#escapeHtml(label) +
-            '</span></button>'
+            '</span>' +
+            PcbViewSettingsRenderer.#visibilityIcon(visible) +
+            '</button>'
         )
     }
 
@@ -96,8 +99,21 @@ export class PcbViewSettingsRenderer {
             (visible ? 'true' : 'false') +
             '"><span>' +
             PcbViewSettingsRenderer.#escapeHtml(label) +
-            '</span></button>'
+            '</span>' +
+            PcbViewSettingsRenderer.#visibilityIcon(visible) +
+            '</button>'
         )
+    }
+
+    /**
+     * Matches the visibility state shown in the sidebar.
+     * @param {boolean} visible Whether the object or overlay is visible.
+     * @returns {string}
+     */
+    static #visibilityIcon(visible) {
+        return visible
+            ? UiIcon.render('eye', 'icon', 18)
+            : UiIcon.render('eye-off', 'icon', 18)
     }
 
     /**

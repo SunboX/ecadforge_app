@@ -2,6 +2,7 @@ import { DocumentViewCompatibility } from '../DocumentViewCompatibility.mjs'
 import { EcadDocumentDiagnostics } from '../core/ecad/EcadDocumentDiagnostics.mjs'
 import { EcadRendererService } from '../core/ecad/EcadRendererService.mjs'
 import { PcbScene3dShellRenderer as Scene3dRenderer } from 'pcb-scene3d-viewer'
+import { UiIcon } from '../UiIcon.mjs'
 import { UiText } from './UiText.mjs'
 
 /**
@@ -42,11 +43,19 @@ export class HeroPreviewRenderer {
             return HeroPreviewRenderer.#renderScene3d(documentModel, t)
         }
 
-        if (activeView === 'bom') {
-            return HeroPreviewRenderer.#renderBom(documentModel, t)
-        }
-
-        return HeroPreviewRenderer.#renderDiagnostics(documentModel, t)
+        // The reports sit over a drawing from the same demo. Keep this layer
+        // decorative so it never adds another document to the reading order.
+        const board = HeroPreviewRenderer.resolveDocument(documentModels, 'pcb')
+        const backdrop = board
+            ? '<div class="hero-proof__backdrop" aria-hidden="true">' +
+              HeroPreviewRenderer.#renderPcb(board, t) +
+              '</div>'
+            : ''
+        const report =
+            activeView === 'bom'
+                ? HeroPreviewRenderer.#renderBom(documentModel, t)
+                : HeroPreviewRenderer.#renderDiagnostics(documentModel, t)
+        return backdrop + report
     }
 
     /**
@@ -112,7 +121,7 @@ export class HeroPreviewRenderer {
     }
 
     /**
-     * Renders the compact 3D shell with the real 3D scene renderer.
+     * Renders the full-height 3D preview with the real 3D scene renderer.
      * @param {any} documentModel Parsed document model.
      * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
@@ -126,7 +135,7 @@ export class HeroPreviewRenderer {
     }
 
     /**
-     * Renders the compact BOM table with the real BOM renderer.
+     * Renders the sample BOM table with the real BOM renderer.
      * @param {any} documentModel Parsed document model.
      * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
@@ -150,9 +159,13 @@ export class HeroPreviewRenderer {
      */
     static #renderDiagnostics(documentModel, translate) {
         const diagnostics = EcadDocumentDiagnostics.resolve(documentModel)
+        const heading =
+            '<section class="hero-proof__diagnostics" data-hero-preview-view="diagnostics">' +
+            UiIcon.render('activity', 'icon hero-proof__signal', 64) +
+            '<strong>'
         if (!diagnostics.length) {
             return (
-                '<section class="hero-proof__diagnostics" data-hero-preview-view="diagnostics"><strong>' +
+                heading +
                 HeroPreviewRenderer.#escapeHtml(
                     translate('preview.noDiagnostics')
                 ) +
@@ -165,7 +178,7 @@ export class HeroPreviewRenderer {
         }
 
         return (
-            '<section class="hero-proof__diagnostics" data-hero-preview-view="diagnostics"><strong>' +
+            heading +
             HeroPreviewRenderer.#escapeHtml(
                 UiText.formatCount(
                     translate,

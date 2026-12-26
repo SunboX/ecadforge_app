@@ -1,3 +1,4 @@
+import { UiIcon } from '../UiIcon.mjs'
 import { UiText } from './UiText.mjs'
 import { EcadDocumentDiagnostics } from '../core/ecad/EcadDocumentDiagnostics.mjs'
 import { EcadDocumentSummary } from '../core/ecad/EcadDocumentSummary.mjs'
@@ -14,13 +15,13 @@ import { ViewerSidebarInteractionInspectorRenderer } from './ViewerSidebarIntera
 
 const SIDEBAR_TABS = [
     { id: 'project', icon: 'folder', labelKey: 'sidebar.project' },
-    { id: 'layers', icon: 'layers', labelKey: 'sidebar.layers' },
-    { id: 'objects', icon: 'objects', labelKey: 'sidebar.objects' },
-    { id: 'components', icon: 'chip', labelKey: 'sidebar.components' },
-    { id: 'nets', icon: 'nets', labelKey: 'sidebar.nets' },
-    { id: 'properties', icon: 'list', labelKey: 'sidebar.properties' },
-    { id: 'info', icon: 'info', labelKey: 'sidebar.info' },
-    { id: 'model3d', icon: 'sliders', labelKey: 'sidebar.model3d' },
+    { id: 'layers', icon: 'stack-2', labelKey: 'sidebar.layers' },
+    { id: 'objects', icon: 'shape', labelKey: 'sidebar.objects' },
+    { id: 'components', icon: 'cpu', labelKey: 'sidebar.components' },
+    { id: 'nets', icon: 'share', labelKey: 'sidebar.nets' },
+    { id: 'properties', icon: 'list-details', labelKey: 'sidebar.properties' },
+    { id: 'info', icon: 'info-circle', labelKey: 'sidebar.info' },
+    { id: 'model3d', icon: 'adjustments', labelKey: 'sidebar.model3d' },
     {
         id: 'preferences',
         icon: 'settings',
@@ -77,8 +78,9 @@ export class ViewerSidebarRenderer {
             '" aria-label="' +
             ViewerSidebarRenderer.#escapeHtml(label) +
             '">' +
-            ViewerSidebarRenderer.#renderHideSidebarIcon(
-                'viewer-sidebar__hide-icon--restore'
+            UiIcon.render(
+                'layout-sidebar-left-expand',
+                'icon viewer-sidebar__hide-icon'
             ) +
             '<span class="sr-only">' +
             ViewerSidebarRenderer.#escapeHtml(label) +
@@ -159,7 +161,7 @@ export class ViewerSidebarRenderer {
             '" aria-label="' +
             ViewerSidebarRenderer.#escapeHtml(label) +
             '">' +
-            ViewerSidebarRenderer.#renderIcon(tab.icon) +
+            UiIcon.render(tab.icon, 'icon viewer-sidebar__icon') +
             '<span class="sr-only">' +
             ViewerSidebarRenderer.#escapeHtml(label) +
             '</span></button>'
@@ -695,7 +697,11 @@ export class ViewerSidebarRenderer {
                         '" data-selected-part-export-format="' +
                         ViewerSidebarRenderer.#escapeHtml(format) +
                         '">' +
-                        ViewerSidebarRenderer.#renderModelExportDownloadIcon() +
+                        UiIcon.render(
+                            'download',
+                            'icon viewer-sidebar__model-export-icon',
+                            16
+                        ) +
                         '<span class="viewer-sidebar__model-export-label">' +
                         ViewerSidebarRenderer.#escapeHtml(label) +
                         '</span>' +
@@ -749,7 +755,10 @@ export class ViewerSidebarRenderer {
             '" aria-label="' +
             ViewerSidebarRenderer.#escapeHtml(label) +
             '">' +
-            ViewerSidebarRenderer.#renderHideSidebarIcon() +
+            UiIcon.render(
+                'layout-sidebar-left-collapse',
+                'icon viewer-sidebar__hide-icon'
+            ) +
             '<span class="sr-only">' +
             ViewerSidebarRenderer.#escapeHtml(label) +
             '</span></button>'
@@ -823,70 +832,6 @@ export class ViewerSidebarRenderer {
         return SIDEBAR_TABS.some((tab) => tab.id === normalized)
             ? normalized
             : 'info'
-    }
-
-    /**
-     * Renders one icon.
-     * @param {string} icon Icon id.
-     * @returns {string}
-     */
-    static #renderIcon(icon) {
-        const paths = {
-            folder: '<path d="M3 7h6l2 2h10v10H3z" />',
-            layers: '<path d="m12 3 8 4.5-8 4.5-8-4.5z" /><path d="m4 12 8 4.5 8-4.5" /><path d="m4 16.5 8 4.5 8-4.5" />',
-            objects:
-                '<path d="M12 3v5" /><path d="M12 16v5" /><path d="M3 12h5" /><path d="M16 12h5" /><circle cx="12" cy="12" r="4" />',
-            chip: '<rect x="7" y="7" width="10" height="10" rx="2" /><path d="M4 10h3" /><path d="M4 14h3" /><path d="M17 10h3" /><path d="M17 14h3" /><path d="M10 4v3" /><path d="M14 4v3" /><path d="M10 17v3" /><path d="M14 17v3" />',
-            nets: '<circle cx="6" cy="12" r="2" /><circle cx="18" cy="6" r="2" /><circle cx="18" cy="18" r="2" /><path d="M8 11 16 7" /><path d="M8 13 16 17" />',
-            list: '<path d="M8 6h13" /><path d="M8 12h13" /><path d="M8 18h13" /><path d="M3 6h1" /><path d="M3 12h1" /><path d="M3 18h1" />',
-            model: '<path d="m12 3 7 4v8l-7 4-7-4V7z" /><path d="M12 11 5 7" /><path d="m12 11 7-4" /><path d="M12 11v8" />',
-            sliders:
-                '<path d="M5 4v16" /><path d="M12 4v16" /><path d="M19 4v16" /><circle cx="5" cy="9" r="2" /><circle cx="12" cy="15" r="2" /><circle cx="19" cy="7" r="2" />',
-            info: '<circle cx="12" cy="12" r="9" /><path d="M12 10v6" /><path d="M12 7h.01" />',
-            settings:
-                '<circle cx="12" cy="12" r="3" /><path d="M12 3v3" /><path d="M12 18v3" /><path d="M3 12h3" /><path d="M18 12h3" /><path d="m5.6 5.6 2.1 2.1" /><path d="m16.3 16.3 2.1 2.1" /><path d="m18.4 5.6-2.1 2.1" /><path d="m7.7 16.3-2.1 2.1" />',
-            help: '<circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.7 2.7 0 1 1 4.1 2.3c-.9.5-1.6 1.1-1.6 2.2" /><path d="M12 17h.01" />'
-        }
-
-        return (
-            '<svg class="icon viewer-sidebar__icon" viewBox="0 0 24 24" aria-hidden="true">' +
-            (paths[icon] || paths.info) +
-            '</svg>'
-        )
-    }
-
-    /**
-     * Renders the download icon for selected-part export actions.
-     * @returns {string}
-     */
-    static #renderModelExportDownloadIcon() {
-        return (
-            '<svg class="icon viewer-sidebar__model-export-icon" viewBox="0 0 24 24" aria-hidden="true">' +
-            '<path d="M12 3v12" />' +
-            '<path d="m7 10 5 5 5-5" />' +
-            '<path d="M5 21h14" />' +
-            '</svg>'
-        )
-    }
-
-    /**
-     * Renders the sidebar hide glyph.
-     * @param {string} [extraClass] Additional SVG class.
-     * @returns {string}
-     */
-    static #renderHideSidebarIcon(extraClass = '') {
-        return (
-            '<svg class="icon viewer-sidebar__hide-icon' +
-            (extraClass
-                ? ' ' + ViewerSidebarRenderer.#escapeHtml(extraClass)
-                : '') +
-            '" viewBox="0 0 24 24" aria-hidden="true">' +
-            '<rect x="4" y="5" width="16" height="14" rx="2" />' +
-            '<path d="M9 5v14" />' +
-            '<path d="M17 12h-6" />' +
-            '<path d="m13 9-3 3 3 3" />' +
-            '</svg>'
-        )
     }
 
     /**

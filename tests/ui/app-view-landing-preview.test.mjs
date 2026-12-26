@@ -179,6 +179,7 @@ class FakeScene3dLoadingNode extends FakeNode {}
 class FakeHeroPreviewScreenNode extends FakeNode {
     /** @type {Map<string, any>} */
     #nodesBySelector
+    #images = []
 
     constructor() {
         super()
@@ -191,6 +192,7 @@ class FakeHeroPreviewScreenNode extends FakeNode {
     set innerHTML(value) {
         this._innerHTML = String(value)
         this.#nodesBySelector = new Map()
+        this.#images = []
 
         if (this._innerHTML.includes('data-scene-3d-viewport')) {
             this.#nodesBySelector.set(
@@ -212,6 +214,17 @@ class FakeHeroPreviewScreenNode extends FakeNode {
      */
     get innerHTML() {
         return this._innerHTML
+    }
+
+    /** Keep the actual nodes installed as the light and dark cover. */
+    replaceChildren(...images) {
+        this.innerHTML = ''
+        this.#images = images
+    }
+
+    /** Return the cover images until the live renderer replaces them. */
+    querySelectorAll(selector) {
+        return selector === 'img' ? this.#images : []
     }
 
     /**
@@ -305,7 +318,8 @@ class FakeDocument extends FakeEventTarget {
     /** @type {Map<string, any>} */
     #nodes
 
-    constructor() {
+    /** @param {FakeNode | null} close Optional landing preview close button. */
+    constructor(close = null) {
         super()
         this.body = new FakeNode()
         this.#nodes = new Map([
@@ -322,6 +336,7 @@ class FakeDocument extends FakeEventTarget {
             ['#activeDocumentName', new FakeNode()],
             ['#viewTabs', new FakeNode()],
             ['#heroPreviewScreen', new FakeHeroPreviewScreenNode()],
+            ['#heroPreviewClose', close],
             ['#heroViewChips', new FakeHeroViewChipsNode()],
             ['#diagnosticsCount', new FakeNode()],
             ['#githubOpenForm', new FakeNode()],
@@ -560,6 +575,12 @@ test('AppView mounts the renderer-backed 3D landing preview', () => {
     assert.ok(createdScenes[0].viewportNode instanceof FakeScene3dViewportNode)
     assert.match(screen.innerHTML, /scene-3d__loading-content/)
     assert.deepEqual(createdScenes[0].options.sessionAssets, [])
+    assert.deepEqual(createdScenes[0].options.boardColors, {
+        surfaceColor: 0x112436,
+        edgeColor: 0x091523,
+        coveredTrackColor: 0xff6647,
+        coveredFillColor: 0x26303b
+    })
 
     createdScenes[0].options.setLoadingVisible(false)
     assert.equal(
@@ -573,16 +594,22 @@ test('AppView mounts the renderer-backed 3D landing preview', () => {
 
 /**
  * Creates an app view whose texts name their key and the current language.
- * @returns {{ view: AppView, screen: FakeHeroPreviewScreenNode, chips: FakeHeroViewChipsNode, scenes: { disposed: boolean }[], speak: (locale: string, documentModel?: object | null) => void }}
+ * @param {FakeDocument} [fakeDocument] Page with optional cover controls.
+ * @returns {{ view: AppView, screen: FakeHeroPreviewScreenNode, chips: FakeHeroViewChipsNode, scenes: { documentModel: object, sessionAssets: object[], disposed: boolean }[], speak: (locale: string, documentModel?: object | null) => void }}
  */
-function createSpeakingView() {
-    const fakeDocument = new FakeDocument()
+function createSpeakingView(fakeDocument = new FakeDocument()) {
     const scenes = []
     let language = 'en'
     const view = new AppView(fakeDocument, {
         translate: (key) => language + ':' + key,
-        createScene3dController: () => {
+        createScene3dController: (
+            _viewport,
+            documentModel,
+            { sessionAssets }
+        ) => {
             const scene = {
+                documentModel,
+                sessionAssets,
                 disposed: false,
                 /** Marks the runtime as ended. */
                 dispose() {
@@ -687,4 +714,157 @@ test('the landing preview shows the parts list without its controls', () => {
     assert.match(screen.innerHTML, /<th scope="col">en:bom\.designators<\/th>/)
     assert.match(screen.innerHTML, /<td>10k<\/td>/)
     assert.doesNotMatch(screen.innerHTML, /<input|<button|data-bom-search/)
+})
+
+test('the cover remains until a visitor chooses a live preview', () => {
+    const doc = new FakeDocument()
+    const screen = doc.querySelector('#heroPreviewScreen')
+    screen.dataset = { previewCover: '3d' }
+    screen.innerHTML = '<img alt="Board">'
+    const view = new AppView(doc)
+
+    view.setHeroPreviewDocuments(createHeroPreviewDocuments())
+    assert.equal(screen.innerHTML, '<img alt="Board">')
+    doc.querySelector('#heroViewChips').clickChip('3d')
+    assert.match(screen.innerHTML, /data-scene-3d-viewport/)
+    doc.querySelector('#heroViewChips').clickChip('schematic')
+    assert.match(screen.innerHTML, /hero-proof__svg--schematic/)
+})
+
+/** Mount the optional close control next to a pair of themed cover images. */
+function createCoverView() {
+    const close = new FakeNode()
+    const doc = new FakeDocument(close)
+    const proof = new FakeNode()
+    const screen = doc.querySelector('#heroPreviewScreen')
+    const chips = doc.querySelector('#heroViewChips')
+    const buttons = chips.querySelectorAll('[data-view-chip]')
+    for (const button of buttons) {
+        button.focus = () => (doc.activeElement = button)
+    }
+    proof.contains = (node) => node === close || buttons.includes(node)
+    screen.closest = (selector) => (selector === '.hero-proof' ? proof : null)
+    screen.dataset = { previewCover: 'pcb' }
+    const images = [new FakeNode(), new FakeNode()]
+    for (const image of images) {
+        image.setAttribute('data-i18n-attr', 'alt:home.board')
+        image.alt = 'Board'
+    }
+    screen.replaceChildren(...images)
+    return { ...createSpeakingView(doc), doc, proof, close, images }
+}
+
+test('closing a live 3D preview restores both original images in the current language', () => {
+    const { view, doc, screen, chips, close, images, scenes, speak } =
+        createCoverView()
+    view.setHeroPreviewDocuments(createHeroPreviewDocuments())
+    assert.equal(close.hidden, true)
+    chips.clickChip('schematic')
+    chips.clickChip('3d')
+    assert.equal(close.hidden, false)
+    assert.equal(screen.querySelectorAll('img').length, 0)
+    speak('de')
+    assert.equal(scenes.at(-1).disposed, false)
+    close.dispatch('click')
+
+    assert.equal(close.hidden, true)
+    assert.ok(scenes.every((scene) => scene.disposed))
+    assert.equal(doc.activeElement, chips.getChip('3d'))
+    assert.equal(chips.getChip('3d').getAttribute('aria-pressed'), 'false')
+    assert.equal(chips.getChip('pcb').getAttribute('aria-pressed'), 'true')
+    const restored = screen.querySelectorAll('img')
+    assert.equal(restored.length, 2)
+    for (const [index, image] of images.entries()) {
+        assert.equal(restored[index], image)
+        assert.equal(image.alt, 'de:home.board')
+    }
+})
+
+test('Escape stays inside the focused preview and late documents do not reopen it', () => {
+    const { view, doc, screen, proof, chips, close, images } = createCoverView()
+    chips.clickChip('bom')
+    doc.activeElement = doc.querySelector('#githubUrlInput')
+    proof.dispatch('keydown', { key: 'Escape' })
+    assert.equal(close.hidden, false)
+    assert.match(screen.innerHTML, /en:preview\.loading/)
+
+    doc.activeElement = close
+    proof.dispatch('keydown', { key: 'Escape' })
+    assert.equal(doc.activeElement, chips.getChip('bom'))
+    assert.equal(close.hidden, true)
+    view.setHeroPreviewDocuments(createHeroPreviewDocuments())
+    assert.equal(screen.querySelectorAll('img')[0], images[0])
+    chips.clickChip('pcb')
+    assert.match(screen.innerHTML, /hero-proof__svg--pcb/)
+    assert.equal(close.hidden, false)
+    proof.dispatch('keydown', { key: 'Escape' })
+    assert.equal(doc.activeElement, chips.getChip('pcb'))
+    assert.equal(close.hidden, true)
+})
+
+test('a preview without original images never shows the return control', () => {
+    const close = new FakeNode()
+    const doc = new FakeDocument(close)
+    const view = new AppView(doc)
+    view.setHeroPreviewDocuments(createHeroPreviewDocuments())
+    doc.querySelector('#heroViewChips').clickChip('schematic')
+    assert.equal(close.hidden, true)
+    assert.match(
+        doc.querySelector('#heroPreviewScreen').innerHTML,
+        /hero-proof__svg--schematic/
+    )
+})
+
+test('3D reuses the PCB and caches the models after a cancelled download', async () => {
+    const { view, chips, screen, scenes } = createCoverView()
+    const requests = []
+    const documents = createHeroPreviewDocuments()
+    const assets = [{ name: 'models/block.wrl', bytes: new Uint8Array([1]) }]
+    view.setHeroPreviewDocuments(
+        documents,
+        (signal) => new Promise((resolve) => requests.push({ signal, resolve }))
+    )
+    chips.clickChip('pcb')
+    assert.equal(requests.length, 0)
+    chips.clickChip('3d')
+    chips.clickChip('3d')
+    assert.equal(requests.length, 1)
+    chips.clickChip('diagnostics')
+    assert.ok(requests[0].signal.aborted)
+    requests[0].resolve([{ name: 'stale.wrl' }])
+    await Promise.resolve()
+    assert.equal(scenes.length, 0)
+    assert.match(screen.innerHTML, /hero-proof__diagnostics/)
+    assert.match(screen.innerHTML, /hero-proof__backdrop" aria-hidden="true"/)
+    chips.clickChip('3d')
+    requests[1].resolve(assets)
+    await Promise.resolve()
+    chips.clickChip('3d')
+    assert.equal(scenes.length, 1)
+    chips.clickChip('bom')
+    assert.ok(scenes[0].disposed)
+    chips.clickChip('3d')
+    assert.equal(requests.length, 2)
+    assert.equal(scenes.length, 2)
+    for (const scene of scenes) {
+        assert.equal(scene.documentModel, documents[1])
+        assert.equal(scene.sessionAssets, assets)
+    }
+})
+
+test('failed model loading keeps the local board and opening a project releases its canvas', async () => {
+    const { view, chips, screen, scenes, speak, images } = createCoverView()
+    const models = createHeroPreviewDocuments()
+    view.setHeroPreviewDocuments(models, async () => {
+        throw new Error('Demo unavailable')
+    })
+    chips.clickChip('3d')
+    await Promise.resolve()
+    assert.equal(scenes.length, 1)
+    assert.equal(scenes[0].documentModel, models[1])
+    assert.deepEqual(scenes[0].sessionAssets, [])
+    assert.match(screen.innerHTML, /data-scene-3d-viewport/)
+    speak('de', models[1])
+    assert.ok(scenes[0].disposed)
+    assert.equal(screen.querySelectorAll('img')[0], images[0])
 })

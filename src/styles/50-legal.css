@@ -44,10 +44,14 @@ a {
 a:hover {
     text-decoration-thickness: 2px;
 }
+a:focus,
+button:focus {
+    outline: none;
+}
 a:focus-visible,
 button:focus-visible {
-    outline: 3px solid #b65b00;
-    outline-offset: 4px;
+    text-decoration: underline 2px;
+    text-underline-offset: 0.2em;
 }
 button {
     font: inherit;

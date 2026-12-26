@@ -5,6 +5,7 @@ import { EcadDocumentDiagnostics } from '../core/ecad/EcadDocumentDiagnostics.mj
 import { AppViewRenderGraph } from './AppViewRenderGraph.mjs'
 import { AppViewBomPanelRenderer } from './AppViewBomPanelRenderer.mjs'
 import { DocumentRailRenderer } from './DocumentRailRenderer.mjs'
+import { ViewerModeClassRenderer } from './ViewerModeClassRenderer.mjs'
 import { HeroPreviewController } from './HeroPreviewController.mjs'
 import { AppViewDownloadHelper } from './AppViewDownloadHelper.mjs'
 import { AppViewComponentSelectionScrollGuard } from './AppViewComponentSelectionScrollGuard.mjs'
@@ -242,6 +243,12 @@ export class AppView {
      * @param {PropertyKey[][] | null} [changedPaths] Changed state paths, or null when unknown.
      */
     render(snapshot, changedPaths = null) {
+        if (
+            snapshot.parseStatus === 'loading' ||
+            ViewerModeClassRenderer.isViewerMode(snapshot)
+        ) {
+            this.#heroPreviewController.leaveScene()
+        }
         const renderSnapshot = this.#pcbInteractionPreviewStore.withPreview(
             this.#withGerberRenderSelections(snapshot)
         )
@@ -280,10 +287,14 @@ export class AppView {
     /**
      * Stores the parsed demo documents used by the landing preview.
      * @param {any[]} documentModels Parsed demo document models.
+     * @param {(signal: AbortSignal) => Promise<object[]>} [loadModelAssets] Lazy 3D models for this demo.
      * @returns {void}
      */
-    setHeroPreviewDocuments(documentModels) {
-        this.#heroPreviewController.setDocuments(documentModels)
+    setHeroPreviewDocuments(documentModels, loadModelAssets) {
+        this.#heroPreviewController.setDocuments(
+            documentModels,
+            loadModelAssets
+        )
     }
 
     /**

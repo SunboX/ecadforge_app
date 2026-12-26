@@ -1,3 +1,4 @@
+import { EcadDocumentType } from '../core/ecad/EcadDocumentType.mjs'
 import { SelfAdjustingComputation } from 'circuitjson-toolkit'
 import { LandingStatusRenderer } from './LandingStatusRenderer.mjs'
 import { ViewerModeClassRenderer } from './ViewerModeClassRenderer.mjs'
@@ -127,11 +128,16 @@ export class AppViewRenderGraph {
     }
 
     /**
-     * Updates active tab accessibility state.
+     * Updates the active file and tab accessibility state.
      * @param {object} snapshot Tracked app snapshot.
      * @returns {void}
      */
     #renderTabs(snapshot) {
+        const file = this.#tabsNode?.querySelector?.('.view-tabs__file')
+        if (file) {
+            file.textContent = EcadDocumentType.fileName(snapshot.documentModel)
+            file.title = file.textContent
+        }
         const buttons = this.#tabsNode?.querySelectorAll('[data-view]') || []
         buttons.forEach((button) => {
             const selected =

@@ -1,4 +1,5 @@
 import { EcadPcbPrimitives } from '../core/ecad/EcadPcbPrimitives.mjs'
+import { UiIcon } from '../UiIcon.mjs'
 import { PcbMeasurementRenderer } from './PcbMeasurementRenderer.mjs'
 import { PcbViewSettingsRenderer } from './PcbViewSettingsRenderer.mjs'
 
@@ -80,7 +81,9 @@ export class PcbViewportToolbarRenderer {
             PcbViewportToolbarRenderer.#escapeHtml(label) +
             '" title="' +
             PcbViewportToolbarRenderer.#escapeHtml(label) +
-            '"><svg aria-hidden="true" viewBox="0 0 18 18" width="16" height="16"><path d="M4 8a5 5 0 0 1 8.2-3.8"></path><path d="M12.2 2.4v3.8H8.4"></path><path d="M14 10a5 5 0 0 1-8.2 3.8"></path><path d="M5.8 15.6v-3.8h3.8"></path></svg></button>'
+            '">' +
+            UiIcon.render('zoom-reset') +
+            '</button>'
         )
     }
 
@@ -104,7 +107,9 @@ export class PcbViewportToolbarRenderer {
             PcbViewportToolbarRenderer.#escapeHtml(label) +
             '" aria-pressed="' +
             (enabled ? 'true' : 'false') +
-            '"><svg aria-hidden="true" viewBox="0 0 18 18" width="16" height="16"><circle cx="9" cy="9" r="5"></circle><circle cx="9" cy="9" r="1.6"></circle><path d="M9 2v2M9 14v2M2 9h2M14 9h2"></path></svg></button>'
+            '">' +
+            UiIcon.render('crosshair') +
+            '</button>'
         )
     }
 
@@ -136,7 +141,9 @@ export class PcbViewportToolbarRenderer {
             PcbViewportToolbarRenderer.#escapeHtml(label) +
             '" aria-pressed="' +
             (visible ? 'true' : 'false') +
-            '"><svg aria-hidden="true" viewBox="0 0 18 18" width="16" height="16"><path d="M3 12h12"></path><path d="M5 9l-2 3 2 3"></path><path d="M13 9l2 3-2 3"></path><path d="M6 5h6"></path></svg></button>'
+            '">' +
+            UiIcon.render('arrows-horizontal') +
+            '</button>'
         )
     }
 
@@ -252,7 +259,9 @@ export class PcbViewportToolbarRenderer {
             PcbViewportToolbarRenderer.#escapeHtml(copyLabel) +
             '" aria-label="' +
             PcbViewportToolbarRenderer.#escapeHtml(copyLabel) +
-            '"><svg aria-hidden="true" viewBox="0 0 18 18" width="14" height="14"><rect x="6" y="5" width="8" height="10" rx="1"></rect><path d="M4 12V3h8"></path></svg></button></div>'
+            '">' +
+            UiIcon.render('copy', 'icon', 16) +
+            '</button></div>'
         )
     }
 

@@ -4,11 +4,10 @@ Browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design files.
 
 Open schematics, inspect PCB layouts and Gerber fabrication layers, and explore interactive 3D boards directly in your browser. Altium `.SchDoc`/`.PcbDoc` files, KiCad `.kicad_pro`, `.kicad_sch`, `.kicad_pcb`, Gerber/Excellon files, CircuitJSON `.json` files, folder selections, and ZIP archives with files of any of these formats are supported and parsed locally.
 
-Version 1.13.4 masks ordinary Gerber via annuli like covered tracks while
-keeping plated drill walls copper. Via-in-pad openings remain side-specific:
-only a surface whose larger host pad is opened by solder-mask artwork exposes
-the via copper. The app consumes `gerber-toolkit` 0.4.3 and
-`pcb-scene3d-viewer` 1.3.1 directly without app-owned geometry rules.
+[Version 1.16.0](docs/release-notes-v1.16.0.md) introduces a new light and
+dark interface, locally embedded SVG controls and a large interactive preview
+of a complete sample project. Switch from its copper layout to the assembled
+3D board while the project controls stay in place.
 
 LIVE: [https://ecadforge.app/](https://ecadforge.app/)
 

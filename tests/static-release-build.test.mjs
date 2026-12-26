@@ -128,6 +128,19 @@ test('pages load scripts and styles of their own release only', async () => {
     assert.doesNotMatch(await readRelease('index.html'), /importmap/)
 })
 
+test('the release resolves interface icons within the initial document', async () => {
+    const html = await readRelease('index.html')
+    assert.match(
+        html,
+        /<body[^>]*>\s*<!-- UI icons -->[\s\S]+?<symbol id="ui-icon-file"/u
+    )
+    assert.match(html, /<use\s+href="#ui-icon-file"/u)
+    assert.match(html, /MIT License[\s\S]*Copyright[\s\S]*Paweł Kuna/u)
+    assert.doesNotMatch(html, /\/icons\/ui\.svg/u)
+    assert.doesNotMatch(await readScripts(), /\/icons\/ui\.svg/u)
+    assert.equal(files.includes('icons/ui.svg'), false)
+})
+
 test('every module reachable from the app stays inside its release', async () => {
     const modules = files.filter((file) => /\.m?js$/.test(file))
     const reached = new Set()

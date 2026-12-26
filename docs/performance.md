@@ -192,6 +192,11 @@ background is drawn about once per second. The page cannot see the work of the
 graphics process. Compare the processor time of that process before and after a
 number of redraws.
 
+The start page uses a local WebP of the copper layers for the initial PCB view.
+When the preview has a `data-preview-cover`, receiving the demo documents
+keeps the illustration in place. Selecting any preview tab replaces it
+with the selected live view. Only the live 3D view starts WebGL. Closing the preview disposes of its scene and restores the original image nodes.
+
 Landing-preview work follows app state. Opening a design cancels queued preview
 callbacks and pending fetches. Parsing already in progress completes and caches
 its result; delivery waits until the landing page is visible again. Completed

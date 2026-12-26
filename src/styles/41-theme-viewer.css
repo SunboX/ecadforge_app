@@ -366,14 +366,6 @@
     color: var(--text);
 }
 
-[data-theme='dark'] .pcb-view-settings__item::after {
-    color: var(--accent);
-}
-
-[data-theme='dark'] .pcb-view-settings__item[aria-pressed='false']::after {
-    color: var(--muted);
-}
-
 [data-theme='dark'] .pcb-view-settings__item:is(:hover, :focus-visible) {
     background: var(--surface-hover);
 }

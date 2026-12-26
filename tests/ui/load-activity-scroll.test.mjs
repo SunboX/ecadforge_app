@@ -154,3 +154,29 @@ test('loading over an open document and going back do not move the page', () => 
 
     assert.deepEqual(scrolls, [])
 })
+
+test('folder discovery stays beside the file controls until the viewer opens', () => {
+    let landing = true
+    const intake = { appendChild: (node) => (node.parentElement = intake) }
+    const tabs = { appendChild: (node) => (node.parentElement = tabs) }
+    const content = { querySelector: () => null }
+    const node = {
+        hidden: false,
+        parentElement: tabs,
+        querySelector: () => ({}),
+        ownerDocument: {
+            getElementById: (id) => (id === 'viewContent' ? content : null),
+            querySelector: (selector) =>
+                landing &&
+                selector === 'body:not(.is-viewer-mode) #dropZone .intake'
+                    ? intake
+                    : null
+        }
+    }
+    const indicator = new LoadActivityIndicator(node, (key) => key)
+    indicator.place()
+    assert.equal(node.parentElement, intake)
+    landing = false
+    indicator.place()
+    assert.equal(node.parentElement, tabs)
+})

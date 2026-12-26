@@ -445,12 +445,23 @@ test('PcbViewRenderer renders CircuitJSON measurement bounds actions', () => {
         }
     )
 
-    ;['zoom', 'select', 'export-svg', 'export-png'].forEach((action) => {
+    for (const [action, icon] of [
+        ['zoom', 'zoom-in-area'],
+        ['select', 'marquee-2'],
+        ['export-svg', 'file-vector'],
+        ['export-png', 'photo']
+    ]) {
         assert.match(
             html,
-            new RegExp('data-pcb-measure-action="' + action + '"')
+            new RegExp(
+                'data-pcb-measure-action="' +
+                    action +
+                    '"[^>]*><svg[^>]*data-icon="' +
+                    icon +
+                    '"'
+            )
         )
-    })
+    }
     assert.match(html, /data-pcb-bounds-min-x="0"/)
     assert.match(html, /data-pcb-bounds-max-x="2"/)
     assert.match(html, /class="[^"]*\bpcb-measurement-tools\b/)

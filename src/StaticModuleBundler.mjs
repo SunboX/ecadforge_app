@@ -207,7 +207,11 @@ export class StaticModuleBundler {
         bundler.onResolve(
             { filter: /.*/ },
             ({ path: name, importer, kind }) => {
-                if (kind === 'entry-point' || name.startsWith('node:'))
+                if (
+                    kind === 'entry-point' ||
+                    name.startsWith('node:') ||
+                    (kind === 'url-token' && name.startsWith('data:'))
+                )
                     return null
                 const file = this.#resolveModule(
                     name,

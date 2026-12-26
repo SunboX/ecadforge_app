@@ -466,5 +466,13 @@
     "analytics.title": "Phân tích tùy chọn",
     "analytics.description": "Cho phép phân tích chi tiết và dấu vân tay thiết bị để cải thiện ECAD Forge? Trình xem vẫn hoạt động khi từ chối. Thống kê tổng hợp trên máy chủ hoạt động bất kể lựa chọn; chính sách quyền riêng tư giải thích cách phản đối. Bạn có thể đổi lựa chọn ở chân trang.",
     "analytics.decline": "Từ chối phân tích",
-    "analytics.accept": "Cho phép phân tích"
+    "analytics.accept": "Cho phép phân tích",
+    "home.title": "Mở dự án",
+    "home.copy": "Thả tệp vào đây hoặc chọn tệp trên thiết bị của bạn.",
+    "home.examples": "Dự án mẫu",
+    "home.local": "Tệp vẫn ở trên thiết bị của bạn.",
+    "home.close": "Đóng bản xem trước",
+    "home.board": "Đường mạch đồng trên bo mạch RP2040",
+    "home.open": "Mở tệp",
+    "home.git": "URL GitHub hoặc GitLab"
 }

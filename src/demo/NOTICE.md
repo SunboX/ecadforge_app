@@ -13,3 +13,13 @@ These files are included only as sample projects for local browser parsing.
 - Source: https://github.com/tommy-gilligan/RP2040-minimal-design
 - Files: `kicad/RP2040_minimal.kicad_pro`, `kicad/RP2040_minimal.kicad_sch`, `kicad/RP2040_minimal.kicad_pcb`
 - License: BSD-3-Clause, preserved in `kicad/LICENSE-BSD-3-Clause.txt`
+
+### Component models
+
+The sample board now references project-local VRML models in `kicad/models.zip`.
+These ten original, simplified models were drawn for ECAD Forge from the package
+dimensions and pad positions. They illustrate the assembly and are unsuitable
+for mechanical clearance checks. The board layout and electrical data are
+unchanged. R1 is marked DNF in the design and has no body. Mounting holes are
+left clear. The archive is part of the demo and can be unpacked to a directory
+named `models` next to the board.

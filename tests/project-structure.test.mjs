@@ -475,11 +475,6 @@ test('app shell implements the marketing landingpage design shell', async () => 
         new URL('src/styles/15-hero.css', root),
         'utf8'
     )
-    const heroRaw = indexRaw.slice(
-        indexRaw.indexOf('class="hero-actions"'),
-        indexRaw.indexOf('<form')
-    )
-
     assert.match(indexRaw, /class="brand-lockup"/)
     assert.match(indexRaw, /<img src="\/favicon\.svg" alt="" \/>/)
     assert.match(indexRaw, /class="topbar__description"/)
@@ -496,13 +491,21 @@ test('app shell implements the marketing landingpage design shell', async () => 
         indexRaw,
         /Private ECAD viewer for Altium, KiCad, Gerber &amp;\s+CircuitJSON/
     )
-    assert.match(indexRaw, /class="icon icon--upload"/)
+    assert.equal(
+        indexRaw.match(/for="fileInput"[^>]*>\s*<svg[^>]*data-icon="file"/gu)
+            ?.length,
+        2
+    )
     assert.match(indexRaw, /class="icon icon--folder"/)
     assert.match(indexRaw, /class="icon icon--globe"/)
     assert.match(indexRaw, /PRIVATE\s*&middot;\s*LOCAL\s*&middot;\s*NO UPLOAD/)
+    assert.match(headerRaw, /id="themeToggle"[^>]*role="switch"/u)
+    assert.match(headerRaw, /<select id="localeSelect">/u)
+    assert.match(supportLink, /data-i18n="sidebar.help"/u)
+    assert.match(indexRaw, /data-i18n="home.local"/u)
     assert.match(
         indexRaw,
-        /Open Altium, KiCad, Gerber &amp; CircuitJSON designs\s+locally/
+        /class="formats"[^>]*href="\/kicad-project-viewer"[^>]*>Altium[\s\S]*?KiCad[\s\S]*?Gerber[\s\S]*?CircuitJSON<\/a/u
     )
     assert.match(indexRaw, /Gerber ZIP/)
     assert.doesNotMatch(indexRaw, /no tracking/)
@@ -518,12 +521,6 @@ test('app shell implements the marketing landingpage design shell', async () => 
         indexRaw,
         /<button\s+type="button"\s+data-view-chip="schematic"/
     )
-    assert.match(
-        indexRaw,
-        /class="support-tag__icon support-tag__icon--schematic"/
-    )
-    assert.match(indexRaw, /class="support-tag__icon support-tag__icon--board"/)
-    assert.match(indexRaw, /class="support-tag__icon support-tag__icon--cloud"/)
     assert.match(indexRaw, /data-view-chip="schematic"/)
     assert.match(indexRaw, /data-view-chip="diagnostics"/)
     assert.match(
@@ -535,24 +532,6 @@ test('app shell implements the marketing landingpage design shell', async () => 
     assert.match(indexRaw, /class="github-open__input-wrap"/)
     assert.match(indexRaw, /class="[^"]*footer-inline[^"]*"/)
     assert.doesNotMatch(indexRaw, /<div class="footer-card">/)
-    assert.match(heroRaw, /class="file-pill file-pill--kicad"/)
-    assert.match(heroRaw, /class="file-pill file-pill--altium"/)
-    assert.match(
-        heroRaw,
-        /class="icon icon--sample-kicad"[\s\S]+Try KiCad sample/
-    )
-    assert.match(
-        heroRaw,
-        /class="icon icon--sample-altium"[\s\S]+Try Altium sample/
-    )
-    assert.ok(
-        heroRaw.indexOf('Try KiCad sample') <
-            heroRaw.indexOf('Try Altium sample')
-    )
-    assert.ok(
-        heroRaw.indexOf('Try Altium sample') <
-            heroRaw.indexOf('Open local files')
-    )
     assert.match(appViewRaw, /ViewerEmptyStateRenderer\.render\(/)
     assert.match(
         emptyStateRaw,
@@ -564,11 +543,116 @@ test('app shell implements the marketing landingpage design shell', async () => 
     )
     assert.match(
         emptyStateRaw,
-        /class="icon icon--sample-kicad"[\s\S]+action\.tryKicad/
+        /UiIcon\.render\(\s*'pcb',\s*'icon icon--sample-kicad'[\s\S]+action\.tryKicad/
     )
     assert.match(
         emptyStateRaw,
-        /class="icon icon--sample-altium"[\s\S]+action\.tryAltium/
+        /UiIcon\.render\(\s*'cpu',\s*'icon icon--sample-altium'[\s\S]+action\.tryAltium/
+    )
+})
+
+/** Keep project actions before the preview in both DOM and desktop layout. */
+test('landing page offers files, folder, Git URL and sample projects beside the preview', async () => {
+    const html = await readFile(new URL('src/index.html', root), 'utf8')
+    const css = await readFile(new URL('src/styles/64-start.css', root), 'utf8')
+    assert.match(css, /grid-template-areas:\s*'\. intake \. visual \.'/u)
+    const intake = html.match(
+        /<div class="intake">([\s\S]*?)<aside\s+class="hero-proof"/u
+    )?.[1]
+    assert.ok(intake)
+    assert.match(intake, /<h2 data-i18n="home.title">Open a project<\/h2>/u)
+    assert.match(intake, /data-i18n="home.copy"/u)
+    assert.deepEqual(
+        [...intake.matchAll(/(?:for|data-demo-id)="([^"]+)"/gu)].map(
+            (match) => match[1]
+        ),
+        ['fileInput', 'folderInput', 'githubUrlInput', 'altium', 'kicad']
+    )
+    for (const id of ['fileInput', 'folderInput']) {
+        const label = intake.match(
+            new RegExp('<label[^>]*for="' + id + '"[^>]*>')
+        )?.[0]
+        assert.match(label, /\bdata-local-open\b/u)
+    }
+    const form = intake.match(
+        /<form\s+id="githubOpenForm"[\s\S]*?<\/form>/u
+    )?.[0]
+    assert.match(
+        form,
+        /<input\s+id="githubUrlInput"[^>]*type="url"[^>]*required/u
+    )
+    assert.match(
+        form,
+        /<button\s+type="submit"[^>]*>[\s\S]*?data-i18n="github.open"/u
+    )
+    assert.match(intake, /id="landingStatusMessage"[^>]*aria-live="polite"/u)
+    assert.match(
+        intake,
+        /class="start-examples">\s*<h3 data-i18n="home.examples"/u
+    )
+    const samples = [
+        ...intake.matchAll(
+            /<button\s+type="button"[^>]*data-demo-id="([^"]+)"[^>]*>([\s\S]*?)<\/button\s*>/gu
+        )
+    ]
+    assert.deepEqual(
+        samples.map((match) => match[1]),
+        ['altium', 'kicad']
+    )
+    for (const [, id, content] of samples) {
+        assert.ok(content.includes('icon--sample-' + id))
+        assert.match(
+            content,
+            /<strong>[^<]+<\/strong\s*>\s*<small>[^<]+<\/small>/u
+        )
+    }
+})
+
+/** The thumbnail and the five live views belong to the same switcher. */
+test('landing preview starts on the copper board and can return from every view', async () => {
+    const html = await readFile(new URL('src/index.html', root), 'utf8')
+    const preview = html.match(
+        /<aside\s+class="hero-proof"[\s\S]*?<\/aside>/u
+    )?.[0]
+    assert.match(preview, /id="heroPreviewScreen"\s+data-preview-cover="pcb"/u)
+    const images = preview.match(/<img\b[^>]+>/gu)
+    assert.equal(images.length, 2)
+    for (const image of images) {
+        assert.match(image, /srcset="\/og\/forge-copper\.webp"/u)
+        assert.match(image, /alt="[^"]+"[^>]*data-i18n-attr="alt:home.board"/u)
+    }
+    // Icon rules must not shrink drawings. Mobile 3D must use the preview height.
+    const styles = await readFile(
+        new URL('src/styles/64-start.css', root),
+        'utf8'
+    )
+    assert.doesNotMatch(styles, /#dropZone\s+svg\s*\{/u)
+    assert.match(styles, /#heroPreviewScreen\s*\{[^}]*contain:\s*size/u)
+    assert.match(
+        styles,
+        /#heroPreviewScreen \.scene-3d__viewport\s*\{[^}]*height:\s*100%;\s*min-height:\s*0;/u
+    )
+    const board = await readFile(new URL('src/og/forge-copper.webp', root))
+    assert.equal(board.toString('ascii', 0, 4), 'RIFF')
+    assert.equal(board.toString('ascii', 8, 12), 'WEBP')
+    assert.equal(board.readUInt32LE(4) + 8, board.length)
+    const menu = preview.match(/<ul[^>]*id="heroViewChips"[\s\S]*?<\/ul>/u)?.[0]
+    const chips = [
+        ...menu.matchAll(
+            /<button\s+type="button"\s+data-view-chip="([^"]+)"\s+aria-pressed="([^"]+)"[^>]*>([\s\S]*?)<\/button\s*>/gu
+        )
+    ]
+    assert.deepEqual(
+        chips.map((match) => match[1]),
+        ['schematic', 'pcb', '3d', 'bom', 'diagnostics']
+    )
+    for (const [, view, pressed, content] of chips) {
+        assert.equal(pressed, String(view === 'pcb'))
+        assert.match(content, /<svg\b[\s\S]*?<span data-i18n="view\./u)
+    }
+    assert.match(
+        preview,
+        /<button\s+type="button"\s+id="heroPreviewClose"[^>]*aria-label:home.close[^>]*hidden/u
     )
 })
 

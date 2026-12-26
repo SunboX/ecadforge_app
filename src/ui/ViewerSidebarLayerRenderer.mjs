@@ -1,3 +1,4 @@
+import { UiIcon } from '../UiIcon.mjs'
 import { PcbLayerVisibilityModel } from '../core/PcbLayerVisibilityModel.mjs'
 import { EcadFormatRegistry } from '../core/ecad/EcadFormatRegistry.mjs'
 import { GerberDrillLayerNames } from './GerberDrillLayerNames.mjs'
@@ -114,7 +115,7 @@ export class ViewerSidebarLayerRenderer {
      * @param {any} documentModel Active document model.
      * @param {string} documentId Active document id.
      * @param {{ [documentId: string]: string[] }} hiddenPcbLayers Hidden layer map.
-     * @returns {{ color: string, documentId: string, group: string, key: string, name: string, order: number, search: string, visible: boolean }}
+     * @returns {{ color: string, palette: string, documentId: string, group: string, key: string, name: string, order: number, search: string, visible: boolean }}
      */
     static #buildLayerRow(
         layer,
@@ -124,7 +125,7 @@ export class ViewerSidebarLayerRenderer {
         hiddenPcbLayers
     ) {
         const key = PcbLayerVisibilityModel.resolveLayerKey(layer, index)
-        const color = ViewerSidebarLayerRenderer.#resolveLayerSwatchColor(
+        const palette = ViewerSidebarLayerRenderer.#resolveLayerPalette(
             layer,
             key
         )
@@ -142,7 +143,8 @@ export class ViewerSidebarLayerRenderer {
         const group = ViewerSidebarLayerRenderer.#resolveLayerGroup(layer, key)
 
         return {
-            color,
+            palette,
+            color: PCB_LAYER_SWATCH_COLORS[palette] || String(layer.color),
             documentId,
             group,
             key,
@@ -261,12 +263,10 @@ export class ViewerSidebarLayerRenderer {
         return (
             '<label class="viewer-sidebar__search"><span class="sr-only">' +
             ViewerSidebarLayerRenderer.#escapeHtml(label) +
-            '</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' +
-            '<circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" /></svg>' +
+            '</span>' +
+            UiIcon.render('search', 'icon', 16) +
             '<input type="search" data-layer-filter placeholder="' +
-            ViewerSidebarLayerRenderer.#escapeHtml(
-                translate('sidebar.search')
-            ) +
+            ViewerSidebarLayerRenderer.#escapeHtml(label) +
             '" aria-label="' +
             ViewerSidebarLayerRenderer.#escapeHtml(label) +
             '"></label>'
@@ -275,7 +275,7 @@ export class ViewerSidebarLayerRenderer {
 
     /**
      * Renders all non-empty layer groups.
-     * @param {{ color: string, documentId: string, group: string, key: string, name: string, order: number, search: string, visible: boolean }[]} rows Layer rows.
+     * @param {{ color: string, palette: string, documentId: string, group: string, key: string, name: string, order: number, search: string, visible: boolean }[]} rows Layer rows.
      * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
@@ -294,7 +294,7 @@ export class ViewerSidebarLayerRenderer {
      * Renders one layer group.
      * @param {string} groupKey Group key.
      * @param {string} groupLabel Group label.
-     * @param {{ color: string, documentId: string, group: string, key: string, name: string, order: number, search: string, visible: boolean }[]} rows Layer rows.
+     * @param {{ color: string, palette: string, documentId: string, group: string, key: string, name: string, order: number, search: string, visible: boolean }[]} rows Layer rows.
      * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
@@ -324,10 +324,12 @@ export class ViewerSidebarLayerRenderer {
             '" data-layer-group="' +
             ViewerSidebarLayerRenderer.#escapeHtml(groupKey) +
             '" open><summary class="viewer-sidebar__layer-group-summary"><span class="viewer-sidebar__layer-group-disclosure" aria-hidden="true">' +
-            ViewerSidebarLayerRenderer.#renderDisclosureIcon() +
-            '</span><h4>' +
+            UiIcon.render('chevron-right', 'icon', 16) +
+            '</span><div class="viewer-sidebar__layer-heading"><h4>' +
             ViewerSidebarLayerRenderer.#escapeHtml(groupLabel) +
-            '</h4><button class="viewer-sidebar__layer-only viewer-sidebar__layer-group-only" type="button" ' +
+            '</h4><span>(' +
+            groupRows.length +
+            ')</span></div><button class="viewer-sidebar__layer-only viewer-sidebar__layer-group-only" type="button" ' +
             ViewerSidebarLayerRenderer.#renderLayerOnlyAttributes(
                 groupKeys[0],
                 groupDocumentId,
@@ -363,19 +365,8 @@ export class ViewerSidebarLayerRenderer {
     }
 
     /**
-     * Renders the disclosure icon for collapsible layer groups.
-     * @returns {string}
-     */
-    static #renderDisclosureIcon() {
-        return (
-            '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' +
-            '<path d="m9 6 6 6-6 6" /></svg>'
-        )
-    }
-
-    /**
      * Renders one layer visibility row.
-     * @param {{ color: string, documentId: string, key: string, name: string, search: string, visible: boolean }} row Layer row.
+     * @param {{ color: string, palette: string, documentId: string, key: string, name: string, search: string, visible: boolean }} row Layer row.
      * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
@@ -413,7 +404,9 @@ export class ViewerSidebarLayerRenderer {
             hiddenClass +
             '" type="button" ' +
             attributes +
-            '><span class="viewer-sidebar__swatch" style="--sidebar-swatch: ' +
+            '><span class="viewer-sidebar__swatch" data-swatch-palette="' +
+            row.palette +
+            '" style="--sidebar-swatch: ' +
             ViewerSidebarLayerRenderer.#escapeHtml(row.color) +
             '"></span><strong>' +
             ViewerSidebarLayerRenderer.#escapeHtml(row.name) +
@@ -568,30 +561,30 @@ export class ViewerSidebarLayerRenderer {
     }
 
     /**
-     * Resolves the sidebar swatch color from the app PCB renderer palette.
+     * Tag default colors so the inspector can mirror the dark drawing palette.
      * @param {any} layer Layer metadata.
      * @param {string} layerKey Stable layer key.
      * @returns {string}
      */
-    static #resolveLayerSwatchColor(layer, layerKey) {
+    static #resolveLayerPalette(layer, layerKey) {
         const text = ViewerSidebarLayerRenderer.#layerSearchText(
             layer,
             layerKey
         )
         if (ViewerSidebarLayerRenderer.#isFootprintLayer(layer, text)) {
-            return PCB_LAYER_SWATCH_COLORS.footprint
+            return 'footprint'
         }
         if (ViewerSidebarLayerRenderer.#isSubsurfaceLayer(layer, text)) {
-            return PCB_LAYER_SWATCH_COLORS.subsurface
+            return 'subsurface'
         }
         if (ViewerSidebarLayerRenderer.#isSurfaceLayer(layer, text)) {
-            return PCB_LAYER_SWATCH_COLORS.surface
+            return 'surface'
         }
         if (ViewerSidebarLayerRenderer.#isCopperLayer(text)) {
-            return PCB_LAYER_SWATCH_COLORS.subsurface
+            return 'subsurface'
         }
 
-        return String(layer?.color || PCB_LAYER_SWATCH_COLORS.footprint)
+        return layer?.color ? 'custom' : 'footprint'
     }
 
     /**
@@ -959,14 +952,7 @@ export class ViewerSidebarLayerRenderer {
      * @returns {string}
      */
     static #renderVisibilityIcon(visible) {
-        const slash = visible ? '' : '<path d="M4 4l16 16" />'
-        return (
-            '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' +
-            '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z" />' +
-            '<circle cx="12" cy="12" r="2.5" />' +
-            slash +
-            '</svg>'
-        )
+        return UiIcon.render(visible ? 'eye' : 'eye-off', 'icon', 16)
     }
 
     /**

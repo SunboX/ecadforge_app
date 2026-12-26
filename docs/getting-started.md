@@ -65,7 +65,10 @@ npm test
 
 ## First Workflow
 
-1. Open the app in the browser.
+1. Open the app in the browser. Select a preview tab on the start page to
+   replace the copper layer image with a live sample. Close it with the × button
+   or press Escape with focus in the preview. Select the KiCad
+   or Altium example to open the full workspace.
 2. Open a bundled sample from `/demo/kicad`, `/demo/altium`, `/?demo=kicad`, or `/?demo=altium`; paste a public GitHub or GitLab project homepage, blob/raw file URL, or tree folder URL; or drop a standalone native Altium `.SchDoc`/`.PcbDoc` file, a KiCad `.kicad_pro` project with its `.kicad_sch`/`.kicad_pcb` files, a standalone KiCad schematic or PCB file, Gerber/Excellon files, a CircuitJSON `.json` file, or a ZIP archive with files of any of these formats into the upload zone. KiCad project folders can also be opened from the header, and hosted project folders can include project-local STEP/STP, WRL/VRML, GLB/GLTF, STL, OBJ, and 3MF models for the `3D` view.
 3. Wait for the worker-backed parser to finish.
 4. Switch between `Schematic`, `PCB`, `3D`, `BOM`, and `Diagnostics`.

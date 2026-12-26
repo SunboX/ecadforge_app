@@ -147,6 +147,22 @@ test('classes keep the names that errors are reported with', async (t) => {
     delete globalThis.bundlerError
 })
 
+test('CSS keeps embedded SVG masks and checks local asset paths', async (t) => {
+    const makeStyles = (url) =>
+        makeRelease(t, {
+            'index.html': PAGE,
+            'classic.mjs': '',
+            'style.css': `.icon { mask-image: url("${url}"); }`,
+            'main.mjs': 'globalThis.ready = true'
+        })
+    const release = await makeStyles('data:image/svg+xml,%3Csvg%2F%3E')
+    await release.bundle()
+    assert.match(await release.read('style.css'), /data:image\/svg\+xml/u)
+
+    const missing = await makeStyles('./missing.svg')
+    await assert.rejects(missing.bundle(), /no file for \.\/missing\.svg/u)
+})
+
 test('a module that the release lacks stops the build', async (t) => {
     for (const [source, message] of [
         ["import './gone.mjs'", /no file for \.\/gone\.mjs/],

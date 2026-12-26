@@ -28,37 +28,23 @@ async function readRules() {
     return rules
 }
 
-/**
- * Checks whether a rule draws a focus ring for one of its selectors.
- * @param {{ selectors: string[], body: string }} rule CSS rule.
- * @param {(selector: string) => boolean} matches Selector check.
- * @returns {boolean}
- */
-function drawsRing(rule, matches) {
-    return (
-        /outline:\s*\d+px solid/.test(rule.body) && rule.selectors.some(matches)
-    )
-}
-
-/**
- * Verifies focus rings stay visible in both themes.
- */
-test('focus rings are drawn in full color', async () => {
+test('pointer focus does not add a frame in the app or standalone pages', async () => {
     const rules = await readRules()
-    const faint = rules
-        .filter((rule) =>
-            /outline(?:-color)?:[^;]*(?:rgba\(|\/\s*\d|transparent)/.test(
+    const rings = rules.filter(
+        (rule) =>
+            rule.selectors.some((selector) => selector.includes(':focus')) &&
+            /outline:\s*(?!none|0)[0-9.]+px|outline-offset:|box-shadow:\s*(?:inset\s+)?0 0 [0-9]+px/u.test(
                 rule.body
             )
+    )
+    assert.deepEqual(rings, [])
+    assert.ok(
+        rules.some(
+            (rule) =>
+                rule.selectors.includes(':focus') &&
+                /outline: none/.test(rule.body)
         )
-        .map((rule) => rule.file + ' ' + rule.selectors.join(', '))
-
-    assert.deepEqual(faint, [])
-    const ringColors = rules.filter((rule) => /--focus-ring:/.test(rule.body))
-    assert.deepEqual(ringColors.map((rule) => rule.selectors.join()).sort(), [
-        ':root',
-        ":root[data-theme='dark']"
-    ])
+    )
 })
 
 /**
@@ -69,15 +55,20 @@ test('the open buttons show the keyboard focus of their file inputs', async () =
     const html = await readFile(new URL('src/index.html', root), 'utf8')
     const plain = html.replace(/<!--[\s\S]*?-->/g, '')
 
-    assert.ok(
-        rules.some((rule) =>
-            drawsRing(
-                rule,
-                (selector) =>
-                    selector === '.file-pill:has(+ .sr-only:focus-visible)'
-            )
+    for (const selector of [
+        '.file-pill:has(+ .sr-only:focus-visible)',
+        "body:has(#fileInput:focus-visible) #dropZone [for='fileInput']",
+        "body:has(#folderInput:focus-visible) #dropZone [for='folderInput']"
+    ]) {
+        assert.ok(
+            rules.some(
+                (rule) =>
+                    rule.selectors.includes(selector) &&
+                    /box-shadow: inset 0 -2px currentColor/.test(rule.body)
+            ),
+            selector
         )
-    )
+    }
     const inputs = [...plain.matchAll(/<input\b[^>]*class="sr-only"[^>]*>/g)]
     assert.equal(inputs.length, 2)
     for (const input of inputs) {
@@ -90,46 +81,49 @@ test('the open buttons show the keyboard focus of their file inputs', async () =
     }
 })
 
-/**
- * Verifies a control without its own outline has a surrounding or own ring.
- */
-test('controls that remove their outline show the focus another way', async () => {
-    const rules = await readRules()
-    const bare = rules
-        .filter((rule) => /outline:\s*(?:0|none)\b/.test(rule.body))
-        .flatMap((rule) => rule.selectors)
-
-    assert.ok(bare.length > 0)
-    for (const selector of bare) {
-        const owner = selector.split(/[\s:]/)[0]
-        assert.ok(
-            rules.some((rule) =>
-                drawsRing(
-                    rule,
-                    (candidate) =>
-                        candidate.startsWith(owner) &&
-                        /:focus-(?:within|visible)/.test(candidate)
-                )
-            ),
-            selector
+test('keyboard focus uses a bottom line on actions, icons and search fields', async () => {
+    const css = await readFile(new URL('src/styles/66-focus.css', root), 'utf8')
+    for (const selector of [
+        'button:not(.view-tab, [data-view-chip]):focus-visible',
+        '.theme-switch:has(input:focus-visible)',
+        '.viewer-sidebar__search:has(input:focus-visible)',
+        '.bom-panel__search:has(input:focus-visible)'
+    ]) {
+        assert.ok(css.includes(selector), selector)
+        const block = css.split(selector)[1].split('}')[0]
+        assert.match(block, /box-shadow: inset 0 -2px/u)
+        assert.doesNotMatch(
+            block,
+            /\b(?:padding|margin|transform|font-weight):/u
         )
     }
+    assert.match(css, /@media \(forced-colors: active\)/u)
 })
 
 /**
- * Verifies rings of controls in clipping areas stay inside of the control.
+ * Selection marks the tab edge without resizing it. Focus marks the label.
  */
-test('rings of the viewer controls are drawn inside', async () => {
-    const rules = (await readRules()).filter(
-        (rule) => rule.file === '33-focus-rings.css'
-    )
-
-    assert.ok(rules.length > 1)
-    for (const rule of rules) {
-        assert.match(
-            rule.body,
-            /outline-offset:\s*-\d+px/,
-            rule.selectors.join(', ')
+test('switching a view changes the tab marker without moving the label', async () => {
+    const rules = await readRules()
+    for (const [tab, state] of [
+        ['#viewTabs .view-tab', 'aria-selected'],
+        ['#heroViewChips button', 'aria-pressed']
+    ]) {
+        const active = rules.find((rule) =>
+            rule.selectors.includes(`${tab}[${state}='true']`)
         )
+        assert.ok(active, tab)
+        assert.match(active.body, /box-shadow:\s*inset/)
+        assert.doesNotMatch(
+            active.body,
+            /\b(?:font[\w-]*|padding|margin|transform|gap):/
+        )
+        const focus = rules.find((rule) =>
+            rule.selectors.some((selector) =>
+                selector.endsWith(tab + ':focus-visible > span')
+            )
+        )
+        assert.ok(focus, tab)
+        assert.match(focus.body, /text-decoration:\s*underline 2px;/)
     }
 })

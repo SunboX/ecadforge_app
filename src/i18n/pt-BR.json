@@ -466,5 +466,13 @@
     "analytics.title": "Análise opcional",
     "analytics.description": "Permitir análise detalhada e impressão digital do dispositivo para melhorar o ECAD Forge? O visualizador funciona sem isso. Estatísticas agregadas do servidor funcionam independentemente da escolha; a política de privacidade explica como se opor. Altere sua escolha no rodapé.",
     "analytics.decline": "Recusar análise",
-    "analytics.accept": "Permitir análise"
+    "analytics.accept": "Permitir análise",
+    "home.title": "Abrir projeto",
+    "home.copy": "Arraste os arquivos para cá ou selecione-os no seu dispositivo.",
+    "home.examples": "Projetos de exemplo",
+    "home.local": "Seus arquivos ficam no seu dispositivo.",
+    "home.close": "Fechar prévia",
+    "home.board": "Trilhas de cobre da placa RP2040",
+    "home.open": "Abrir arquivos",
+    "home.git": "URL do GitHub ou GitLab"
 }

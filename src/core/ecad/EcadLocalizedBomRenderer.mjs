@@ -1,3 +1,4 @@
+import { UiIcon } from '../../UiIcon.mjs'
 import { EcadBomRowAttributes } from './EcadBomRowAttributes.mjs'
 import { EcadBomRowSorter } from './EcadBomRowSorter.mjs'
 import { EcadPartSearchMatcher } from './EcadPartSearchMatcher.mjs'
@@ -129,8 +130,8 @@ export class EcadLocalizedBomRenderer {
             '<div class="bom-panel__toolbar"><label class="bom-panel__search">' +
             '<span class="sr-only">' +
             label +
-            '</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' +
-            '<circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" /></svg>' +
+            '</span>' +
+            UiIcon.render('search') +
             '<input type="search" data-bom-filter placeholder="' +
             label +
             '" aria-label="' +
@@ -228,12 +229,19 @@ export class EcadLocalizedBomRenderer {
             translate,
             'bom.sortBy'
         ).replace('{column}', label)
-        const ariaSort =
+        const direction =
             sort.column !== columnKey
-                ? ''
+                ? null
                 : sort.direction === 'desc'
-                  ? ' aria-sort="descending"'
-                  : ' aria-sort="ascending"'
+                  ? 'descending'
+                  : 'ascending'
+        const ariaSort = direction ? ' aria-sort="' + direction + '"' : ''
+        const icon =
+            direction === 'ascending'
+                ? 'arrow-up'
+                : direction === 'descending'
+                  ? 'arrow-down'
+                  : 'selector'
 
         return (
             '<th scope="col"' +
@@ -244,7 +252,7 @@ export class EcadLocalizedBomRenderer {
             EcadLocalizedBomRenderer.#escape(title) +
             '">' +
             EcadLocalizedBomRenderer.#escape(label) +
-            '<span class="bom-table__sort-indicator" aria-hidden="true"></span>' +
+            UiIcon.render(icon, 'icon bom-table__sort-indicator', 18) +
             '</button></th>'
         )
     }

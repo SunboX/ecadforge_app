@@ -146,13 +146,23 @@ test('PcbViewRenderer shows the measuring tool and hides the controls beside it'
 
     assert.match(html, /hidden[^>]*data-pcb-view-reset="true"/)
     assert.match(html, /hidden[^>]*data-pcb-hover-focus-toggle="true"/)
-    ;['distance', 'bounds', 'clear'].forEach((tool) => {
-        const button = html.match(
-            new RegExp('<button[^>]*data-pcb-measure-tool="' + tool + '"[^>]*>')
-        )?.[0]
+    const tools = html.match(
+        /<button[^>]*data-pcb-measure-tool="[^"]+"[^>]*>.*?<\/button>/gu
+    )
+    assert.equal(tools.length, 3)
+    for (const [tool, icon] of [
+        ['distance', 'ruler-2'],
+        ['bounds', 'dimensions'],
+        ['clear', 'x']
+    ]) {
+        const button = tools.find((markup) =>
+            markup.includes('data-pcb-measure-tool="' + tool + '"')
+        )
         assert.ok(button, tool)
-        assert.doesNotMatch(button, /\shidden/, tool)
-    })
+        assert.doesNotMatch(button, /<button[^>]*\shidden/, tool)
+        assert.match(button, /aria-label="[^"]+"/u)
+        assert.ok(button.includes('data-icon="' + icon + '"'), tool)
+    }
     assert.match(html, /data-pcb-hover-focus-visible="false"/)
     assert.match(html, /aria-pressed="false"/)
 })
@@ -174,7 +184,14 @@ test('PcbViewRenderer hides PCB view settings controls', () => {
     )
 
     assert.match(html, /hidden[^>]*data-pcb-view-settings="true"/)
-    assert.match(html, /data-pcb-view-setting="components-top"/)
+    assert.match(
+        html,
+        /data-pcb-view-setting="components-top"[^>]*aria-pressed="true"><span>[^<]*<\/span><svg[^>]*data-icon="eye"/u
+    )
+    assert.match(
+        html,
+        /data-pcb-view-setting="components-bottom"[^>]*aria-pressed="false"><span>[^<]*<\/span><svg[^>]*data-icon="eye-off"/u
+    )
     assert.match(
         html,
         /data-pcb-view-setting="components-bottom"[^>]*data-pcb-view-setting-visible="false"/
