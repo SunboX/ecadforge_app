@@ -231,6 +231,36 @@ export class FakeGerberPackage {
     }
 
     /**
+     * Returns the files of a board whose silkscreen has areas with bare pads on
+     * their edges: one that also crosses a gap of the area, one across two
+     * sides that leaves the corner free, and one that cuts a narrow area in two.
+     * @returns {{ [path: string]: string }}
+     */
+    static edged() {
+        const { FILES } = FakeGerberPackage
+        const pads = FakeGerberPackage.#pads
+        const area = FakeGerberPackage.#area
+        const box = ([left, bottom], [right, top]) =>
+            area([left, bottom], [right, bottom], [right, top], [left, top])
+        const bare = FakeGerberPackage.#layer(
+            pads('C,2.4', [3, 8], [18, 4], [10, 20])
+        )
+
+        return {
+            'made/board-F_Cu.gtl': bare,
+            'made/board-F_Mask.gts': bare,
+            'made/board-F_SilkS.gto': FakeGerberPackage.#layer([
+                ...box([2, 3], [13, 13]),
+                ...box([17, 3], [28, 13]),
+                ...box([4, 19], [16, 21]),
+                '%LPC*%',
+                ...pads('C,4', [6, 8])
+            ]),
+            'made/board-Edge_Cuts.gm1': FILES['made/board-Edge_Cuts.gm1']
+        }
+    }
+
+    /**
      * Returns the files of a board with open and covered copper, in the way
      * that KiCad writes them. Pads with round corners are macros, in the copper
      * and in the mask, and one drill file holds plated and other holes. It also

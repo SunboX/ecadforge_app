@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import test from 'node:test'
 
 const root = new URL('../', import.meta.url)
@@ -8,7 +9,8 @@ const TARGET_DEPENDENCIES = {
     'circuitjson-toolkit': '1.4.32',
     'gerber-toolkit': '^0.4.18',
     'kicad-toolkit': '^1.3.65',
-    'pcb-scene3d-viewer': '^2.1.5'
+    'pcb-scene3d-viewer': '^2.1.8',
+    three: '0.188.0'
 }
 
 /**
@@ -208,6 +210,12 @@ function importSpecifiers(source) {
     const pattern = /(?:\bfrom\s*|\bimport\s*(?:\(\s*)?)['"]([^'"]+)['"]/gu
     return Array.from(source.matchAll(pattern), (match) => match[1])
 }
+
+test('the app and the 3D viewer resolve a single Three.js installation', () => {
+    const app = createRequire(import.meta.url)
+    const viewer = createRequire(app.resolve('pcb-scene3d-viewer'))
+    assert.equal(viewer.resolve('three'), app.resolve('three'))
+})
 
 test('app pins the converged toolkit release family', async () => {
     const pkg = JSON.parse(
