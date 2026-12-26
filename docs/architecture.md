@@ -649,7 +649,9 @@ footprint and the sheets hold the symbol.
   parts. The drawings mark every object with the side of its part (`data-component-side`)
   and with what its layer is for (`data-layer-role`). `PcbMarkedObjectCss` writes rules for
   these marks, and the lowest slider counts. Only the outermost element of an object carries
-  marks, so nothing fades twice. Drawings of CircuitJSON and Gerber boards have no marks and
+  marks, so nothing fades twice. An area that KiCad fills beside the copper is a drawing of
+  its layer with the class `pcb-drawing--zone`, by which the slider of the zones reaches it
+  as well, as in KiCad. Drawings of CircuitJSON and Gerber boards have no marks and
   follow the rules for classes alone.
 - A slider leaves an object of a KiCad or an Altium board a share of the strength that it has
   without sliders. Many shapes are translucent on their own, so the style sheet repeats this

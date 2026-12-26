@@ -87,8 +87,21 @@ export class FakeSliderBoards {
  (zone (net 1) (net_name "NET_A") (layer "${side}.Cu") (hatch edge 0.5) (connect_pads (clearance 0.2)) (min_thickness 0.2) (fill yes)
   (polygon (pts (xy 138 100) (xy 142 100) (xy 142 104) (xy 138 104)))
   (filled_polygon (layer "${side}.Cu") (pts (xy 138 100) (xy 142 100) (xy 142 104) (xy 138 104))))
+ ${['SilkS', 'Mask'].map((layer, place) => FakeSliderBoards.#kicadArea(side + '.' + layer, 108 + 4 * place)).join('\n ')}
  (zone (net 0) (net_name "") (layer "${side}.Cu") ${KEEPOUT}
   (polygon (pts (xy 146 100) (xy 150 100) (xy 150 104) (xy 146 104))))`
+    }
+
+    /**
+     * Writes an area that KiCad fills beside the copper.
+     * @param {string} layer Name of the layer.
+     * @param {number} y Place from top to bottom.
+     * @returns {string}
+     */
+    static #kicadArea(layer, y) {
+        const points = `(pts (xy 138 ${y}) (xy 142 ${y}) (xy 142 ${y + 2}) (xy 138 ${y + 2}))`
+        return `(zone (net 0) (net_name "") (layer "${layer}") (hatch edge 0.5) (connect_pads (clearance 0)) (min_thickness 0.2) (fill yes)
+  (polygon ${points}) (filled_polygon (layer "${layer}") ${points}))`
     }
 
     /**

@@ -23,7 +23,8 @@ const SLIDERS = PcbObjectVisibilityModel.resolveObjectCategories().map(
  * kind, and layer. All other sliders reach none. R1 and J1 lie on the top, and
  * R2 lies on the bottom. A drawing of an Altium board does not name the parts
  * of the far side, but on its copper only parts have arcs and pads. Its holes
- * lie in the group of their pad or via.
+ * lie in the group of their pad or via. An area that KiCad fills beside the
+ * copper follows the slider of its layer and that of the areas.
  */
 const REACHED = {
     KiCad: () => ({
@@ -88,8 +89,10 @@ function nameOf(shape) {
         shape.closest('[data-primitive], .pcb-target, .pcb-board') || shape
     return [
         object.getAttribute('data-component'),
-        object.getAttribute('data-primitive') ||
-            object.getAttribute('class')?.replace('pcb-', ''),
+        object.matches('.pcb-drawing--zone')
+            ? 'zone'
+            : object.getAttribute('data-primitive') ||
+              object.getAttribute('class')?.replace('pcb-', ''),
         object.getAttribute('data-layer-key')
     ]
         .filter(Boolean)
@@ -206,6 +209,8 @@ test('The lowest of several sliders counts, whichever moved last', async () => {
         ['components-top', 'pads'],
         ['components-top', 'tracks'],
         ['silkscreen', 'footprint-text'],
+        ['silkscreen', 'zones'],
+        ['solder-mask', 'zones'],
         ['solder-mask', 'footprint-text']
     ]
     for (const [format, objects] of Object.entries(REACHED)) {

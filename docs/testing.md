@@ -593,6 +593,9 @@ npm run build:static
   all others stay as they are. Of two lowered sliders the lower one counts, in whatever order
   they were moved, and a moving slider looks like it will after its release. The boards come
   from `tests/helpers/FakeSliderBoards.mjs` and hold every kind of object
+- `tests/ui/kicad-zone-layers.test.mjs`: areas that KiCad fills on the silkscreen and the
+  solder mask of an opened board look like polygons drawn there, on both sides, disappear
+  with their layer, and are listed as drawings and not as copper in a measured area
 - `tests/ui/gerber-drill-layer-names.test.mjs`: names of the drill files in the layer list,
   for packages with one file, with several, and with files that hold both kinds of holes
 - `tests/core/ecad-gerber-open-copper.test.mjs`: bare and covered pads and vias of an opened

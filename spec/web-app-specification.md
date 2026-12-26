@@ -355,11 +355,21 @@ remains accessible when JavaScript or WebMCP is unavailable.
   without a slider.
 - The sliders for parts take all that belongs to the parts of a side: pads and their holes,
   silkscreen, texts, copper drawings, and openings of the solder mask.
+- Areas that KiCad fills on the silkscreen or the solder mask follow the slider of their layer
+  and the one of the zones.
 - An object that follows several sliders is as pale as the lowest one says, in whatever order
   they were moved.
 - A moving slider shows at once what its release will show.
 - What stands at 0 % takes no clicks. That includes the pads of hidden parts, and these parts
   do not count in a measured area either.
+
+## Areas beside the copper
+
+- An area that KiCad fills on the silkscreen, the solder mask, or another layer beside the
+  copper looks like a polygon drawn on that layer. It shows only from its side and
+  disappears with its layer.
+- It has no net and is no copper, also in 3D and in exported files. The way back to KiCad
+  writes it as a polygon on its layer.
 
 ## Shapes on copper
 

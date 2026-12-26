@@ -18,7 +18,14 @@ const PCB_OBJECT_VISIBILITY_SELECTORS = {
         '.pcb-via-drill',
         '.pcb-pad-drill'
     ],
-    zones: ['.pcb-zone', '.pcb-polygon', '.pcb-fill', '.pcb-region'],
+    zones: [
+        '.pcb-zone',
+        // KiCad also fills areas on the silkscreen and the solder mask.
+        '.pcb-drawing--zone',
+        '.pcb-polygon',
+        '.pcb-fill',
+        '.pcb-region'
+    ],
     keepouts: ['.pcb-keepout'],
     'footprint-text': [
         // Altium boards have such a group, too, but their texts fade one by one.
