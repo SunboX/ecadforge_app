@@ -92,104 +92,21 @@ const browserDependencyAssets = [
         sourceParts: ['node_modules', 'splaytree', 'dist', 'splaytree.js'],
         outputParts: ['node_modules', 'splaytree', 'dist', 'splaytree.js']
     },
-    {
-        sourceParts: ['node_modules', 'three', 'build', 'three.module.js'],
-        outputParts: ['node_modules', 'three', 'build', 'three.module.js']
-    },
-    {
-        sourceParts: ['node_modules', 'three', 'build', 'three.core.js'],
-        outputParts: ['node_modules', 'three', 'build', 'three.core.js']
-    },
-    {
-        sourceParts: [
-            'node_modules',
-            'three',
-            'examples',
-            'jsm',
-            'controls',
-            'OrbitControls.js'
-        ],
-        outputParts: [
-            'node_modules',
-            'three',
-            'examples',
-            'jsm',
-            'controls',
-            'OrbitControls.js'
-        ]
-    },
-    {
-        sourceParts: [
-            'node_modules',
-            'three',
-            'examples',
-            'jsm',
-            'loaders',
-            '3MFLoader.js'
-        ],
-        outputParts: [
-            'node_modules',
-            'three',
-            'examples',
-            'jsm',
-            'loaders',
-            '3MFLoader.js'
-        ]
-    },
-    {
-        sourceParts: [
-            'node_modules',
-            'three',
-            'examples',
-            'jsm',
-            'loaders',
-            'VRMLLoader.js'
-        ],
-        outputParts: [
-            'node_modules',
-            'three',
-            'examples',
-            'jsm',
-            'loaders',
-            'VRMLLoader.js'
-        ]
-    },
-    {
-        sourceParts: [
-            'node_modules',
-            'three',
-            'examples',
-            'jsm',
-            'libs',
-            'chevrotain.module.min.js'
-        ],
-        outputParts: [
-            'node_modules',
-            'three',
-            'examples',
-            'jsm',
-            'libs',
-            'chevrotain.module.min.js'
-        ]
-    },
-    {
-        sourceParts: [
-            'node_modules',
-            'three',
-            'examples',
-            'jsm',
-            'libs',
-            'fflate.module.js'
-        ],
-        outputParts: [
-            'node_modules',
-            'three',
-            'examples',
-            'jsm',
-            'libs',
-            'fflate.module.js'
-        ]
-    }
+    // The viewer loads the renderer, controls and model loaders by URL.
+    // The static bundler also needs the modules imported by those loaders.
+    ...[
+        'build/three.module.js',
+        'build/three.core.js',
+        'examples/jsm/controls/OrbitControls.js',
+        'examples/jsm/loaders/3MFLoader.js',
+        'examples/jsm/loaders/VRMLLoader.js',
+        'examples/jsm/libs/chevrotain.module.min.js',
+        'examples/jsm/libs/fflate.module.js',
+        'examples/jsm/utils/BufferGeometryUtils.js'
+    ].map((file) => {
+        const parts = ['node_modules', 'three', ...file.split('/')]
+        return { sourceParts: parts, outputParts: parts }
+    })
 ]
 
 /**

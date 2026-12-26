@@ -501,7 +501,11 @@ File intake and parsing share one overall progress bar, and scene preparation th
    source formats, including 3MF, without converting them.
 9. `WebMcpRuntimeLoader` preserves a usable native `document.modelContext` directly, importing `@mcp-b/global` with same-origin tab and iframe transports only when native registration is unavailable; `WebMcpAdapter` then registers read-only tools, awaits registration completion, and counts registration failures before startup continues; those tools query the current `AppState` snapshot, dispatch loaded documents to the matching toolkit query service, produce review/audit/search/diagnostic/cross-reference summaries, emit privacy-safe method-usage analytics, and never read local paths directly
 10. SPICE simulation callers use `SpiceSimulationWorkerClient`, which posts netlist text to `spice-simulation.worker.mjs`; the worker delegates compatibility preprocessing, compatibility diagnostics, requested-plot diagnostics, and CircuitJSON transient graph shaping to `circuitjson-toolkit`, then returns complete simulation CircuitJSON, graph-only elements, graph summaries, and diagnostics without network access
-11. Static-hosted 3D modules resolve browser `three` and `three/addons/` imports through the deployed `/node_modules/` asset tree
+11. The static build resolves `three` and `three/addons/` through the same
+    import map as the local server. `StaticDeployBuilder` stages the renderer,
+    controls, model loaders and their dependencies, including the geometry
+    utilities used by the 3MF loader. The bundled add-ons share the renderer's
+    Three.js classes.
     Altium overlay stroke text carries a board-relative rotation. The viewer
     mirrors glyphs around their insertion point before applying that rotation
     on either board face. Single-line stroke strings can also supply their native

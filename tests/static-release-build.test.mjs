@@ -17,6 +17,7 @@ import {
     PcbAssemblyMeshUtils,
     PcbAssemblyStepWriter
 } from 'pcb-scene3d-viewer/scene3d'
+import { REVISION } from 'three'
 import { ReadStepFile } from 'trislate'
 import { StaticDeployBuilder } from '../src/StaticDeployBuilder.mjs'
 import { StaticReleaseRewriter } from '../src/StaticReleaseRewriter.mjs'
@@ -155,6 +156,25 @@ test('every module reachable from the app stays inside its release', async () =>
     ]) {
         assert.ok(reached.has(worker), worker)
     }
+})
+
+test('the deployed 3D controls and model loaders use the installed renderer', async () => {
+    const root = path.join(build.releaseRoot, 'node_modules/three')
+    const [three, { OrbitControls }, { ThreeMFLoader }, { VRMLLoader }] =
+        await Promise.all(
+            [
+                'build/three.module.js',
+                'examples/jsm/controls/OrbitControls.js',
+                'examples/jsm/loaders/3MFLoader.js',
+                'examples/jsm/loaders/VRMLLoader.js'
+            ].map((file) => import(pathToFileURL(path.join(root, file)).href))
+        )
+
+    assert.equal(three.REVISION, REVISION)
+    const controls = new OrbitControls(new three.PerspectiveCamera())
+    assert.ok(controls instanceof three.Controls)
+    assert.ok(new ThreeMFLoader() instanceof three.Loader)
+    assert.ok(new VRMLLoader() instanceof three.Loader)
 })
 
 test('addresses beside a module name files of the release', async () => {
