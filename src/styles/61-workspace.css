@@ -148,6 +148,23 @@ body.is-viewer-mode .page-footer {
         .viewer-main {
         min-height: 0;
     }
+    /* The 3D canvas needs its own minimum. Let the row grow with the
+       toolbar, model controls and hints when they stack on phones. */
+    body.is-viewer-mode.is-viewer-3d:not(.is-viewer-fullscreen)
+        #viewerStage.is-sidebar-visible {
+        grid-template-rows: minmax(max(22rem, 55dvh), auto) auto auto;
+    }
+    body.is-viewer-mode.is-viewer-3d:not(.is-viewer-fullscreen)
+        #viewerStage
+        .viewer-main {
+        height: auto;
+        contain: inline-size;
+    }
+    body.is-viewer-mode.is-viewer-3d:not(.is-viewer-fullscreen)
+        .viewer-main
+        .scene-3d__viewport {
+        min-height: clamp(17rem, min(100vw, 55svh), 34rem);
+    }
     #viewTabs .view-tabs__file {
         display: none;
     }

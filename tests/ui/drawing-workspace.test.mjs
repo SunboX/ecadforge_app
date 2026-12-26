@@ -35,3 +35,33 @@ test('the part references and search stay visible while scrolling a wide BOM', (
         /\.bom-panel__toolbar[^}]*position: sticky; left: 0; width: 100cqi;/u
     )
 })
+
+test('the mobile 3D canvas keeps its own height above the model controls', async () => {
+    const workspace = await readFile(
+        new URL('../../src/styles/61-workspace.css', import.meta.url),
+        'utf8'
+    )
+    const mobile = workspace
+        .split('@media (max-width: 860px)')[1]
+        .split('@media')[0]
+        .replace(/\s+/gu, ' ')
+    const scope = 'body.is-viewer-mode.is-viewer-3d:not(.is-viewer-fullscreen)'
+    assert.ok(
+        mobile.includes(
+            scope +
+                ' #viewerStage.is-sidebar-visible { grid-template-rows: minmax(max(22rem, 55dvh), auto) auto auto;'
+        )
+    )
+    assert.ok(
+        mobile.includes(
+            scope +
+                ' #viewerStage .viewer-main { height: auto; contain: inline-size;'
+        )
+    )
+    assert.ok(
+        mobile.includes(
+            scope +
+                ' .viewer-main .scene-3d__viewport { min-height: clamp(17rem, min(100vw, 55svh), 34rem);'
+        )
+    )
+})
