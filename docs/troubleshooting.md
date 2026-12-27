@@ -18,6 +18,16 @@ PORT=3100 npm start
 - If the console reports `Failed to resolve module specifier "fflate"`, confirm the import map in `src/index.html` includes `fflate` and the local server is rewriting toolkit worker modules when testing through `npm start`. The deployed files name no package, the build resolves all of them.
 - If the console reports `Failed to resolve module specifier "altium-toolkit"`, `kicad-toolkit`, `gerber-toolkit`, or `circuitjson-toolkit`, confirm `npm install` has installed the toolkit packages. Parser worker failures should fall back to direct parsing instead of leaving the viewer in a permanent loading state.
 
+## Interrupted startup downloads
+
+Check the Network panel with the HTTP cache enabled. A transfer can end early
+even after status 200. Look at transferred bytes and the final page state.
+After an interruption the page retries the failed file and continues serially.
+A fetch followed by a module import of the same URL can be a cache hit.
+Private sessions and developer tools that disable caching can cause additional
+network transfers. If the retry budget runs out, use **Reload** once the
+connection is available again.
+
 ## LIVE works locally but not after deployment
 
 - Check the header `X-App-Release` of <https://ecadforge.app/>. It names the active release. If it is an older one, read the log of the FTP workflow: a release that the site did not serve correctly is switched back.

@@ -23,7 +23,7 @@ function createNode() {
 
 /**
  * Opens the page in one tab and runs the real guard.
- * @param {{ tab?: Map<string, string>, blocked?: boolean, onLine?: boolean, readyState?: string, moduleList?: string, fetch?: Function }} options
+ * @param {{ tab?: Map<string, string>, blocked?: boolean, onLine?: boolean, readyState?: string, moduleList?: string, fetch?: Function, failModule?: boolean, entries?: string[] }} options
  */
 function openPage({
     tab = new Map(),
@@ -31,6 +31,8 @@ function openPage({
     onLine = true,
     readyState = 'interactive',
     moduleList,
+    entries = [],
+    failModule = false,
     fetch
 } = {}) {
     const document = new EventTarget()
@@ -41,6 +43,16 @@ function openPage({
     }
     const page = { box: nodes.viewerStatus, text: nodes.viewerStatusMessage }
     page.reloads = 0
+    page.modules = []
+    document.querySelectorAll = () =>
+        entries.map((src) => ({ dataset: { src } }))
+    document.head = {
+        append(script) {
+            page.modules.push(script.src)
+            if (failModule) script.onerror(new Error('Missing import'))
+            else script.onload()
+        }
+    }
     document.readyState = readyState
     document.getElementById = (id) => nodes[id] ?? null
     document.querySelector = (selector) =>
@@ -53,13 +65,16 @@ function openPage({
     window.location = { reload: () => (page.reloads += 1) }
     window.AbortController = AbortController
     window.fetch = fetch
+    page.deadlines = new Set()
     window.setTimeout = (callback, delay) => {
-        if (delay === 1000) return callback()
+        if (delay <= 2000) return callback()
+        page.deadlines.add(callback)
         page.timeout = callback
         page.budget = delay
         return callback
     }
     window.clearTimeout = (timer) => {
+        page.deadlines.delete(timer)
         if (timer === page.timeout) page.timeout = null
     }
     Object.defineProperty(window, 'sessionStorage', {
@@ -131,7 +146,7 @@ const modules = [
     'main.mjs?v=1.2.3'
 ].map((file) => release + file)
 
-test('only the automatic retry fills the cache and waits for each body before the next request', async () => {
+test('the fallback before a page reload reads the release serially and waits for each body', async () => {
     const calls = []
     const bodies = []
     let finish
@@ -271,4 +286,179 @@ test('the page marks every file its start needs and guards them first', async ()
     for (const tag of files.slice(1)) assert.match(tag, /\sdata-startup\s/)
     assert.match(html, /id="viewerStatus"/)
     assert.match(html, /id="viewerStatusMessage"/)
+})
+
+/**
+ * Installs the entry points and module list of a built page.
+ * @param {Parameters<typeof openPage>[0]} options Browser and network.
+ * @returns {ReturnType<typeof openPage>} Page containing the guard.
+ */
+function builtPage(options) {
+    const files = [
+        'app.mjs?v=5',
+        'terms.mjs?v=5',
+        'one.mjs',
+        'two.mjs',
+        'three.mjs',
+        'four.mjs'
+    ].map((file) => release + file)
+    return openPage({
+        ...options,
+        entries: files.slice(0, 2),
+        moduleList: JSON.stringify(files)
+    })
+}
+
+test('interrupted transfers retry individually before either module runs', async () => {
+    const calls = []
+    let reading = 0
+    let peak = 0
+    const page = builtPage({
+        blocked: true,
+        async fetch(url) {
+            assert.deepEqual(page.modules, [])
+            const first = !calls.includes(url)
+            calls.push(url)
+            if (first && url === release + 'terms.mjs?v=5')
+                throw new TypeError('Reset')
+            if (first && url === release + 'two.mjs')
+                return { ok: false, status: 503 }
+            return {
+                ok: true,
+                async arrayBuffer() {
+                    peak = Math.max(peak, ++reading)
+                    await Promise.resolve()
+                    reading--
+                    if (first && url === release + 'one.mjs')
+                        throw new TypeError('Short body')
+                }
+            }
+        }
+    })
+    page.parsed()
+    page.load()
+    await setImmediate()
+    assert.deepEqual(calls, [
+        release + 'app.mjs?v=5',
+        release + 'terms.mjs?v=5',
+        release + 'one.mjs',
+        release + 'terms.mjs?v=5',
+        release + 'one.mjs',
+        release + 'two.mjs',
+        release + 'two.mjs',
+        release + 'three.mjs',
+        release + 'four.mjs'
+    ])
+    assert.equal(peak, 2)
+    assert.deepEqual(page.modules, [
+        release + 'app.mjs?v=5',
+        release + 'terms.mjs?v=5'
+    ])
+    assert.equal(page.reloads, 0)
+    assert.equal(page.text.textContent, '')
+})
+
+test('the guard waits for complete responses after the window load event', async () => {
+    const tab = new Map()
+    builtPage({ tab }).fail()
+    const waiting = []
+    const page = builtPage({
+        tab,
+        fetch: async () => ({
+            ok: true,
+            arrayBuffer: () => new Promise((resolve) => waiting.push(resolve))
+        })
+    })
+    page.parsed()
+    page.load()
+    for (let batch = 0; batch < 2; batch++) {
+        await setImmediate()
+        assert.equal(waiting.length, 3)
+        assert.deepEqual(page.modules, [])
+        assert.equal(tab.size, 1)
+        for (const resolve of waiting.splice(0)) resolve()
+    }
+    await setImmediate()
+    assert.equal(page.modules.length, 2)
+    assert.equal(tab.size, 0)
+})
+
+test('a permanently interrupted response stops with one manual reload button', async () => {
+    for (const onLine of [true, false]) {
+        let attempts = 0
+        const page = builtPage({
+            onLine,
+            async fetch(url) {
+                if (url === release + 'one.mjs') {
+                    attempts++
+                    throw new TypeError('Reset')
+                }
+                return { ok: true, arrayBuffer: async () => new ArrayBuffer(1) }
+            }
+        })
+        page.parsed()
+        page.load()
+        await setImmediate()
+        assert.equal(attempts, onLine ? 4 : 1)
+        assert.deepEqual(page.modules, [])
+        assert.equal(page.reloads, 0)
+        assert.equal(page.box.children.length, 1)
+        assert.match(page.text.textContent, /reload the page/)
+    }
+})
+
+test('a missing release or failed native load can refresh the page only once', async () => {
+    for (const failModule of [true, false]) {
+        const tab = new Map()
+        for (const retry of [false, true]) {
+            const page = builtPage({
+                tab,
+                failModule,
+                fetch: async () =>
+                    failModule
+                        ? {
+                              ok: true,
+                              arrayBuffer: async () => new ArrayBuffer(1)
+                          }
+                        : { ok: false, status: 404 }
+            })
+            page.parsed()
+            page.load()
+            await setImmediate()
+            assert.equal(page.reloads, retry ? 0 : 1)
+            assert.equal(page.box.children.length, retry ? 1 : 0)
+            assert.equal(page.modules.length, failModule ? 1 : 0)
+        }
+    }
+})
+
+test('the per-file deadline covers a stalled response body', async () => {
+    let calls = 0
+    const page = builtPage({
+        async fetch(url, { signal }) {
+            if (url === release + 'one.mjs' && ++calls === 1) {
+                return {
+                    ok: true,
+                    arrayBuffer: () =>
+                        new Promise((resolve, reject) => {
+                            signal.addEventListener('abort', () =>
+                                reject(signal.reason)
+                            )
+                        })
+                }
+            }
+            return { ok: true, arrayBuffer: async () => new ArrayBuffer(1) }
+        }
+    })
+    page.parsed()
+    page.load()
+    await setImmediate()
+    assert.equal(page.deadlines.size, 1)
+    assert.equal(page.modules.length, 0)
+    for (const abort of page.deadlines) abort()
+    await setImmediate()
+    assert.equal(page.deadlines.size, 0)
+    assert.equal(page.modules.length, 2)
+    assert.equal(calls, 2)
+    assert.equal(page.reloads, 0)
 })

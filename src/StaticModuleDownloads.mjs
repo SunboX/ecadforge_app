@@ -22,9 +22,9 @@ export class StaticModuleDownloads {
      * only participates when it is itself the requested entry.
      * @param {string} entry Output path.
      * @param {Set<string>} [seen] Includes modules still being visited in a cycle.
-     * @returns {string[]} Large modules in dependency order.
+     * @returns {string[]} Modules in dependency order, including the entry.
      */
-    largeModules(entry, seen = new Set()) {
+    staticModules(entry, seen = new Set()) {
         const output = this.#outputs[entry]
         if (!output || seen.has(entry)) return []
         seen.add(entry)
@@ -34,11 +34,22 @@ export class StaticModuleDownloads {
                 dependency.kind === 'import-statement' &&
                 !dependency.external
             ) {
-                files.push(...this.largeModules(dependency.path, seen))
+                files.push(...this.staticModules(dependency.path, seen))
             }
         }
-        if (output.bytes >= LARGE_MODULE_BYTES) files.push(entry)
+        files.push(entry)
         return files
+    }
+
+    /**
+     * @param {string} entry Output path.
+     * @param {Set<string>} [seen] Previously visited files.
+     * @returns {string[]} Large modules in dependency order.
+     */
+    largeModules(entry, seen = new Set()) {
+        return this.staticModules(entry, seen).filter(
+            (file) => this.#outputs[file].bytes >= LARGE_MODULE_BYTES
+        )
     }
 
     /**

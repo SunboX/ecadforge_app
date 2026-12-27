@@ -228,7 +228,7 @@ test('the app starts with a few requests', async () => {
     }
 })
 
-test('startup recovery lists only large static dependencies with their exact release URLs', async () => {
+test('startup includes the entire static graph exactly once and leaves out lazy modules', async () => {
     const html = await readRelease('index.html')
     const manifest = html.match(
         /<script data-startup-modules type="application\/json">(.*?)<\/script>/
@@ -236,16 +236,27 @@ test('startup recovery lists only large static dependencies with their exact rel
     assert.ok(manifest)
     assert.ok(html.indexOf('<meta charset=') < manifest.index)
     const listed = JSON.parse(manifest[1])
+    assert.doesNotMatch(html, /<script[^>]+type="module"[^>]+\ssrc=/)
+    const entries = [
+        ...html.matchAll(
+            /<script data-startup type="module" data-src="([^"]+)"/g
+        )
+    ].map((match) => match[1])
+    assert.deepEqual(entries, [
+        base + 'main.mjs?v=' + build.version,
+        base + 'legal/main.mjs?v=' + build.version
+    ])
     const expected = new Set()
-    for (const [, url] of html.matchAll(
-        /<script data-startup type="module" src="([^"]+)"/g
-    )) {
+    for (const url of entries) {
         const entry = url.slice(base.length).split('?')[0]
         const modules = await collectModules(entry, [STATIC_IMPORT])
         for (const file of modules) {
-            if (Buffer.byteLength(await readRelease(file)) >= 256 * 1024) {
-                expected.add(file === entry ? url : base + file)
-            }
+            const bytes = Buffer.byteLength(await readRelease(file))
+            assert.ok(
+                bytes <= 384 * 1024,
+                file + ' has ' + bytes + ' startup bytes'
+            )
+            expected.add(file === entry ? url : base + file)
         }
     }
     assert.ok(expected.size)

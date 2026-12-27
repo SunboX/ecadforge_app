@@ -9,6 +9,8 @@ class StartupGuard {
     static #storageKey = 'ecadforge.startupRetry'
     static #retryDelayMs = 1000
     static #cacheTimeoutMs = 25000
+    static #parallel = 3
+    static #backoff = [300, 900, 1800]
     static #message =
         'ECAD Forge did not load completely. Check your connection and reload the page.'
     #document
@@ -29,9 +31,23 @@ class StartupGuard {
         // Errors of files do not bubble, they are only seen on their way down.
         const options = { capture: true }
         documentRef.addEventListener('error', onError, options)
+        let startup
+        documentRef.addEventListener(
+            'DOMContentLoaded',
+            () => {
+                const scripts = documentRef.querySelectorAll(
+                    'script[data-startup][data-src]'
+                )
+                if (!scripts.length || this.#hasFailed) return
+                startup = this.#start([...scripts]).catch(() => this.#recover())
+            },
+            { once: true }
+        )
         windowRef.addEventListener(
             'load',
-            () => {
+            async () => {
+                // Fetching the graph does not delay the window's load event.
+                if (startup) await startup
                 documentRef.removeEventListener('error', onError, options)
                 if (!this.#hasFailed) this.#storeRetry(false)
             },
@@ -40,16 +56,117 @@ class StartupGuard {
     }
 
     /**
+     * Read each immutable URL before the browser adds it to its module map.
+     * A failed native import would stay failed for this document. The HTTP
+     * cache can share successful downloads with modules and parser workers.
+     * @param {HTMLScriptElement[]} scripts Deferred entry points in document order.
+     * @returns {Promise<void>}
+     */
+    async #start(scripts) {
+        const modules = this.#startupModules()
+        const entries = scripts.map((script) => script.dataset.src)
+        if (!entries.every((url) => modules.includes(url))) {
+            throw new Error('Missing startup entry')
+        }
+        const queue = [...modules]
+        let parallel = StartupGuard.#parallel
+        while (queue.length && !this.#hasFailed) {
+            const batch = queue.splice(0, parallel)
+            const results = await Promise.all(
+                batch.map((url) => this.#read(url))
+            )
+            for (const [index, complete] of results.entries()) {
+                if (complete) continue
+                // One broken connection can interrupt several responses.
+                // Repeat them one at a time and finish this start serially.
+                parallel = 1
+                await this.#retryTransfer(batch[index])
+            }
+        }
+        for (const url of entries) {
+            if (this.#hasFailed) return
+            await this.#runModule(url)
+        }
+    }
+
+    /**
+     * A 200 response can still be cut short after the headers.
+     * @param {string} url Release asset.
+     * @returns {Promise<boolean>} False only for a retryable transfer failure.
+     */
+    async #read(url) {
+        const controller = new this.#window.AbortController()
+        const timer = this.#window.setTimeout(
+            () => controller.abort(),
+            StartupGuard.#cacheTimeoutMs
+        )
+        let response
+        try {
+            response = await this.#fetch(url, controller.signal)
+            if (response.ok) {
+                await response.arrayBuffer()
+                return true
+            }
+            controller.abort()
+        } catch (_error) {
+            return false
+        } finally {
+            this.#window.clearTimeout(timer)
+        }
+        if (response.status === 408 || response.status >= 500) return false
+        // A missing release requires a fresh page with the current addresses.
+        throw new Error('Cannot load ' + url + ' (' + response.status + ')')
+    }
+
+    /**
+     * Retry only the interrupted response. Leave permanent failures to the
+     * same visible error and manual reload control as the rest of the page.
+     * @param {string} url Release asset.
+     * @returns {Promise<void>}
+     */
+    async #retryTransfer(url) {
+        for (const delay of StartupGuard.#backoff) {
+            if (this.#hasFailed || this.#window.navigator?.onLine === false)
+                break
+            await new Promise((resolve) =>
+                this.#window.setTimeout(resolve, delay)
+            )
+            if (await this.#read(url)) return
+        }
+        this.#recover(false)
+    }
+
+    /**
+     * Keep native module execution, including import.meta.url and the version
+     * query used to locate workers. Each entry runs once in document order.
+     * @param {string} url Versioned entry.
+     * @returns {Promise<void>}
+     */
+    #runModule(url) {
+        return new Promise((resolve, reject) => {
+            const script = this.#document.createElement('script')
+            script.type = 'module'
+            script.src = url
+            script.onload = () => resolve()
+            script.onerror = reject
+            this.#document.head.append(script)
+        })
+    }
+
+    /**
      * Loads the page again once. Shows a message when that did not help.
+     * @param {boolean} allowReload False when transfer retries are exhausted.
      * @returns {void}
      */
-    #recover() {
+    #recover(allowReload = true) {
         if (this.#hasFailed) return
         this.#hasFailed = true
 
         // Without a connection a reload would replace the page by an error.
         const canRetry =
-            this.#window.navigator?.onLine !== false && !this.#wasRetried()
+            allowReload &&
+            this.#window.navigator?.onLine !== false &&
+            !this.#wasRetried()
         if (canRetry && this.#storeRetry(true)) {
             this.#window.setTimeout(
                 () => this.#retry(),
@@ -67,7 +184,21 @@ class StartupGuard {
     }
 
     /**
-     * Reads the build's list of large startup modules. Local pages have none.
+     * @param {string} url Immutable module in this release.
+     * @param {AbortSignal} signal Deadline covering headers and body.
+     * @returns {Promise<Response>}
+     */
+    #fetch(url, signal) {
+        return this.#window.fetch(url, {
+            signal,
+            mode: 'same-origin',
+            redirect: 'error',
+            cache: 'force-cache'
+        })
+    }
+
+    /**
+     * Reads the build's list of startup modules. Local pages have none.
      * @returns {string[]} Root-relative release URLs without traversal segments.
      */
     #startupModules() {
@@ -107,12 +238,7 @@ class StartupGuard {
         }, StartupGuard.#cacheTimeoutMs)
         for (const url of modules) {
             try {
-                const response = await browser.fetch(url, {
-                    signal: controller.signal,
-                    mode: 'same-origin',
-                    redirect: 'error',
-                    cache: 'force-cache'
-                })
+                const response = await this.#fetch(url, controller.signal)
                 await response.arrayBuffer()
             } catch {
                 // The reload will ask for any files that still did not arrive.

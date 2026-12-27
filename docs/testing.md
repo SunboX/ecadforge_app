@@ -106,12 +106,13 @@ npm run build:static
 - `tests/static-module-bundler.test.mjs` checks that worker and module URLs stay
   valid, error classes keep their names and missing modules stop the build. It
   runs the split lazy reader and checks its exports and import order.
-- `tests/startup-guard.test.mjs` checks that a failed start reads large dependencies
-  in order before a single reload. A timeout ends the wait, a second failure offers
-  a button, and offline or blocked storage prevents automatic reloads.
+- `tests/startup-guard.test.mjs` checks the limit of three parallel startup downloads,
+  interrupted and stalled bodies, serial retries and native entry order. It also checks
+  the single fallback reload, its deadline, offline use and blocked storage.
 - `tests/static-release-build.test.mjs` checks that every page, import and worker
-  stays inside its release. The app starts with at most 40 modules. Only large
-  static dependencies appear in the startup retry list. The STEP importer loads
+  stays inside its release. The startup list covers the static graph exactly once,
+  excludes lazy imports and keeps each startup module below or at 384 KiB.
+  The app starts with at most 40 distinct modules. The STEP importer loads
   at most 20 modules of at most 1 MiB each across all readers and reports a reader
   that does not arrive. Public URLs keep their root path.
 - `tests/static-release-deployer.test.mjs`: upload, switch, rollback, and cleanup against a small FTP server; the served release is complete at every stored file

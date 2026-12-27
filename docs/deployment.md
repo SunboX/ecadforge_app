@@ -31,14 +31,14 @@ page once and server files have no public address. There is no service worker.
 
 ## Few files, kept by the browser
 
-The host resets connections when one address asks for many files at once, and the app
-does not start when one module is missing. `StaticModuleBundler` therefore joins the
-modules and styles of a release with esbuild:
+One interrupted HTTP/2 connection can take several module requests down with it.
+A browser remembers failed module imports for the lifetime of the page.
+`StaticModuleBundler` joins the modules and styles of a release with esbuild.
 
 - Pages, workers, and modules that the app loads by their address keep that address, for
   example `main.mjs`, `workers/ecad-parser.worker.mjs`, and
   `node_modules/three/build/three.module.js`. Code that several of them use lies once in
-  `chunks/`. A start needs about 40 requests instead of more than 2,000.
+  `chunks/`. A start needs at most 40 distinct modules.
 - The bundler resolves modules from the import map and the URLs in the release, as a
   browser does. The build stops when a module is missing. The bundled pages need no
   import map.
@@ -47,7 +47,8 @@ modules and styles of a release with esbuild:
   `node_modules/trislate/`. The worker starts with a few small files and loads the reader of
   a model format when it needs it.
 - Large shared modules used to make the browser repeat a download of about 2 MB
-  after a dropped connection. For chunks over 1 MiB the build looks for a group of
+  after a dropped connection. For startup files over 384 KiB and other shared chunks over 1 MiB,
+  the build looks for a group of
   static dependencies that accounts for between a quarter and three quarters of
   the bytes. It asks esbuild to split as close to half as possible, keeping each
   module intact. If no such group exists the chunk stays together. The release
@@ -60,14 +61,23 @@ modules and styles of a release with esbuild:
 - Source maps lie next to the files, browsers load them for the developer tools only.
 - `npm start` serves the single modules, nothing is bundled there.
 
-A connection can still break during a start, and browsers do not ask for a module again.
-`StartupGuard.mjs` watches the files that `index.html` marks with `data-startup`. When one
-fails, the guard prepares a single reload and records the attempt in session storage.
-Only on that retry, it reads the large startup modules one at a time into the browser
-cache. The build lists their release URLs in `data-startup-modules` from the static
-imports of the marked entry points. After at most 25 seconds the guard cancels
-any outstanding download and proceeds with the reload. If the second start fails,
-the page shows a message with a `Reload` button.
+The build lists the static dependencies of the marked entry points once in
+`data-startup-modules` and moves the entry addresses to `data-src`. This keeps the
+browser from requesting the entire graph as soon as it sees the script tags.
+`StartupGuard.mjs` reads up to three responses at a time, including their bodies.
+Each attempt has 25 seconds. If the connection breaks or the server returns
+408 or 5xx, the guard retries that file up to three times with increasing delays
+and finishes this start one file at a time. If the transfer keeps failing,
+the page offers a manual reload.
+
+Once all files have arrived, the guard starts the native modules in document
+order with their exact release URLs. With HTTP caching enabled, the browser
+can serve these imports and shared worker dependencies from its cache.
+A missing release, script loading error or failed stylesheet can still trigger
+one automatic reload. The guard records that attempt in session storage
+until both the page and its entry modules finish loading. It waits at most
+25 seconds for the release cache before that reload.
+
 The build writes scripts marked with `data-inline` into the page, so the guard cannot get
 lost with the files it watches. A new script or style that a start needs gets
 `data-startup`.

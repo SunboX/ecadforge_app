@@ -16,6 +16,8 @@ const INLINE_SCRIPT = /<script data-inline src="([^"]+)"><\/script>/g
 const BUNDLED_EXTENSIONS = new Set(['.mjs', '.js', '.css'])
 const CHUNK_DIRECTORY = 'chunks'
 const TARGET_CHUNK_BYTES = 1024 * 1024
+// Limit how much of a startup download a slow connection has to repeat.
+const STARTUP_CHUNK_BYTES = 384 * 1024
 
 /**
  * Joins the modules and styles of one built release into a few files. A page
@@ -70,6 +72,7 @@ export class StaticModuleBundler {
         const scanned = new Set()
         const splits = new Set()
         let result
+        let downloads
 
         // Workers and modules that are loaded by their URL become known only
         // from the modules that load them.
@@ -92,16 +95,22 @@ export class StaticModuleBundler {
             // An extra entry makes esbuild share the modules below it in a
             // separate chunk. The browser only needs the shared code, not
             // the extra entry that re-exports it.
+            downloads = new StaticModuleDownloads(result.metafile)
+            const startup = new Set()
+            for (const entries of this.#startup.values()) {
+                for (const entry of entries.keys()) {
+                    downloads.staticModules(entry, startup)
+                }
+            }
             const previous = splits.size
             for (const [file, output] of Object.entries(
                 result.metafile.outputs
             )) {
-                if (
-                    output.bytes <= TARGET_CHUNK_BYTES ||
-                    !file.startsWith(CHUNK_DIRECTORY + '/') ||
-                    !file.endsWith('.mjs')
-                )
+                const initial = startup.has(file)
+                if (!initial && !file.startsWith(CHUNK_DIRECTORY + '/'))
                     continue
+                const limit = initial ? STARTUP_CHUNK_BYTES : TARGET_CHUNK_BYTES
+                if (output.bytes <= limit || !file.endsWith('.mjs')) continue
                 const split = StaticModuleBundler.#splitPoint(
                     result.metafile,
                     output
@@ -111,7 +120,6 @@ export class StaticModuleBundler {
             if (splits.size === previous) break
         }
 
-        const downloads = new StaticModuleDownloads(result.metafile)
         await this.#writeStartupModules(downloads)
         const written = await this.#write(
             downloads,
@@ -387,8 +395,9 @@ export class StaticModuleBundler {
     }
 
     /**
-     * Lists only modules that the initial page needs. After a failed start,
-     * the inline guard can finish large downloads before it reloads the page.
+     * Lists the exact static graph. Defer entry scripts until the guard has
+     * finished the downloads, before the browser can issue all the imports
+     * at once. Unmarked scripts and pages retain normal native loading.
      * @param {StaticModuleDownloads} downloads
      * @returns {Promise<void>}
      */
@@ -396,7 +405,7 @@ export class StaticModuleBundler {
         for (const [page, entries] of this.#startup) {
             const files = new Set()
             for (const entry of entries.keys()) {
-                for (const file of downloads.largeModules(entry)) {
+                for (const file of downloads.staticModules(entry)) {
                     files.add(
                         entries.get(file) ||
                             this.#basePath +
@@ -413,7 +422,14 @@ export class StaticModuleBundler {
                 '<script data-startup-modules type="application/json">' +
                 json +
                 '</script>'
-            const html = await readFile(page, 'utf8')
+            const html = (await readFile(page, 'utf8')).replace(
+                /<script\b[^>]*>/g,
+                (tag) =>
+                    tag.includes('data-startup') &&
+                    tag.includes('type="module"')
+                        ? tag.replace(/\ssrc="/, ' data-src="')
+                        : tag
+            )
             await writeFile(
                 page,
                 html.replace(
