@@ -22,6 +22,7 @@ import { ViewerFullscreenController } from './ui/ViewerFullscreenController.mjs'
 import { ViewerSidebarResizeController } from './ui/ViewerSidebarResizeController.mjs'
 import { I18nService } from './I18n.mjs'
 import { PrivacySafeAnalytics } from './PrivacySafeAnalytics.mjs'
+import { GitProjectStartup } from './GitProjectStartup.mjs'
 import { StartupSourceResolver } from './StartupSourceResolver.mjs'
 import { ViewDeepLinkState } from './ViewDeepLinkState.mjs'
 import { WorkerUrlBuilder } from './WorkerUrlBuilder.mjs'
@@ -81,6 +82,9 @@ async function bootstrap() {
     })
     view.setVersion(loadedVersion)
     const startupSource = StartupSourceResolver.resolve(window.location.href)
+    const projectRequest = GitProjectStartup.take(window.location.href)
+    if (startupSource && projectRequest)
+        startupSource.projectRequest = projectRequest
     const consent = new AnalyticsConsent({
         documentObject: document,
         windowObject: window,

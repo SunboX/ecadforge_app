@@ -65,8 +65,11 @@ Build a browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design f
 16. Shared-hosting deployment publishes an Apache-ready static frontend artifact with versioned browser module URLs. Modules and styles are bundled, so the app starts with at most 40 distinct modules.
     The built page reads up to three startup modules at once. Each completed
     response can immediately start the next download. After an interruption,
-    let active transfers finish and complete the queue serially. Run the entry
-    modules in document order once all startup files have arrived.
+    let active transfers finish and complete the queue serially. The first
+    entry can start the selected GitHub project once all its dependencies
+    have arrived. Reuse that request only for the same page URL, including
+    the selected view and document. Other entries still run in document
+    order after all startup files have arrived.
     Interrupted responses have bounded per-file retries, including a failure after
     the headers arrive. Exhaustion leaves a visible reload control. Browsers keep the files of a release, pages and API answers are not cached. Visitors get one complete release at every moment of a deployment, and an earlier release can be restored without a new build.
 17. The app uses a callable `document.modelContext.registerTool` directly, without importing or configuring the packaged bridge. When unavailable, it loads the `@mcp-b/global` WebMCP fallback with same-origin tab and iframe transports. It registers read-only loaded-session tools for listing loaded designs, listing/searching components and nets, reviewing design coverage, auditing metadata/connectivity issues, listing diagnostics, querying direct net membership, querying BOM rows, listing pin connections, listing component type counts, listing single-pin nets, cross-referencing schematic nets against PCB pads, comparing schematic/PCB and BOM/PCB parity, summarizing loaded design state, querying component pins, inspecting PCB component placement, inspecting PCB net geometry, summarizing PCB board/routing/stackup data, listing PCB design rules, reviewing fabrication-readiness signals, and tracing extended connectivity.

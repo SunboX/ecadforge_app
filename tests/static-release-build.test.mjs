@@ -237,15 +237,19 @@ test('startup includes the entire static graph exactly once and leaves out lazy 
     assert.ok(html.indexOf('<meta charset=') < manifest.index)
     const listed = JSON.parse(manifest[1])
     assert.doesNotMatch(html, /<script[^>]+type="module"[^>]+\ssrc=/)
-    const entries = [
-        ...html.matchAll(
-            /<script data-startup type="module" data-src="([^"]+)"/g
-        )
-    ].map((match) => match[1])
+    const scripts = [...html.matchAll(/<script\b[^>]*\sdata-startup\s[^>]*>/g)]
+        .map(([tag]) => tag)
+        .filter((tag) => tag.includes('type="module"'))
+    const entries = scripts.map((tag) => tag.match(/\sdata-src="([^"]+)"/)?.[1])
     assert.deepEqual(entries, [
+        base + 'startGitProject.mjs?v=' + build.version,
         base + 'main.mjs?v=' + build.version,
         base + 'legal/main.mjs?v=' + build.version
     ])
+    assert.deepEqual(
+        scripts.map((tag) => /\sdata-early(?:\s|>)/.test(tag)),
+        [true, false, false]
+    )
     const expected = new Set()
     for (const url of entries) {
         const entry = url.slice(base.length).split('?')[0]
@@ -257,6 +261,12 @@ test('startup includes the entire static graph exactly once and leaves out lazy 
                 file + ' has ' + bytes + ' startup bytes'
             )
             expected.add(file === entry ? url : base + file)
+        }
+        if (url === entries[0]) {
+            // The guard can run this entry as soon as the prefix is complete.
+            const prefix = listed.slice(0, listed.indexOf(url) + 1)
+            assert.deepEqual(prefix.toSorted(), [...expected].sort())
+            assert.ok(prefix.length < listed.length - entries.length)
         }
     }
     assert.ok(expected.size)

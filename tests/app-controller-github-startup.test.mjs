@@ -285,3 +285,27 @@ function createGitHubBoardSource() {
         ]
     }
 }
+
+test('the controller adopts the startup request once and still parses the selected board', async (t) => {
+    const state = new AppState()
+    const parser = new BatchParser({
+        documents: [createPcbDocument('board.kicad_pcb')],
+        assets: []
+    })
+    const loadUrl = t.mock.fn()
+    const controller = new AppController({
+        state,
+        view: new FakeView(),
+        parser,
+        githubSourceLoader: { loadUrl },
+        startupSource: {
+            type: 'url',
+            url: 'https://github.com/a/b/blob/main/board.kicad_pcb',
+            projectRequest: Promise.resolve(createGitHubBoardSource())
+        }
+    })
+    await controller.init()
+    assert.equal(loadUrl.mock.callCount(), 0)
+    assert.deepEqual(parser.seenNames, ['board.kicad_pcb'])
+    assert.equal(state.getSnapshot().parseStatus, 'ready')
+})

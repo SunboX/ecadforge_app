@@ -16,6 +16,11 @@
   of its documents, one per load
 - `src/AnalyticsTrackerLoader.mjs`: deployed-origin analytics tracker loader that disables production-key analytics on local/private dev origins and synchronizes retained host context when the remote tracker loads
 - `src/StartupSourceResolver.mjs`: route and query-string startup source detection
+- `src/startGitProject.mjs` and `src/GitProjectStartup.mjs` start an explicit
+  public GitHub project as soon as the loader is available. The UI takes its
+  promise once for the exact page address. The normal controller handles
+  parsing, deferred sources, analytics and errors. Prerendering, offline mode
+  and data saver leave the request to the controller.
 - `src/DemoProjectRegistry.mjs`: bundled demo metadata, source URLs, and license metadata
 - `src/GitHubSourceLoader.mjs`: GitHub/GitLab raw/blob/tree URL loading, folder discovery, browser fetch handling, Gerber/CircuitJSON direct-source handling, and project-local KiCad model asset discovery
 - `GitKicadSheetLoader` follows KiCad sheet references with a queue of unique

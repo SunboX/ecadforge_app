@@ -18,6 +18,7 @@ import { AppControllerParserData } from './AppControllerParserData.mjs'
 import { AppControllerParseStatus } from './AppControllerParseStatus.mjs'
 import { AppControllerLocalFileParserFiles } from './AppControllerLocalFileParserFiles.mjs'
 import { AppControllerDeepLinkState } from './AppControllerDeepLinkState.mjs'
+import { GitProjectStartup } from './GitProjectStartup.mjs'
 import { GitHubSourceLoader } from './GitHubSourceLoader.mjs'
 import { GitHubSourceModelLinker } from './GitHubSourceModelLinker.mjs'
 import { StepReaderPreload } from './StepReaderPreload.mjs'
@@ -79,7 +80,7 @@ export class AppController {
     /** @type {{ resolveSessionAssets?: (documentModel: object, options: { enabled?: boolean, sessionAssets?: object[] }) => Promise<object[]> } | null} */
     #modelSearchService
 
-    /** @type {{ type: string, id?: string, url?: string, path?: string, ref?: string, view?: string, document?: string, component?: string, net?: string, panel?: string } | null} */
+    /** @type {{ type: string, id?: string, url?: string, path?: string, ref?: string, view?: string, document?: string, component?: string, net?: string, panel?: string, projectRequest?: Promise<object> } | null} */
     #startupSource
 
     /**
@@ -96,7 +97,7 @@ export class AppController {
      * selectedPartExportService?: { export: (options: object) => Promise<{ archiveName: string, archiveBytes: Uint8Array }>, dispose?: () => void },
      * pcbAssemblyExportService?: { export: (options: object) => Promise<{ fileName: string, bytes: Uint8Array, contentType: string, diagnostics?: object[] }>, dispose?: () => void },
      * modelSearchService?: { resolveSessionAssets?: (documentModel: object, options: { enabled?: boolean, sessionAssets?: object[] }) => Promise<object[]> } | null,
-     * startupSource?: { type: string, id?: string, url?: string, path?: string, ref?: string, view?: string, document?: string, component?: string, net?: string, panel?: string } | null
+     * startupSource?: { type: string, id?: string, url?: string, path?: string, ref?: string, view?: string, document?: string, component?: string, net?: string, panel?: string, projectRequest?: Promise<object> } | null
      * }} dependencies
      */
     constructor(dependencies) {
@@ -445,38 +446,13 @@ export class AppController {
      * @param {string} url Raw or GitHub blob URL.
      * @returns {Promise<void>}
      */
-    async #loadGitHubUrl(url, options = {}) {
-        await this.#loadGitHubSource(
-            async () =>
-                Object.assign(
-                    await this.#githubSourceLoader.loadUrl(url, options),
-                    {
-                        shareUrl: url
-                    }
-                ),
-            options
-        )
-    }
-
-    /**
-     * Loads a GitHub path source.
-     * @param {string} githubPath Query path.
-     * @param {string} ref Optional git ref.
-     * @returns {Promise<void>}
-     */
-    async #loadGitHubPath(githubPath, ref, options = {}) {
-        await this.#loadGitHubSource(
-            () =>
-                typeof this.#githubSourceLoader.loadGitHubPath === 'function'
-                    ? this.#githubSourceLoader.loadGitHubPath(
-                          githubPath,
-                          ref,
-                          options
-                      )
-                    : new GitHubSourceLoader({
-                          fetcher: this.#fetcher
-                      }).loadGitHubPath(githubPath, ref, options),
-            options
+    async #loadGitHubUrl(url) {
+        await this.#loadGitHubSource(() =>
+            GitProjectStartup.load(
+                { type: 'url', url },
+                this.#githubSourceLoader,
+                {}
+            )
         )
     }
 
@@ -687,10 +663,8 @@ export class AppController {
         const startupSource = this.#startupSource
         if (!startupSource) return
 
-        const startupLoadOptions = {
-            preferredDocument: String(startupSource.document || ''),
-            preferredView: String(startupSource.view || '')
-        }
+        this.#startupSource = null
+        const startupLoadOptions = GitProjectStartup.options(startupSource)
         let loadedStartupSource = false
 
         if (startupSource.type === 'demo') {
@@ -701,17 +675,20 @@ export class AppController {
             loadedStartupSource = true
         }
 
-        if (startupSource.type === 'url') {
-            await this.#loadGitHubUrl(String(startupSource.url || ''), {
-                ...startupLoadOptions
-            })
-            loadedStartupSource = true
-        }
-
-        if (startupSource.type === 'github') {
-            await this.#loadGitHubPath(
-                String(startupSource.path || ''),
-                String(startupSource.ref || 'main'),
+        if (startupSource.type === 'url' || startupSource.type === 'github') {
+            const loader =
+                startupSource.type === 'github' &&
+                typeof this.#githubSourceLoader.loadGitHubPath !== 'function'
+                    ? new GitHubSourceLoader({ fetcher: this.#fetcher })
+                    : this.#githubSourceLoader
+            await this.#loadGitHubSource(
+                () =>
+                    startupSource.projectRequest ??
+                    GitProjectStartup.load(
+                        startupSource,
+                        loader,
+                        startupLoadOptions
+                    ),
                 startupLoadOptions
             )
             loadedStartupSource = true

@@ -84,8 +84,15 @@ in list order, up to three times each with increasing delays, and downloads
 the remaining files one at a time. If the transfer keeps failing,
 the page offers a manual reload.
 
-Once all files have arrived, the guard starts the native modules in document
-order with their exact release URLs. With HTTP caching enabled, the browser
+The first entry in the viewer, `startGitProject.mjs`, is marked `data-early`.
+The build lists every static dependency before the corresponding entry.
+Once the guard has received all bodies through this first entry, it can run
+that module while the rest of the queue continues. A page with an explicit
+public GitHub link can then begin the normal project download. The module
+does not wait for GitHub or start the UI.
+
+Once all files have arrived, the guard starts the remaining native modules
+in document order with their exact release URLs. With HTTP caching enabled, the browser
 can serve these imports and shared worker dependencies from its cache.
 A missing release, script loading error or failed stylesheet can still trigger
 one automatic reload. The guard records that attempt in session storage

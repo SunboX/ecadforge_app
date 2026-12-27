@@ -115,9 +115,14 @@ npm run build:static
   immediate reuse of each free slot and the switch to serial retries after
   an interruption. It covers stalled bodies, native entry order,
   the single fallback reload, its deadline, offline use and blocked storage.
+- `tests/git-project-startup.test.mjs` covers the early GitHub download,
+  source selection, URL changes, delayed error handling and reuse of the
+  preferred board. The startup guard tests hold a dependency open and
+  check that a retry finishes before the first entry runs.
 - `tests/static-release-build.test.mjs` checks that every page, import and worker
   stays inside its release. The startup list covers the static graph exactly once,
   excludes lazy imports and keeps each startup module below or at 384 KiB.
+  The list through the early entry must contain all its static dependencies.
   The app starts with at most 40 distinct modules. The STEP importer loads
   at most 20 modules of at most 1 MiB each across all readers and reports a reader
   that does not arrive. Public URLs keep their root path.

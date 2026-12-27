@@ -68,7 +68,10 @@ class StartupGuard {
         if (!entries.every((url) => modules.includes(url))) {
             throw new Error('Missing startup entry')
         }
-        await this.#download(modules)
+        // The build lists the first entry's entire dependency graph first.
+        const early =
+            scripts[0].dataset.early !== undefined ? entries.shift() : undefined
+        await this.#download(modules, early)
         for (const url of entries) {
             if (this.#hasFailed) return
             await this.#runModule(url)
@@ -79,9 +82,18 @@ class StartupGuard {
      * Refill each slot as soon as its body arrives. If a connection breaks,
      * let the other active transfers settle before retrying in list order.
      * @param {string[]} modules Release files in the build's startup list.
+     * @param {string} [early] First entry allowed to run once its prefix is cached.
      * @returns {Promise<void>}
      */
-    async #download(modules) {
+    async #download(modules, early) {
+        const last = modules.indexOf(early)
+        let pending = last + 1
+        /** @param {number} index Completed body, possibly out of order. */
+        const ready = (index) => {
+            if (index <= last && --pending === 0 && !this.#hasFailed) {
+                return this.#runModule(early)
+            }
+        }
         let next = 0
         const interrupted = []
         /** @returns {Promise<void>} One slot in the bounded download queue. */
@@ -92,7 +104,8 @@ class StartupGuard {
                 next < modules.length
             ) {
                 const index = next++
-                if (!(await this.#read(modules[index]))) interrupted.push(index)
+                if (await this.#read(modules[index])) await ready(index)
+                else interrupted.push(index)
             }
         }
         await Promise.all(
@@ -104,10 +117,12 @@ class StartupGuard {
         for (const index of interrupted.sort((a, b) => a - b)) {
             if (this.#hasFailed) return
             await this.#retryTransfer(modules[index])
+            await ready(index)
         }
         while (!this.#hasFailed && next < modules.length) {
             const url = modules[next++]
             if (!(await this.#read(url))) await this.#retryTransfer(url)
+            await ready(next - 1)
         }
     }
 

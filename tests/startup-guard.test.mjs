@@ -23,7 +23,7 @@ function createNode() {
 
 /**
  * Opens the page in one tab and runs the real guard.
- * @param {{ tab?: Map<string, string>, blocked?: boolean, onLine?: boolean, readyState?: string, moduleList?: string, fetch?: Function, failModule?: boolean, entries?: string[] }} options
+ * @param {{ tab?: Map<string, string>, blocked?: boolean, onLine?: boolean, readyState?: string, moduleList?: string, fetch?: Function, failModule?: boolean, entries?: string[], early?: boolean }} options
  */
 function openPage({
     tab = new Map(),
@@ -32,6 +32,7 @@ function openPage({
     readyState = 'interactive',
     moduleList,
     entries = [],
+    early = false,
     failModule = false,
     fetch
 } = {}) {
@@ -45,7 +46,9 @@ function openPage({
     page.reloads = 0
     page.modules = []
     document.querySelectorAll = () =>
-        entries.map((src) => ({ dataset: { src } }))
+        entries.map((src, index) => ({
+            dataset: early && index === 0 ? { src, early: '' } : { src }
+        }))
     document.head = {
         append(script) {
             page.modules.push(script.src)
@@ -303,16 +306,20 @@ function builtPage(options) {
         'four.mjs'
     ].map((file) => release + file)
     return openPage({
-        ...options,
         entries: files.slice(0, 2),
-        moduleList: JSON.stringify(files)
+        moduleList: JSON.stringify(files),
+        ...options
     })
 }
 
-/** Starts a built page with each response body held until the test settles it. */
-function holdStartupBodies() {
+/**
+ * Starts a built page with each response body held until the test settles it.
+ * @param {Parameters<typeof openPage>[0]} [options] Page and manifest overrides.
+ */
+function holdStartupBodies(options = {}) {
     const requests = []
     const page = builtPage({
+        ...options,
         async fetch(url) {
             const body = new Promise((resolve, reject) => {
                 requests.push({ url, resolve, reject })
@@ -324,6 +331,69 @@ function holdStartupBodies() {
     page.load()
     return { page, requests }
 }
+
+const earlyEntry = release + 'early.mjs?v=5'
+const uiEntries = [modules[3], release + 'terms.mjs?v=5']
+const uiModules = [modules[2], ...uiEntries]
+const startupGraph = {
+    entries: [earlyEntry, ...uiEntries],
+    moduleList: JSON.stringify([
+        modules[0],
+        modules[1],
+        earlyEntry,
+        ...uiModules
+    ])
+}
+
+test('only a marked first entry runs when its last pending dependency arrives', async () => {
+    for (const early of [false, true]) {
+        const { page, requests } = holdStartupBodies({ ...startupGraph, early })
+        await setImmediate()
+        requests[1].resolve()
+        requests[2].resolve()
+        await setImmediate()
+        // A later UI dependency must not count towards the early entry.
+        requests[3].resolve()
+        await setImmediate()
+        assert.deepEqual(page.modules, [])
+
+        requests[0].resolve()
+        await setImmediate()
+        assert.deepEqual(page.modules, early ? [earlyEntry] : [])
+        requests[4].resolve()
+        await setImmediate()
+        assert.deepEqual(page.modules, early ? [earlyEntry] : [])
+        requests[5].resolve()
+        await setImmediate()
+        assert.deepEqual(page.modules, startupGraph.entries)
+    }
+})
+
+test('the early entry waits for a retried dependency and runs once during serial recovery', async () => {
+    const { page, requests } = holdStartupBodies({
+        ...startupGraph,
+        early: true
+    })
+    await setImmediate()
+    requests[0].reject(new TypeError('Short body'))
+    await setImmediate()
+    requests[1].resolve()
+    requests[2].resolve()
+    await setImmediate()
+    assert.equal(requests[3].url, modules[0])
+    assert.deepEqual(page.modules, [])
+    requests[3].resolve()
+    for (const [index, url] of uiModules.entries()) {
+        await setImmediate()
+        assert.deepEqual(page.modules, [earlyEntry])
+        assert.equal(requests.length, 5 + index)
+        assert.equal(requests.at(-1).url, url)
+        requests.at(-1).resolve()
+    }
+    await setImmediate()
+    assert.deepEqual(page.modules, startupGraph.entries)
+    assert.equal(page.reloads, 0)
+})
 
 test('each free slot starts another transfer while the first body is still pending', async () => {
     const { page, requests } = holdStartupBodies()
