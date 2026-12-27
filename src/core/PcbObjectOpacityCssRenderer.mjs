@@ -10,6 +10,9 @@ import { SvgFadeCss } from './SvgFadeCss.mjs'
  */
 const LAYERED = ':where(g:not(.pcb-label), text:not(.pcb-text))'
 
+/** Sliders of objects that some drawings show as a group with a hole in it. */
+const DRILLED = ['components-top', 'components-bottom', 'vias', 'pads']
+
 /**
  * Renders SVG-local CSS for PCB object opacity categories.
  *
@@ -17,6 +20,8 @@ const LAYERED = ':where(g:not(.pcb-label), text:not(.pcb-text))'
  * belongs to a part follows the slider of the silkscreen and that of the parts.
  * The lowest slider counts. All rules weigh the same and each of them states
  * all values, so the last one wins, and that is the one of the lowest slider.
+ * Only a hole can lie in a group that fades by itself, and its rules for that
+ * case follow after all others.
  */
 export class PcbObjectOpacityCssRenderer {
     /**
@@ -66,20 +71,56 @@ export class PcbObjectOpacityCssRenderer {
      * @returns {string}
      */
     static #rules(entries) {
-        return [...entries]
-            .sort((first, second) => second.opacity - first.opacity)
-            .map(({ key, opacity }) => {
-                const rules = PcbObjectSelectors.of(key).map((selectors) =>
-                    PcbObjectOpacityCssRenderer.#fade(selectors, opacity)
+        const sorted = [...entries].sort(
+            (first, second) => second.opacity - first.opacity
+        )
+        const byCategory = sorted.map(({ key, opacity }) => {
+            const rules = PcbObjectSelectors.of(key).map((selectors) =>
+                PcbObjectOpacityCssRenderer.#fade(selectors, opacity)
+            )
+            // The own opacity of these areas is one of the whole area.
+            if (key === 'keepouts' && opacity) {
+                rules.push(
+                    `${PcbObjectSelectors.KEEPOUTS} { ${SvgFadeCss.shareOfWhole(opacity)} }`
                 )
-                // The own opacity of these areas is one of the whole area.
-                if (key === 'keepouts' && opacity) {
-                    rules.push(
-                        `${PcbObjectSelectors.KEEPOUTS} { ${SvgFadeCss.shareOfWhole(opacity)} }`
+            }
+            return rules.join('')
+        })
+        return (
+            byCategory.join('') +
+            PcbObjectOpacityCssRenderer.#holesInGroups(sorted)
+        )
+    }
+
+    /**
+     * Renders the rules of holes in a pad or a via that fades as a whole. The
+     * group weakens its hole as well, so the hole itself only loses what its
+     * own slider asks for beyond that.
+     * @param {{ key: string, opacity: number }[]} entries Opacity from 0 to 1 by object category, the lowest one last.
+     * @returns {string}
+     */
+    static #holesInGroups(entries) {
+        const isBetween = (opacity) => opacity > 0 && opacity < 1
+        const own = entries.find(({ key }) => key === 'holes')?.opacity
+        if (!isBetween(own)) return ''
+
+        const holes = PcbObjectSelectors.of('holes').flat().join(', ')
+        return entries
+            .filter(
+                ({ key, opacity }) =>
+                    DRILLED.includes(key) && isBetween(opacity)
+            )
+            .flatMap(({ key, opacity }) =>
+                PcbObjectSelectors.of(key).map((selectors) =>
+                    PcbObjectOpacityCssRenderer.#fade(
+                        selectors.map(
+                            (selector) =>
+                                `${selector}${LAYERED} :where(${holes})`
+                        ),
+                        Math.min(1, own / opacity)
                     )
-                }
-                return rules.join('')
-            })
+                )
+            )
             .join('')
     }
 

@@ -716,7 +716,9 @@ footprint and the sheets hold the symbol.
   the one of the silkscreen and the one of the parts. `PcbObjectSelectors` knows by which marks
   and classes the drawings of all formats tell the objects of a slider apart, and
   `PcbObjectOpacityCssRenderer` writes one set of rules per slider. All of them weigh the same,
-  and those of the lowest slider come last, so the lowest slider counts.
+  and those of the lowest slider come last, so the lowest slider counts. A hole can lie in the
+  group of its pad or via, which fades as a whole. If both are lowered, further rules leave the
+  hole only what the group has not taken yet, so the lowest slider counts there as well.
 - KiCad and Altium drawings mark every object with the side of its part (`data-component-side`)
   and with what its layer is for (`data-layer-role`). Only the outermost element of an object
   carries marks, so nothing fades twice. An area that KiCad fills beside the copper is a drawing

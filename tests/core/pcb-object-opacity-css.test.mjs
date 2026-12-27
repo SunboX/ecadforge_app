@@ -45,6 +45,31 @@ test('programs that do not know a condition still know a rule', () => {
     assert.ok(lists.some((list) => !/:where|:not/u.test(list)))
 })
 
+test('a hole in a faded pad has a rule of its own only if both are lowered', () => {
+    const inGroup = (opacities) =>
+        PcbObjectOpacityCssRenderer.render([], opacities)
+            .split('}')
+            .filter((rule) => / :where\(\.pcb-svg/u.test(rule))
+
+    assert.deepEqual(inGroup({ holes: 40 }), [])
+    assert.deepEqual(inGroup({ holes: 40, tracks: 50 }), [])
+    assert.deepEqual(inGroup({ holes: 0, pads: 50 }), [])
+    assert.deepEqual(inGroup({ holes: 40, pads: 0 }), [])
+    // The pad keeps 80 %, and half of that are the 40 % of the hole.
+    const [rule] = inGroup({ holes: 40, pads: 80 })
+    assert.match(rule, /fill-opacity: 0\.5 !important/u)
+    // The pad is paler than the hole has to be, so the hole loses no more.
+    const [paler] = inGroup({ holes: 40, pads: 20 })
+    assert.match(paler, /fill-opacity: 1 !important/u)
+    // Another program drops these rules only.
+    assert.ok(
+        PcbObjectOpacityCssRenderer.render([], {
+            holes: 40,
+            pads: 80
+        }).includes(PcbObjectOpacityCssRenderer.render([], { holes: 40 }))
+    )
+})
+
 test('the lowest slider has the last rule, and an unknown one has none', () => {
     const rules = PcbObjectOpacityCssRenderer.render(['zones', 'unknown'], {
         keepouts: 30,

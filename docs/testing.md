@@ -607,7 +607,8 @@ npm run build:static
   `tests/helpers/FakeSliderBoards.mjs` and `tests/helpers/FakeObjectRows.mjs` and hold every
   kind of object
 - `tests/core/pcb-object-opacity-css.test.mjs`: the rules of all sliders weigh the same, the one
-  of the lowest slider comes last, and programs that do not know a condition still know a rule
+  of the lowest slider comes last, a hole has further rules only while its slider and that of its
+  pad are lowered, and programs that do not know a condition still know a rule
 - `tests/core/kicad-board-cutouts.test.mjs`: a notch, a slot, and the slot of a turned part stay
   empty in the board view of a KiCad board, on both sides, and the overview states a round board
   with a flat side in its full size

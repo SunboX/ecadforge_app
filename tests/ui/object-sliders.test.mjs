@@ -346,18 +346,14 @@ for (const [format, objects] of Object.entries(REACHED)) {
 }
 
 /**
- * Finds sliders that reach the same objects. The hole of a pad can lie in the
- * group of the pad, so each slider weakens it on its own.
+ * Finds sliders that reach the same objects.
  * @param {string} format Name of the format.
  * @param {{ name: string }[]} shapes Shapes of the drawing.
  * @returns {string[][]} Pairs of sliders.
  */
 function pairsOf(format, shapes) {
     const reached = REACHED[format]('top')
-    const sliders = Object.keys(reached).filter(
-        (slider) =>
-            slider !== 'holes' || !['Altium', 'CircuitJSON'].includes(format)
-    )
+    const sliders = Object.keys(reached)
     return sliders.flatMap((first, index) =>
         sliders
             .slice(index + 1)
@@ -434,6 +430,11 @@ test('A moving slider looks like it will after its release', async () => {
             [{ 'components-top': 0, 'solder-mask': 50 }, 'components-top', 80],
             [{ 'footprint-text': 40 }, 'silkscreen', 70],
             [{ 'components-top': 60, silkscreen: 20 }, 'silkscreen', 100],
+            [{ holes: 40 }, 'pads', 70],
+            [{ holes: 40, pads: 50 }, 'pads', 100],
+            [{ holes: 40, pads: 50 }, 'holes', 100],
+            [{ holes: 40, 'components-top': 50 }, 'holes', 0],
+            [{ holes: 0, vias: 50 }, 'holes', 80],
             [{ tracks: 0 }, 'tracks', 100]
         ]) {
             const opacities = { ...stored, [slider]: opacity }

@@ -405,7 +405,7 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - Notes and drawings follow the slider of the layer that they lie on, and texts on every layer also
   the one of the footprint texts.
 - An object that follows several sliders is as pale as the lowest one says, in whatever order
-  they were moved.
+  they were moved. This is also true for the hole of a pad or a via.
 - A moving slider shows at once what its release will show.
 - What stands at 0 % takes no clicks, and a measured area leaves it out. That includes the pads of
   hidden parts. All that is still visible can be clicked and counts in a measured area.
