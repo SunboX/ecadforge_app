@@ -340,6 +340,16 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - There is no handle while the sidebar is collapsed, or in windows up to 860
   pixels width, where the sidebar stands under the drawing.
 
+## Layers of Altium boards
+
+- Each layer in the list hides and shows its own tracks, arcs, areas, texts, pads, and vias,
+  and those of no other layer. This counts on both sides, for one layer and for several.
+- It does not matter whether the file lists the stack of the board, or how the board names
+  its layers.
+- Copper on hidden layers takes no clicks.
+- The bottom view shows the texts of drawing layers that name the bottom, such as
+  `Bottom Assembly`, and not those that name the top.
+
 ## Keepouts of boards
 
 - The board view shows the keepouts of KiCad, Altium, and CircuitJSON boards as tinted

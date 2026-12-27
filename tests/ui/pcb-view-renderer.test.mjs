@@ -375,7 +375,8 @@ test('PcbViewRenderer hides requested PCB layers by data-layer attribute', () =>
 })
 
 /**
- * Verifies primitive layer aliases can hide rendered Altium layers.
+ * Verifies a numbered layer hides by its name, while the other layers of its
+ * copper group stay.
  */
 test('PcbViewRenderer hides primitive PCB layers by sidebar layer key', () => {
     const html = PcbViewRenderer.render(
@@ -387,14 +388,14 @@ test('PcbViewRenderer hides primitive PCB layers by sidebar layer key', () => {
 
     assert.match(html, /class="pcb-layer-visibility-style"/)
     assert.match(html, /\[data-layer='Mid-Layer 1'\]\s*\{\s*display: none/)
-    assert.match(html, /\.pcb-copper--subsurface\s*\{\s*display: none/)
+    assert.doesNotMatch(html, /\.pcb-copper--\w+\s*\{\s*display: none/)
 })
 
 /**
- * Verifies Altium internal signal layer names use the copper visibility path
- * even when they are named without the legacy "Mid-Layer" wording.
+ * Verifies internal signal layers of Altium boards hide on their own, whatever
+ * they are called.
  */
-test('PcbViewRenderer hides internal Altium signal layers as subsurface copper', () => {
+test('PcbViewRenderer hides internal Altium signal layers on their own', () => {
     const documentModel = createPrimitiveLayerPcbDocument()
     documentModel.fileName = 'internal-routing-fake.PcbDoc'
     documentModel.pcb.primitiveLayers = [
@@ -419,7 +420,8 @@ test('PcbViewRenderer hides internal Altium signal layers as subsurface copper',
     ])
 
     assert.match(html, /\[data-layer='Internal1'\]\s*\{\s*display: none/)
-    assert.match(html, /\.pcb-copper--subsurface\s*\{\s*display: none/)
+    assert.doesNotMatch(html, /\[data-layer='Internal2'\]\s*\{/)
+    assert.doesNotMatch(html, /\.pcb-copper--\w+\s*\{\s*display: none/)
 })
 
 /**

@@ -612,14 +612,14 @@ export class PcbViewRenderer {
     }
 
     /**
-     * Resolves renderer class selectors for one layer.
+     * Resolves renderer class selectors for one layer whose shapes do not all
+     * name it.
      * @param {any} layer Layer metadata.
      * @param {string} layerKey Stable layer key.
      * @param {'top' | 'bottom'} side Active board side.
      * @returns {string[]}
      */
     static #resolveRenderedLayerSelectors(layer, layerKey, side) {
-        const text = PcbViewRenderer.#layerSearchText(layer, layerKey)
         if (layer?.sourceFormat === 'gerber') {
             return [
                 "[data-layer-id='" +
@@ -628,10 +628,12 @@ export class PcbViewRenderer {
             ]
         }
 
+        // Boards with numbered layers state the layer on every shape. Their
+        // copper groups hold several layers, so a layer hides without them.
+        if (Number.isFinite(layer?.layerId)) return []
+
+        const text = PcbViewRenderer.#layerSearchText(layer, layerKey)
         if (!PcbViewRenderer.#isCopperLayer(text)) {
-            return []
-        }
-        if (PcbViewRenderer.#isStackLayer(layer)) {
             return []
         }
         if (PcbViewRenderer.#isSurfaceLayer(layer, text, side)) {
@@ -727,16 +729,6 @@ export class PcbViewRenderer {
         const isBottom =
             layerId === 32 || /\b(back|bottom)\b|\bb[._-]/.test(text)
         return side === 'bottom' ? isBottom : isTop
-    }
-
-    /**
-     * Returns true for explicit Altium layer-stack rows.
-     * @param {any} layer Layer metadata.
-     * @returns {boolean}
-     */
-    static #isStackLayer(layer) {
-        const layerId = Number(layer?.layerId ?? layer?.id ?? layer?.number)
-        return Number.isFinite(layerId) && layerId >= 0x01000000
     }
 
     /**

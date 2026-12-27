@@ -5,7 +5,7 @@ import test from 'node:test'
 
 const root = new URL('../', import.meta.url)
 const TARGET_DEPENDENCIES = {
-    'altium-toolkit': '^1.4.100',
+    'altium-toolkit': '^1.4.101',
     'circuitjson-toolkit': '1.4.32',
     'gerber-toolkit': '^0.4.20',
     'kicad-toolkit': '^1.3.68',

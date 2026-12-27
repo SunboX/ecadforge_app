@@ -659,6 +659,11 @@ footprint and the sheets hold the symbol.
   hides: those of copper and holes at their shapes, and those of silkscreen, solder mask,
   and paste at their layers. The hit test gets the hidden layers and objects as well, so
   clicks and hovering reach nothing that is hidden.
+- Every shape on an Altium board states the layer that it lies on, by the number and the
+  name that the board gives it, from both sides. A hidden layer takes exactly these shapes
+  along, whether or not the file lists the stack of the board, and the hit test passes over
+  the items of the same layer. `PcbViewRenderer` hides whole groups of copper only on boards
+  whose layers have no number, because the groups of Altium drawings hold several layers.
 - An object of a KiCad or an Altium board can follow several sliders: a line of the
   silkscreen that belongs to a part follows the one of the silkscreen and the one of the
   parts. The drawings mark every object with the side of its part (`data-component-side`)

@@ -142,6 +142,11 @@ npm run build:static
 - `tests/ui/pcb-view-kicad-keepouts.test.mjs`: keepouts of a made-up KiCad board
   in the board view, hidden with their last layer and through the list of
   objects, and without part or net
+- `tests/ui/altium-single-layers.test.mjs`: every copper layer of a made-up Altium
+  board hides on its own, two of them hide together, and one of them stays alone, on
+  both sides and with every kind of shape. The board names its layers as usual, on its
+  own, or with the words of the other side, with and without a list of its stack.
+  Clicks reach only the copper that is shown
 - `tests/core/ecad-scene3d-component-values.test.mjs`: the 3D components of a
   generated KiCad and a generated Altium board carry the value that the 3D
   inspector shows, and the KiCad ones their footprint
