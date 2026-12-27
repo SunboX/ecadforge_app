@@ -425,6 +425,10 @@ npm run build:static
 - `tests/git-companion-downloads.test.mjs` covers the three concurrent model
   downloads, shared paths across project documents, partial failures and stable
   results even when a later file finishes first.
+- `tests/github-step-download.test.mjs` checks that STEP models share a folder
+  lookup, use the original file address in the project and keep their bytes.
+  It also checks the last available API call, quota errors at either endpoint,
+  missing metadata and incomplete transfers.
 - `tests/step-reader-preload.test.mjs` and `tests/static-release-build.test.mjs`
   check the optional reader downloads, the release paths and the fallback
   when a transfer breaks. Data saver and offline mode skip these requests.

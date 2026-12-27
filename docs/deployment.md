@@ -58,6 +58,11 @@ A browser remembers failed module imports for the lifetime of the page.
   The browser finishes each large file before requesting the next and loads
   the requested entry last. The STEP, IGES and BREP readers share these files.
   Opening the page alone does not load a reader.
+- The browser can request large STEP companions from the Git Blobs API
+  on `api.github.com` with `Accept: application/vnd.github.raw+json`. The
+  browser negotiates and decodes HTTP compression. GitHub chooses the encoding.
+  No server proxy, repository changes or access token are needed. Allow both
+  this API and `raw.githubusercontent.com` for direct downloads.
 - When a hosted board opens directly in 3D and references STEP companions,
   the page can read the large STEP reader chunks into the HTTP cache while
   the models download. The build obtains their order from the reader entry

@@ -3,6 +3,7 @@ import { ProjectFileBatches } from './ProjectFileBatches.mjs'
 import { GitFileFetcher } from './GitFileFetcher.mjs'
 import { GitHubAltiumProjectManifest } from './GitHubAltiumProjectManifest.mjs'
 import { GitHubCompanionAssetLoader } from './GitHubCompanionAssetLoader.mjs'
+import { GitHubStepDownload } from './GitHubStepDownload.mjs'
 import { GitKicadProjectFiles } from './GitKicadProjectFiles.mjs'
 import { GitProjectRootSourceLoader } from './GitProjectRootSourceLoader.mjs'
 import { GitSourceError } from './GitSourceError.mjs'
@@ -19,14 +20,14 @@ export class GitHubSourceLoader {
     /** @type {string} */
     static #GITHUB_RATE_LIMIT_URL = 'https://api.github.com/rate_limit'
 
-    /** @type {(url: string) => Promise<Response>} */
+    /** @type {(url: string, options?: RequestInit) => Promise<Response>} */
     #fetcher
 
     /** @type {GitFileFetcher} */
     #files
 
     /**
-     * @param {{ fetcher?: (url: string) => Promise<Response> }} [dependencies]
+     * @param {{ fetcher?: (url: string, options?: RequestInit) => Promise<Response> }} [dependencies]
      */
     constructor(dependencies = {}) {
         this.#fetcher =
@@ -202,9 +203,19 @@ export class GitHubSourceLoader {
             moreReferences?.then((refs) =>
                 GitHubSourceLoader.#referencedFiles(directory, refs)
             )
+        const step = new GitHubStepDownload(this.#fetcher)
         return GitHubCompanionAssetLoader.loadAssetFiles(
             GitHubSourceLoader.#referencedFiles(directory, references),
-            (rawUrl) => this.#files.fetchArrayBuffer(rawUrl),
+            async (rawUrl, file) => {
+                if (file.format === 'step') {
+                    const bytes = await step.tryDownload(
+                        rawUrl,
+                        file.githubEntry
+                    )
+                    if (bytes) return bytes
+                }
+                return this.#files.fetchArrayBuffer(rawUrl)
+            },
             upcoming
         )
     }

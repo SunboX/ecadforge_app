@@ -163,8 +163,17 @@ test('a schematic view keeps the KiCad worksheet available before and after the 
     )
     assert.equal(board.assets[0].name, 'body.step')
     assert.equal(board.modelReferences.length, 1)
-    assert.equal(new Set(requests).size, 5)
-    assert.equal(requests.length, 5)
+    assert.deepEqual(
+        requests.sort(),
+        [
+            FOLDER + 'card.kicad_pro',
+            FOLDER + 'card.kicad_sch',
+            FOLDER + 'card.kicad_pcb',
+            FOLDER + 'forms/a%20b.kicad_wks',
+            'https://api.github.com/repos/a/b/contents/design?ref=main',
+            FOLDER + 'body.step'
+        ].sort()
+    )
 })
 
 test('a schematic-only project never queues a batch containing only project context', async () => {

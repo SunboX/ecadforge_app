@@ -257,6 +257,12 @@ remains accessible when JavaScript or WebMCP is unavailable.
   sibling documents load. At most three model files download at once per project.
   A repeated path is fetched once. Each placement keeps its original transform.
   Missing optional files leave other models usable in discovery order.
+- For public GitHub STEP companions, the app may share one folder listing
+  per directory and ref to find file sizes and blob IDs. Files from 2 MiB to
+  100 MB can use the raw Git Blobs API for HTTP compression. Keep the original
+  source URI and bytes. If metadata is missing, the response is incomplete or
+  the API is unavailable, download from the original address. Once a quota
+  limit is observed, skip further optional API calls for that project load.
 - In a hosted 3D view the page may preload the shared parts of the STEP reader
   while waiting for STEP models. A preload failure must leave the normal reader
   and its recovery paths available.

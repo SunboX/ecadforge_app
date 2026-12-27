@@ -38,18 +38,21 @@ export class GitHubCompanionAssetLoader {
             )
 
         return modelEntries
-            .map((entry) =>
-                GitSourceUrlResolver.resolveDirectoryFile(
+            .map((entry) => {
+                const file = GitSourceUrlResolver.resolveDirectoryFile(
                     entry,
                     directorySource
                 )
-            )
-            .map((file) =>
-                GitHubCompanionAssetLoader.#buildCompanionAssetFile(
-                    modelFolderPath,
-                    file
-                )
-            )
+                const asset =
+                    GitHubCompanionAssetLoader.#buildCompanionAssetFile(
+                        modelFolderPath,
+                        file
+                    )
+                if (asset && directorySource?.provider !== 'gitlab') {
+                    asset.githubEntry = entry
+                }
+                return asset
+            })
             .filter(Boolean)
     }
 
@@ -57,7 +60,7 @@ export class GitHubCompanionAssetLoader {
      * A free slot takes the next model, even while a large earlier file is
      * still downloading. Keep the original order for model path resolution.
      * @param {object[]} assetFiles Already known companions.
-     * @param {(rawUrl: string) => Promise<ArrayBuffer>} fetchArrayBuffer Binary fetcher.
+     * @param {(rawUrl: string, file: object) => Promise<ArrayBuffer>} fetchArrayBuffer Binary fetcher.
      * @param {Promise<object[]>} [deferredFiles] Files referenced by later project documents.
      * @returns {Promise<{ name: string, relativePath: string, data: Uint8Array, format: string, source: { uri: string, fileName: string } }[]>}
      */
@@ -87,7 +90,7 @@ export class GitHubCompanionAssetLoader {
                 const index = next++
                 const { rawUrl, relativePath, format, fileName } = files[index]
                 try {
-                    const buffer = await fetchArrayBuffer(rawUrl)
+                    const buffer = await fetchArrayBuffer(rawUrl, files[index])
                     assets[index] = {
                         name:
                             fileName ||

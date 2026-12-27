@@ -29,6 +29,8 @@ function holdDownloads() {
 
 test('a preferred board loads models during sibling downloads and keeps every placement', async () => {
     const { fetcher, requests, pending } = holdDownloads()
+    const folder =
+        'https://api.github.com/repos/example/design/contents/layout/parts?ref=main'
     const loader = new GitHubSourceLoader({
         fetcher: async (url) => {
             if (url === base + 'a.kicad_pro') return new Response('{}')
@@ -54,6 +56,9 @@ test('a preferred board loads models during sibling downloads and keeps every pl
         first.modelReferences.map((ref) => ref.designator),
         ['U1', 'U2', 'U3']
     )
+    assert.deepEqual([...pending.keys()].sort(), [folder, sheet])
+    pending.get(folder)(Response.json([]))
+    await setImmediate()
     assert.deepEqual([...pending.keys()].sort(), [sheet, a, b])
     // The parser may already have taken ownership of the original board.
     structuredClone(first.entries[0].buffer, {
@@ -64,7 +69,7 @@ test('a preferred board loads models during sibling downloads and keeps every pl
     await setImmediate()
     pending.get(a)(new Response('a'))
     const deferred = await first.deferredSource
-    assert.deepEqual(requests.sort(), [sheet, a, b])
+    assert.deepEqual(requests.sort(), [folder, sheet, a, b])
     assert.deepEqual(deferred.modelReferences, first.modelReferences)
     assert.deepEqual(
         deferred.assets.map((item) => item.name),

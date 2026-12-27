@@ -152,6 +152,9 @@ again; an existing scene retains its earlier prepared data.
 - GitHub tree folder URLs need a public GitHub API folder listing before the app can discover the supported ECAD file.
 - If the public API quota is exhausted, wait for the reset time shown in the app or paste a direct GitHub blob/raw URL for the `.SchDoc`, `.PcbDoc`, `.json`, `.kicad_pro`, `.kicad_sch`, `.kicad_pcb`, Gerber, or Excellon file.
 - Direct raw/blob file URLs do not need the folder listing step.
+- For STEP models the app can also look up file sizes and request large files
+  as Git blobs. If GitHub declines either request, the app automatically uses
+  the original file address. You can leave the 3D view open while it loads.
 
 ## Tests fail after refactor
 

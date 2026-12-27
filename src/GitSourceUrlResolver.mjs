@@ -354,6 +354,60 @@ export class GitSourceUrlResolver {
     }
 
     /**
+     * Derives public GitHub API addresses without forwarding URL credentials
+     * or following addresses supplied in a directory listing.
+     * @param {string} rawUrl Original companion URL.
+     * @returns {{directoryUrl: string, blobsUrl: string, path: string} | null}
+     */
+    static resolveGitHubModelSource(rawUrl) {
+        const url = new URL(rawUrl)
+        if (
+            url.origin !== 'https://raw.githubusercontent.com' ||
+            url.username ||
+            url.password ||
+            url.search ||
+            url.hash
+        )
+            return null
+
+        const [owner, repo, revision, ...parts] = url.pathname
+            .slice(1)
+            .split('/')
+            .map(decodeURIComponent)
+        let ref = revision
+        if (revision === 'refs' && ['heads', 'tags'].includes(parts[0])) {
+            ref = [revision, ...parts.splice(0, 2)].join('/')
+        }
+        if (
+            !ref ||
+            !parts.length ||
+            [owner, repo, ...ref.split('/'), ...parts].some(
+                (part) =>
+                    !part ||
+                    part === '.' ||
+                    part === '..' ||
+                    /[\\/\p{Cc}]/u.test(part)
+            )
+        )
+            return null
+
+        return {
+            directoryUrl: GitSourceUrlResolver.#buildGitHubContentsApiUrl(
+                owner,
+                repo,
+                ref,
+                parts.slice(0, -1)
+            ),
+            blobsUrl:
+                GitSourceUrlResolver.#buildGitHubProjectMetadataApiUrl(
+                    owner,
+                    repo
+                ) + '/git/blobs/',
+            path: parts.join('/')
+        }
+    }
+
+    /**
      * Resolves the address of the content that a Git LFS pointer stands for.
      * GitLab delivers it from the same endpoint on request, and GitHub from a
      * host of its own. Both allow requests from other websites.
