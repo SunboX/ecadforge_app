@@ -445,11 +445,12 @@ Both pictures show the local app at 1440 x 900 on 2026-12-27; the texts of the s
    boards without component bodies. Routed plated slots retain their canonical
    polygon pad extents, pill drill dimensions, and one board-space rotation
    through the shared CircuitJSON hole primitive model. Disjoint Gerber profile
-   loops remain separate viewer and export substrates. Ambiguous dark inner
+   loops remain separate viewer and export substrates. The edge of a board is
+   found in strokes of any order and direction. Ambiguous dark inner
    mechanical geometry becomes a cutout only when it is authored as a region
-   or a source-order-continuous closed path. Authoritative X2 profile files can
-   still recover unordered shared-vertex contours, and explicit clear geometry
-   remains authoritative. Parser-owned draw-run identifiers preserve move,
+   or a source-order-continuous closed path. Files that state the profile, as an
+   X2 attribute or in a comment, also cut unordered contours and windows that take
+   most of the board, and explicit clear geometry remains authoritative. Parser-owned draw-run identifiers preserve move,
    polarity, region, and step-repeat boundaries; non-cutout contours remain
    transparent while the indexed containment tree searches their descendants.
    This topology is resolved by Gerber Toolkit before
@@ -729,6 +730,9 @@ footprint and the sheets hold the symbol.
 - Exported boards leave every hole open, whatever lies over it. `pcb-scene3d-viewer` cuts the
   holes and cutouts of a scene out of all copper, silkscreen, solder paste, and texts, for boards
   of every source format. The app adds nothing to this.
+- `pcb-scene3d-viewer` counts the angle of a slot from the board, for all formats. Altium files
+  count it from the pad, so `altium-toolkit` adds the angle of the pad in its 3D scenes. The
+  native document keeps the angle of the file.
 - A clear shape of a Gerber file erases what the file has drawn before it. The drawing does
   this with masks. For 3D scenes and exported boards, `gerber-toolkit` cuts every shape by the
   clear ones that come after it, on copper and on the silkscreen. Pieces of a line or an arc say

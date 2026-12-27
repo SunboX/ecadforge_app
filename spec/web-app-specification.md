@@ -420,9 +420,12 @@ remains accessible when JavaScript or WebMCP is unavailable.
   stay empty, also those that parts bring along, and round boards are round.
 - Loose lines, repeated lines, and gaps of up to 0.01 mm in the outline do not change the shape
   of the board, in the board view, in 3D, and in exported files.
+- The order and direction in which a Gerber file draws the lines of an edge do not change the shape
+  of the board either. Round corners are round, and cutouts and windows are open.
 - The overview states the board in its full size, with long arcs and curves as far as they reach.
 - Every hole and cutout is open in exported STEP, WRL, GLTF, and GLB files, also under copper
   areas, at the ends of tracks, and under other pads and texts, for boards of every format.
+- A slot in a turned pad points the same way in the board view, in 3D, and in exported files.
 
 ## Round corners of rectangles
 

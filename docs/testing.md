@@ -521,6 +521,10 @@ npm run build:static
   of a track are open on both faces of exported GLB, GLTF, WRL, and STEP files, with the copper
   around them. `tests/helpers/FakePouredBoards.mjs` writes the same made-up board as a KiCad, an
   Altium, a CircuitJSON, and a Gerber file. STEP files of small boards hold solids
+- `tests/core/pcb-export-board-shapes.test.mjs`: the board of a made-up Gerber file that draws
+  its edge, cutouts, and round corners stroke by stroke in no order, and one with a window, and
+  slots in turned pads of a made-up Altium board on both sides; the 3D view and exported GLB,
+  GLTF, WRL, and STEP files
 - `tests/core/kicad-own-pad-shapes.test.mjs`: clicks on the whole form of KiCad pads with
   shapes of their own, on both sides and on turned parts, and lines in the width of the file
 - `tests/core/pcb-hole-offsets.test.mjs`: place of holes beside the middle of their pad in the

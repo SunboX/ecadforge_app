@@ -385,6 +385,61 @@ export class FakeGerberPackage {
     }
 
     /**
+     * Returns the files of a board with round corners, a square cutout, and a
+     * slot with round ends, or with a window that takes most of the board. All
+     * strokes of the edges stand in no order, and some run against the others.
+     * @param {boolean} [isFrame] Whether the board has the window.
+     * @returns {{ [path: string]: string }}
+     */
+    static loose(isFrame = false) {
+        // Start and end of each stroke, and the middle of those that are bends.
+        const edge = [
+            [40, 25, 35, 30, 35, 25],
+            [5, 0, 35, 0],
+            [0, 5, 5, 0, 5, 5],
+            [0, 5, 0, 25],
+            [35, 0, 40, 5, 35, 5],
+            [35, 30, 5, 30],
+            [5, 30, 0, 25, 5, 25],
+            [40, 25, 40, 5]
+        ]
+        const cutouts = [
+            [14, 14, 8, 14],
+            [30, 20, 22, 20],
+            [8, 8, 14, 8],
+            [30, 16, 30, 20, 30, 18],
+            [14, 14, 14, 8],
+            [22, 20, 22, 16, 22, 18],
+            [8, 8, 8, 14],
+            [22, 16, 30, 16]
+        ]
+        const window = [
+            [36, 26, 36, 4],
+            [4, 4, 36, 4],
+            [4, 26, 4, 4],
+            [4, 26, 36, 26]
+        ]
+        const inner = isFrame ? window : cutouts
+
+        return {
+            'made/board-F_Cu.gtl': FakeGerberPackage.#layer(
+                FakeGerberPackage.#pads('R,1X1', [20, 2], [38, 15])
+            ),
+            'made/board-Edge_Cuts.gm1': FakeGerberPackage.#stating(
+                'Profile,NP',
+                FakeGerberPackage.#layer([
+                    '%C,0.1*%',
+                    ...edge.flatMap((stroke, index) =>
+                        [stroke, inner[index]]
+                            .filter(Boolean)
+                            .flatMap(FakeGerberPackage.#stroke)
+                    )
+                ])
+            )
+        }
+    }
+
+    /**
      * Returns the files of a board with an area of copper on both sides. Some
      * of its holes lie in the area, and a track on the top ends at another one.
      * @param {{ size: number[], area: number[][], hole: number, vias: number[][], pads: number[][], copper: { via: number, pad: number }, track: number[][] }} board Places, widths of the holes and of the copper around them, corners of the area, and ends of the track, all in millimeters.
@@ -663,14 +718,27 @@ export class FakeGerberPackage {
      * @returns {string[]}
      */
     static #arc(aperture, from, to) {
-        const [i, j] = [20 - from[0], 15 - from[1]]
         return [
             `%${aperture}*%`,
-            FakeGerberPackage.#point(from, 2),
+            ...FakeGerberPackage.#stroke([...from, ...to, 20, 15])
+        ]
+    }
+
+    /**
+     * Draws one stroke with the aperture in use.
+     * @param {number[]} stroke Start and end, and the middle of a bend against the clock, in millimeters.
+     * @returns {string[]}
+     */
+    static #stroke([startX, startY, endX, endY, middleX, middleY]) {
+        const start = FakeGerberPackage.#point([startX, startY], 2)
+        const end = FakeGerberPackage.#point([endX, endY], 1)
+        if (middleX === undefined) return [start, end]
+
+        const [i, j] = [middleX - startX, middleY - startY]
+        return [
+            start,
             'G75*',
-            FakeGerberPackage.#point(to, 1)
-                .replace('X', 'G03X')
-                .replace('D', `I${i * 10000}J${j * 10000}D`),
+            'G03' + end.replace('D', `I${i * 10000}J${j * 10000}D`),
             'G01*'
         ]
     }

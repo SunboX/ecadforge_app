@@ -16,6 +16,9 @@ const PAD_SIZE = 40
 // Net or polygon index of a pad that belongs to none.
 const NO_INDEX = 0xffff
 
+// Number of the shape of a hole that is longer than wide.
+const SLOT_HOLE = 2
+
 /**
  * Joins byte chunks.
  * @param {Uint8Array[]} chunks Byte chunks.
@@ -89,9 +92,25 @@ function createTextRecord(componentIndex, text, role) {
 }
 
 /**
+ * Encodes the shape of the hole of a pad as the last block of its record.
+ * @param {{ length: number, rotation: number }} slot Length in mil, and angle in the pad.
+ * @returns {Uint8Array}
+ */
+function createSlotBlock({ length, rotation }) {
+    const block = new Uint8Array(596)
+    const view = new DataView(block.buffer)
+
+    view.setUint8(262, SLOT_HOLE)
+    view.setInt32(263, length * 10000, true)
+    view.setFloat64(267, rotation, true)
+
+    return block
+}
+
+/**
  * Encodes one pad as the six blocks of a native record.
  * @param {number} componentIndex Index of the owning component.
- * @param {{ name: string, x: number, y: number, layer?: number, sizes?: (number | [number, number])[], hole?: number, isRound?: boolean, rotation?: number }} pad Name and place in mil, its layer if it is not on the side of the part, its sizes on the top, inner, and bottom layers, as one number for square pads or as width and height, the width of its hole, whether it has round ends, and its angle.
+ * @param {{ name: string, x: number, y: number, layer?: number, sizes?: (number | [number, number])[], hole?: number, slot?: { length: number, rotation: number }, isRound?: boolean, rotation?: number }} pad Name and place in mil, its layer if it is not on the side of the part, its sizes on the top, inner, and bottom layers, as one number for square pads or as width and height, the width of its hole, its length and angle in the pad if it is a slot, whether the pad has round ends, and its angle.
  * @param {'top' | 'bottom'} side Side of the board.
  * @returns {Uint8Array}
  */
@@ -104,13 +123,15 @@ function createPadRecord(
         layer,
         sizes = [PAD_SIZE, PAD_SIZE, PAD_SIZE],
         hole = 0,
+        slot,
         isRound = false,
         rotation = 0
     },
     side
 ) {
     const label = new TextEncoder().encode(name)
-    const main = new Uint8Array(61)
+    // Records with a block for the hole have a longer main block, too.
+    const main = new Uint8Array(slot ? 120 : 61)
     const view = new DataView(main.buffer)
 
     main[0] = layer ?? PAD_LAYERS[side]
@@ -138,7 +159,7 @@ function createPadRecord(
             new Uint8Array(1),
             new Uint8Array(1),
             main,
-            new Uint8Array(0)
+            slot ? createSlotBlock(slot) : new Uint8Array(0)
         ].flatMap((block) => {
             const length = new Uint8Array(4)
             new DataView(length.buffer).setUint32(0, block.length, true)
@@ -207,7 +228,7 @@ function createOutlineRecord(corners, layerNames) {
  * Creates a generated native board file with placed parts. Every part owns
  * its designator, a free footprint text, its comment if it has one, and its
  * pads. The unique id is that of the symbol that it was made from.
- * @param {{ designator: string, footprint: string, comment?: string, uniqueId?: string, side?: 'top' | 'bottom', rotation?: number, pads?: { name: string, x: number, y: number, layer?: number, sizes?: (number | [number, number])[], hole?: number, isRound?: boolean, rotation?: number }[] }[]} parts Placed parts.
+ * @param {{ designator: string, footprint: string, comment?: string, uniqueId?: string, side?: 'top' | 'bottom', rotation?: number, pads?: { name: string, x: number, y: number, layer?: number, sizes?: (number | [number, number])[], hole?: number, slot?: { length: number, rotation: number }, isRound?: boolean, rotation?: number }[] }[]} parts Placed parts.
  * @param {{ outline?: { x: number, y: number, arc?: { x: number, y: number, radius: number, startAngle: number, endAngle: number } }[], layerNames?: Record<number, string>, regions?: { x: number, y: number }[][], records?: Record<string, Uint8Array[]> }} [options] Corners of the board, names of the layers of a board with corners, corners of copper areas on its top layer, and further records by the name of their storage.
  * @returns {ArrayBuffer}
  */
