@@ -139,6 +139,34 @@ test('a Git project loads its layout once for a prioritized or deferred schemati
     }
 })
 
+test('a schematic view keeps the KiCad worksheet available before and after the board download', async () => {
+    const { loader, requests } = hosted({
+        'card.kicad_pro': project(),
+        'card.kicad_sch': SCHEMATIC,
+        'card.kicad_pcb': '(kicad_pcb (footprint "A" (model "body.step")))',
+        [WORKSHEET]: '(kicad_wks (tbtext "A" (pos 1 2)))',
+        'body.step': 'model'
+    })
+    const first = await loader.loadGitHubPath(
+        'a/b/design/card.kicad_pro',
+        'main',
+        {
+            preferredView: 'schematic'
+        }
+    )
+    assert.equal((await sheetOf(first.entries)).worksheet.fileName, WORKSHEET)
+    assert.deepEqual(first.assets, [])
+    const board = await first.deferredSource
+    assert.deepEqual(
+        board.entries.map(({ name }) => name),
+        ['card.kicad_pro', WORKSHEET, 'card.kicad_pcb']
+    )
+    assert.equal(board.assets[0].name, 'body.step')
+    assert.equal(board.modelReferences.length, 1)
+    assert.equal(new Set(requests).size, 5)
+    assert.equal(requests.length, 5)
+})
+
 test('a schematic-only project never queues a batch containing only project context', async () => {
     for (const preferredDocument of ['card.kicad_sch', 'card.kicad_pcb']) {
         const { loader } = hosted({

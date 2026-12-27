@@ -72,6 +72,50 @@ test('a preferred board loads models during sibling downloads and keeps every pl
     )
 })
 
+test('a GitLab schematic opens while its board and optional model listing are both pending', async () => {
+    const { fetcher, pending, requests } = holdDownloads()
+    const prefix = 'https://gitlab.com/api/v4/projects/a%2Fb/repository/'
+    const folder = prefix + 'tree?path=3D+Bodies&ref=main&per_page=100'
+    const board = prefix + 'files/m.PcbDoc/raw?ref=main'
+    const loader = new GitHubSourceLoader({
+        /** @param {string} url GitLab API address. */
+        async fetcher(url) {
+            if (url === prefix + 'tree?ref=main&per_page=100') {
+                return Response.json([
+                    { type: 'blob', path: 'm.PrjPcb', name: 'm.PrjPcb' },
+                    { type: 'tree', path: '3D Bodies', name: '3D Bodies' }
+                ])
+            }
+            if (url.endsWith('m.PrjPcb/raw?ref=main')) {
+                return new Response(
+                    'DocumentPath=m.PcbDoc\nDocumentPath=m.SchDoc'
+                )
+            }
+            if (url.endsWith('m.SchDoc/raw?ref=main'))
+                return new Response('sheet')
+            return fetcher(url)
+        }
+    })
+    const loading = loader.loadUrl('https://gitlab.com/a/b/-/tree/main', {
+        preferredView: 'schematic'
+    })
+    await setImmediate()
+    assert.deepEqual([...pending.keys()].sort(), [board, folder].sort())
+    const first = await loading
+    assert.deepEqual(
+        first.entries.map(({ name }) => name),
+        ['m.PrjPcb', 'm.SchDoc']
+    )
+    pending.get(board)(new Response('board'))
+    pending.get(folder)(Response.json([]))
+    const rest = await first.deferredSource
+    assert.deepEqual(
+        rest.entries.map(({ name }) => name),
+        ['m.PrjPcb', 'm.PcbDoc']
+    )
+    assert.equal(requests.length, 2)
+})
+
 test('companions refill three slots independently and retain discovery order through missing files', async () => {
     const { fetcher, pending, requests } = holdDownloads()
     const paths = ['a.stp', 'b.stp', 'c.stp', 'd.stp', 'e.stp']

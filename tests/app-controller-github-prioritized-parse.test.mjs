@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AppController } from '../src/AppController.mjs'
 import { AppState } from '../src/core/AppState.mjs'
+import { StartupSourceResolver } from '../src/StartupSourceResolver.mjs'
 
 /**
  * Minimal view fake that records state snapshots from controller renders.
@@ -19,8 +20,13 @@ class FakeView {
     /** @returns {void} */
     bindDrop() {}
 
-    /** @returns {void} */
-    bindViewChange() {}
+    /**
+     * @param {(view: string) => void} callback Selects a view tab.
+     * @returns {void}
+     */
+    bindViewChange(callback) {
+        this.chooseView = callback
+    }
 
     /**
      * @param {(documentId: string) => void} callback Document callback.
@@ -28,6 +34,14 @@ class FakeView {
      */
     bindDocumentSelection(callback) {
         this.#documentSelectionCallback = callback
+    }
+
+    /**
+     * @param {() => void} callback Returns to the landing page.
+     * @returns {void}
+     */
+    bindHomeNavigation(callback) {
+        this.goHome = callback
     }
 
     /** @returns {void} */
@@ -266,6 +280,152 @@ function createProjectDocument(fileName) {
 function createEntry(name) {
     return { name, buffer: new ArrayBuffer(8) }
 }
+
+/**
+ * Opens a schematic link without a document through the Git loader. Only the
+ * board request stays in flight until the test supplies its response.
+ * @param {import('node:test').TestContext} t Test context.
+ * @returns {Promise<{ state: AppState, view: FakeView, finishBoard: (status?: number) => Promise<void> }>}
+ */
+async function openSchematicWithPendingBoard(t) {
+    const state = new AppState()
+    const view = new FakeView()
+    let releaseBoard
+    const board = new Promise((resolve) => {
+        releaseBoard = resolve
+    })
+    let boardRequests = 0
+    const jobs = new Set()
+    const controller = new AppController({
+        state,
+        view,
+        activity: {
+            /** @param {string} key Activity in the viewer toolbar. */
+            start(key) {
+                jobs.add(key)
+                return { update() {}, finish: () => jobs.delete(key) }
+            }
+        },
+        parser: {
+            /** @param {{ name: string }[]} entries Files received so far. */
+            parseEntries(entries) {
+                return {
+                    documents: entries
+                        .filter(({ name }) => !name.endsWith('.PrjPcb'))
+                        .map(({ name }) =>
+                            name.endsWith('.SchDoc')
+                                ? createSchematicDocument(name)
+                                : createPcbDocument(name)
+                        )
+                }
+            }
+        },
+        analytics: new RecordingAnalytics(),
+        startupSource: StartupSourceResolver.resolve(
+            'https://example.test/?url=https://github.com/acme/demo/tree/main&view=schematic'
+        ),
+        /** @param {string} url Requested GitHub resource. */
+        async fetcher(url) {
+            if (url.endsWith('/rate_limit')) {
+                return Response.json({ rate: { remaining: 10 } })
+            }
+            if (url.endsWith('/contents?ref=main')) {
+                return Response.json([
+                    {
+                        type: 'file',
+                        name: 'Demo.PrjPcb',
+                        download_url:
+                            'https://raw.githubusercontent.com/acme/demo/main/Demo.PrjPcb'
+                    }
+                ])
+            }
+            if (url.endsWith('/Demo.PrjPcb')) {
+                return new Response(
+                    'DocumentPath=Main.PcbDoc\nDocumentPath=A.SchDoc\nDocumentPath=B.SchDoc\n'
+                )
+            }
+            if (url.endsWith('/Main.PcbDoc')) {
+                boardRequests++
+                return board
+            }
+            if (url.endsWith('.SchDoc')) return new Response('sheet')
+            return new Response(null, { status: 404 })
+        }
+    })
+    const original = globalThis.requestIdleCallback
+    let whenIdle
+    globalThis.requestIdleCallback = (callback) => (whenIdle = callback)
+    t.after(() => {
+        if (original === undefined) delete globalThis.requestIdleCallback
+        else globalThis.requestIdleCallback = original
+        controller.dispose()
+        releaseBoard(new Response('board'))
+    })
+
+    const ready = controller.init()
+    // Let all in-memory responses settle without completing the board.
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.equal(boardRequests, 1)
+    assert.deepEqual(
+        state
+            .getSnapshot()
+            .documents.map((entry) => entry.documentModel.fileName),
+        ['A.SchDoc', 'B.SchDoc']
+    )
+    await ready
+    assert.deepEqual([...jobs], ['progress.projectFiles'])
+    const background = whenIdle()
+    return {
+        state,
+        view,
+        /** @param {number} [status] HTTP status of the held board response. */
+        async finishBoard(status = 200) {
+            releaseBoard(new Response('board', { status }))
+            await background
+            assert.equal(boardRequests, 1)
+            assert.equal(jobs.size, 0)
+        }
+    }
+}
+
+test('a schematic link opens the sheets first and keeps the selected sheet when the board arrives', async (t) => {
+    const { state, view, finishBoard } = await openSchematicWithPendingBoard(t)
+    const first = state.getSnapshot()
+    assert.equal(first.activeView, 'schematic')
+    assert.equal(first.activeFileName, 'A.SchDoc')
+    view.chooseDocument(first.documents[1].id)
+    assert.equal(state.getSnapshot().activeFileName, 'B.SchDoc')
+
+    await finishBoard()
+    const after = state.getSnapshot()
+    assert.equal(after.activeView, 'schematic')
+    assert.equal(after.activeDocumentId, first.documents[1].id)
+    assert.deepEqual(
+        after.documents.map((entry) => entry.documentModel.fileName),
+        ['A.SchDoc', 'B.SchDoc', 'Main.PcbDoc']
+    )
+    assert.equal(after.documents[2].opening, first.documents[0].opening)
+    view.chooseView('pcb')
+    assert.equal(state.getSnapshot().activeFileName, 'Main.PcbDoc')
+})
+
+test('a failed background board download reports the error over the open sheets', async (t) => {
+    const { state, finishBoard } = await openSchematicWithPendingBoard(t)
+    await finishBoard(503)
+    const after = state.getSnapshot()
+    assert.equal(after.activeFileName, 'A.SchDoc')
+    assert.equal(after.documents.length, 2)
+    assert.equal(after.parseStatus, 'error')
+    assert.match(after.statusMessage, /HTTP 503/)
+})
+
+test('a board that finishes downloading after going home cannot reopen the project', async (t) => {
+    const { state, view, finishBoard } = await openSchematicWithPendingBoard(t)
+    view.goHome()
+    await finishBoard()
+    assert.equal(state.getSnapshot().parseStatus, 'idle')
+    assert.deepEqual(state.getSnapshot().documents, [])
+})
 
 test('AppController prioritizes startup GitHub document parsing and defers background project parsing until idle', async () => {
     const state = new AppState()

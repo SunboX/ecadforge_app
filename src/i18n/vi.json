@@ -208,6 +208,7 @@
     "progress.drawing": "Đang vẽ chế độ xem đầu tiên",
     "progress.preparingView": "Đang chuẩn bị chế độ xem",
     "progress.scanning": "Đang quét thư mục",
+    "progress.projectFiles": "Đang tải các tệp dự án còn lại",
     "progress.reading": "Đang đọc tệp",
     "scene3d.boardEnvelopeSuffix": "mil bao bảng",
     "scene3d.boardPosition": "Vị trí trên bảng",

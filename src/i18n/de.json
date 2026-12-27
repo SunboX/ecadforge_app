@@ -208,6 +208,7 @@
     "progress.drawing": "Erste Ansicht zeichnen",
     "progress.preparingView": "Ansicht vorbereiten",
     "progress.scanning": "Ordner durchsuchen",
+    "progress.projectFiles": "Weitere Projektdateien laden",
     "progress.reading": "Dateien einlesen",
     "scene3d.boardEnvelopeSuffix": "mil Boardumriss",
     "scene3d.boardPosition": "Boardposition",

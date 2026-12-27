@@ -208,6 +208,7 @@
     "progress.drawing": "Dessin de la première vue",
     "progress.preparingView": "Préparation de la vue",
     "progress.scanning": "Parcours du dossier",
+    "progress.projectFiles": "Chargement des autres fichiers du projet",
     "progress.reading": "Lecture des fichiers",
     "scene3d.boardEnvelopeSuffix": "mil d'enveloppe de carte",
     "scene3d.boardPosition": "Position sur la carte",

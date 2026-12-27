@@ -10,6 +10,7 @@ import { AppControllerModelSearchPreferenceHandler } from './AppControllerModelS
 import { AppControllerMessages } from './AppControllerMessages.mjs'
 import { AppControllerViewChoice } from './AppControllerViewChoice.mjs'
 import { AppControllerViewIntent } from './AppControllerViewIntent.mjs'
+import { ProjectFileBatches } from './ProjectFileBatches.mjs'
 import { DemoFileDownload } from './DemoFileDownload.mjs'
 import { DemoProjectRegistry } from './DemoProjectRegistry.mjs'
 import { AppControllerParserClient } from './AppControllerParserClient.mjs'
@@ -38,6 +39,8 @@ export class AppController {
     /** @type {import('./core/AppState.mjs').AppState} */
     #state
     #activity
+    /** @type {Set<{ finish: () => void }>} Background downloads of open projects. */
+    #projectDownloads = new Set()
     /** @type {import('./ui/AppView.mjs').AppView} */
     #view
     /** @type {{ getLocale: () => string, setLocale: (locale: string) => void, translate: (key: string) => string, applyToDom: (node: Document) => void } | null} */
@@ -385,10 +388,15 @@ export class AppController {
             preferredView: options.preferredView
         })
         try {
-            const entries = await Promise.all(
-                demo.files.map((file) =>
-                    this.#fetchParserEntry(file.path, file.name)
-                )
+            const { entries, remaining } = await ProjectFileBatches.load(
+                demo.files,
+                options,
+                (files) =>
+                    Promise.all(
+                        files.map((file) =>
+                            this.#fetchParserEntry(file.path, file.name)
+                        )
+                    )
             )
             if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
             const parseResult = await this.#parseEntries(entries, {
@@ -412,6 +420,14 @@ export class AppController {
                 snapshotAfterLoad
             )
             PcbStylerLinkState.updateView(this.#view, '', 'local')
+            if (remaining) {
+                this.#scheduleDeferredEntries(
+                    remaining.then((files) =>
+                        ProjectFileBatches.withContext(entries, files)
+                    ),
+                    snapshotAfterLoad.documents.at(-1).id
+                )
+            }
         } catch (error) {
             if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
             earlyDrawing.cancel()
@@ -536,10 +552,10 @@ export class AppController {
                         this.#fetcher
                     )
                 }
-                this.#scheduleDeferredGitHubEntries(
-                    source,
+                this.#scheduleDeferredEntries(
                     deferredEntries,
-                    snapshotAfterLoad.documents.at(-1).id
+                    snapshotAfterLoad.documents.at(-1).id,
+                    source
                 )
             }
         } catch (error) {
@@ -554,22 +570,70 @@ export class AppController {
     }
 
     /**
-     * Schedules non-critical GitHub project parsing after first paint.
-     * @param {object} source GitHub source descriptor.
-     * @param {{ name: string, buffer: ArrayBuffer }[] | Promise<object>} entries Deferred entries.
-     * @param {string} openedWith Id of a document of the project that is open already.
-     * @returns {void}
+     * Wait for the first paint before parsing the rest of a Git or demo project.
+     * Downloads can finish or fail before the parser has read the sheets.
+     * @param {object[] | Promise<object>} pending Deferred parser entries or Git source.
+     * @param {string} openedWith Document identifying the open project.
+     * @param {object} [source] Git metadata, absent for bundled projects.
      */
-    #scheduleDeferredGitHubEntries(source, entries, openedWith) {
-        if (!entries?.length && typeof entries?.then !== 'function') return
+    #scheduleDeferredEntries(pending, openedWith, source) {
+        if (!pending?.length && typeof pending?.then !== 'function') return
+        const generation = this.#lifecycle.capture()
+        const result = Promise.resolve(pending)
+        // A slow download should remain visible while the sheets are interactive.
+        // Observe errors now, but report them only after the first paint.
+        if (typeof pending?.then === 'function') {
+            const job = this.#activity?.start('progress.projectFiles')
+            if (job) this.#projectDownloads.add(job)
+            /** Ends this download unless the project has already been closed. */
+            const finish = () => {
+                if (this.#projectDownloads.delete(job)) job.finish()
+            }
+            void result.then(finish, finish)
+        }
+
+        /** @returns {boolean} Whether the project still owns the download. */
+        const isOpen = () =>
+            this.#lifecycle.isCurrent(generation) &&
+            this.#state
+                .getSnapshot()
+                .documents.some(({ id }) => id === openedWith)
+
+        /** @returns {Promise<void>} Append the board without changing the selected sheet. */
         const runDeferredParse = async () => {
-            const deferred = await Promise.resolve(entries)
-            const batch = Array.isArray(deferred) ? deferred : deferred.entries
-            await this.#loadDeferredGitHubEntries(
-                Array.isArray(deferred) ? source : { ...source, ...deferred },
-                batch,
-                openedWith
-            )
+            try {
+                const deferred = await result
+                if (!isOpen()) return
+                const entries = Array.isArray(deferred)
+                    ? deferred
+                    : deferred.entries
+                const parsed = entries.length
+                    ? await this.#parseEntries(entries)
+                    : { documents: [], assets: [] }
+                if (!isOpen()) return
+                if (source) {
+                    const metadata = Array.isArray(deferred)
+                        ? source
+                        : { ...source, ...deferred }
+                    GitHubSourceModelLinker.apply(parsed, metadata, {
+                        includeAssets: metadata.includeDeferredAssets === true
+                    })
+                }
+                const added = GitHubParsePlan.filterNewDocuments(
+                    parsed,
+                    this.#state.getSnapshot().documents
+                )
+                this.#applyParseResult(added, {
+                    allowEmptyDocuments: true,
+                    openedWith,
+                    preserveActiveDocument: true,
+                    statusMessage: this.#translate(
+                        source ? 'status.loadedGithub' : 'status.loadedSample'
+                    )
+                })
+            } catch (error) {
+                if (isOpen()) this.#handleParseError(error)
+            }
         }
         if (typeof globalThis.requestIdleCallback === 'function') {
             globalThis.requestIdleCallback(runDeferredParse, { timeout: 2000 })
@@ -578,38 +642,10 @@ export class AppController {
         globalThis.setTimeout?.(runDeferredParse, 250)
     }
 
-    /**
-     * Parses non-critical GitHub project entries after the requested document
-     * has painted.
-     * @param {object} source GitHub source descriptor.
-     * @param {{ name: string, buffer: ArrayBuffer }[]} entries Deferred entries.
-     * @param {string} openedWith Id of a document of the project that is open already.
-     * @returns {Promise<void>}
-     */
-    async #loadDeferredGitHubEntries(source, entries, openedWith) {
-        const lifecycleGeneration = this.#lifecycle.capture()
-        if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
-        try {
-            const parseResult = await this.#parseEntries(entries)
-            if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
-            GitHubSourceModelLinker.apply(parseResult, source, {
-                includeAssets: source.includeDeferredAssets === true
-            })
-            const filteredResult = GitHubParsePlan.filterNewDocuments(
-                parseResult,
-                this.#state.getSnapshot().documents
-            )
-            this.#applyParseResult(filteredResult, {
-                allowEmptyDocuments: true,
-                openedWith,
-                preserveActiveDocument: true,
-                statusMessage: this.#translate('status.loadedGithub')
-            })
-        } catch (error) {
-            // The rendered document stays, and the failure is shown over it.
-            if (!this.#lifecycle.isCurrent(lifecycleGeneration)) return
-            this.#handleParseError(error)
-        }
+    /** Clears download indicators as soon as the viewer closes. */
+    #finishProjectDownloads() {
+        for (const job of this.#projectDownloads) job.finish()
+        this.#projectDownloads.clear()
     }
 
     /**
@@ -617,6 +653,7 @@ export class AppController {
      * @returns {void}
      */
     #handleHomeNavigation() {
+        this.#finishProjectDownloads()
         this.#viewChoice.forget()
         this.#state.patch({
             activeView: 'schematic',
@@ -904,6 +941,7 @@ export class AppController {
      * @returns {void}
      */
     dispose() {
+        this.#finishProjectDownloads()
         this.#lifecycle.dispose()
         this.#parser.dispose()
     }

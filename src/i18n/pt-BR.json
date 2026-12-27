@@ -208,6 +208,7 @@
     "progress.drawing": "Desenhando a primeira visualização",
     "progress.preparingView": "Preparando a visualização",
     "progress.scanning": "Lendo pasta",
+    "progress.projectFiles": "Carregando os demais arquivos do projeto",
     "progress.reading": "Lendo arquivos",
     "scene3d.boardEnvelopeSuffix": "envoltória da placa em mil",
     "scene3d.boardPosition": "Posição da placa",

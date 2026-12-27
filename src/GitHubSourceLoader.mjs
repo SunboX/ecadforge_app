@@ -1,4 +1,5 @@
 import { EcadFormatRegistry } from './core/ecad/EcadFormatRegistry.mjs'
+import { ProjectFileBatches } from './ProjectFileBatches.mjs'
 import { GitFileFetcher } from './GitFileFetcher.mjs'
 import { GitHubAltiumProjectManifest } from './GitHubAltiumProjectManifest.mjs'
 import { GitHubCompanionAssetLoader } from './GitHubCompanionAssetLoader.mjs'
@@ -39,8 +40,8 @@ export class GitHubSourceLoader {
     /**
      * Loads one supported hosted Git URL into parser entries.
      * @param {string} sourceUrl Raw, blob, or tree URL.
-     * @param {{ preferredDocument?: string }} [options] Optional deep-link priority.
-     * @returns {Promise<{ sourceType: string, formatFamily: string, rawUrl: string, boardUrl: string, entries: { name: string, buffer: ArrayBuffer }[], assets: object[], modelReferences: object[] }>}
+     * @param {{ preferredDocument?: string, preferredView?: string }} [options] Optional deep-link priority.
+     * @returns {Promise<{ sourceType: string, formatFamily: string, rawUrl: string, boardUrl: string, entries: { name: string, buffer: ArrayBuffer }[], assets: object[], modelReferences: object[], deferredSource?: Promise<object> }>}
      */
     async loadUrl(sourceUrl, options = {}) {
         let treeSource = GitSourceUrlResolver.normalizeTreeUrl(sourceUrl)
@@ -61,8 +62,8 @@ export class GitHubSourceLoader {
      * Loads one owner/repo/path query value from raw GitHub.
      * @param {string} githubPath Query path in owner/repo/path form.
      * @param {string} [ref] Optional git ref.
-     * @param {{ preferredDocument?: string }} [options] Optional deep-link priority.
-     * @returns {Promise<{ sourceType: string, formatFamily: string, rawUrl: string, boardUrl: string, entries: { name: string, buffer: ArrayBuffer }[], assets: object[], modelReferences: object[] }>}
+     * @param {{ preferredDocument?: string, preferredView?: string }} [options] Optional deep-link priority.
+     * @returns {Promise<{ sourceType: string, formatFamily: string, rawUrl: string, boardUrl: string, entries: { name: string, buffer: ArrayBuffer }[], assets: object[], modelReferences: object[], deferredSource?: Promise<object> }>}
      */
     async loadGitHubPath(githubPath, ref = 'main', options = {}) {
         const resolved = GitHubSourceLoader.normalizeGitHubPath(githubPath, ref)
@@ -71,9 +72,9 @@ export class GitHubSourceLoader {
 
     /**
      * Builds a complete source descriptor from one resolved source file.
-     * @param {{ rawUrl: string, fileName: string, formatFamily: string, fileType: string, projectFiles?: { rawUrl: string, fileName: string }[], projectManifestBuffer?: ArrayBuffer, companionAssetFiles?: { rawUrl: string, fileName: string, relativePath: string, format: string }[] }} resolved Resolved source file.
-     * @param {{ preferredDocument?: string }} [options] Deep-link priority.
-     * @returns {Promise<{ sourceType: string, formatFamily: string, rawUrl: string, boardUrl: string, entries: { name: string, buffer: ArrayBuffer }[], assets: object[], modelReferences: object[] }>}
+     * @param {{ rawUrl: string, fileName: string, formatFamily: string, fileType: string, projectFiles?: { rawUrl: string, fileName: string }[], projectManifestBuffer?: ArrayBuffer, companionAssetFiles?: Promise<object[]> }} resolved Resolved source file.
+     * @param {{ preferredDocument?: string, preferredView?: string }} [options] Deep-link priority.
+     * @returns {Promise<{ sourceType: string, formatFamily: string, rawUrl: string, boardUrl: string, entries: { name: string, buffer: ArrayBuffer }[], assets: object[], modelReferences: object[], deferredSource?: Promise<object> }>}
      */
     async #buildLoadResult(resolved, options = {}) {
         if (resolved.fileType === 'kicad_pro') {
@@ -87,14 +88,21 @@ export class GitHubSourceLoader {
                 options.preferredDocument
             )
         }
+        const files = GitHubSourceLoader.#resolveProjectFiles(resolved)
         const prioritized = await this.#loadPrioritizedEntries(
             resolved,
+            files,
             options.preferredDocument
         )
-        if (prioritized) {
-            return this.#buildPrioritizedLoadResult(resolved, prioritized)
+        const batch =
+            prioritized ||
+            (await ProjectFileBatches.load(files, options, (group) =>
+                this.#loadEntryFiles(group)
+            ))
+        if (batch.remaining) {
+            return this.#buildPrioritizedLoadResult(resolved, batch)
         }
-        const entries = await this.#loadEntries(resolved)
+        const { entries } = batch
         const modelReferences =
             GitHubSourceLoader.#extractKicadModelReferences(entries)
         const assets = await this.#loadAssets(resolved, modelReferences)
@@ -113,7 +121,7 @@ export class GitHubSourceLoader {
     /**
      * Builds an initial source and starts its non-critical project load.
      * @param {object} resolved Resolved source.
-     * @param {{ entries: object[], deferredFiles: object[] }} prioritized Prioritized entries.
+     * @param {{ entries: object[], remaining: Promise<object[]> }} prioritized Prioritized entries.
      * @returns {object} Progressive source descriptor.
      */
     #buildPrioritizedLoadResult(resolved, prioritized) {
@@ -123,7 +131,7 @@ export class GitHubSourceLoader {
         const deferredSource = this.#loadDeferredSource(
             resolved,
             prioritized.entries,
-            prioritized.deferredFiles,
+            prioritized.remaining,
             modelReferences
         )
         void deferredSource.catch(() => {})
@@ -141,41 +149,36 @@ export class GitHubSourceLoader {
     }
 
     /**
-     * Loads project siblings and companion assets after the preferred file.
+     * Joins background downloads without holding up the initial view.
      * @param {object} resolved Resolved source.
-     * @param {{ name: string, buffer: ArrayBuffer }[]} initialEntries Initial entries.
-     * @param {object[]} deferredFiles Deferred source files.
+     * @param {object[]} initialEntries Initial entries.
+     * @param {Promise<object[]>} siblings Later project entries.
      * @param {object[]} initialReferences References found before handing the board to the parser.
      * @returns {Promise<object>} Deferred source descriptor.
      */
     async #loadDeferredSource(
         resolved,
         initialEntries,
-        deferredFiles,
+        siblings,
         initialReferences
     ) {
-        const siblings = this.#loadEntryFiles(deferredFiles)
-        const moreReferences = siblings.then((entries) =>
-            GitHubSourceLoader.#extractKicadModelReferences(entries)
-        )
-        const assets = await this.#loadAssets(
-            resolved,
-            initialReferences,
+        const moreReferences =
+            resolved.formatFamily === 'kicad'
+                ? siblings.then((entries) =>
+                      GitHubSourceLoader.#extractKicadModelReferences(entries)
+                  )
+                : undefined
+        const [deferredEntries, assets, references] = await Promise.all([
+            siblings,
+            this.#loadAssets(resolved, initialReferences, moreReferences),
             moreReferences
-        )
-        const deferredEntries = await siblings
-        const modelReferences = [
-            ...initialReferences,
-            ...(await moreReferences)
-        ]
-        const projectEntries = deferredEntries.length
-            ? initialEntries.filter((entry) =>
-                  EcadFormatRegistry.isProjectContext(entry.name)
-              )
-            : []
-
+        ])
+        const modelReferences = [...initialReferences, ...(references || [])]
         return {
-            entries: [...projectEntries, ...deferredEntries],
+            entries: ProjectFileBatches.withContext(
+                initialEntries,
+                deferredEntries
+            ),
             assets,
             modelReferences,
             includeDeferredAssets: true
@@ -193,15 +196,16 @@ export class GitHubSourceLoader {
         const directory = GitHubSourceLoader.#resolveRawDirectoryUrl(
             resolved.rawUrl
         )
-        return GitHubCompanionAssetLoader.loadAssetFiles(
-            [
-                ...GitHubSourceLoader.#referencedFiles(directory, references),
-                ...(resolved.companionAssetFiles || [])
-            ],
-            (rawUrl) => this.#files.fetchArrayBuffer(rawUrl),
+        // Altium lists its models in a folder. KiCad boards name them directly.
+        const upcoming =
+            resolved.companionAssetFiles ??
             moreReferences?.then((refs) =>
                 GitHubSourceLoader.#referencedFiles(directory, refs)
             )
+        return GitHubCompanionAssetLoader.loadAssetFiles(
+            GitHubSourceLoader.#referencedFiles(directory, references),
+            (rawUrl) => this.#files.fetchArrayBuffer(rawUrl),
+            upcoming
         )
     }
 
@@ -261,7 +265,7 @@ export class GitHubSourceLoader {
      * Resolves an Altium `.PrjPcb` manifest from a hosted folder, if present.
      * @param {{ provider: string, providerLabel: string, apiUrl: string }} treeSource Git host folder API source.
      * @param {object[]} entries Git host folder API entries.
-     * @returns {Promise<{ rawUrl: string, fileName: string, formatFamily: string, fileType: string, projectFiles: { rawUrl: string, fileName: string }[], projectManifestBuffer: ArrayBuffer, companionAssetFiles: { rawUrl: string, fileName: string, relativePath: string, format: string }[] } | null>}
+     * @returns {Promise<{ rawUrl: string, fileName: string, formatFamily: string, fileType: string, projectFiles: { rawUrl: string, fileName: string }[], projectManifestBuffer: ArrayBuffer, companionAssetFiles: Promise<object[]> } | null>}
      */
     async #resolveAltiumProject(treeSource, entries) {
         const projectEntries = (entries || [])
@@ -298,7 +302,7 @@ export class GitHubSourceLoader {
         }
 
         const companionAssetFiles =
-            await GitHubCompanionAssetLoader.resolveAltiumProjectAssets(
+            GitHubCompanionAssetLoader.resolveAltiumProjectAssets(
                 treeSource,
                 entries,
                 (apiUrl) =>
@@ -339,17 +343,6 @@ export class GitHubSourceLoader {
     }
 
     /**
-     * Fetches every parser entry required by one resolved URL.
-     * @param {{ rawUrl: string, fileName: string, formatFamily: string, fileType: string, projectManifestBuffer?: ArrayBuffer }} resolved Resolved URL.
-     * @returns {Promise<{ name: string, buffer: ArrayBuffer }[]>}
-     */
-    async #loadEntries(resolved) {
-        return this.#loadEntryFiles(
-            GitHubSourceLoader.#resolveProjectFiles(resolved)
-        )
-    }
-
-    /**
      * Fetches one explicit source-file collection.
      * @param {{ rawUrl: string, fileName: string, buffer?: ArrayBuffer, optional?: boolean, worksheet?: boolean, restrictRedirects?: boolean }[]} files Source files.
      * @returns {Promise<{ name: string, buffer: ArrayBuffer }[]>} Parser entries.
@@ -384,14 +377,14 @@ export class GitHubSourceLoader {
     /**
      * Loads only the requested project document and buffered project context.
      * @param {object} resolved Resolved source.
+     * @param {object[]} files Files of the project.
      * @param {unknown} preferredDocument Requested document path.
-     * @returns {Promise<{ entries: object[], deferredFiles: object[] } | null>} Prioritized load plan.
+     * @returns {Promise<{ entries: object[], remaining: Promise<object[]> } | null>} Prioritized load plan.
      */
-    async #loadPrioritizedEntries(resolved, preferredDocument) {
+    async #loadPrioritizedEntries(resolved, files, preferredDocument) {
         const preferredPath =
             GitHubSourceLoader.#normalizeEntryPath(preferredDocument)
         if (!preferredPath) return null
-        const files = GitHubSourceLoader.#resolveProjectFiles(resolved)
         if (files.length < 2) return null
         const preferredFile = files.find((file) =>
             GitHubSourceLoader.#entryPathsMatch(
@@ -432,10 +425,10 @@ export class GitHubSourceLoader {
                     ...entries,
                     ...(await this.#loadEntryFiles(deferredFiles))
                 ],
-                deferredFiles: []
+                remaining: Promise.resolve([])
             }
         }
-        return { entries, deferredFiles }
+        return { entries, remaining: this.#loadEntryFiles(deferredFiles) }
     }
 
     /**

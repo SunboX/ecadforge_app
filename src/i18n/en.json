@@ -208,6 +208,7 @@
     "progress.drawing": "Drawing the first view",
     "progress.preparingView": "Preparing view",
     "progress.scanning": "Scanning folder",
+    "progress.projectFiles": "Loading remaining project files",
     "progress.reading": "Reading files",
     "scene3d.boardEnvelopeSuffix": "mil board envelope",
     "scene3d.boardPosition": "Board position",

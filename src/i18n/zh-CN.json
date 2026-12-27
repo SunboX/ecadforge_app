@@ -208,6 +208,7 @@
     "progress.drawing": "正在绘制首个视图",
     "progress.preparingView": "正在准备视图",
     "progress.scanning": "正在扫描文件夹",
+    "progress.projectFiles": "正在加载其余项目文件",
     "progress.reading": "正在读取文件",
     "scene3d.boardEnvelopeSuffix": "mil 板外形",
     "scene3d.boardPosition": "板上位置",

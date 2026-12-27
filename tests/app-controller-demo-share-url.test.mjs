@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AppController } from '../src/AppController.mjs'
 import { AppState } from '../src/core/AppState.mjs'
+import { DemoProjectRegistry } from '../src/DemoProjectRegistry.mjs'
+import { StartupSourceResolver } from '../src/StartupSourceResolver.mjs'
 
 /**
  * Minimal view fake for demo URL controller tests.
@@ -176,6 +178,99 @@ test('AppController writes user-selected bundled demos into the share URL', asyn
         restoreGlobalProperty('location', originalLocation)
     }
 })
+
+for (const id of ['altium', 'kicad']) {
+    test(`the ${id} demo link shows the schematic before its board finishes downloading`, async (t) => {
+        const { files } = DemoProjectRegistry.get(id)
+        const sheet = files.find(({ name }) =>
+            /\.(schdoc|kicad_sch)$/iu.test(name)
+        )
+        const board = files.find(({ name }) =>
+            /\.(pcbdoc|kicad_pcb)$/iu.test(name)
+        )
+        const context = files.filter(({ name }) => name.endsWith('.kicad_pro'))
+        const models = files.filter(({ role }) => role === 'models')
+        const requests = []
+        const batches = []
+        const state = new AppState()
+        let release
+        const pending = new Promise((resolve) => {
+            release = resolve
+        })
+        const controller = new AppController({
+            state,
+            view: new DemoUrlView(),
+            analytics: new NoopAnalytics(),
+            startupSource: StartupSourceResolver.resolve(
+                'https://example.test/?demo=' + id + '&view=schematic'
+            ),
+            /** @param {string} url Requested demo file. */
+            async fetcher(url) {
+                requests.push(url)
+                if (
+                    url === board.path ||
+                    models.some((file) => file.path === url)
+                ) {
+                    await pending
+                }
+                return new Response('demo')
+            },
+            parser: {
+                /** @param {{ name: string }[]} entries Downloaded files. */
+                parseEntries(entries) {
+                    const names = entries.map(({ name }) => name)
+                    batches.push(names)
+                    const documents = []
+                    if (names.includes(sheet.name)) {
+                        documents.push(createSchematicDocument(sheet.name))
+                    }
+                    if (names.includes(board.name)) {
+                        documents.push(createPcbDocument(board.name))
+                    }
+                    return { documents, assets: [] }
+                }
+            }
+        })
+        t.after(() => {
+            controller.dispose()
+            release()
+        })
+
+        const startup = controller.init()
+        // Only the board and any archived models still have a pending response.
+        await new Promise((resolve) => setImmediate(resolve))
+        const first = state.getSnapshot()
+        assert.equal(first.activeView, 'schematic')
+        assert.equal(first.activeFileName, sheet.name)
+        assert.equal(first.parseStatus, 'ready')
+        assert.match(first.statusMessage, /sample project is parsed locally/i)
+        assert.deepEqual(batches, [
+            [...context, sheet].map((file) => file.name)
+        ])
+        assert.ok(requests.includes(board.path))
+
+        const finished = new Promise((resolve) => {
+            state.subscribe((snapshot) => {
+                if (snapshot.documents.length === 2) resolve(snapshot)
+            })
+        })
+        release()
+        await startup
+        const last = await finished
+        assert.equal(last.activeDocumentId, first.activeDocumentId)
+        assert.equal(last.activeView, 'schematic')
+        assert.equal(last.parseStatus, 'ready')
+        assert.equal(last.statusMessage, first.statusMessage)
+        assert.equal(last.documents[1].documentModel.fileName, board.name)
+        assert.equal(last.documents[1].opening, first.documents[0].opening)
+        assert.equal(batches.length, 2)
+        assert.deepEqual(
+            batches[1].sort(),
+            [...context, board, ...models].map((file) => file.name).sort()
+        )
+        assert.deepEqual(requests.sort(), files.map((file) => file.path).sort())
+    })
+}
 
 /**
  * Restores or deletes a patched global property.
