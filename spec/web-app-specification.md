@@ -535,11 +535,20 @@ remains accessible when JavaScript or WebMCP is unavailable.
   show all copper in one color.
 - Shapes and copper areas on inner layers are not visible in 3D or in exported boards.
 
+## Texts in outline fonts on Altium boards
+
+- A text in a TrueType font has the font, the weight, and the size that the file states, on
+  every layer and both sides of the board view and in 3D. This goes for boards with a font of
+  their own too, whatever else the field of its name holds.
+- In the board view, letters stand apart by their widths alone, as in Altium Designer, and every
+  space counts.
+- Texts in stroke fonts and the captions of barcodes are bold.
+
 ## Inverted texts of Altium boards
 
 - An inverted text in a TrueType font is a filled area with the letters cut out of it. The
   area fits the letters as in Altium Designer, with the margin that the board states on
-  all four sides.
+  all four sides and with square corners. Every area shows its own letters.
 - The first drawing of a board shows the same areas as later ones, also when the font comes
   with the board and the browser has not loaded it yet.
 - An area with a size of its own lies at the place and holds the letters at the point that

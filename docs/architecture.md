@@ -769,6 +769,15 @@ footprint and the sheets hold the symbol.
   along, whether or not the file lists the stack of the board, and the hit test passes over
   the items of the same layer. `PcbViewRenderer` hides whole groups of copper only on boards
   whose layers have no number, because the groups of Altium drawings hold several layers.
+- A text in an outline font on an Altium board states its font, size, and weight as attributes, as
+  they stand in the file. Every rule of a style sheet wins over an attribute, and `.pcb-text` in
+  `20-viewer.css` makes texts in stroke fonts and the captions of barcodes bold. So
+  `altium-toolkit` writes the weight into the style of the text as well, which wins over rules.
+  Programs that open a saved clipping understand this too, while Inkscape skips a rule with
+  `:not([font-weight])`. The library finds the font that comes with a board by its name and takes
+  the size of the letters from it, for the drawing as well as for the 3D scene. The field of the
+  name can hold the rest of a longer name, so since 1.4.105 the name ends at the first zero
+  character.
 - An object can follow several sliders: a line of the silkscreen that belongs to a part follows
   the one of the silkscreen and the one of the parts. `PcbObjectSelectors` knows by which marks
   and classes the drawings of all formats tell the objects of a slider apart, and

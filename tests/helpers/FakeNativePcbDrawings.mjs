@@ -125,11 +125,12 @@ export class FakeNativePcbDrawings {
     }
 
     /**
-     * Encodes a text in the stroke font, which starts at its place. A mirrored
-     * text runs the other way before it turns around its place. An inverted
-     * text has a TrueType font and a filled area, which either reaches around
-     * the letters or has a size and holds the text at one of nine points.
-     * @param {{ layer: number, owner?: number, height?: number, rotation?: number, isMirrored?: boolean, margin?: number, frame?: { width: number, height: number, point: number }, font?: string }} drawing Layer number, index of the part, height, angle in degrees, whether it is mirrored, and the filled area and the font of an inverted text.
+     * Encodes a text, which starts at its place. It has the stroke font unless
+     * it names a TrueType font. A mirrored text runs the other way before it
+     * turns around its place. An inverted text has a TrueType font and a filled
+     * area, which either reaches around the letters or has a size and holds the
+     * text at one of nine points.
+     * @param {{ layer: number, owner?: number, height?: number, rotation?: number, isMirrored?: boolean, margin?: number, frame?: { width: number, height: number, point: number }, font?: string, isBold?: boolean }} drawing Layer number, index of the part, height, angle in degrees, whether it is mirrored, the filled area of an inverted text, the characters in the field of the font name, and whether the letters are bold.
      * @param {[number, number]} place Place.
      * @param {string} text Shown characters.
      * @returns {Uint8Array}
@@ -143,11 +144,13 @@ export class FakeNativePcbDrawings {
             isMirrored = false,
             margin,
             frame,
-            font = ''
+            font = '',
+            isBold = false
         },
         place,
         text
     ) {
+        const isInverted = Boolean(frame || margin >= 0)
         const label = new TextEncoder().encode(text)
         const head = FakeNativePcbDrawings.#head(5, 136, layer, owner)
         const view = new DataView(head.buffer, 5)
@@ -156,11 +159,14 @@ export class FakeNativePcbDrawings {
         view.setFloat64(27, rotation, true)
         view.setUint8(35, isMirrored ? 1 : 0)
         FakeNativePcbDrawings.#lengths(head, 36, [6])
-        if (frame || margin >= 0) {
+        view.setUint8(44, isBold ? 1 : 0)
+        if (font || isInverted) {
             view.setUint8(43, 1)
             for (const [index, letter] of [...font].entries()) {
                 view.setUint16(46 + index * 2, letter.charCodeAt(0), true)
             }
+        }
+        if (isInverted) {
             view.setUint8(110, 1)
             FakeNativePcbDrawings.#lengths(head, 111, [margin ?? 0])
         }

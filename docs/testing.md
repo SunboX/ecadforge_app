@@ -281,6 +281,10 @@ npm run build:static
   3D and in exported parts, and each line of a text is a text of its own in Altium Designer
 - `tests/ui/altium-copper-text-style.test.mjs`: the board view draws texts on the copper
   of a made-up Altium board in the color of copper
+- `tests/ui/altium-text-fonts.test.mjs`: with the rules of the page, texts in the outline font of
+  a made-up Altium board have the font, size, and weight of the file on every layer and both
+  sides, also when the field of the font name holds the rest of a longer name. Texts in stroke
+  fonts and the captions of barcodes stay bold
 - `tests/core/selected-part-names.test.mjs`: exported library symbols keep their own
   names, parts without a footprint take their reference, and file names suit every
   system

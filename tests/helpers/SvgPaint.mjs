@@ -1,5 +1,8 @@
 import { FakeSelector } from './FakeSelector.mjs'
 
+/** More than the selector of any rule weighs. */
+const IMPORTANT = 1e6
+
 /**
  * Tells how the shapes of a drawing look. It decides between the rules of the
  * page and those of the drawing itself like a browser. Each instance shows one
@@ -30,8 +33,9 @@ export class SvgPaint {
 
     /**
      * Returns what a property is for an element. Rules win over the attribute
-     * of the same name. Without both, the value of the parent counts, and also
-     * where a rule says `inherit`.
+     * of the same name, and the style of the element wins over rules. Without
+     * all of them, the value of the parent counts, and also where a rule says
+     * `inherit`.
      * @param {any} element Fake element.
      * @param {string} property Property that children inherit, such as `fill`.
      * @returns {string | undefined}
@@ -59,7 +63,7 @@ export class SvgPaint {
     }
 
     /**
-     * Decides between all rules for an element and its attribute.
+     * Decides between all rules for an element, its style, and its attribute.
      * @param {any} element Fake element.
      * @param {string} property Property.
      * @returns {string | undefined}
@@ -73,16 +77,25 @@ export class SvgPaint {
             const weight = FakeSelector.weight(element, selector)
             if (weight < 0) continue
             // An important rule wins over all others, however they are written.
-            const total = weight + (isImportant ? 1e6 : 0)
+            const total = weight + (isImportant ? IMPORTANT : 0)
             if (total < heaviest) continue
             heaviest = total
             value = text
         }
-        return value
+
+        // The style of the element itself loses against important rules only.
+        const [text, isImportant] =
+            SvgPaint.#declarations(element.getAttribute('style') || '').get(
+                property
+            ) || []
+        return text !== undefined && (isImportant || heaviest < IMPORTANT)
+            ? text
+            : value
     }
 
     /**
-     * Reads the rules of a style sheet without conditions.
+     * Reads the rules of a style sheet without conditions. What describes a font
+     * is no rule for an element.
      * @param {string} sheet Style sheet.
      * @returns {{ selector: string, declarations: Map<string, [string, boolean]> }[]}
      */
@@ -91,25 +104,34 @@ export class SvgPaint {
         if (known) return known
 
         const text = sheet.replace(/\/\*[\s\S]*?\*\//g, '')
-        const rules = [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
-            ([, selector, body]) => ({
+        const rules = [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+            .filter(([, selector]) => !/^\s*@/.test(selector))
+            .map(([, selector, body]) => ({
                 selector: selector.trim(),
-                declarations: new Map(
-                    body
-                        .split(';')
-                        .map((row) => /^\s*([\w-]+)\s*:([\s\S]*)$/.exec(row))
-                        .filter(Boolean)
-                        .map(([, name, value]) => [
-                            name,
-                            [
-                                value.replace(/\s*!important\s*$/, '').trim(),
-                                /!important\s*$/.test(value)
-                            ]
-                        ])
-                )
-            })
-        )
+                declarations: SvgPaint.#declarations(body)
+            }))
         SvgPaint.#sheets.set(sheet, rules)
         return rules
+    }
+
+    /**
+     * Reads what a rule or the style of an element states.
+     * @param {string} body Declarations.
+     * @returns {Map<string, [string, boolean]>} Value and whether it is important, by the name of the property.
+     */
+    static #declarations(body) {
+        return new Map(
+            body
+                .split(';')
+                .map((row) => /^\s*([\w-]+)\s*:([\s\S]*)$/.exec(row))
+                .filter(Boolean)
+                .map(([, name, value]) => [
+                    name,
+                    [
+                        value.replace(/\s*!important\s*$/, '').trim(),
+                        /!important\s*$/.test(value)
+                    ]
+                ])
+        )
     }
 }
