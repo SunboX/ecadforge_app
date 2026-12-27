@@ -408,13 +408,17 @@ export class AppView {
         )
     }
 
-    /**
-     * Binds sidebar tab selection changes.
-     * @param {(tabName: string) => void} callback
-     * @returns {void}
-     */
+    /** @param {(tabName: string) => void} callback Sidebar tab selection. */
     bindSidebarTabSelection(callback) {
         ViewerSidebarEventBinder.bindSidebarTabSelection(
+            this.#documentRailNode,
+            callback
+        )
+    }
+
+    /** @param {(choice: object) => void} callback Manual KiCad worksheet selection. */
+    bindWorksheetChange(callback) {
+        ViewerSidebarEventBinder.bindWorksheetChange(
             this.#documentRailNode,
             callback
         )

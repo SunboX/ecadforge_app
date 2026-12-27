@@ -4,6 +4,7 @@ import { UiText } from './UiText.mjs'
 import { EcadDocumentDiagnostics } from '../core/ecad/EcadDocumentDiagnostics.mjs'
 import { EcadDocumentSummary } from '../core/ecad/EcadDocumentSummary.mjs'
 import { EcadDocumentType } from '../core/ecad/EcadDocumentType.mjs'
+import { EcadFormatRegistry } from '../core/ecad/EcadFormatRegistry.mjs'
 import { PcbComponentSelectionModel } from '../core/PcbComponentSelectionModel.mjs'
 import { PcbObjectVisibilityModel } from '../core/PcbObjectVisibilityModel.mjs'
 import { DocumentRailRenderer } from './DocumentRailRenderer.mjs'
@@ -13,6 +14,8 @@ import { ViewerSidebarNetRenderer } from './ViewerSidebarNetRenderer.mjs'
 import { ViewerSidebarOverviewRenderer } from './ViewerSidebarOverviewRenderer.mjs'
 import { ViewerSidebarGerberRenderer } from './ViewerSidebarGerberRenderer.mjs'
 import { ViewerSidebarInteractionInspectorRenderer } from './ViewerSidebarInteractionInspectorRenderer.mjs'
+
+/** @typedef {{ fileName?: string, loading?: boolean, error?: 'url' | 'load' | 'size' | 'invalid' }} WorksheetStatus */
 
 const SIDEBAR_TABS = [
     { id: 'project', icon: 'folder', labelKey: 'sidebar.project' },
@@ -38,7 +41,7 @@ const SIDEBAR_TABS = [
 export class ViewerSidebarRenderer {
     /**
      * Renders the full sidebar for one app snapshot.
-     * @param {{ activeSidebarTab?: string, activeView?: string, drawingSheet?: string, activeDocumentId?: string, hiddenPcbLayers?: { [documentId: string]: string[] }, hiddenPcbObjects?: { [documentId: string]: string[] }, documents?: { id: string, documentModel: any }[], sessionAssets?: any[], documentModel?: any, gerberRenderSelections?: { [documentId: string]: { renderMode?: string, layerId?: string } } }} snapshot Viewer snapshot.
+     * @param {{ activeSidebarTab?: string, activeView?: string, drawingSheet?: string, externalWorksheet?: WorksheetStatus | null, activeDocumentId?: string, hiddenPcbLayers?: { [documentId: string]: string[] }, hiddenPcbObjects?: { [documentId: string]: string[] }, documents?: { id: string, documentModel: any }[], sessionAssets?: any[], documentModel?: any, gerberRenderSelections?: { [documentId: string]: { renderMode?: string, layerId?: string } } }} snapshot Viewer snapshot.
      * @param {((key: string) => string) | null} [translate] Translation lookup.
      * @returns {string}
      */
@@ -171,7 +174,7 @@ export class ViewerSidebarRenderer {
 
     /**
      * Renders the active sidebar panel.
-     * @param {{ activeView?: string, drawingSheet?: string, activeDocumentId?: string, hiddenPcbLayers?: { [documentId: string]: string[] }, hiddenPcbObjects?: { [documentId: string]: string[] }, documents?: { id: string, documentModel: any }[], sessionAssets?: any[], documentModel?: any, gerberRenderSelections?: { [documentId: string]: { renderMode?: string, layerId?: string } } }} snapshot Viewer snapshot.
+     * @param {{ activeView?: string, drawingSheet?: string, externalWorksheet?: WorksheetStatus | null, activeDocumentId?: string, hiddenPcbLayers?: { [documentId: string]: string[] }, hiddenPcbObjects?: { [documentId: string]: string[] }, documents?: { id: string, documentModel: any }[], sessionAssets?: any[], documentModel?: any, gerberRenderSelections?: { [documentId: string]: { renderMode?: string, layerId?: string } } }} snapshot Viewer snapshot.
      * @param {string} activeTab Active tab id.
      * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
@@ -223,7 +226,7 @@ export class ViewerSidebarRenderer {
 
             if (activeTab === 'preferences') {
                 return ViewerSidebarRenderer.#renderPreferencesPanel(
-                    snapshot.drawingSheet,
+                    snapshot,
                     translate
                 )
             }
@@ -564,12 +567,23 @@ export class ViewerSidebarRenderer {
 
     /**
      * Renders available preferences.
-     * @param {string | undefined} drawingSheet Requested drawing sheet mode.
+     * @param {{ activeView?: string, documentModel?: object, drawingSheet?: string, externalWorksheet?: WorksheetStatus | null }} snapshot Viewer snapshot.
      * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
-    static #renderPreferencesPanel(drawingSheet, translate) {
-        const selected = DrawingSheetPreference.normalize(drawingSheet)
+    static #renderPreferencesPanel(snapshot, translate) {
+        const selected = DrawingSheetPreference.normalize(snapshot.drawingSheet)
+        const model = snapshot.documentModel
+        const hasTemplateChoice =
+            snapshot.activeView === 'schematic' &&
+            EcadFormatRegistry.sourceFormatForDocument(model) === 'kicad' &&
+            EcadDocumentType.isSchematic(model) &&
+            !EcadDocumentType.isLibrary(model)
+        const worksheet = hasTemplateChoice ? snapshot.externalWorksheet : null
+        const hint =
+            worksheet?.fileName && selected !== 'empty'
+                ? 'drawingSheet.externalHint'
+                : 'drawingSheet.' + selected + 'Hint'
         const options = DrawingSheetPreference.modes
             .map(
                 (mode) =>
@@ -610,11 +624,65 @@ export class ViewerSidebarRenderer {
             '<select id="drawing-sheet-mode" data-drawing-sheet aria-describedby="drawing-sheet-hint">' +
             options +
             '</select><p id="drawing-sheet-hint">' +
-            ViewerSidebarRenderer.#escapeHtml(
-                translate('drawingSheet.' + selected + 'Hint')
-            ) +
-            '</p></div>' +
+            ViewerSidebarRenderer.#escapeHtml(translate(hint)) +
+            '</p>' +
+            (hasTemplateChoice
+                ? ViewerSidebarRenderer.#renderWorksheet(worksheet, translate)
+                : '') +
+            '</div>' +
             ViewerSidebarRenderer.#renderKeyValueRows(rows, translate)
+        )
+    }
+
+    /**
+     * Offers a project override for KiCad. Only the visitor can supply a URL.
+     * @param {WorksheetStatus | null | undefined} status Project choice and load state.
+     * @param {(key: string) => string} translate Translation lookup.
+     * @returns {string}
+     */
+    static #renderWorksheet(status, translate) {
+        /**
+         * @param {string} key Localized control text.
+         * @returns {string} Escaped label.
+         */
+        const label = (key) => ViewerSidebarRenderer.#escapeHtml(translate(key))
+        const error = status?.error
+        const issue = ['url', 'invalid', 'size'].includes(error)
+            ? error
+            : 'load'
+        const current = status?.fileName
+            ? '<bdi data-worksheet-name>' +
+              ViewerSidebarRenderer.#escapeHtml(status.fileName) +
+              '</bdi><button type="button" data-worksheet-reset>' +
+              label('worksheet.reset') +
+              '</button>'
+            : ''
+        return (
+            '<fieldset class="viewer-sidebar__worksheet"' +
+            (status?.loading ? ' disabled' : '') +
+            '><legend>' +
+            label('worksheet.title') +
+            '</legend>' +
+            current +
+            '<input type="file" accept=".kicad_wks" data-worksheet-file hidden>' +
+            '<button type="button" data-worksheet-open>' +
+            UiIcon.render('folder', 'icon', 17) +
+            label('worksheet.open') +
+            '</button>' +
+            '<label for="worksheet-url">' +
+            label('worksheet.url') +
+            '</label><div class="viewer-sidebar__worksheet-url">' +
+            '<input id="worksheet-url" data-worksheet-url type="url" required pattern="[Hh][Tt][Tt][Pp][Ss]://.+" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="https://…">' +
+            '<button type="button" data-worksheet-load>' +
+            label('worksheet.load') +
+            '</button></div></fieldset>' +
+            (status?.loading
+                ? '<p role="status">' + label('worksheet.loading') + '</p>'
+                : error
+                  ? '<p role="alert">' +
+                    label('worksheet.' + issue + 'Error') +
+                    '</p>'
+                  : '')
         )
     }
 

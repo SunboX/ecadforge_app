@@ -25,6 +25,8 @@ const FALLBACK_MESSAGES = {
     'drawingSheet.empty': 'Hide',
     'drawingSheet.emptyHint':
         'Hide the border and title block on all schematic sheets.',
+    'drawingSheet.externalHint':
+        'The selected template applies to the schematics in this project.',
     'drawingSheet.label': 'Schematic drawing sheet',
     'drawingSheet.source': 'From file',
     'drawingSheet.sourceHint':
@@ -346,7 +348,19 @@ const FALLBACK_MESSAGES = {
     'view.fullscreenExit': 'Exit fullscreen',
     'view.threeD': '3D',
     'view.threeDBoard': '3D board',
-    'viewStatus.ready': 'Ready for a local file, folder, sample, or Git URL'
+    'viewStatus.ready': 'Ready for a local file, folder, sample, or Git URL',
+    'worksheet.invalidError':
+        'Choose a valid KiCad drawing sheet (.kicad_wks).',
+    'worksheet.load': 'Load',
+    'worksheet.loadError':
+        'Could not load the template. Try opening a local copy.',
+    'worksheet.loading': 'Loading template…',
+    'worksheet.open': 'Open .kicad_wks…',
+    'worksheet.reset': 'Restore project template',
+    'worksheet.sizeError': 'The template file is too large.',
+    'worksheet.title': 'Template for this project',
+    'worksheet.url': 'HTTPS address',
+    'worksheet.urlError': 'Enter a valid HTTPS address for the template.'
 }
 
 /**

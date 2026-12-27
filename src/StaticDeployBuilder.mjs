@@ -67,6 +67,10 @@ const browserDependencyAssets = [
         outputParts: ['node_modules', 'fflate', 'esm', 'browser.js']
     },
     {
+        sourceParts: ['node_modules', 'fzstd', 'esm', 'index.mjs'],
+        outputParts: ['node_modules', 'fzstd', 'esm', 'index.mjs']
+    },
+    {
         sourceParts: [
             'node_modules',
             'polygon-clipping',

@@ -154,10 +154,10 @@ test('a schematic-only project never queues a batch containing only project cont
     }
 })
 
-test('Git opens schematic-only projects with missing layouts and does not request paths outside the project', async () => {
+test('Git opens schematic-only projects with missing layouts and does not request paths outside the repository', async () => {
     for (const path of [
         'missing.kicad_wks',
-        '../x.kicad_wks',
+        '../../x.kicad_wks',
         'https://example.invalid/x.kicad_wks'
     ]) {
         const { loader, requests } = hosted({

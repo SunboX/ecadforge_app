@@ -15,6 +15,7 @@ export class SchematicViewController {
 
     /** @type {string} */
     #drawingSheet
+    #worksheet
 
     /** @type {string} */
     #selectedComponentKey
@@ -33,6 +34,7 @@ export class SchematicViewController {
      * @param {object} documentModel Document model.
      * @param {object} options View options.
      * @param {string} options.documentId Document id of the emitted selections.
+     * @param {object} [options.worksheet] Optional manual KiCad layout.
      * @param {string} [options.drawingSheet] Drawing sheet preference.
      * @param {string} [options.selectedComponentKey] Reference of the selected symbol.
      * @param {string} [options.selectedNetName] Name of the selected net.
@@ -44,6 +46,7 @@ export class SchematicViewController {
     constructor(contentNode, documentModel, options) {
         this.#documentModel = documentModel
         this.#drawingSheet = options.drawingSheet || 'auto'
+        this.#worksheet = options.worksheet
         this.#selectedComponentKey = String(options.selectedComponentKey || '')
         this.#mount = options.mount || new SchematicViewMount(contentNode)
         const view = this.#prepare(options)
@@ -107,7 +110,8 @@ export class SchematicViewController {
             this.#documentModel,
             selection.selectedComponentKey,
             selection.selectedNetName,
-            this.#drawingSheet
+            this.#drawingSheet,
+            this.#worksheet
         )
     }
 

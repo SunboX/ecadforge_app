@@ -525,7 +525,8 @@
     font-weight: 600;
 }
 
-.viewer-sidebar__drawing-sheet select {
+.viewer-sidebar__drawing-sheet select,
+.viewer-sidebar__worksheet-url input {
     min-width: 0;
     width: 100%;
     min-height: 2.5rem;
@@ -534,6 +535,9 @@
     border-radius: 0.375rem;
     background: var(--panel-strong);
     color: var(--text);
+}
+
+.viewer-sidebar__drawing-sheet select {
     cursor: pointer;
 }
 
@@ -542,6 +546,77 @@
     color: var(--muted);
     font-size: 0.83rem;
     line-height: 1.5;
+}
+
+.viewer-sidebar__worksheet {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.45rem;
+    min-width: 0;
+    margin: 0.5rem 0 0;
+    padding: 0.45rem 0 0;
+    border: 0;
+}
+
+.viewer-sidebar__worksheet legend {
+    padding: 0;
+    font-weight: 600;
+}
+
+.viewer-sidebar__worksheet bdi {
+    color: var(--accent);
+    font-size: 0.83rem;
+    overflow-wrap: anywhere;
+}
+
+.viewer-sidebar__worksheet button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 2.5rem;
+    padding: 0.4rem 0.65rem;
+    border: 1px solid var(--border);
+    border-radius: 0.375rem;
+    color: var(--text);
+    background: var(--surface);
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.viewer-sidebar__worksheet button:enabled:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: var(--accent-soft);
+}
+
+.viewer-sidebar__worksheet button:disabled {
+    cursor: progress;
+    opacity: 0.65;
+}
+
+.viewer-sidebar__worksheet label {
+    margin-top: 0.3rem;
+    font-size: 0.83rem;
+    font-weight: 500;
+}
+
+.viewer-sidebar__worksheet-url {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.35rem;
+}
+
+@container (max-width: 14rem) {
+    .viewer-sidebar__worksheet-url {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.viewer-sidebar__drawing-sheet p[role='alert'] {
+    padding-left: 0.5rem;
+    border-left: 3px solid #df3838;
+    color: var(--text);
 }
 
 .viewer-sidebar__table {

@@ -1,3 +1,4 @@
+import { AppControllerWorksheet } from './AppControllerWorksheet.mjs'
 import { DrawingSheetPreference } from './core/DrawingSheetPreference.mjs'
 import { ImportActivityProgress } from './ui/ImportActivityProgress.mjs'
 import { EcadFormatRegistry } from './core/ecad/EcadFormatRegistry.mjs'
@@ -188,6 +189,7 @@ export class AppController {
             modelSearchService: this.#modelSearchService,
             translate: (key) => this.#translate(key)
         })
+        new AppControllerWorksheet().bind(this.#view, this.#state)
         this.#view.bindDrawingSheetChange?.((mode) => {
             DrawingSheetPreference.write(mode)
             this.#state.setValue('drawingSheet', mode)

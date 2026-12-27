@@ -1,13 +1,11 @@
 import { EcadFormatRegistry } from './core/ecad/EcadFormatRegistry.mjs'
 import { GitHubAltiumProjectManifest } from './GitHubAltiumProjectManifest.mjs'
 import { GitHubCompanionAssetLoader } from './GitHubCompanionAssetLoader.mjs'
+import { GitKicadProjectFiles } from './GitKicadProjectFiles.mjs'
 import { GitProjectRootSourceLoader } from './GitProjectRootSourceLoader.mjs'
 import { GitSourceError } from './GitSourceError.mjs'
 import { GitSourceUrlResolver } from './GitSourceUrlResolver.mjs'
-import {
-    KicadProjectDrawingSheet,
-    SExpressionParser
-} from 'kicad-toolkit/extensions'
+import { SExpressionParser } from 'kicad-toolkit/extensions'
 
 /**
  * Loads supported ECAD files from hosted Git raw, blob, or tree URLs.
@@ -73,6 +71,14 @@ export class GitHubSourceLoader {
      * @returns {Promise<{ sourceType: string, formatFamily: string, rawUrl: string, boardUrl: string, entries: { name: string, buffer: ArrayBuffer }[], assets: object[], modelReferences: object[] }>}
      */
     async #buildLoadResult(resolved, options = {}) {
+        if (resolved.fileType === 'kicad_pro') {
+            const buffer = await this.#fetchArrayBuffer(resolved.rawUrl, true)
+            resolved.projectFiles = GitKicadProjectFiles.build(
+                resolved.rawUrl,
+                buffer,
+                options.preferredDocument
+            )
+        }
         const prioritized = await this.#loadPrioritizedEntries(
             resolved,
             options.preferredDocument
@@ -341,7 +347,7 @@ export class GitHubSourceLoader {
 
     /**
      * Fetches one explicit source-file collection.
-     * @param {{ rawUrl: string, fileName: string, buffer?: ArrayBuffer, optional?: boolean }[]} files Source files.
+     * @param {{ rawUrl: string, fileName: string, buffer?: ArrayBuffer, optional?: boolean, worksheet?: boolean, restrictRedirects?: boolean }[]} files Source files.
      * @returns {Promise<{ name: string, buffer: ArrayBuffer }[]>} Parser entries.
      */
     async #loadEntryFiles(files) {
@@ -352,43 +358,23 @@ export class GitHubSourceLoader {
                         name: file.fileName,
                         buffer:
                             file.buffer ??
-                            (await this.#fetchArrayBuffer(file.rawUrl))
+                            (await this.#fetchArrayBuffer(
+                                file.rawUrl,
+                                file.restrictRedirects
+                            ))
                     }
                 } catch (error) {
-                    // A schematic project can have no board.
-                    if (file.optional && error.messageValues?.status === 404)
+                    // The toolkit can draw a default sheet without a layout.
+                    if (
+                        file.worksheet ||
+                        (file.optional && error.messageValues?.status === 404)
+                    )
                         return null
                     throw error
                 }
             })
         )
-        const entries = loaded.filter(Boolean)
-        const project = files.find(
-            (file) =>
-                EcadFormatRegistry.resolveNativeRole(file.fileName)
-                    ?.fileType === 'kicad_pro'
-        )
-        if (!project) return entries
-
-        const manifest = entries.find(
-            (entry) => entry.name === project.fileName
-        )
-        const name = KicadProjectDrawingSheet.relativePath(manifest.buffer)
-        if (!name) return entries
-
-        // The layout is part of the schematic's first drawing. It must reach
-        // the parser before the viewer gets that drawing from the worker.
-        const url = GitHubSourceLoader.#resolveRawAssetUrl(
-            GitHubSourceLoader.#resolveRawDirectoryUrl(project.rawUrl),
-            name
-        )
-        try {
-            entries.push({ name, buffer: await this.#fetchArrayBuffer(url) })
-        } catch {
-            // The project loader reports the unavailable layout and draws
-            // the standard sheet instead.
-        }
-        return entries
+        return loaded.filter(Boolean)
     }
 
     /**
@@ -421,18 +407,27 @@ export class GitHubSourceLoader {
         const initialFiles = files.filter(
             (file) =>
                 file === preferredFile ||
-                file.buffer instanceof ArrayBuffer ||
+                (file.buffer instanceof ArrayBuffer &&
+                    resolved.fileType !== 'kicad_pro') ||
                 (needsProject &&
-                    EcadFormatRegistry.isProjectContext(file.fileName))
+                    (file.embeddedRoot ||
+                        EcadFormatRegistry.isProjectContext(file.fileName)))
         )
         const initialSet = new Set(initialFiles)
 
         const entries = await this.#loadEntryFiles(initialFiles)
         const deferredFiles = files.filter((file) => !initialSet.has(file))
         // A link may still request a board that is no longer in the project.
-        if (!entries.length) {
+        if (
+            !entries.some(
+                (entry) => !EcadFormatRegistry.isProjectContext(entry.name)
+            )
+        ) {
             return {
-                entries: await this.#loadEntryFiles(deferredFiles),
+                entries: [
+                    ...entries,
+                    ...(await this.#loadEntryFiles(deferredFiles))
+                ],
                 deferredFiles: []
             }
         }
@@ -469,9 +464,10 @@ export class GitHubSourceLoader {
     /**
      * Fetches one URL as an ArrayBuffer with user-facing error buckets.
      * @param {string} rawUrl Hosted Git raw URL.
+     * @param {boolean} [restrictRedirects] Keep project downloads on the selected repository.
      * @returns {Promise<ArrayBuffer>}
      */
-    async #fetchArrayBuffer(rawUrl) {
+    async #fetchArrayBuffer(rawUrl, restrictRedirects = false) {
         const provider = GitHubSourceLoader.#resolveRawUrlProviderLabel(rawUrl)
         if (typeof this.#fetcher !== 'function') {
             throw new GitSourceError('unavailable', { provider })
@@ -480,7 +476,8 @@ export class GitHubSourceLoader {
         let response
         try {
             response = await this.#fetcher(
-                GitSourceUrlResolver.resolveFetchUrl(rawUrl)
+                GitSourceUrlResolver.resolveFetchUrl(rawUrl),
+                restrictRedirects ? { redirect: 'error' } : undefined
             )
         } catch (_error) {
             throw new GitSourceError('fileBlocked', { provider })
@@ -659,18 +656,7 @@ export class GitHubSourceLoader {
                 : sourceFiles
         }
 
-        if (resolved.fileType !== 'kicad_pro') {
-            return [{ rawUrl: resolved.rawUrl, fileName: resolved.fileName }]
-        }
-
-        const stemUrl = resolved.rawUrl.replace(/\.kicad_pro$/i, '')
-        const stemName = resolved.fileName.replace(/\.kicad_pro$/i, '')
-
-        return ['.kicad_pro', '.kicad_sch', '.kicad_pcb'].map((extension) => ({
-            rawUrl: stemUrl + extension,
-            fileName: stemName + extension,
-            optional: extension === '.kicad_pcb'
-        }))
+        return [{ rawUrl: resolved.rawUrl, fileName: resolved.fileName }]
     }
 
     /**
