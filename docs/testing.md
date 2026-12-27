@@ -561,6 +561,9 @@ npm run build:static
   its edge, cutouts, and round corners stroke by stroke in no order, and one with a window, and
   slots in turned pads of a made-up Altium board on both sides; the 3D view and exported GLB,
   GLTF, WRL, and STEP files
+- `tests/core/pcb-export-silkscreen-contours.test.mjs` reads back STEP, WRL, GLB and
+  GLTF files without textures. The print reaches both edges, the line ends stop
+  on the board and a label outside it contributes no geometry.
 - `tests/core/pcb-export-lines.test.mjs`: connected lines of a made-up KiCad board as one body on
   copper and on the silkscreen, equal corners once in GLTF files, and the places that lines cover
   in exported GLB, GLTF, WRL, and STEP files
