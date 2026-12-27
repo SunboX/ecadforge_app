@@ -18,6 +18,7 @@
     display: none;
 }
 .load-activity__bar {
+    position: relative;
     grid-column: 1 / -1;
     height: 0.3rem;
     margin-block: 0.075rem;
@@ -32,6 +33,40 @@
     background: var(--accent);
     transform: scaleX(0);
     transform-origin: 0 50%;
+}
+/* Nobody knows yet how long the running step takes: a stripe passes through the
+   bar until the first share arrives. Only transforms and opacities are animated,
+   which the browser does by itself while the page is busy. */
+.load-activity[data-waiting] .load-activity__bar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 40%;
+    border-radius: inherit;
+    background: var(--accent);
+    animation: load-activity-pass 1.3s ease-in-out infinite;
+}
+.load-activity[data-waiting] [data-load-count] {
+    display: none;
+}
+@keyframes load-activity-pass {
+    from {
+        transform: translateX(-100%);
+    }
+    to {
+        transform: translateX(250%);
+    }
+}
+@keyframes load-activity-breathe {
+    50% {
+        opacity: 0.35;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .load-activity[data-waiting] .load-activity__bar::after {
+        width: 100%;
+        animation: load-activity-breathe 2.4s ease-in-out infinite;
+    }
 }
 .load-activity [data-load-count] {
     font-variant-numeric: tabular-nums;

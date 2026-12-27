@@ -155,11 +155,22 @@ test('loading over an open document and going back do not move the page', () => 
     assert.deepEqual(scrolls, [])
 })
 
-test('folder discovery stays beside the file controls until the viewer opens', () => {
+test('a load stays beside the file controls until the viewer opens', () => {
     let landing = true
-    const intake = { appendChild: (node) => (node.parentElement = intake) }
-    const tabs = { appendChild: (node) => (node.parentElement = tabs) }
-    const content = { querySelector: () => null }
+    const host = () => {
+        const element = {
+            appendChild: (node) => (node.parentElement = element)
+        }
+        return element
+    }
+    const notice = host()
+    const tabs = host()
+    // The landing page hides the viewer, which has a loading message as well.
+    const message = host()
+    const content = {
+        querySelector: (selector) =>
+            landing && selector.includes('.viewer-loading') ? message : null
+    }
     const node = {
         hidden: false,
         parentElement: tabs,
@@ -168,14 +179,14 @@ test('folder discovery stays beside the file controls until the viewer opens', (
             getElementById: (id) => (id === 'viewContent' ? content : null),
             querySelector: (selector) =>
                 landing &&
-                selector === 'body:not(.is-viewer-mode) #dropZone .intake'
-                    ? intake
+                selector === 'body:not(.is-viewer-mode) #dropZone .start-notice'
+                    ? notice
                     : null
         }
     }
     const indicator = new LoadActivityIndicator(node, (key) => key)
     indicator.place()
-    assert.equal(node.parentElement, intake)
+    assert.equal(node.parentElement, notice)
     landing = false
     indicator.place()
     assert.equal(node.parentElement, tabs)

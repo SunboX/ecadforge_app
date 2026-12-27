@@ -79,12 +79,19 @@ export class LoadActivityIndicator {
             Object.assign(job, { key, completed, total, detail })
             // A step without a fraction only has another name.
             if (fraction !== undefined) {
+                job.isMeasured = true
                 job.fraction = Math.max(job.fraction, Math.min(1, fraction))
                 glide.report(job.fraction, pace, this.#now())
             }
             this.#render()
         }
-        this.#jobs.set(id, { key, operation, fraction: 0, glide })
+        this.#jobs.set(id, {
+            key,
+            operation,
+            fraction: 0,
+            isMeasured: false,
+            glide
+        })
         this.#render()
         return {
             update,
@@ -102,7 +109,7 @@ export class LoadActivityIndicator {
         }
     }
 
-    /** Moves the visible indicator beside the active loading message, or into the viewer toolbar during background work. */
+    /** Moves the visible indicator beside the active loading message, or into the viewer toolbar during background work. The landing page hides the whole viewer, so a load that starts there is shown below its opening controls. */
     place() {
         // The search passes every element of a drawing.
         if (!this.#node.hidden) this.#place()
@@ -112,14 +119,13 @@ export class LoadActivityIndicator {
     #place() {
         if (!this.#content) return
         const host =
+            this.#node.ownerDocument?.querySelector?.(
+                'body:not(.is-viewer-mode) #dropZone .start-notice'
+            ) ||
             this.#content.querySelector(
                 '.viewer-loading, [data-scene-3d-loading]:not([hidden]) .scene-3d__loading-content'
             ) ||
             this.#content.querySelector('.scene-3d__toolbar') ||
-            // Folder discovery can start before a parser opens the viewer.
-            this.#node.ownerDocument?.querySelector?.(
-                'body:not(.is-viewer-mode) #dropZone .intake'
-            ) ||
             (this.#scrollingTabs?.matches ? this.#content : this.#home)
         if (host && this.#node.parentElement !== host)
             host.appendChild(this.#node)
@@ -257,6 +263,11 @@ export class LoadActivityIndicator {
         const fraction = Math.max(job?.fraction ?? 0, glide.at(now))
         this.#bar.max = 1
         this.#bar.value = fraction
+        // A download or a search cannot tell how far it is. The style sheet
+        // shows that work goes on, instead of a bar that stands still at 0 %.
+        const isWaiting = !job?.isMeasured
+        this.#node.toggleAttribute('data-waiting', isWaiting)
+        if (isWaiting) this.#bar.removeAttribute('value')
         this.#counter.textContent =
             this.#numberFormat.format(Math.floor(fraction * 1000) / 10) +
             ' % ' +

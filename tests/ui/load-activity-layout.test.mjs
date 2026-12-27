@@ -156,3 +156,56 @@ test('the browser can move the filled part of the bar without the page', async (
         /<span class="load-activity__bar" aria-hidden="true"> <span class="load-activity__fill" data-load-fill ?>/u
     )
 })
+
+test('a load on the landing page is shown right below the opening controls', async () => {
+    const page = (
+        await readFile(new URL('../../src/index.html', import.meta.url), 'utf8')
+    ).replace(/\s+/gu, ' ')
+
+    // The indicator moves in beside the message, above the sample projects.
+    assert.match(
+        page,
+        /<\/form> <div class="start-notice"> <p id="landingStatusMessage"[^>]*><\/p> <\/div> <div class="start-examples">/u
+    )
+    // One notice is enough while the indicator tells the same.
+    assert.match(
+        rule(
+            await readStyles('64-start.css'),
+            "#dropZone .start-notice:has(> .load-activity:not([hidden])) > .dropzone__status[data-status='loading']"
+        ),
+        /display: none;/u
+    )
+})
+
+test('a waiting load moves without the page and without turns for those who asked for less motion', async () => {
+    const activity = await readStyles('21-load-activity.css')
+    const start = await readStyles('64-start.css')
+    const stripe = '.load-activity[data-waiting] .load-activity__bar::after'
+    const notice = '#dropZone .start-notice > .load-activity'
+
+    assert.match(rule(activity, stripe), /animation: [^;]+ infinite;/u)
+    assert.match(
+        rule(start, notice + '::before'),
+        /animation: [^;]+ infinite;/u
+    )
+
+    // Browsers animate only these two while the page is busy.
+    const keyframes = [
+        ...(activity + start).matchAll(
+            /@keyframes [\w-]+ \{(?:[^{}]*\{[^{}]*\})* \}/gu
+        )
+    ]
+    assert.equal(keyframes.length, 4)
+    for (const [text] of keyframes)
+        for (const [, property] of text.matchAll(/([\w-]+): [^;]+;/gu))
+            assert.ok(['transform', 'opacity'].includes(property), text)
+
+    const calm = (css) =>
+        css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'))
+    assert.match(rule(calm(activity), stripe), /load-activity-breathe/u)
+    assert.match(
+        rule(calm(start), notice + '::before'),
+        /load-activity-breathe/u
+    )
+    assert.match(rule(calm(start), notice + '::after'), /animation: none;/u)
+})

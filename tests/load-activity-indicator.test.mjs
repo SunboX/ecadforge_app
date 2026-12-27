@@ -113,6 +113,39 @@ test('a new name for the running step leaves the bar alone', () => {
     assert.equal(bar.courses.length, 1)
 })
 
+test('the bar states no share before a step can tell how far it is', () => {
+    const bar = new FakeLoadBar()
+    const activity = new LoadActivityIndicator(
+        bar.node,
+        (key) => key,
+        () => bar.now
+    )
+    const isWaiting = () => bar.attributes.has('data-waiting')
+
+    // A download, and then a search that only counts what it has found.
+    activity.setFallback('downloading')
+    bar.pass(20)
+    assert.equal(isWaiting(), true)
+    assert.equal(bar.progress.isIndeterminate, true)
+    const job = activity.start('scanning')
+    job.update('scanning', 12, 40)
+    bar.pass(20)
+    assert.equal(isWaiting(), true)
+    assert.equal(bar.progress.isIndeterminate, true)
+
+    // A share of zero is known, too.
+    job.update('parsing', 0, 3, '', 0)
+    bar.pass(20)
+    assert.equal(isWaiting(), false)
+    assert.equal(bar.progress.isIndeterminate, false)
+    assert.equal(bar.progress.value, 0)
+
+    job.finish()
+    bar.pass(20)
+    assert.equal(bar.label.textContent, 'downloading')
+    assert.equal(isWaiting(), true)
+})
+
 test('the finished load fills the bar before it disappears', () => {
     const { bar, job } = startLoad()
     job.update('decode', undefined, undefined, 'board', 0.6, {

@@ -400,7 +400,8 @@ npm run build:static
 - `tests/aggregate-load-progress.test.mjs`: the progress bar of a 3D view follows the
   loading time that the view estimates, never goes back, and is full only at the end
 - `tests/ui/load-activity-layout.test.mjs`: the progress bar keeps its height while its
-  text changes
+  text changes, stands right below the opening controls of the landing page, and moves
+  there without the page and with respect for `prefers-reduced-motion`
 - `tests/ui/load-activity-scroll.test.mjs`: a load started on the landing page
   scrolls to the progress indicator once if it is not visible, then to the opened
   document, or to the message of a failed load; loading over an open document does

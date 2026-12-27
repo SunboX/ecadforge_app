@@ -10,10 +10,28 @@ export class FakeLoadBar {
     /** Time in milliseconds. */
     now = 1000
 
+    /** @type {Set<string>} Attributes of the indicator without a value. */
+    attributes = new Set()
+
     label = {}
     count = {}
     detail = {}
-    progress = {}
+    /** Native element, which has the value 0 while it has none of its own. */
+    progress = {
+        isIndeterminate: true,
+        removeAttribute: () => {
+            this.progress.isIndeterminate = true
+        },
+        /** @returns {number} Share from 0 to 1. */
+        get value() {
+            return this.isIndeterminate ? 0 : this.share
+        },
+        /** @param {number} share Share from 0 to 1. */
+        set value(share) {
+            this.isIndeterminate = false
+            this.share = share
+        }
+    }
 
     /** @type {{ frames: { offset: number, transform: string }[], duration: number, fill: string, startTime: number | null, isCanceled: boolean }[]} Courses of the filled part. */
     courses = []
@@ -42,7 +60,11 @@ export class FakeLoadBar {
                 defaultView: this.#window(),
                 getElementById: () => content
             },
-            querySelector: (selector) => parts[selector]
+            querySelector: (selector) => parts[selector],
+            toggleAttribute: (name, isSet) => {
+                if (isSet) this.attributes.add(name)
+                else this.attributes.delete(name)
+            }
         }
     }
 

@@ -258,11 +258,83 @@ body:not(.is-viewer-mode) .app-shell .hero-grid:has(#dropZone) {
 #dropZone .github-open button:hover {
     color: var(--accent);
 }
-#dropZone .intake > .load-activity,
+#dropZone .start-notice > .load-activity,
 #dropZone .dropzone__status {
     width: 100%;
     margin: 1rem 0 0;
     overflow-wrap: anywhere;
+}
+/* The running load tells the same and more. */
+#dropZone
+    .start-notice:has(> .load-activity:not([hidden]))
+    > .dropzone__status[data-status='loading'] {
+    display: none;
+}
+/* Nothing else on this page changes when a load starts, so its notice has to
+   catch the eye: a frame that spreads out twice, and a ring that keeps turning. */
+#dropZone .start-notice > .load-activity {
+    position: relative;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.6rem 0.8rem;
+    box-sizing: border-box;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--orange);
+    border-radius: 8px;
+    background: var(--start-surface);
+    color: var(--start-heading);
+    font-size: 0.95rem;
+    font-weight: 520;
+    line-height: 1.42;
+}
+#dropZone .start-notice > .load-activity::before {
+    content: '';
+    box-sizing: border-box;
+    width: 1.4rem;
+    height: 1.4rem;
+    border: 0.18rem solid color-mix(in srgb, var(--orange) 25%, transparent);
+    border-top-color: var(--orange);
+    border-radius: 50%;
+    animation: start-load-turn 0.8s linear infinite;
+}
+#dropZone .start-notice > .load-activity::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border: 3px solid var(--orange);
+    border-radius: inherit;
+    opacity: 0;
+    pointer-events: none;
+    animation: start-load-call 0.9s ease-out 2;
+}
+#dropZone .start-notice .load-activity__bar {
+    height: 0.4rem;
+}
+#dropZone .start-notice .load-activity__fill,
+#dropZone .start-notice .load-activity__bar::after {
+    background: var(--orange);
+}
+@keyframes start-load-turn {
+    to {
+        transform: rotate(1turn);
+    }
+}
+@keyframes start-load-call {
+    from {
+        opacity: 0.9;
+    }
+    to {
+        opacity: 0;
+        transform: scale(1.04, 1.22);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    #dropZone .start-notice > .load-activity::before {
+        animation: load-activity-breathe 2.4s ease-in-out infinite;
+    }
+    #dropZone .start-notice > .load-activity::after {
+        animation: none;
+    }
 }
 #dropZone .dropzone__status {
     font-size: 0.95rem;

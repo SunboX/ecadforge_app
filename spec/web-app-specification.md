@@ -264,6 +264,10 @@ remains accessible when JavaScript or WebMCP is unavailable.
   view. With large files it stands still for no more than about a tenth of that time,
   also while a single document is read and while the page builds its drawing.
 - The bar never goes back, and it is full only with the finished view.
+- A load that starts on the landing page shows its progress right below the opening
+  controls, with a movement that catches the eye at once. While nothing can tell how far
+  the load is, such as during a download, the bar shows that work goes on instead of a
+  share. Visitors who prefer reduced motion get a calm version.
 - The line below the bar names the file that is being read and, in a load with several
   documents, its number. Steps that count something, such as the records of a board, show
   the numbers.
