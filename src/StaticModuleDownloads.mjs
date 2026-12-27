@@ -53,6 +53,18 @@ export class StaticModuleDownloads {
     }
 
     /**
+     * Finds the large parts of a lazy entry without importing it on the page.
+     * @param {string} input Entry source relative to the release root.
+     * @returns {string[]} Output paths in dependency order.
+     */
+    largeEntryModules(input) {
+        const entry = Object.keys(this.#outputs).find(
+            (file) => this.#outputs[file].entryPoint === input
+        )
+        return entry ? this.largeModules(entry) : []
+    }
+
+    /**
      * Load large shared chunks one at a time when a lazy reader is requested.
      * Native imports share the worker's module map and keep the original
      * entry's namespace and error handling. No request runs at build or boot.

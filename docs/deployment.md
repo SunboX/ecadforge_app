@@ -58,6 +58,12 @@ A browser remembers failed module imports for the lifetime of the page.
   The browser finishes each large file before requesting the next and loads
   the requested entry last. The STEP, IGES and BREP readers share these files.
   Opening the page alone does not load a reader.
+- When a hosted board opens directly in 3D and references STEP companions,
+  the page can read the large STEP reader chunks into the HTTP cache while
+  the models download. The build obtains their order from the reader entry
+  in the module graph and keeps `data-step-modules` outside the startup list.
+  These requests are sequential and low priority. A failed transfer leaves
+  the import worker free to load the reader normally.
 - Source maps lie next to the files, browsers load them for the developer tools only.
 - `npm start` serves the single modules, nothing is bundled there.
 

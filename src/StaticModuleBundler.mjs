@@ -418,10 +418,24 @@ export class StaticModuleBundler {
             }
             if (!files.size) continue
             const json = JSON.stringify([...files]).replaceAll('<', '\\u003c')
-            const manifest =
+            let manifest =
                 '<script data-startup-modules type="application/json">' +
                 json +
                 '</script>'
+            // Keep the worker's dependencies separate. Only a 3D board
+            // waiting for remote STEP files has a use for them.
+            const reader = downloads
+                .largeEntryModules(
+                    'node_modules/trislate/src/api/step-importer.mjs'
+                )
+                .map((file) => this.#basePath + '/' + file)
+                .filter((url) => !files.has(url))
+            if (reader.length) {
+                manifest +=
+                    '\n        <script data-step-modules type="application/json">' +
+                    JSON.stringify(reader).replaceAll('<', '\\u003c') +
+                    '</script>'
+            }
             const html = (await readFile(page, 'utf8')).replace(
                 /<script\b[^>]*>/g,
                 (tag) =>

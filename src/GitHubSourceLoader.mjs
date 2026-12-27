@@ -97,16 +97,7 @@ export class GitHubSourceLoader {
         const entries = await this.#loadEntries(resolved)
         const modelReferences =
             GitHubSourceLoader.#extractKicadModelReferences(entries)
-        const assets = GitHubCompanionAssetLoader.mergeAssets([
-            ...(await this.#loadReferencedModelAssets(
-                resolved.rawUrl,
-                modelReferences
-            )),
-            ...(await GitHubCompanionAssetLoader.loadAssetFiles(
-                resolved.companionAssetFiles || [],
-                (rawUrl) => this.#files.fetchArrayBuffer(rawUrl)
-            ))
-        ])
+        const assets = await this.#loadAssets(resolved, modelReferences)
 
         return {
             sourceType: 'github',
@@ -132,7 +123,8 @@ export class GitHubSourceLoader {
         const deferredSource = this.#loadDeferredSource(
             resolved,
             prioritized.entries,
-            prioritized.deferredFiles
+            prioritized.deferredFiles,
+            modelReferences
         )
         void deferredSource.catch(() => {})
 
@@ -153,23 +145,29 @@ export class GitHubSourceLoader {
      * @param {object} resolved Resolved source.
      * @param {{ name: string, buffer: ArrayBuffer }[]} initialEntries Initial entries.
      * @param {object[]} deferredFiles Deferred source files.
+     * @param {object[]} initialReferences References found before handing the board to the parser.
      * @returns {Promise<object>} Deferred source descriptor.
      */
-    async #loadDeferredSource(resolved, initialEntries, deferredFiles) {
-        const deferredEntries = await this.#loadEntryFiles(deferredFiles)
-        const allEntries = [...initialEntries, ...deferredEntries]
-        const modelReferences =
-            GitHubSourceLoader.#extractKicadModelReferences(allEntries)
-        const assets = GitHubCompanionAssetLoader.mergeAssets([
-            ...(await this.#loadReferencedModelAssets(
-                resolved.rawUrl,
-                modelReferences
-            )),
-            ...(await GitHubCompanionAssetLoader.loadAssetFiles(
-                resolved.companionAssetFiles || [],
-                (rawUrl) => this.#files.fetchArrayBuffer(rawUrl)
-            ))
-        ])
+    async #loadDeferredSource(
+        resolved,
+        initialEntries,
+        deferredFiles,
+        initialReferences
+    ) {
+        const siblings = this.#loadEntryFiles(deferredFiles)
+        const moreReferences = siblings.then((entries) =>
+            GitHubSourceLoader.#extractKicadModelReferences(entries)
+        )
+        const assets = await this.#loadAssets(
+            resolved,
+            initialReferences,
+            moreReferences
+        )
+        const deferredEntries = await siblings
+        const modelReferences = [
+            ...initialReferences,
+            ...(await moreReferences)
+        ]
         const projectEntries = deferredEntries.length
             ? initialEntries.filter((entry) =>
                   EcadFormatRegistry.isProjectContext(entry.name)
@@ -185,56 +183,53 @@ export class GitHubSourceLoader {
     }
 
     /**
-     * Fetches project-local model assets referenced by KiCad footprints.
-     * @param {string} sourceRawUrl Raw URL for the selected project source.
-     * @param {{ name?: string, relativePath?: string }[]} modelReferences Model references.
-     * @returns {Promise<{ name: string, relativePath: string, data: Uint8Array, format: string, source: { uri: string, fileName: string } }[]>}
+     * Start known models immediately. Later boards join the same download queue.
+     * @param {object} resolved Hosted project.
+     * @param {object[]} references Known footprint references.
+     * @param {Promise<object[]>} [moreReferences] References from deferred boards.
+     * @returns {Promise<object[]>} Available companion assets in project order.
      */
-    async #loadReferencedModelAssets(sourceRawUrl, modelReferences) {
-        const directoryUrl =
-            GitHubSourceLoader.#resolveRawDirectoryUrl(sourceRawUrl)
-        const assets = []
-        const seenPaths = new Set()
+    #loadAssets(resolved, references, moreReferences) {
+        const directory = GitHubSourceLoader.#resolveRawDirectoryUrl(
+            resolved.rawUrl
+        )
+        return GitHubCompanionAssetLoader.loadAssetFiles(
+            [
+                ...GitHubSourceLoader.#referencedFiles(directory, references),
+                ...(resolved.companionAssetFiles || [])
+            ],
+            (rawUrl) => this.#files.fetchArrayBuffer(rawUrl),
+            moreReferences?.then((refs) =>
+                GitHubSourceLoader.#referencedFiles(directory, refs)
+            )
+        )
+    }
 
-        for (const modelReference of modelReferences || []) {
-            const relativePath = String(modelReference?.relativePath || '')
-            const format =
-                EcadFormatRegistry.resolveCompanionFormat(relativePath)
-            const dedupeKey = relativePath.toLowerCase()
-            if (!relativePath || !format || seenPaths.has(dedupeKey)) {
-                continue
-            }
-
-            seenPaths.add(dedupeKey)
-
+    /**
+     * Describes the project-local models referenced by KiCad footprints.
+     * @param {string} directory Raw project directory.
+     * @param {object[]} references Model references.
+     * @returns {object[]} Files for the companion loader.
+     */
+    static #referencedFiles(directory, references) {
+        const files = []
+        for (const { relativePath } of references) {
             try {
-                const modelUrl = GitHubSourceLoader.#resolveRawAssetUrl(
-                    directoryUrl,
-                    relativePath
-                )
-                const buffer = await this.#files.fetchArrayBuffer(modelUrl)
-                const data = new Uint8Array(buffer)
-                assets.push({
-                    name:
-                        String(relativePath)
-                            .split('/')
-                            .filter(Boolean)
-                            .at(-1) || '',
+                files.push({
+                    rawUrl: GitHubSourceLoader.#resolveRawAssetUrl(
+                        directory,
+                        relativePath
+                    ),
                     relativePath,
-                    data,
-                    format,
-                    source: {
-                        uri: modelUrl,
-                        fileName: relativePath
-                    }
+                    format: EcadFormatRegistry.resolveCompanionFormat(
+                        relativePath
+                    )
                 })
-            } catch (_error) {
-                // Keep the board load resilient when optional 3D assets are
-                // missing, renamed, or too large for GitHub raw delivery.
+            } catch {
+                // A malformed optional model path must not prevent opening the board.
             }
         }
-
-        return assets
+        return files
     }
 
     /**

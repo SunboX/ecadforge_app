@@ -19,6 +19,7 @@ import { AppControllerLocalFileParserFiles } from './AppControllerLocalFileParse
 import { AppControllerDeepLinkState } from './AppControllerDeepLinkState.mjs'
 import { GitHubSourceLoader } from './GitHubSourceLoader.mjs'
 import { GitHubSourceModelLinker } from './GitHubSourceModelLinker.mjs'
+import { StepReaderPreload } from './StepReaderPreload.mjs'
 import { GitHubParsePlan } from './GitHubParsePlan.mjs'
 import { AppControllerPcbStateHandlers } from './AppControllerPcbStateHandlers.mjs'
 import { AppControllerPublicState } from './AppControllerPublicState.mjs'
@@ -526,6 +527,15 @@ export class AppController {
                 source.deferredSource ||
                 (parsePlan.prioritized ? parsePlan.deferredEntries : null)
             if (deferredEntries) {
+                if (
+                    snapshotAfterLoad.activeView === '3d' &&
+                    source.deferredSource
+                ) {
+                    void StepReaderPreload.prepare(
+                        source.modelReferences,
+                        this.#fetcher
+                    )
+                }
                 this.#scheduleDeferredGitHubEntries(
                     source,
                     deferredEntries,

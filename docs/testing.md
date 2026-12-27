@@ -422,6 +422,12 @@ npm run build:static
 - `tests/core/ecad-model-search-progress.test.mjs`: the search for missing models counts
   the parts it has looked up
 - `tests/core/ecad-localized-bom-renderer.test.mjs`: the parts list in other languages
+- `tests/git-companion-downloads.test.mjs` covers the three concurrent model
+  downloads, shared paths across project documents, partial failures and stable
+  results even when a later file finishes first.
+- `tests/step-reader-preload.test.mjs` and `tests/static-release-build.test.mjs`
+  check the optional reader downloads, the release paths and the fallback
+  when a transfer breaks. Data saver and offline mode skip these requests.
 - `tests/git-lfs-source-loader.test.mjs`: models and design files that GitHub or GitLab
   keeps in Git LFS are loaded, and a pointer stays when its content is not delivered
 - `tests/git-source-error.test.mjs`: problems with a Git address are reported in the

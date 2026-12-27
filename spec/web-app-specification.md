@@ -248,6 +248,13 @@ remains accessible when JavaScript or WebMCP is unavailable.
   until it is closed.
 - Files loaded through a GitHub or GitLab address follow the same rules, also
   the project files that are loaded after the first document has opened.
+- A preferred board may start fetching its project-local model files while
+  sibling documents load. At most three model files download at once per project.
+  A repeated path is fetched once. Each placement keeps its original transform.
+  Missing optional files leave other models usable in discovery order.
+- In a hosted 3D view the page may preload the shared parts of the STEP reader
+  while waiting for STEP models. A preload failure must leave the normal reader
+  and its recovery paths available.
 - A Git LFS pointer behind a GitHub or GitLab address is replaced by the file
   that it stands for, for design files and for 3D models. Only when the host
   does not deliver that file does the pointer count as the file.

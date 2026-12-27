@@ -263,6 +263,29 @@ test('startup includes the entire static graph exactly once and leaves out lazy 
     assert.deepEqual(listed.toSorted(), [...expected].sort())
 })
 
+test('STEP hints point only to the large lazy chunks of the deployed reader', async () => {
+    const html = await readRelease('index.html')
+    const manifest = html.match(
+        /<script data-step-modules type="application\/json">(.*?)<\/script>/
+    )
+    assert.ok(manifest)
+    const paths = JSON.parse(manifest[1])
+    assert.ok(paths.length > 0)
+    assert.equal(new Set(paths).size, paths.length)
+    const startup = await collectModules('main.mjs', [STATIC_IMPORT])
+    const worker = await collectModules(IMPORT_WORKER, [
+        STATIC_IMPORT,
+        LAZY_IMPORT
+    ])
+    for (const url of paths) {
+        assert.ok(url.startsWith(base + 'chunks/'))
+        const file = url.slice(base.length)
+        assert.ok(worker.has(file))
+        assert.ok(!startup.has(file))
+        assert.ok(Buffer.byteLength(await readRelease(file)) >= 256 * 1024)
+    }
+})
+
 /**
  * Sends one request to the import worker of the release, in a thread with the
  * messages of a browser worker.
