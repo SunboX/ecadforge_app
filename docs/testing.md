@@ -103,9 +103,17 @@ npm run build:static
 - `tests/app-meta-loader.test.mjs`: browser metadata endpoint fallback behavior
 - `tests/php-app-meta-endpoint.test.mjs`: deployable PHP metadata endpoint payloads
 - `tests/static-deploy-builder.test.mjs`: static Apache artifact cache-busting coverage; browsers keep release files but no page
-- `tests/static-module-bundler.test.mjs`: made releases are joined into a few files that run, workers and modules loaded by address keep it, error classes keep their names, a missing module stops the build, and a script marked as inline becomes part of the page
-- `tests/startup-guard.test.mjs`: a page that misses a file its start needs loads itself again once, then shows a message with a button; other files, later errors, a missing connection, and blocked storage never make it reload; `index.html` marks every file its start needs
-- `tests/static-release-build.test.mjs`: every page, import, and worker of the built directory stays inside its release, and no module that the app loads is missing, also those of rare model formats; the app starts with at most 40 modules; the STEP importer starts small, loads at most 20 modules of at most 1 MiB each across all readers and reports a reader that does not arrive; public URLs keep their root path
+- `tests/static-module-bundler.test.mjs` checks that worker and module URLs stay
+  valid, error classes keep their names and missing modules stop the build. It
+  runs the split lazy reader and checks its exports and import order.
+- `tests/startup-guard.test.mjs` checks that a failed start reads large dependencies
+  in order before a single reload. A timeout ends the wait, a second failure offers
+  a button, and offline or blocked storage prevents automatic reloads.
+- `tests/static-release-build.test.mjs` checks that every page, import and worker
+  stays inside its release. The app starts with at most 40 modules. Only large
+  static dependencies appear in the startup retry list. The STEP importer loads
+  at most 20 modules of at most 1 MiB each across all readers and reports a reader
+  that does not arrive. Public URLs keep their root path.
 - `tests/static-release-deployer.test.mjs`: upload, switch, rollback, and cleanup against a small FTP server; the served release is complete at every stored file
 - `tests/server-startup.test.mjs`: the local server states the address under which it
   answers, a port in use ends its start with an error, and it delivers pages, modules, and

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { setImmediate } from 'node:timers/promises'
 import vm from 'node:vm'
 import test from 'node:test'
 
@@ -22,13 +23,15 @@ function createNode() {
 
 /**
  * Opens the page in one tab and runs the real guard.
- * @param {{ tab?: Map<string, string>, blocked?: boolean, onLine?: boolean, readyState?: string }} options
+ * @param {{ tab?: Map<string, string>, blocked?: boolean, onLine?: boolean, readyState?: string, moduleList?: string, fetch?: Function }} options
  */
 function openPage({
     tab = new Map(),
     blocked = false,
     onLine = true,
-    readyState = 'interactive'
+    readyState = 'interactive',
+    moduleList,
+    fetch
 } = {}) {
     const document = new EventTarget()
     const window = new EventTarget()
@@ -40,10 +43,25 @@ function openPage({
     page.reloads = 0
     document.readyState = readyState
     document.getElementById = (id) => nodes[id] ?? null
+    document.querySelector = (selector) =>
+        selector === 'script[data-startup-modules][type="application/json"]' &&
+        moduleList
+            ? { textContent: moduleList }
+            : null
     document.createElement = createNode
     window.navigator = { onLine }
     window.location = { reload: () => (page.reloads += 1) }
-    window.setTimeout = (callback) => callback()
+    window.AbortController = AbortController
+    window.fetch = fetch
+    window.setTimeout = (callback, delay) => {
+        if (delay === 1000) return callback()
+        page.timeout = callback
+        page.budget = delay
+        return callback
+    }
+    window.clearTimeout = (timer) => {
+        if (timer === page.timeout) page.timeout = null
+    }
     Object.defineProperty(window, 'sessionStorage', {
         get: () => {
             if (blocked) throw new Error('Storage blocked')
@@ -103,6 +121,112 @@ test('a complete start allows the next failed one to load again', () => {
     const later = openPage({ tab })
     later.fail()
     assert.equal(later.reloads, 1)
+})
+
+const release = '/releases/1.2.3-012345abcdef/'
+const modules = [
+    'chunks/A.mjs',
+    'chunks/B.mjs',
+    'chunks/C.mjs',
+    'main.mjs?v=1.2.3'
+].map((file) => release + file)
+
+test('only the automatic retry fills the cache and waits for each body before the next request', async () => {
+    const calls = []
+    const bodies = []
+    let finish
+    const options = {
+        tab: new Map(),
+        moduleList: JSON.stringify(modules),
+        fetch: async (url, settings) => {
+            calls.push({ url, settings })
+            if (url === modules[1]) throw new Error('No response')
+            return {
+                arrayBuffer: async () => {
+                    bodies.push(url)
+                    if (url === modules[0])
+                        await new Promise((resolve) => (finish = resolve))
+                    if (url === modules[2])
+                        throw new Error('Incomplete response')
+                }
+            }
+        }
+    }
+    openPage(options).load()
+    assert.equal(calls.length, 0)
+    const page = openPage(options)
+    page.fail()
+    page.fail()
+    page.load()
+    await setImmediate()
+    assert.equal(page.reloads, 0)
+    assert.equal(calls.length, 1)
+    finish()
+    await setImmediate()
+    assert.deepEqual(
+        calls.map(({ url }) => url),
+        modules
+    )
+    assert.deepEqual(bodies, [modules[0], modules[2], modules[3]])
+    assert.equal(calls[0].settings.mode, 'same-origin')
+    assert.equal(calls[0].settings.redirect, 'error')
+    assert.equal(page.timeout, null)
+    assert.equal(page.reloads, 1)
+
+    const next = openPage(options)
+    next.fail()
+    next.box.children[0].dispatchEvent(new Event('click'))
+    assert.equal(next.reloads, 1)
+    assert.equal(calls.length, modules.length)
+})
+
+test('one deadline aborts a stalled body and a late answer cannot trigger another reload', async () => {
+    const signals = []
+    let finish
+    const page = openPage({
+        moduleList: JSON.stringify(modules),
+        fetch: async (url, { signal }) => {
+            signals.push(signal)
+            return {
+                arrayBuffer: () =>
+                    url === modules[0]
+                        ? null
+                        : new Promise((resolve) => (finish = resolve))
+            }
+        }
+    })
+    page.fail()
+    await setImmediate()
+    assert.equal(signals.length, 2)
+    assert.equal(signals[0], signals[1])
+    assert.ok(page.budget > 0 && page.budget <= 25000)
+    page.timeout()
+    assert.equal(signals[1].aborted, true)
+    assert.equal(page.reloads, 1)
+    finish()
+    await setImmediate()
+    assert.equal(signals.length, 2)
+    assert.equal(page.reloads, 1)
+})
+
+test('invalid lists and paths outside a release do not interfere with the reload', async () => {
+    const calls = []
+    const paths = [
+        '//site.test/other.mjs',
+        '/api/other.mjs',
+        release + '../other.mjs',
+        release + '%2e%2e/other.mjs',
+        release + 'entry.html',
+        1,
+        null
+    ]
+    for (const moduleList of ['invalid', '{}', JSON.stringify(paths)]) {
+        const page = openPage({ moduleList, fetch: (url) => calls.push(url) })
+        page.fail()
+        await setImmediate()
+        assert.equal(page.reloads, 1)
+    }
+    assert.deepEqual(calls, [])
 })
 
 test('other files and later errors leave the page alone', () => {

@@ -228,6 +228,30 @@ test('the app starts with a few requests', async () => {
     }
 })
 
+test('startup recovery lists only large static dependencies with their exact release URLs', async () => {
+    const html = await readRelease('index.html')
+    const manifest = html.match(
+        /<script data-startup-modules type="application\/json">(.*?)<\/script>/
+    )
+    assert.ok(manifest)
+    assert.ok(html.indexOf('<meta charset=') < manifest.index)
+    const listed = JSON.parse(manifest[1])
+    const expected = new Set()
+    for (const [, url] of html.matchAll(
+        /<script data-startup type="module" src="([^"]+)"/g
+    )) {
+        const entry = url.slice(base.length).split('?')[0]
+        const modules = await collectModules(entry, [STATIC_IMPORT])
+        for (const file of modules) {
+            if (Buffer.byteLength(await readRelease(file)) >= 256 * 1024) {
+                expected.add(file === entry ? url : base + file)
+            }
+        }
+    }
+    assert.ok(expected.size)
+    assert.deepEqual(listed.toSorted(), [...expected].sort())
+})
+
 /**
  * Sends one request to the import worker of the release, in a thread with the
  * messages of a browser worker.

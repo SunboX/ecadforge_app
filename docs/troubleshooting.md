@@ -33,7 +33,8 @@ PORT=3100 npm start
 - Confirm LIVE serves `/node_modules/three/examples/jsm/controls/OrbitControls.js`.
 - Confirm LIVE serves `/node_modules/trislate/src/browser/import-worker.mjs` and every file
   in `/chunks/` that it imports. The worker starts with a few small files and asks for the
-  files of the STEP reader when the first model comes.
+  files of the STEP reader when the first model comes. The large files should
+  arrive one at a time. Previously completed files can come from the browser cache.
 - A failed dynamic import can name a module whose own request succeeded. Check
   that the browser finished downloading every dependency. When a worker fails
   before its first message, the viewer starts a fresh worker and resends the

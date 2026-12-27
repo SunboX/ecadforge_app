@@ -148,7 +148,9 @@ test('a large lazy module loads in smaller parts without exposing extra entries'
     const files = await StaticReleaseRewriter.listFiles(release.root)
     assert.ok(!files.includes('part.mjs'))
     assert.ok(!files.includes('part.mjs.map'))
-    assert.ok((await release.read('main.mjs')).length < 1000)
+    const source = await release.read('main.mjs')
+    assert.ok(source.length < 1000)
+    assert.match(source, /import\("[^"]+"\)\.then\(\(\)=>import\("[^"]+"\)\)/)
     assert.ok(chunks.length >= 2)
     for (const chunk of chunks) {
         assert.ok((await release.read(chunk)).length < 1024 * 1024, chunk)

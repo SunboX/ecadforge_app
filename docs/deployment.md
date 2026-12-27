@@ -52,13 +52,22 @@ modules and styles of a release with esbuild:
   the bytes. It asks esbuild to split as close to half as possible, keeping each
   module intact. If no such group exists the chunk stays together. The release
   tests check both the sizes and the number of files the import worker can load.
+- When a dynamic import needs two or more new modules of at least 256 KiB,
+  `StaticModuleDownloads` orders their native imports by static dependency.
+  The browser finishes each large file before requesting the next and loads
+  the requested entry last. The STEP, IGES and BREP readers share these files.
+  Opening the page alone does not load a reader.
 - Source maps lie next to the files, browsers load them for the developer tools only.
 - `npm start` serves the single modules, nothing is bundled there.
 
 A connection can still break during a start, and browsers do not ask for a module again.
 `StartupGuard.mjs` watches the files that `index.html` marks with `data-startup`. When one
-fails, it loads the page again once per failed start and notes that in the session storage
-of the tab. When the second start fails too, it shows a message with a `Reload` button.
+fails, the guard prepares a single reload and records the attempt in session storage.
+Only on that retry, it reads the large startup modules one at a time into the browser
+cache. The build lists their release URLs in `data-startup-modules` from the static
+imports of the marked entry points. After at most 25 seconds the guard cancels
+any outstanding download and proceeds with the reload. If the second start fails,
+the page shows a message with a `Reload` button.
 The build writes scripts marked with `data-inline` into the page, so the guard cannot get
 lost with the files it watches. A new script or style that a start needs gets
 `data-startup`.

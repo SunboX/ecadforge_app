@@ -8,6 +8,7 @@
 class StartupGuard {
     static #storageKey = 'ecadforge.startupRetry'
     static #retryDelayMs = 1000
+    static #cacheTimeoutMs = 25000
     static #message =
         'ECAD Forge did not load completely. Check your connection and reload the page.'
     #document
@@ -51,7 +52,7 @@ class StartupGuard {
             this.#window.navigator?.onLine !== false && !this.#wasRetried()
         if (canRetry && this.#storeRetry(true)) {
             this.#window.setTimeout(
-                () => this.#reload(),
+                () => this.#retry(),
                 StartupGuard.#retryDelayMs
             )
         } else if (this.#document.readyState === 'loading') {
@@ -63,6 +64,63 @@ class StartupGuard {
         } else {
             this.#showMessage()
         }
+    }
+
+    /**
+     * Reads the build's list of large startup modules. Local pages have none.
+     * @returns {string[]} Root-relative release URLs without traversal segments.
+     */
+    #startupModules() {
+        const list = this.#document.querySelector(
+            'script[data-startup-modules][type="application/json"]'
+        )
+        if (!list) return []
+        try {
+            const paths = JSON.parse(list.textContent)
+            if (!Array.isArray(paths)) return []
+            const modulePath =
+                /^\/releases\/\d+\.\d+\.\d+-[a-f0-9]{12}\/(?:[\w@-][\w.-]*\/)*[\w.-]+\.m?js(?:\?v=[\w.-]+)?$/
+            return paths.filter(
+                (path) => typeof path === 'string' && modulePath.test(path)
+            )
+        } catch {
+            return []
+        }
+    }
+
+    /**
+     * Read one response at a time so the reload can use the HTTP cache
+     * instead of repeating the same burst of requests to the shared host.
+     * @returns {Promise<void>}
+     */
+    async #retry() {
+        const modules = this.#startupModules()
+        const browser = this.#window
+        if (!modules.length || !browser.AbortController || !browser.fetch) {
+            return this.#reload()
+        }
+
+        const controller = new browser.AbortController()
+        const timer = browser.setTimeout(() => {
+            controller.abort()
+            this.#reload()
+        }, StartupGuard.#cacheTimeoutMs)
+        for (const url of modules) {
+            try {
+                const response = await browser.fetch(url, {
+                    signal: controller.signal,
+                    mode: 'same-origin',
+                    redirect: 'error',
+                    cache: 'force-cache'
+                })
+                await response.arrayBuffer()
+            } catch {
+                // The reload will ask for any files that still did not arrive.
+            }
+            if (controller.signal.aborted) return
+        }
+        browser.clearTimeout(timer)
+        this.#reload()
     }
 
     /**

@@ -8,6 +8,7 @@ import {
     writeFile
 } from 'node:fs/promises'
 import { build, transform } from 'esbuild'
+import { StaticModuleDownloads } from './StaticModuleDownloads.mjs'
 import { StaticReleaseRewriter } from './StaticReleaseRewriter.mjs'
 
 const IMPORT_MAP = /[ \t]*<script type="importmap">([\s\S]*?)<\/script>\n?/
@@ -30,6 +31,7 @@ export class StaticModuleBundler {
     #version
     #files
     #importMap = {}
+    #startup = new Map()
 
     /**
      * @param {{ releaseRoot: string, basePath: string, version: string, files: string[] }} options Release tree whose asset paths already begin with the base path.
@@ -109,7 +111,10 @@ export class StaticModuleBundler {
             if (splits.size === previous) break
         }
 
+        const downloads = new StaticModuleDownloads(result.metafile)
+        await this.#writeStartupModules(downloads)
         const written = await this.#write(
+            downloads,
             result.outputFiles.filter((output) => {
                 const file = StaticModuleBundler.#withoutSecondExtension(
                     this.#relativePath(output.path)
@@ -198,6 +203,16 @@ export class StaticModuleBundler {
                 const isClassicScript =
                     tag.startsWith('<script') && !/type="module"/.test(tag)
                 ;(isClassicScript ? kept : entries).add(file)
+                if (
+                    tag.includes('data-startup') &&
+                    tag.includes('type="module"')
+                ) {
+                    if (!this.#startup.has(pagePath))
+                        this.#startup.set(pagePath, new Map())
+                    const output =
+                        StaticModuleBundler.#outputName(file) + '.mjs'
+                    this.#startup.get(pagePath).set(output, url)
+                }
             }
         }
 
@@ -372,11 +387,50 @@ export class StaticModuleBundler {
     }
 
     /**
+     * Lists only modules that the initial page needs. After a failed start,
+     * the inline guard can finish large downloads before it reloads the page.
+     * @param {StaticModuleDownloads} downloads
+     * @returns {Promise<void>}
+     */
+    async #writeStartupModules(downloads) {
+        for (const [page, entries] of this.#startup) {
+            const files = new Set()
+            for (const entry of entries.keys()) {
+                for (const file of downloads.largeModules(entry)) {
+                    files.add(
+                        entries.get(file) ||
+                            this.#basePath +
+                                '/' +
+                                StaticModuleBundler.#withoutSecondExtension(
+                                    file
+                                )
+                    )
+                }
+            }
+            if (!files.size) continue
+            const json = JSON.stringify([...files]).replaceAll('<', '\\u003c')
+            const manifest =
+                '<script data-startup-modules type="application/json">' +
+                json +
+                '</script>'
+            const html = await readFile(page, 'utf8')
+            await writeFile(
+                page,
+                html.replace(
+                    /<head>(?:\s*<meta charset=[^>]+>)?/i,
+                    (head) => head + '\n        ' + manifest
+                )
+            )
+        }
+    }
+
+    /**
      * Writes the bundled files into the release.
+     * @param {StaticModuleDownloads} downloads
      * @param {import('esbuild').OutputFile[]} outputs
      * @returns {Promise<string[]>} Written release files.
      */
-    async #write(outputs) {
+    async #write(downloads, outputs) {
         return Promise.all(
             outputs.map(async (output) => {
                 const file = StaticModuleBundler.#withoutSecondExtension(
@@ -386,7 +440,12 @@ export class StaticModuleBundler {
                 await mkdir(path.dirname(target), { recursive: true })
                 await writeFile(
                     target,
-                    StaticModuleBundler.#withoutSecondExtension(output.text)
+                    StaticModuleBundler.#withoutSecondExtension(
+                        downloads.orderImports(
+                            this.#relativePath(output.path),
+                            output.text
+                        )
+                    )
                 )
                 return file
             })
