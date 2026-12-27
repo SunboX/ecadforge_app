@@ -18,6 +18,8 @@ The local server says when it cannot start. The website does not change.
   not start then, but claimed that it did, and the request found nobody.
 - The server of a test now listens on 127.0.0.1 only and takes a port that the system picks in that
   moment. A failed request names its cause and the output of the server.
+- A server of a test may take a minute to start. The former limit of five seconds failed servers without
+  a fault while the computer was busy with other test runs.
 
 ## Dependencies and scope
 

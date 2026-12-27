@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url'
 const appServerPath = fileURLToPath(
     new URL('../../src/server.mjs', import.meta.url)
 )
-const startLimit = 5000
+// Only ends the wait for a server that hangs. The time of a start depends on the
+// load of the computer: beside other test runs, a server of three lines took 12 s.
+const startLimit = 60_000
 
 /**
  * Web server in a process of its own, for the time of one test.
