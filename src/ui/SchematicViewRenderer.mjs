@@ -10,6 +10,8 @@ import { SvgPanelChromeStripper } from './SvgPanelChromeStripper.mjs'
  * Renders schematic SVG content for the main viewer pane.
  */
 export class SchematicViewRenderer {
+    static #manualDrawings = new WeakMap()
+
     static #drawings = {
         source: new FrozenDocumentCache(),
         empty: new FrozenDocumentCache()
@@ -23,7 +25,7 @@ export class SchematicViewRenderer {
      * @param {object} documentModel Document model.
      * @param {string} [selectedComponentKey] Selected component key.
      * @param {string} [selectedNetName] Selected net name.
-     * @param {{ drawingSheet?: string, showNetGeometryDiagnostics?: boolean, netGeometryDiagnostics?: object }} [options] Render options.
+     * @param {{ drawingSheet?: string, worksheet?: object, showNetGeometryDiagnostics?: boolean, netGeometryDiagnostics?: object }} [options] Render options.
      * @returns {string}
      */
     static render(
@@ -37,7 +39,8 @@ export class SchematicViewRenderer {
                 documentModel,
                 selectedComponentKey,
                 selectedNetName,
-                options.drawingSheet
+                options.drawingSheet,
+                options.worksheet
             ).toString(),
             documentModel,
             {
@@ -54,21 +57,38 @@ export class SchematicViewRenderer {
      * @param {string} [selectedComponentKey] Selected component key.
      * @param {string} [selectedNetName] Selected net name.
      * @param {string} [drawingSheet] Drawing sheet preference.
+     * @param {object} [worksheet] Parsed KiCad worksheet selected by the user.
      * @returns {import('./SchematicViewMarkup.mjs').SchematicViewMarkup}
      */
     static prepare(
         documentModel,
         selectedComponentKey = '',
         selectedNetName = '',
-        drawingSheet = 'auto'
+        drawingSheet = 'auto',
+        worksheet
     ) {
         const layout = EcadRendererService.drawingSheetFor(
             documentModel,
             drawingSheet
         )
-        return SchematicViewRenderer.#drawings[layout]
+        // Template identity keeps new contents distinct even for equal filenames.
+        // Old templates and their cached drawings can be collected after reset.
+        const manual = layout === 'source' ? worksheet : null
+        let drawings = SchematicViewRenderer.#drawings[layout]
+        if (manual) {
+            drawings = SchematicViewRenderer.#manualDrawings.get(manual)
+            if (!drawings) {
+                drawings = new FrozenDocumentCache()
+                SchematicViewRenderer.#manualDrawings.set(manual, drawings)
+            }
+        }
+        return drawings
             .resolve(documentModel, () =>
-                SchematicViewRenderer.#createDrawing(documentModel, layout)
+                SchematicViewRenderer.#createDrawing(
+                    documentModel,
+                    layout,
+                    manual
+                )
             )
             .select(selectedComponentKey, selectedNetName)
     }
@@ -76,7 +96,7 @@ export class SchematicViewRenderer {
     /**
      * Draws a sheet without anything that can be selected on it.
      * @param {object} documentModel Document model, or the native model of one.
-     * @param {{ isSettled?: boolean, drawingSheet?: string }} [options] Parsed model and layout options.
+     * @param {{ isSettled?: boolean, drawingSheet?: string, worksheet?: object }} [options] Parsed model and layout options.
      * @returns {string}
      */
     static draw(documentModel, options = {}) {
@@ -108,15 +128,17 @@ export class SchematicViewRenderer {
      * Draws a sheet and finds its symbols and nets.
      * @param {object} documentModel Document model.
      * @param {'source' | 'empty'} layout Resolved mode of this drawing.
+     * @param {object} [worksheet] Selected drawing sheet.
      * @returns {SchematicSheetDrawing}
      */
-    static #createDrawing(documentModel, layout) {
+    static #createDrawing(documentModel, layout, worksheet) {
         const adopted = SchematicViewRenderer.#adoptedMarkups.get(documentModel)
         const markup =
-            adopted?.layout === layout
+            !worksheet && adopted?.layout === layout
                 ? adopted.markup
                 : SchematicViewRenderer.draw(documentModel, {
-                      drawingSheet: layout
+                      drawingSheet: layout,
+                      worksheet
                   })
 
         return new SchematicSheetDrawing(markup, {

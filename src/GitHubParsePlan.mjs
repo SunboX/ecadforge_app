@@ -1,5 +1,6 @@
 import { EcadFormatRegistry } from './core/ecad/EcadFormatRegistry.mjs'
 import { EcadDocumentType } from './core/ecad/EcadDocumentType.mjs'
+import { KicadProjectDrawingSheet } from 'kicad-toolkit/extensions'
 
 /**
  * Builds prioritized parser batches for GitHub project deep links.
@@ -31,9 +32,23 @@ export class GitHubParsePlan {
         const projectEntries = sourceEntries.filter((entry) =>
             EcadFormatRegistry.isProjectContext(entry.name)
         )
+        const roots = new Set(
+            projectEntries
+                .filter((entry) => /\.kicad_pro$/iu.test(entry.name))
+                .flatMap((entry) =>
+                    KicadProjectDrawingSheet.embeddedRoots(
+                        entry.buffer,
+                        entry.name
+                    )
+                )
+        )
+        const rootEntries = sourceEntries.filter((entry) =>
+            roots.has(entry.name)
+        )
         const initialEntries = GitHubParsePlan.#dedupeEntries([
             ...projectEntries,
-            preferredEntry
+            preferredEntry,
+            ...(/\.kicad_sch$/iu.test(preferredEntry.name) ? rootEntries : [])
         ])
         const initialKeys = new Set(
             initialEntries.map((entry) =>
@@ -45,7 +60,15 @@ export class GitHubParsePlan {
                 !initialKeys.has(GitHubParsePlan.#normalizePath(entry?.name))
         )
         const deferredEntries = remaining.length
-            ? GitHubParsePlan.#dedupeEntries([...projectEntries, ...remaining])
+            ? GitHubParsePlan.#dedupeEntries([
+                  ...projectEntries,
+                  ...remaining,
+                  ...(remaining.some((entry) =>
+                      /\.kicad_sch$/iu.test(entry.name)
+                  )
+                      ? rootEntries
+                      : [])
+              ])
             : []
 
         return {
@@ -102,12 +125,18 @@ export class GitHubParsePlan {
         if (!preferredPath) return null
 
         return (
+            entries.find(
+                (entry) =>
+                    GitHubParsePlan.#normalizePath(entry?.name) ===
+                    preferredPath
+            ) ||
             entries.find((entry) =>
                 GitHubParsePlan.#pathsMatch(
                     GitHubParsePlan.#normalizePath(entry?.name),
                     preferredPath
                 )
-            ) || null
+            ) ||
+            null
         )
     }
 

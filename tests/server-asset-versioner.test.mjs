@@ -57,6 +57,8 @@ test('rewriteJavaScriptModule versions converged toolkit extension imports', () 
         "import { PcbScene3dRuntime } from 'pcb-scene3d-viewer'",
         "import('pcb-scene3d-viewer/scene3d')",
         "import('@mcp-b/global/iife')",
+        "import { decompress } from 'fzstd'",
+        "import('fzstd')",
         "import polygonClipping from 'polygon-clipping'",
         "import { orient2d } from 'robust-predicates'",
         "import SplayTree from 'splaytree'"
@@ -106,6 +108,14 @@ test('rewriteJavaScriptModule versions converged toolkit extension imports', () 
     assert.match(
         rewritten,
         /import\('\/node_modules\/@mcp-b\/global\/dist\/index\.iife\.js\?v=1\.4\.153'\)/
+    )
+    assert.match(
+        rewritten,
+        /from '\/node_modules\/fzstd\/esm\/index\.mjs\?v=1\.4\.153'/
+    )
+    assert.match(
+        rewritten,
+        /import\('\/node_modules\/fzstd\/esm\/index\.mjs\?v=1\.4\.153'\)/
     )
     assert.match(
         rewritten,

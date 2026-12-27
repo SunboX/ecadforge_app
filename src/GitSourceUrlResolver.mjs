@@ -127,7 +127,7 @@ export class GitSourceUrlResolver {
     /**
      * Selects the one supported ECAD source to load from a hosted folder.
      * @param {object[]} entries Git host folder API entries.
-     * @param {{ provider: string, providerLabel: string, projectPath?: string, ref?: string }} treeSource Folder source.
+     * @param {{ provider: string, providerLabel: string, projectPath?: string, ref?: string, apiUrl?: string, directoryPath?: string }} treeSource Folder source.
      * @returns {{ rawUrl: string, fileName: string, formatFamily: string, fileType: string }}
      */
     static selectDirectorySource(entries, treeSource) {
@@ -166,7 +166,35 @@ export class GitSourceUrlResolver {
             })
         }
 
-        return candidates[0]
+        const selected = candidates[0]
+        if (selected.fileType === 'kicad_pro' && treeSource.apiUrl) {
+            // A project can reference other files. Resolve its location from
+            // the selected folder and revision, never an entry's download URL.
+            const name = selected.fileName
+            if (/[/\\\p{Cc}]/u.test(name))
+                throw new GitSourceError('sourceFormat')
+            if (treeSource.provider === 'gitlab') {
+                selected.rawUrl = GitSourceUrlResolver.#buildGitLabRawUrl(
+                    treeSource.projectPath,
+                    treeSource.ref,
+                    [treeSource.directoryPath, name].filter(Boolean).join('/')
+                )
+            } else {
+                const url = new URL(treeSource.apiUrl)
+                const [, , owner, repository, , ...folder] =
+                    url.pathname.split('/')
+                selected.rawUrl = GitSourceUrlResolver.normalizeGitHubPath(
+                    [
+                        owner,
+                        repository,
+                        ...folder,
+                        encodeURIComponent(name)
+                    ].join('/'),
+                    url.searchParams.get('ref')
+                ).rawUrl
+            }
+        }
+        return selected
     }
 
     /**

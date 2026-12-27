@@ -1,3 +1,4 @@
+import { ExternalWorksheet } from './ExternalWorksheet.mjs'
 import { DrawingSheetPreference } from './DrawingSheetPreference.mjs'
 import { PcbObjectVisibilityModel } from './PcbObjectVisibilityModel.mjs'
 import { EcadDocumentType } from './ecad/EcadDocumentType.mjs'
@@ -8,6 +9,8 @@ import { EcadDocumentType } from './ecad/EcadDocumentType.mjs'
 export class AppState {
     /** @type {{ activeView: string, activeSidebarTab: string, hiddenPcbLayers: { [documentId: string]: string[] }, hiddenPcbObjects: { [documentId: string]: string[] }, pcbObjectOpacities: { [documentId: string]: { [objectKey: string]: number } }, selectedPcbComponents: { [documentId: string]: string }, selectedNets: { [documentId: string]: string }, drawingSheet: string, autoSearchMissingModels: boolean, locale: string, parseStatus: string, statusMessage: string, documents: { id: string, documentModel: object, opening?: number }[], activeDocumentId: string, sessionAssets: { name: string, relativePath: string, file: any, format: string, source?: string, sourceUrl?: string, componentKey?: string, aliases?: string[], documentScope?: object, openings?: number[] }[], earlyDrawing: import('../ui/EarlyDrawing.mjs').EarlyDrawing | null }} */
     #state
+
+    #worksheets = new Map()
 
     /** @type {Set<(snapshot: { activeView: string, activeSidebarTab: string, hiddenPcbLayers: { [documentId: string]: string[] }, hiddenPcbObjects: { [documentId: string]: string[] }, pcbObjectOpacities: { [documentId: string]: { [objectKey: string]: number } }, selectedPcbComponents: { [documentId: string]: string }, selectedNets: { [documentId: string]: string }, drawingSheet: string, autoSearchMissingModels: boolean, locale: string, parseStatus: string, statusMessage: string, documents: { id: string, documentModel: object, opening?: number }[], activeDocumentId: string, sessionAssets: { name: string, relativePath: string, file: any, format: string, source?: string, sourceUrl?: string, componentKey?: string, aliases?: string[], documentScope?: object, openings?: number[] }[], earlyDrawing: import('../ui/EarlyDrawing.mjs').EarlyDrawing | null, activeFileName: string, documentModel: object | null }, changedPaths: PropertyKey[][] | null) => void>} */
     #listeners
@@ -69,6 +72,14 @@ export class AppState {
 
         return Object.freeze({
             ...this.#state,
+            ...(this.#worksheets.size
+                ? {
+                      externalWorksheet:
+                          this.#worksheets.get(
+                              ExternalWorksheet.scope(activeEntry)
+                          ) || null
+                  }
+                : {}),
             hiddenPcbLayers: AppState.#cloneHiddenPcbLayers(
                 this.#state.hiddenPcbLayers
             ),
@@ -95,6 +106,25 @@ export class AppState {
             ),
             documentModel: activeEntry?.documentModel || null
         })
+    }
+
+    /**
+     * Stores a worksheet only for a project that is still open. Requests can
+     * finish after closing the project or after switching to a different file.
+     * @param {string} key Project scope.
+     * @param {object | null} value Selected layout or pending status.
+     */
+    setExternalWorksheet(key, value) {
+        if (
+            !key ||
+            !this.#state.documents.some(
+                (entry) => ExternalWorksheet.scope(entry) === key
+            )
+        )
+            return
+        if (value) this.#worksheets.set(key, Object.freeze(value))
+        else this.#worksheets.delete(key)
+        this.#emit(['externalWorksheet'])
     }
 
     /**
@@ -170,10 +200,10 @@ export class AppState {
      * @returns {{ activeView: string, activeSidebarTab: string, hiddenPcbLayers: { [documentId: string]: string[] }, hiddenPcbObjects: { [documentId: string]: string[] }, pcbObjectOpacities: { [documentId: string]: { [objectKey: string]: number } }, selectedPcbComponents: { [documentId: string]: string }, selectedNets: { [documentId: string]: string }, drawingSheet: string, autoSearchMissingModels: boolean, locale: string, parseStatus: string, statusMessage: string, documents: { id: string, documentModel: object, opening?: number }[], activeDocumentId: string, sessionAssets: { name: string, relativePath: string, file: any, format: string, source?: string, sourceUrl?: string, componentKey?: string, aliases?: string[], documentScope?: object, openings?: number[] }[], earlyDrawing: import('../ui/EarlyDrawing.mjs').EarlyDrawing | null, activeFileName: string, documentModel: object | null }}
      */
     #emit(keys) {
-        const changedPaths = AppState.#changedPathsFor([
-            ...this.#stagedKeys,
-            ...keys
-        ])
+        const changedPaths = AppState.#changedPathsFor(
+            [...this.#stagedKeys, ...keys],
+            this.#worksheets.size > 0
+        )
         this.#stagedKeys.clear()
         const snapshot = this.getSnapshot()
         this.#listeners.forEach((listener) => listener(snapshot, changedPaths))
@@ -183,9 +213,10 @@ export class AppState {
     /**
      * Expands mutator keys with roots derived or normalized from them.
      * @param {string[]} keys Mutated state keys.
+     * @param {boolean} hasWorksheets Whether a project has a manual selection.
      * @returns {PropertyKey[][]} Conservative changed snapshot paths.
      */
-    static #changedPathsFor(keys) {
+    static #changedPathsFor(keys, hasWorksheets) {
         const roots = new Set(keys.map(String))
         if (roots.has('documents')) {
             roots.add('hiddenPcbLayers')
@@ -196,6 +227,7 @@ export class AppState {
             roots.add('activeDocumentId')
         }
         if (roots.has('documents') || roots.has('activeDocumentId')) {
+            if (hasWorksheets) roots.add('externalWorksheet')
             roots.add('activeFileName')
             roots.add('documentModel')
         }
@@ -263,6 +295,16 @@ export class AppState {
 
         if (key === 'documents') {
             this.#state.documents = AppState.#sanitizeDocuments(value)
+            if (this.#worksheets.size) {
+                const opened = new Set(
+                    this.#state.documents.map((entry) =>
+                        ExternalWorksheet.scope(entry)
+                    )
+                )
+                for (const key of this.#worksheets.keys()) {
+                    if (!opened.has(key)) this.#worksheets.delete(key)
+                }
+            }
             this.#state.hiddenPcbLayers = AppState.#filterHiddenPcbLayers(
                 this.#state.hiddenPcbLayers,
                 this.#state.documents

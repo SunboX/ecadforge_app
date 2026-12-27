@@ -397,10 +397,7 @@ export class AppView {
         })
     }
 
-    /**
-     * Binds preview-rail document selection changes.
-     * @param {(documentId: string) => void} callback
-     */
+    /** @param {(documentId: string) => void} callback Document selected in the preview rail. */
     bindDocumentSelection(callback) {
         ViewerSidebarEventBinder.bindDocumentSelection(
             this.#documentRailNode,
@@ -408,13 +405,17 @@ export class AppView {
         )
     }
 
-    /**
-     * Binds sidebar tab selection changes.
-     * @param {(tabName: string) => void} callback
-     * @returns {void}
-     */
+    /** @param {(tabName: string) => void} callback Sidebar tab selection. */
     bindSidebarTabSelection(callback) {
         ViewerSidebarEventBinder.bindSidebarTabSelection(
+            this.#documentRailNode,
+            callback
+        )
+    }
+
+    /** @param {(choice: object) => void} callback Manual KiCad worksheet selection. */
+    bindWorksheetChange(callback) {
+        ViewerSidebarEventBinder.bindWorksheetChange(
             this.#documentRailNode,
             callback
         )

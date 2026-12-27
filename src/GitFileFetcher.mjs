@@ -36,10 +36,11 @@ export class GitFileFetcher {
      * deliver this content, the pointer is returned, so that the parser can
      * name the reason.
      * @param {string} rawUrl Hosted Git raw URL.
+     * @param {boolean} [restrictRedirects] Keep project downloads within the selected host.
      * @returns {Promise<ArrayBuffer>} File content.
      * @throws {GitSourceError} When the file itself cannot be fetched.
      */
-    async fetchArrayBuffer(rawUrl) {
+    async fetchArrayBuffer(rawUrl, restrictRedirects = false) {
         const provider = GitFileFetcher.#resolveProviderLabel(rawUrl)
         if (typeof this.#fetcher !== 'function') {
             throw new GitSourceError('unavailable', { provider })
@@ -47,7 +48,8 @@ export class GitFileFetcher {
 
         const buffer = await this.#request(
             GitSourceUrlResolver.resolveFetchUrl(rawUrl),
-            provider
+            provider,
+            restrictRedirects
         )
         const storedSize = GitFileFetcher.#readPointerSize(buffer)
         const storedUrl =
@@ -59,7 +61,11 @@ export class GitFileFetcher {
         }
 
         try {
-            const stored = await this.#request(storedUrl, provider)
+            const stored = await this.#request(
+                storedUrl,
+                provider,
+                restrictRedirects
+            )
             // A host without the content may answer with the pointer again or
             // with a notice. Only the content has the size that it states.
             return stored.byteLength === storedSize ? stored : buffer
@@ -72,13 +78,17 @@ export class GitFileFetcher {
      * Requests one address and reads its body.
      * @param {string} url Address to fetch.
      * @param {string} provider Git host display label.
+     * @param {boolean} restrictRedirects Reject redirects for project companions.
      * @returns {Promise<ArrayBuffer>} Response body.
      * @throws {GitSourceError} When the request is blocked or answered with an error.
      */
-    async #request(url, provider) {
+    async #request(url, provider, restrictRedirects) {
         let response
         try {
-            response = await this.#fetcher(url)
+            response = await this.#fetcher(
+                url,
+                restrictRedirects ? { redirect: 'error' } : undefined
+            )
         } catch (_error) {
             throw new GitSourceError('fileBlocked', { provider })
         }

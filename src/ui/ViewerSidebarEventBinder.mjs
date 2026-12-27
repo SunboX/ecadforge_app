@@ -57,6 +57,47 @@ export class ViewerSidebarEventBinder {
     }
 
     /**
+     * A file selection, explicit load button or reset is the only trigger.
+     * @param {HTMLElement | null} mount Sidebar mount node.
+     * @param {(choice: { file: File } | { url: string } | { reset: true }) => void} callback Apply a project template choice.
+     * @returns {void}
+     */
+    static bindWorksheetChange(mount, callback) {
+        mount?.addEventListener('change', (event) => {
+            const input = ViewerSidebarEventBinder.#closest(
+                event.target,
+                'input[data-worksheet-file]'
+            )
+            const file = input?.files?.[0]
+            if (!file) return
+
+            // Reopening the same local file after editing must fire change.
+            input.value = ''
+            callback({ file })
+        })
+        ViewerSidebarEventBinder.#bindAttribute(
+            mount,
+            '[data-worksheet-open]',
+            () => mount.querySelector('[data-worksheet-file]')?.click()
+        )
+        ViewerSidebarEventBinder.#bindAttribute(
+            mount,
+            '[data-worksheet-load]',
+            () => {
+                const input = mount.querySelector('[data-worksheet-url]')
+                if (input?.reportValidity()) {
+                    callback({ url: input.value.trim() })
+                }
+            }
+        )
+        ViewerSidebarEventBinder.#bindAttribute(
+            mount,
+            '[data-worksheet-reset]',
+            () => callback({ reset: true })
+        )
+    }
+
+    /**
      * Binds sidebar collapse and restore controls.
      * @param {HTMLElement | null} mount Sidebar mount node.
      * @param {(collapsed: boolean) => void} callback Collapse callback.

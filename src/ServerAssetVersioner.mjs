@@ -104,6 +104,7 @@ export class ServerAssetVersioner {
                 '/node_modules/pcb-scene3d-viewer/src/scene3d.mjs',
             earcut: '/node_modules/earcut/src/earcut.js',
             fflate: '/node_modules/fflate/esm/browser.js',
+            fzstd: '/node_modules/fzstd/esm/index.mjs',
             'polygon-clipping':
                 '/node_modules/polygon-clipping/dist/polygon-clipping.esm.js',
             'robust-predicates': '/node_modules/robust-predicates/index.js',
@@ -122,7 +123,7 @@ export class ServerAssetVersioner {
      */
     static rewriteBareJavaScriptSpecifiers(source, versionKey) {
         const specifierPattern =
-            '((?:@mcp-b\\/global\\/iife)|(?:(?:altium|circuitjson|gerber|kicad)-toolkit(?:\\/[a-z0-9._\\/-]+)?|pcb-scene3d-viewer(?:\\/scene3d)?)|earcut|fflate|polygon-clipping|robust-predicates|splaytree)'
+            '((?:@mcp-b\\/global\\/iife)|(?:(?:altium|circuitjson|gerber|kicad)-toolkit(?:\\/[a-z0-9._\\/-]+)?|pcb-scene3d-viewer(?:\\/scene3d)?)|earcut|fflate|fzstd|polygon-clipping|robust-predicates|splaytree)'
         const patterns = [
             new RegExp('(from\\s+[\'"])' + specifierPattern + '([\'"])', 'g'),
             new RegExp('(import\\s+[\'"])' + specifierPattern + '([\'"])', 'g'),

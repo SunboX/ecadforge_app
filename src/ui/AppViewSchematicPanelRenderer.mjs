@@ -71,6 +71,7 @@ export class AppViewSchematicPanelRenderer {
             {
                 ...AppViewSchematicPanelRenderer.#selection(snapshot),
                 drawingSheet: snapshot.drawingSheet,
+                worksheet: snapshot.externalWorksheet?.worksheet,
                 documentId,
                 preservedViewBox: options.preservedViewBox,
                 mount: options.mount,

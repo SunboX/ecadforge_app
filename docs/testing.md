@@ -878,3 +878,15 @@ Check that the view stays put, that a source frame obeys the file's flags,
 and that the same mode is selected again after reloading. Repeat with a
 KiCad project referencing a custom worksheet and one referencing a blank
 worksheet.
+
+For embedded layouts exercise both checksum formats, root and child order,
+blank and invalid templates, and an isolated standalone sheet. For Git projects
+verify same-revision paths, parent directories and worksheets stored in Git LFS.
+The additional checks live in `tests/core/kicad-git-drawing-sheets.test.mjs`,
+`tests/app-controller-worksheet.test.mjs` and `tests/ui/external-worksheet.test.mjs`.
+
+In a browser, choose a local worksheet and then change the contents under the
+same filename. Try Hide and Automatic. Load another worksheet from a direct,
+CORS-enabled HTTPS address. Select a malformed file and verify the previous
+worksheet survives. Reset to the project template and verify the viewport
+and schematic graphics are unchanged. Repeat at a narrow viewport.

@@ -338,6 +338,15 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - Changing the preference preserves zoom, pan, component and net selection.
   The first drawing and the final drawing agree even when other project files
   finish loading later.
+- Embedded drawing sheets come from the owning project's root schematic.
+  A selected child sheet uses the same layout on its first and final drawing.
+- Project-relative paths may address another folder in the same archive or
+  Git repository and revision. An unambiguous relocated file supplied with
+  the project can fulfill an external template reference.
+- KiCad users can select a local worksheet or explicitly load a direct HTTPS
+  address in Settings. Preserve the previous choice on failure. Reset restores
+  the project drawing sheet. Manual choices are session-only and isolated by
+  project. Never contact an external site just because a document names it.
 
 ## Sidebar width
 

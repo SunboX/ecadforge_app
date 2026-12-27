@@ -79,6 +79,7 @@ export class AppViewSchematicContentReuseModel {
         return {
             activeDocumentId: documentId,
             drawingSheet: snapshot.drawingSheet || 'auto',
+            worksheet: snapshot.externalWorksheet?.worksheet,
             activeView: String(snapshot?.activeView || ''),
             documentModel: snapshot?.documentModel || null,
             selectedComponentKey: String(
@@ -99,6 +100,7 @@ export class AppViewSchematicContentReuseModel {
             previous?.activeDocumentId === next.activeDocumentId &&
             previous?.activeView === next.activeView &&
             previous?.drawingSheet === next.drawingSheet &&
+            previous?.worksheet === next.worksheet &&
             previous?.documentModel === next.documentModel &&
             previous?.selectedComponentKey === next.selectedComponentKey &&
             previous?.selectedNetName === next.selectedNetName

@@ -86,7 +86,7 @@ export class EcadRendererService {
     /**
      * Renders a schematic document.
      * @param {object} documentModel Document model.
-     * @param {{ isSettled?: boolean, drawingSheet?: string }} [options] Parsed model and drawing sheet options.
+     * @param {{ isSettled?: boolean, drawingSheet?: string, worksheet?: object }} [options] Parsed model and drawing sheet options.
      * @returns {string}
      */
     static renderSchematic(documentModel, options = {}) {
@@ -94,6 +94,22 @@ export class EcadRendererService {
             documentModel,
             options.drawingSheet
         )
+        // Manual templates are cached by identity in the schematic view. Keeping
+        // them in the source markup cache would reuse the wrong layout on reset.
+        if (
+            options.worksheet &&
+            drawingSheet !== 'empty' &&
+            EcadRendererService.#isKiCad(documentModel)
+        ) {
+            const native = EcadRendererService.#kicadNativeModelFor(
+                documentModel,
+                'schematic'
+            )
+            return KicadPlainSvgRenderer.renderSchematic(
+                native || documentModel,
+                { drawingSheet, worksheet: options.worksheet }
+            )
+        }
         return EcadRendererService.#renderCached(
             EcadRendererService.#schematicSvgCache,
             documentModel,

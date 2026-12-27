@@ -533,12 +533,31 @@ prepared drawing, hit targets and rendered SVG are cached by document and
 resolved layout. Switching modes needs no second file read. The toolkit
 renders the layout before selection overlays are attached.
 
-A worksheet belongs to the project that references it. Local folders and
-archives supply it alongside the project. A Git project may request the
-relative worksheet path from the same directory tree. A link to a single
-schematic does not request project files. The toolkit resolves a supplied
-blank worksheet to a blank drawing sheet. If the selected file is missing
-or unusable, it reports a warning and draws the standard sheet.
+A project can select a relative or relocated worksheet, or a worksheet
+embedded in the root schematic. The project loader resolves the root even
+when a child opens first. KiCad's Zstandard data is verified and decoded
+by the toolkit with an 8 MiB uncompressed limit. Blank worksheets stay
+blank. Missing or invalid references produce a warning and the standard sheet.
+
+For a hosted Git project, a relative worksheet may live above the selected
+project directory within the same repository and revision. The normal Git
+file fetcher also handles Git LFS. A standalone schematic link never fetches
+other project files. External paths and URLs in documents do not give
+permission to access the host filesystem or contact another site.
+
+Settings lets the user explicitly choose a local file or load a direct HTTPS
+link. This browser request needs CORS permission from the source, omits
+credentials and referrer, rejects redirects and is limited to 16 MiB and
+30 seconds. The browser does not proxy the request through the application
+server. A failed replacement retains the previous layout. Changing or
+resetting the choice cancels a pending download.
+
+The manual choice belongs to the current opening and project, or to the
+standalone sheet. Closing the project clears it. Neither the file nor its
+address is written to persistent storage. The parsed worksheet is a separate
+render option. The drawing cache distinguishes templates by object identity
+so reloading an edited file with the same name replaces the previous drawing.
+The hidden mode takes precedence over all templates.
 
 ## Several Projects in One Session
 

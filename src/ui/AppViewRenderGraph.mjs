@@ -178,6 +178,7 @@ export class AppViewRenderGraph {
         // their cloneable data, rather than proxies tied to a finished render.
         return (
             property === 'documentModel' ||
+            property === 'externalWorksheet' ||
             property === 'documentScope' ||
             (path.length === 1 &&
                 (property === 'sessionAssets' || property === 'earlyDrawing'))

@@ -360,10 +360,9 @@ test('server rewrites browser node_modules JavaScript module imports', async (t)
 })
 
 /**
- * Verifies the local browser server exposes the browser-safe fflate package
- * module used by the Altium Toolkit parser.
+ * The Altium and KiCad parsers use browser modules for ZIP and Zstandard.
  */
-test('server serves the fflate browser module with no-store cache headers', async (t) => {
+test('server serves the compression modules with no-store cache headers', async (t) => {
     const port = await allocatePort()
     const childProcess = spawn(process.execPath, [serverEntryPath], {
         env: { ...process.env, PORT: String(port) },
@@ -376,17 +375,21 @@ test('server serves the fflate browser module with no-store cache headers', asyn
 
     await waitForServerListening(childProcess, port)
 
-    const response = await fetch(
-        'http://127.0.0.1:' +
-            String(port) +
-            '/node_modules/fflate/esm/browser.js'
-    )
-
-    assert.equal(response.ok, true)
-    assert.match(
-        String(response.headers.get('cache-control') || ''),
-        /no-store/i
-    )
+    const base = 'http://127.0.0.1:' + String(port)
+    const html = await (await fetch(base + '/')).text()
+    const map = html.match(/<script type="importmap">([\s\S]*?)<\/script>/)
+    const { imports } = JSON.parse(map[1])
+    for (const [name, file, symbol] of [
+        ['fflate', 'esm/browser.js', 'unzipSync'],
+        ['fzstd', 'esm/index.mjs', 'decompress']
+    ]) {
+        assert.equal(imports[name], '/node_modules/' + name + '/' + file)
+        const response = await fetch(base + imports[name])
+        assert.equal(response.ok, true)
+        assert.match(response.headers.get('content-type'), /javascript/i)
+        assert.match(response.headers.get('cache-control'), /no-store/i)
+        assert.ok((await response.text()).includes(symbol))
+    }
 })
 
 /**

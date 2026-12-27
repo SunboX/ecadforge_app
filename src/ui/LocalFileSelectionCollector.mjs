@@ -1,4 +1,5 @@
 import { EcadFormatRegistry } from '../core/ecad/EcadFormatRegistry.mjs'
+import { KicadProjectDrawingSheet } from 'kicad-toolkit/extensions'
 
 /**
  * Collects local file-input selections plus optional browser directory assets.
@@ -221,22 +222,61 @@ export class LocalFileSelectionCollector {
         )
         const needsProject =
             types.includes('kicad_sch') && !types.includes('kicad_pro')
-        return LocalFileSelectionCollector.#collectDirectoryFiles(
-            directoryHandle,
-            [],
-            (name) =>
-                EcadFormatRegistry.isCompanionAsset(name) ||
-                (needsProject &&
-                    EcadFormatRegistry.resolveNativeRole(name)?.fileType ===
-                        'kicad_pro')
+        const sheets = new Map()
+        const companions =
+            await LocalFileSelectionCollector.#collectDirectoryFiles(
+                directoryHandle,
+                [],
+                (name, handle, path) => {
+                    const type =
+                        EcadFormatRegistry.resolveNativeRole(name)?.fileType
+                    if (type === 'kicad_sch') sheets.set(path, handle)
+                    return (
+                        EcadFormatRegistry.isCompanionAsset(name) ||
+                        (needsProject && type === 'kicad_pro')
+                    )
+                }
+            )
+        // A selected child sheet may get its layout from the root schematic.
+        // Only open declared roots from this user-approved directory.
+        const selected = selectedFiles.map(
+            (file) => file.webkitRelativePath || file.name
         )
+        const projects = [...selectedFiles, ...companions].filter((file) =>
+            /\.kicad_pro$/iu.test(file.name)
+        )
+        for (const project of projects) {
+            const path = project.webkitRelativePath || project.name
+            const directory = path.slice(0, path.lastIndexOf('/') + 1)
+            if (!selected.some((name) => name.startsWith(directory))) continue
+            const roots = KicadProjectDrawingSheet.embeddedRoots(
+                await project.arrayBuffer(),
+                path
+            )
+            for (const root of roots) {
+                if (!sheets.has(root) || selected.includes(root)) continue
+                try {
+                    const file = await sheets.get(root).getFile()
+                    companions.push(
+                        LocalFileSelectionCollector.#withRelativePath(
+                            file,
+                            root
+                        )
+                    )
+                    sheets.delete(root)
+                } catch {
+                    // The linked schematic still works with a default sheet.
+                }
+            }
+        }
+        return companions
     }
 
     /**
      * Recursively collects files from a directory handle.
      * @param {any} directoryHandle Browser directory handle.
      * @param {string[]} pathParts Path parts relative to the chosen folder.
-     * @param {(fileName: string) => boolean} shouldIncludeFile File predicate.
+     * @param {(fileName: string, handle: any, path: string) => boolean} shouldIncludeFile File predicate.
      * @returns {Promise<File[]>}
      */
     static async #collectDirectoryFiles(
@@ -263,19 +303,20 @@ export class LocalFileSelectionCollector {
 
             // The entry name is the file name, so only files that are kept get
             // read. Another file that is locked or gone cannot fail the folder.
-            if (entryHandle?.kind !== 'file' || !shouldIncludeFile(entryName)) {
+            const path = LocalFileSelectionCollector.#joinPath([
+                ...pathParts,
+                entryName
+            ])
+            if (
+                entryHandle?.kind !== 'file' ||
+                !shouldIncludeFile(entryName, entryHandle, path)
+            ) {
                 continue
             }
 
             const file = await entryHandle.getFile()
             files.push(
-                LocalFileSelectionCollector.#withRelativePath(
-                    file,
-                    LocalFileSelectionCollector.#joinPath([
-                        ...pathParts,
-                        file.name
-                    ])
-                )
+                LocalFileSelectionCollector.#withRelativePath(file, path)
             )
         }
 
