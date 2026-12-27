@@ -599,6 +599,9 @@ footprint and the sheets hold the symbol.
   angles of their files instead, where `y` counts down, and name the source in
   `software_used_string`. Rows of any other software are read the way CircuitJSON
   defines them.
+- `EcadDocumentSummary` states the size of a schematic sheet in millimeters. It takes the
+  sheet row, or the native sheet of toolkits that write no such row, and converts the size
+  with the unit from `SelectedPartRowConventions`.
 - The drawing of a board that counts `y` up is turned over, and states in
   `data-pcb-y-sum` how to get back to the board. `PcbDrawingFrame` converts points and
   areas. Hits, measurements, and net data stay in board coordinates; clicks, the

@@ -1,5 +1,6 @@
 import { CircuitJsonUnits } from 'circuitjson-toolkit'
 import { PcbPadLayers } from '../PcbPadLayers.mjs'
+import { SelectedPartRowConventions } from '../SelectedPartRowConventions.mjs'
 import { EcadCircuitJsonContext } from './EcadCircuitJsonContext.mjs'
 import { EcadDocumentBom } from './EcadDocumentBom.mjs'
 import { EcadDocumentComponents } from './EcadDocumentComponents.mjs'
@@ -27,7 +28,6 @@ export class EcadDocumentSummary {
             const index = context.getIndex('elements')
             const byType = index.elementsByType
             const board = (byType.get('pcb_board') || [])[0] || null
-            const sheet = (byType.get('schematic_sheet') || [])[0] || null
             const kind = EcadDocumentType.kind(documentModel)
             const componentCount =
                 EcadDocumentComponents.resolve(documentModel).length
@@ -60,7 +60,11 @@ export class EcadDocumentSummary {
                 textCount: EcadDocumentSummary.#textCount(byType),
                 boardWidthMil: CircuitJsonUnits.mmToMil(board?.width),
                 boardHeightMil: CircuitJsonUnits.mmToMil(board?.height),
-                sheetSize: EcadDocumentSummary.#sheetSize(sheet)
+                sheetSize: EcadDocumentSummary.#sheetSize(
+                    documentModel,
+                    context.model,
+                    (byType.get('schematic_sheet') || [])[0]
+                )
             }
         })
     }
@@ -198,13 +202,45 @@ export class EcadDocumentSummary {
     }
 
     /**
-     * Formats canonical schematic sheet dimensions.
-     * @param {object | null} sheet Schematic sheet element.
+     * Formats the size of a schematic sheet in millimeters. Not every toolkit
+     * writes a row for the sheet, so the native sheet stands in for it. Both
+     * count in the unit of the source file.
+     * @param {any} documentModel Loaded document.
+     * @param {object[]} model Canonical elements.
+     * @param {object | undefined} row Schematic sheet element.
      * @returns {string} Sheet size label.
      */
-    static #sheetSize(sheet) {
-        const width = CircuitJsonUnits.optionalLength(sheet?.width)
-        const height = CircuitJsonUnits.optionalLength(sheet?.height)
-        return width && height ? `${width} x ${height} mm` : ''
+    static #sheetSize(documentModel, model, row) {
+        const sheet = [
+            row,
+            ...Object.values(documentModel?.extensions || {}).map(
+                (extension) => extension?.native?.schematic?.sheet
+            )
+        ].find(
+            (candidate) =>
+                CircuitJsonUnits.optionalLength(candidate?.width) &&
+                CircuitJsonUnits.optionalLength(candidate?.height)
+        )
+        if (!sheet) return ''
+
+        const { paperUnit } = SelectedPartRowConventions.of(model)
+        const [width, height] = [sheet.width, sheet.height].map((value) =>
+            EcadDocumentSummary.#millimeters(
+                CircuitJsonUnits.optionalLength(value),
+                paperUnit
+            )
+        )
+        return `${width} x ${height} mm`
+    }
+
+    /**
+     * Converts a length to millimeters. Lengths in millimeters stay as stated,
+     * and converted ones get the two decimals that board sizes have.
+     * @param {number} length Length in units of the source.
+     * @param {number} unit Millimeters in one unit.
+     * @returns {number} Length in millimeters.
+     */
+    static #millimeters(length, unit) {
+        return unit === 1 ? length : Number((length * unit).toFixed(2))
     }
 }

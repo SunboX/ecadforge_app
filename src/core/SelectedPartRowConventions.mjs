@@ -2,6 +2,7 @@
  * @typedef {object} RowConventions
  * @property {boolean} isYDown Whether `y` counts down on boards and sheets.
  * @property {number} sheetUnit Millimeters in one unit of a sheet.
+ * @property {number} paperUnit Millimeters in one unit of the size that a sheet states.
  * @property {1 | -1} partTurn Sense of the rotation of a footprint, `1` for counter-clockwise as seen from the top.
  * @property {{ top: 1 | -1, bottom: 1 | -1 }} itemTurn Sense of the rotation of pads and holes by the side of their footprint, and of texts by their own side.
  * @property {'x' | 'y'} flippedAxis Axis that turns over when a footprint moves to the bottom side.
@@ -55,6 +56,8 @@ const UPSTREAM = Object.freeze({
     // The rows do not state the unit of a sheet. The converter to KiCad that
     // belongs to tscircuit enlarges sheets 15 times.
     sheetUnit: 15,
+    // A size without a unit is a length, which CircuitJSON gives in millimeters.
+    paperUnit: 1,
     partTurn: 1,
     itemTurn: Object.freeze({ top: 1, bottom: 1 }),
     flippedAxis: 'x',
@@ -67,6 +70,7 @@ const UPSTREAM = Object.freeze({
 const KICAD = Object.freeze({
     isYDown: true,
     sheetUnit: 1,
+    paperUnit: 1,
     partTurn: 1,
     itemTurn: Object.freeze({ top: 1, bottom: -1 }),
     flippedAxis: 'y',
@@ -81,6 +85,7 @@ const ALTIUM = Object.freeze({
     isYDown: true,
     // Sheets of Altium Designer count in steps of 10 mil.
     sheetUnit: 0.254,
+    paperUnit: 0.254,
     partTurn: -1,
     itemTurn: Object.freeze({ top: -1, bottom: -1 }),
     flippedAxis: 'x',

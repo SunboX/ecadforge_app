@@ -195,6 +195,9 @@ npm run build:static
   count every pin of a part for its net, also where pins share a name, name
   nets after their power symbols, and leave these out of the BOM and the
   component list
+- `tests/core/schematic-sheet-size.test.mjs`: the overview states the size of generated
+  KiCad and native Altium sheets in millimeters, named and custom, lying and upright, and
+  leaves the size of CircuitJSON sheets as stated
 - `tests/core/kicad-schematic-part-properties.test.mjs`: generated KiCad sheets
   find their parts by hidden symbol properties, keep leading zeros, list parts
   with other manufacturer part numbers in rows of their own, and count a part of
