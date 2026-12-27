@@ -284,3 +284,59 @@ test('declared roots and recursive links share the Git request limit', async () 
     assert.equal(count, 512)
     assert.ok(peak <= 6)
 })
+
+test('the sheet tree preserves shared paths, cuts loops and isolates openings even when children load first', async () => {
+    const a = 'a.kicad_sch'
+    const b = 'b.kicad_sch'
+    const c = 'c.kicad_sch'
+    const { documents } = await EcadParserService.parseEntries(
+        [
+            [a, sheet(b)],
+            [b, sheet(a)],
+            [c, sheet(b)],
+            [ROOT, sheet(a, c, a)]
+        ].map(([name, text]) => ({
+            name,
+            buffer: new TextEncoder().encode(text).buffer
+        })),
+        { worker: false }
+    )
+    const entries = documents.map((documentModel) => ({
+        id: EcadDocumentType.fileName(documentModel),
+        opening: 2,
+        documentModel
+    }))
+    entries.push({
+        ...entries.find(({ id }) => id === b),
+        id: 'old',
+        opening: 1
+    })
+    const roots = KicadSheetNavigation.tree({ activeDocumentId: b }, entries, [
+        ROOT,
+        c,
+        b
+    ])
+    assert.deepEqual(
+        roots.map((node) => node.entry.id),
+        [ROOT, 'old']
+    )
+    assert.deepEqual(
+        roots[0].children.map((node) => node.entry.id),
+        [a, c]
+    )
+    const [left, right] = roots[0].children
+    assert.deepEqual(left.children[0].path, [ROOT, a, b])
+    assert.equal(left.children[0].selected, false)
+    assert.equal(left.children[0].children.length, 0)
+    assert.equal(right.children[0].selected, true)
+    assert.deepEqual(right.children[0].path, [ROOT, c, b])
+    assert.deepEqual(right.children[0].children[0].path, [ROOT, c, b, a])
+    assert.equal(roots[1].children.length, 0)
+    const cycle = entries.filter(({ id }) => id === a || id === b)
+    const [start] = KicadSheetNavigation.tree(
+        { activeDocumentId: cycle[1].id },
+        cycle
+    )
+    assert.equal(start.children[0].selected, true)
+    assert.equal(start.children[0].children.length, 0)
+})

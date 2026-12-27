@@ -3,6 +3,10 @@
 ## Strategy
 
 - Unit-test normalized viewer state behavior
+- Open a nested KiCad drawing directly and from Project. Collapse its branch,
+  switch panels and follow a symbol to reveal it again. Choose the same sheet
+  under a second parent and use Back to reach that parent and then the root.
+  Check cyclic links, duplicate basenames and separate openings of a project.
 - Verify integration with the converged Altium, KiCad, Gerber, CircuitJSON,
   and PCB Scene3D package family
 - Parse horizontal, diagonal, and vertical plated Gerber routed slots through

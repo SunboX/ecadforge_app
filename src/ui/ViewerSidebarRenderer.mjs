@@ -8,6 +8,8 @@ import { EcadFormatRegistry } from '../core/ecad/EcadFormatRegistry.mjs'
 import { PcbComponentSelectionModel } from '../core/PcbComponentSelectionModel.mjs'
 import { PcbObjectVisibilityModel } from '../core/PcbObjectVisibilityModel.mjs'
 import { DocumentRailRenderer } from './DocumentRailRenderer.mjs'
+import { KicadSheetNavigation } from './KicadSheetNavigation.mjs'
+import { KicadSheetTreeRenderer } from './KicadSheetTreeRenderer.mjs'
 import { ViewerSidebarComponentRenderer } from './ViewerSidebarComponentRenderer.mjs'
 import { ViewerSidebarLayerRenderer } from './ViewerSidebarLayerRenderer.mjs'
 import { ViewerSidebarNetRenderer } from './ViewerSidebarNetRenderer.mjs'
@@ -289,25 +291,33 @@ export class ViewerSidebarRenderer {
         translate,
         snapshot
     ) {
+        const roots =
+            snapshot.activeView === 'schematic' && documents.length > 1
+                ? (snapshot.sheetTree ??
+                  KicadSheetNavigation.tree(snapshot, documents))
+                : []
+        const rows = roots.some((node) => node.children.length)
+            ? KicadSheetTreeRenderer.render(roots, translate)
+            : documents
+                  .map((entry) =>
+                      ViewerSidebarRenderer.#renderDocumentEntry(
+                          entry,
+                          activeDocumentId,
+                          translate,
+                          snapshot
+                      )
+                  )
+                  .join('')
+
         return (
             ViewerSidebarRenderer.#renderPanelHeader(
                 translate('sidebar.openDocuments')
             ) +
             '<div class="viewer-sidebar__list viewer-sidebar__list--documents">' +
-            (documents.length
-                ? documents
-                      .map((entry) =>
-                          ViewerSidebarRenderer.#renderDocumentEntry(
-                              entry,
-                              activeDocumentId,
-                              translate,
-                              snapshot
-                          )
-                      )
-                      .join('')
-                : ViewerSidebarRenderer.#renderEmpty(
-                      translate('sidebar.noDocuments')
-                  )) +
+            (rows ||
+                ViewerSidebarRenderer.#renderEmpty(
+                    translate('sidebar.noDocuments')
+                )) +
             '</div>'
         )
     }

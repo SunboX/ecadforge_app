@@ -27,8 +27,14 @@
   paths. The selected schematic and its hierarchy reach the parser together,
   independently of deferred PCB and model downloads. `KicadSheetPath` uses
   the toolkit syntax tree and normalizes paths for Git, local directory
-  handles and clicks. `KicadSheetNavigation` resolves a click against the
-  documents from the same opening, then uses the normal document selector.
+  handles and clicks. `KicadSheetNavigation` uses that same resolution for
+  drawing clicks and the Project tree, scoped to one opening. Each drawing
+  appears once per parent. A branch ends at a circular reference.
+- `KicadSheetTreeController` keeps the selected path of document IDs and the
+  folded branches in the viewer. `ParentSheetButton` and the tree both use
+  this path, even if a different sidebar tab is open. The ordinary document
+  selector updates the drawing and URL. A direct URL identifies a file, so a
+  shared sheet initially uses its first path in the tree.
 - `src/ProjectFileBatches.mjs` starts Git and demo downloads for the requested view first. With `view=pcb`, the boards can render while the sheets and their layouts download. With `view=schematic`, the sheets can render while the boards download. The controller adds the remaining files to the same project after the first render, reusing the project metadata. A link to a specific Git document keeps its existing priority.
 - `src/GitHubCompanionAssetLoader.mjs` uses the Altium project listing to find the optional `3D Bodies` directory. It requests the directory only when listed, using the spelling returned by GitHub or GitLab. Missing models do not prevent the project from opening.
 - `src/GitSourceUrlResolver.mjs`: Git host URL normalization and folder API entry resolution for GitHub and GitLab sources

@@ -265,8 +265,15 @@ remains accessible when JavaScript or WebMCP is unavailable.
   terminate and unavailable children leave other sheets usable.
 - One click or tap on a KiCad sheet rectangle opens its drawing within the
   same import and updates the document URL. Dragging pans without following a
-  link. The project list provides a route back. These actions also work with
-  local folders, ZIP archives and files from a granted companion directory.
+  link. These actions also work with local folders, ZIP archives and files
+  from a granted companion directory.
+- In the schematic view, Project shows linked KiCad drawings as an expanded
+  tree. Selecting a file opens that drawing. Folding or expanding a branch
+  leaves the current drawing unchanged. The tree marks the selected occurrence
+  and reveals its ancestors on navigation.
+- Back on a subsheet opens its immediate parent in the selected branch, even
+  with the sidebar closed. The control is hidden at a root and in other views.
+  A direct link to a shared file starts at the first matching branch.
 - For GitHub, GitLab and bundled projects, `view=pcb` lets users work with the
   board while sheets and their layouts download. With `view=schematic`, users
   can switch sheets while boards download. The toolbar shows background activity

@@ -4,7 +4,7 @@ import { OpenedFiles } from '../core/OpenedFiles.mjs'
 import { EcadDocumentDiagnostics } from '../core/ecad/EcadDocumentDiagnostics.mjs'
 import { AppViewRenderGraph } from './AppViewRenderGraph.mjs'
 import { AppViewBomPanelRenderer } from './AppViewBomPanelRenderer.mjs'
-import { KicadSheetNavigation } from './KicadSheetNavigation.mjs'
+import { KicadSheetTreeController } from './KicadSheetTreeController.mjs'
 import { DocumentRailRenderer } from './DocumentRailRenderer.mjs'
 import { ViewerModeClassRenderer } from './ViewerModeClassRenderer.mjs'
 import { HeroPreviewController } from './HeroPreviewController.mjs'
@@ -85,8 +85,8 @@ export class AppView {
 
     /** @type {import('./SchematicViewController.mjs').SchematicViewController | null} */
     #schematicViewController
-    /** @type {((sheetFile: string) => void) | null} */
-    #openSheet = null
+    /** @type {KicadSheetTreeController} */
+    #sheets
 
     /** @type {import('./PcbViewController.mjs').PcbViewController | null} */
     #pcbViewController
@@ -171,7 +171,12 @@ export class AppView {
             new AppViewComponentSelectionScrollGuard()
         this.#suppressNextNetScroll = false
         this.#scene3dPanelController = new AppViewScene3dPanelController()
+        this.#sheets = new KicadSheetTreeController(
+            documentRef,
+            this.#translate
+        )
         this.#sidebarRail = new AppViewSidebarRail({
+            sheets: this.#sheets,
             node: this.#documentRailNode,
             stageNode: this.#viewerStageNode,
             translate: this.#translate,
@@ -399,19 +404,14 @@ export class AppView {
 
     /** @param {(documentId: string) => void} callback Document selected in the rail or drawing. */
     bindDocumentSelection(callback) {
-        this.#openSheet = (file) => {
-            const id = KicadSheetNavigation.documentId(this.#lastSnapshot, file)
-            if (id) callback(id)
-            else
-                this.setStatus(
-                    file + ' – ' + this.#translate('preview.unavailable'),
-                    'error'
-                )
-        }
-        ViewerSidebarEventBinder.bindDocumentSelection(
-            this.#documentRailNode,
-            callback
-        )
+        this.#sheets.bind(this.#documentRailNode, callback)
+    }
+
+    /** @param {string} file File named by a sheet symbol. */
+    #openSheet(file) {
+        if (this.#sheets.follow(this.#lastSnapshot, file)) return
+        const unavailable = this.#translate('preview.unavailable')
+        this.setStatus(file + ' – ' + unavailable, 'error')
     }
 
     /** @param {(tabName: string) => void} callback Sidebar tab selection. */
@@ -913,7 +913,7 @@ export class AppView {
                     contentNode: this.#contentNode,
                     snapshot,
                     preservedViewBox: preservedSchematicViewBox,
-                    onSheetSelection: (file) => this.#openSheet?.(file),
+                    onSheetSelection: (file) => this.#openSheet(file),
                     mount,
                     onComponentSelectionChange,
                     onNetSelectionChange: this.#pcbNetSelectionCallback

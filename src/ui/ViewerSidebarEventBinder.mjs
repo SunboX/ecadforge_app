@@ -12,14 +12,42 @@ export class ViewerSidebarEventBinder {
     /**
      * Binds document row selection.
      * @param {HTMLElement | null} mount Sidebar mount node.
-     * @param {(documentId: string) => void} callback Selection callback.
+     * @param {(documentId: string, path?: string[]) => void} callback Selection callback.
      * @returns {void}
      */
     static bindDocumentSelection(mount, callback) {
         ViewerSidebarEventBinder.#bindAttribute(
             mount,
             '[data-document-id]',
-            (button) => callback(button.getAttribute('data-document-id') || '')
+            (button) => {
+                const id = button.getAttribute('data-document-id') || ''
+                const encoded = button.getAttribute('data-sheet-path')
+                if (!encoded) return callback(id)
+                let path
+                try {
+                    path = JSON.parse(encoded)
+                } catch {
+                    return callback(id)
+                }
+                if (
+                    Array.isArray(path) &&
+                    path.every((item) => typeof item === 'string')
+                ) {
+                    callback(id, path)
+                } else callback(id)
+            }
+        )
+    }
+
+    /**
+     * @param {HTMLElement | null} mount Project panel host.
+     * @param {(button: HTMLButtonElement) => void} callback Toggle a branch without switching documents.
+     */
+    static bindSheetToggle(mount, callback) {
+        ViewerSidebarEventBinder.#bindAttribute(
+            mount,
+            '[data-sheet-toggle]',
+            callback
         )
     }
 

@@ -63,6 +63,36 @@ body.is-viewer-mode .app-shell .topbar {
     margin: 0;
     padding: 0.4rem 1rem;
 }
+#viewTabs .view-tabs__parent {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    flex: none;
+    min-height: 2.25rem;
+    padding: 0 0.75rem;
+    color: var(--accent);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 0.4rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+#viewTabs .view-tabs__parent:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+}
+#viewTabs .view-tabs__parent .icon {
+    width: 1.15rem;
+    height: 1.15rem;
+    transform: rotate(-90deg);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
 #viewTabs .view-tabs__file {
     min-width: 0;
     overflow: hidden;
@@ -171,6 +201,26 @@ body.is-viewer-mode .page-footer {
     .app-shell #viewTabs .view-tabs__fullscreen {
         margin-left: auto;
         padding-inline: 0.8rem;
+    }
+    /* Keep both navigation buttons reachable when the tab strip scrolls. */
+    #viewTabs .view-tabs__parent {
+        position: sticky;
+        right: 2.65rem;
+        width: 2.5rem;
+        min-height: 2.5rem;
+        padding: 0;
+        margin-left: auto;
+    }
+    #viewTabs .view-tabs__parent span {
+        display: none;
+    }
+    .app-shell
+        #viewTabs
+        .view-tabs__parent:not([hidden])
+        + .view-tabs__fullscreen {
+        width: 2.65rem;
+        margin-left: 0;
+        padding-inline: 0;
     }
     .app-shell .view-tabs .view-tab {
         padding-inline: clamp(0.65rem, 2vw, 1rem);

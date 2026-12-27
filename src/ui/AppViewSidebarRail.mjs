@@ -25,6 +25,9 @@ export class AppViewSidebarRail {
     /** @type {import('./AppViewSidebarFilterState.mjs').AppViewSidebarFilterState} */
     #filterState
 
+    /** @type {import('./KicadSheetTreeController.mjs').KicadSheetTreeController | undefined} */
+    #sheets
+
     /** @type {(railNode: any) => void} */
     #onMount
 
@@ -38,9 +41,10 @@ export class AppViewSidebarRail {
     #documentId = ''
 
     /**
-     * @param {{ node: any, stageNode: any, translate: (key: string) => string, filterState: import('./AppViewSidebarFilterState.mjs').AppViewSidebarFilterState, onMount: (railNode: any) => void }} options Nodes of the page, texts, remembered filter, and the callback for a mounted sidebar, or null without one.
+     * @param {{ sheets?: import('./KicadSheetTreeController.mjs').KicadSheetTreeController, node: any, stageNode: any, translate: (key: string) => string, filterState: import('./AppViewSidebarFilterState.mjs').AppViewSidebarFilterState, onMount: (railNode: any) => void }} options Nodes of the page, texts, remembered filter, and the callback for a mounted sidebar, or null without one.
      */
     constructor(options) {
+        this.#sheets = options.sheets
         this.#node = options.node
         this.#stageNode = options.stageNode
         this.#translate = options.translate
@@ -55,6 +59,7 @@ export class AppViewSidebarRail {
      * @returns {void}
      */
     render(snapshot, options = {}) {
+        const sheetTree = this.#sheets?.render(snapshot)
         if (!this.#node) return
 
         if (!snapshot.documentModel) {
@@ -66,6 +71,7 @@ export class AppViewSidebarRail {
         }
 
         const sidebarSnapshot = Object.create(snapshot, {
+            sheetTree: { value: sheetTree, enumerable: true },
             documents: {
                 value: AppViewSupport.resolveSessionDocuments(snapshot),
                 enumerable: true
@@ -140,6 +146,7 @@ export class AppViewSidebarRail {
         this.#onMount(this.#node)
         if (this.#isCollapsed) return
 
+        this.#sheets?.restore(this.#node)
         this.#filterState.restoreComponentFilter(this.#node, {
             activeDocumentId: this.#documentId
         })

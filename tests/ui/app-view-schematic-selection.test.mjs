@@ -112,6 +112,11 @@ class FakeNode extends FakeEventTarget {
         if (name === 'hidden') this.hidden = true
     }
 
+    /** @param {string} name Attribute name. @returns {boolean} Whether present. */
+    hasAttribute(name) {
+        return this.#attributes.has(name)
+    }
+
     /**
      * Reads an attribute value.
      * @param {string} name Attribute name.
@@ -276,6 +281,7 @@ class FakeDocument extends FakeEventTarget {
                 '#documentRail',
                 ['#viewContent', new FakeContentNode()],
                 '#viewTabs',
+                '#parentSheetButton',
                 '#githubOpenForm',
                 '#githubUrlInput',
                 '#pcbStylerCta',
@@ -870,4 +876,96 @@ test('KiCad sheet taps open the linked file, drags and missing links never selec
     content.querySelector('.schematic-svg').dispatch('click', { target })
     assert.deepEqual(received, ['fake/out/leaf.kicad_sch'])
     assert.match(errors[0], /out\/leaf.kicad_sch/u)
+})
+
+test('Back follows the selected occurrence to its parent, including from a deep link with the tree hidden', async (t) => {
+    const snapshot = await sheetSnapshot()
+    const root = 'fake/top.kicad_sch'
+    const secondRoot = 'fake/second.kicad_sch'
+    const child = 'fake/out/leaf.kicad_sch'
+    const leaf = 'fake/leaf.kicad_sch'
+    const source = `(kicad_sch (version 20260306) (generator "fake")
+        (uuid "00000000-0000-0000-0000-000000000002") (paper "A4")
+        (lib_symbols)
+        (sheet (at 20 30) (size 45 14)
+            (property "Sheetname" "Part") (property "Sheetfile" "out/leaf.kicad_sch")))`
+    const { documents } = await EcadParserService.parseEntries(
+        [{ name: secondRoot, buffer: new TextEncoder().encode(source).buffer }],
+        { worker: false }
+    )
+    snapshot.documents.push({
+        id: secondRoot,
+        documentModel: documents[0],
+        opening: 2
+    })
+    const state = new AppState({
+        ...snapshot,
+        activeDocumentId: leaf,
+        activeSidebarTab: 'components'
+    })
+    const page = new FakeDocument()
+    const controller = new AppController({ state, view: new AppView(page) })
+    t.after(() => controller.dispose())
+    await controller.init()
+    const back = page.querySelector('#parentSheetButton')
+    const rail = page.querySelector('#documentRail')
+    assert.ok(!back.hidden)
+    assert.ok(back.getAttribute('title').includes(child))
+    back.dispatch('click')
+    assert.equal(state.getSnapshot().activeDocumentId, child)
+    assert.ok(back.getAttribute('title').includes(root))
+    state.setValue('activeSidebarTab', 'project')
+    const row = new FakeNode()
+    row.setAttribute('data-document-id', child)
+    row.setAttribute('data-sheet-path', JSON.stringify([secondRoot, child]))
+    row.closest = (selector) => (selector === '[data-document-id]' ? row : null)
+    rail.dispatch('click', { target: row })
+    assert.ok(back.getAttribute('title').includes(secondRoot))
+    const content = page.querySelector('#viewContent')
+    content
+        .querySelector('.schematic-svg')
+        .dispatch('click', { target: sheetTarget(content) })
+    assert.equal(state.getSnapshot().activeDocumentId, leaf)
+    back.dispatch('click')
+    assert.equal(state.getSnapshot().activeDocumentId, child)
+    back.dispatch('click')
+    assert.equal(state.getSnapshot().activeDocumentId, secondRoot)
+    assert.ok(back.hidden)
+})
+
+test('folding a branch survives a redraw without selecting a file and following a link reveals it', async (t) => {
+    const page = new FakeDocument()
+    const state = new AppState({
+        ...(await sheetSnapshot()),
+        activeSidebarTab: 'project'
+    })
+    const controller = new AppController({ state, view: new AppView(page) })
+    t.after(() => controller.dispose())
+    await controller.init()
+    const rail = page.querySelector('#documentRail')
+    const toggle = new FakeNode()
+    const root = state.getSnapshot().activeDocumentId
+    toggle.setAttribute('data-sheet-toggle', JSON.stringify([root]))
+    toggle.setAttribute('aria-expanded', 'true')
+    toggle.closest = (selector) =>
+        selector === '[data-sheet-toggle]' ? toggle : null
+    rail.querySelectorAll = (selector) =>
+        selector === '[data-sheet-toggle]' ? [toggle] : []
+    rail.dispatch('click', { target: toggle })
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false')
+    assert.equal(state.getSnapshot().activeDocumentId, root)
+    state.setValue('activeSidebarTab', 'components')
+    toggle.setAttribute('aria-expanded', 'true')
+    state.setValue('activeSidebarTab', 'project')
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false')
+    const content = page.querySelector('#viewContent')
+    toggle.setAttribute('aria-expanded', 'true')
+    content
+        .querySelector('.schematic-svg')
+        .dispatch('click', { target: sheetTarget(content) })
+    assert.equal(
+        state.getSnapshot().activeDocumentId,
+        'fake/out/leaf.kicad_sch'
+    )
+    assert.equal(toggle.getAttribute('aria-expanded'), 'true')
 })
