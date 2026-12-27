@@ -1,5 +1,7 @@
+import { FakeGerberPackage } from './FakeGerberPackage.mjs'
 import { createNativePcbBuffer } from './FakeNativePcbBuffers.mjs'
 import { FakeNativePcbDrawings } from './FakeNativePcbDrawings.mjs'
+import { FakeObjectRows } from './FakeObjectRows.mjs'
 
 const NET = '(net 1 "NET_A")'
 const SOLID = '(stroke (width 0.2) (type solid))'
@@ -24,10 +26,14 @@ const NO_PART = 0xffff
 export class FakeSliderBoards {
     /**
      * Returns the files of a board.
-     * @param {'KiCad' | 'Altium'} format Name of the format.
+     * @param {'KiCad' | 'Altium' | 'CircuitJSON' | 'Gerber'} format Name of the format.
      * @returns {{ [path: string]: string | Uint8Array }} Content by path.
      */
     static files(format) {
+        if (format === 'Gerber') return FakeGerberPackage.varied()
+        if (format === 'CircuitJSON') {
+            return { 'made/board.json': JSON.stringify(FakeObjectRows.board()) }
+        }
         return format === 'KiCad'
             ? { 'made/board.kicad_pcb': FakeSliderBoards.#kicad() }
             : {
@@ -82,6 +88,7 @@ export class FakeSliderBoards {
    (primitives (gr_poly (pts (xy -0.7 -0.7) (xy 0.7 -0.7) (xy 0.7 0.7)) (width 0.1) (fill yes)))))
  ${at(126, ['Cu', 'SilkS', 'Mask'].map((layer) => shape('gr', layer) + text('gr', 'FREE', -3, layer)).join('\n '))}
  (target plus (at 134 ${100 + 10 * index}) (size 2) (width 0.2) (layer "${side}.SilkS"))
+ (gr_rect (start 146 ${108 + 5 * index}) (end 150 ${110 + 5 * index}) ${SOLID} (fill solid) (layer "${side}.Cu"))
  (segment (start 138 ${86 + index}) (end 142 ${86 + index}) (width 0.5) (layer "${side}.Cu") (net 1))
  (arc (start 138 90) (mid 140 ${index ? 92 : 88}) (end 142 90) (width 0.4) (layer "${side}.Cu") (net 1))
  (zone (net 1) (net_name "NET_A") (layer "${side}.Cu") (hatch edge 0.5) (connect_pads (clearance 0.2)) (min_thickness 0.2) (fill yes)

@@ -597,11 +597,15 @@ npm run build:static
   sides of opened KiCad, Altium, CircuitJSON, and Gerber boards: clicks, the pointer, and a
   measured area reach what is visible, and nothing else. `tests/helpers/FakeBoardApp.mjs`
   runs the view and decides with the rules of the page what is visible
-- `tests/ui/native-object-sliders.test.mjs`: every slider of the objects on both sides of
-  opened KiCad and Altium boards leaves its own objects the stated share of their strength, and
-  all others stay as they are. Of two lowered sliders the lower one counts, in whatever order
-  they were moved, and a moving slider looks like it will after its release. The boards come
-  from `tests/helpers/FakeSliderBoards.mjs` and hold every kind of object
+- `tests/ui/object-sliders.test.mjs`: every slider of the objects on both sides of opened KiCad,
+  Altium, CircuitJSON, and Gerber boards leaves its own objects the stated share of their
+  strength, and all others stay as they are. Of two lowered sliders the lower one counts, in
+  whatever order they were moved, a moving slider looks like it will after its release, and a
+  measured area leaves out what a slider hides. The boards come from
+  `tests/helpers/FakeSliderBoards.mjs` and `tests/helpers/FakeObjectRows.mjs` and hold every
+  kind of object
+- `tests/core/pcb-object-opacity-css.test.mjs`: the rules of all sliders weigh the same, the one
+  of the lowest slider comes last, and programs that do not know a condition still know a rule
 - `tests/ui/kicad-zone-layers.test.mjs`: areas that KiCad fills on the silkscreen and the
   solder mask of an opened board look like polygons drawn there, on both sides, disappear
   with their layer, and are listed as drawings and not as copper in a measured area
@@ -810,9 +814,10 @@ After changes to the sliders of objects, move every slider to 50 % and to 0 % on
 Altium, a CircuitJSON, and a Gerber board, on both sides. Its objects have to become pale and
 disappear, and nothing else may change. Point at and click on what has disappeared: the pointer
 has to stay as it is, and nothing may be selected. At 5 % clicks have to work again. Move a slider
-up from 0 % without letting go: its objects have to appear at once. At 90 % no object of the KiCad
-and the Altium board may be stronger than at 100 %. Lower the sliders of the parts and of the
-silkscreen in both orders: lines that belong to a part have to follow the lower one.
+up from 0 % without letting go: its objects have to appear at once. At 90 % no object may be
+stronger than at 100 %. Lower the sliders of the parts and of the silkscreen in both orders: lines
+that belong to a part have to follow the lower one. Draw a frame around the board with the
+measuring tool: the sidebar may list nothing that a slider hides, and has to list all the rest.
 
 After changes to the direction of schematics, open a made-up CircuitJSON sheet that names
 no KiCad or Altium tool, with parts, nets, a table, and an arc. High `y` has to be at the

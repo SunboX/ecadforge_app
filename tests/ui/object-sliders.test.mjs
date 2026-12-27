@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { PcbMarkedObjectCss } from '../../src/core/PcbMarkedObjectCss.mjs'
 import { PcbObjectVisibilityModel } from '../../src/core/PcbObjectVisibilityModel.mjs'
 import { FakeBoardApp } from '../helpers/FakeBoardApp.mjs'
-import { FakeGerberPackage } from '../helpers/FakeGerberPackage.mjs'
-import { FakePage } from '../helpers/FakePage.mjs'
+import { FakeGerberApp } from '../helpers/FakeGerberApp.mjs'
+import { FakeObjectRows } from '../helpers/FakeObjectRows.mjs'
 import { FakeSliderBoards } from '../helpers/FakeSliderBoards.mjs'
 import { FakeViewerPage } from '../helpers/FakeViewerPage.mjs'
 import { SvgPaint } from '../helpers/SvgPaint.mjs'
@@ -14,6 +13,7 @@ const SHEET = await readFile(
     new URL('../../src/styles/25-kicad-pcb.css', import.meta.url),
     'utf8'
 )
+const OTHER_SIDE = { top: 'bottom', bottom: 'top' }
 const SLIDERS = PcbObjectVisibilityModel.resolveObjectCategories().map(
     ({ key }) => key
 )
@@ -24,17 +24,20 @@ const SLIDERS = PcbObjectVisibilityModel.resolveObjectCategories().map(
  * R2 lies on the bottom. A drawing of an Altium board does not name the parts
  * of the far side, but on its copper only parts have arcs and pads. Its holes
  * lie in the group of their pad or via. An area that KiCad fills beside the
- * copper follows the slider of its layer and that of the areas.
+ * copper follows the slider of its layer and that of the areas. Shapes that are
+ * drawn on copper go with the areas if they are filled, and with the tracks
+ * otherwise. The rows of the CircuitJSON board are called by their kind, and
+ * the files of the Gerber package show each kind of copper in a form of its own.
  */
 const REACHED = {
     KiCad: () => ({
         'components-top': /^(R1|J1) /,
         'components-bottom': /^R2 /,
-        tracks: /^(track|arc) /,
+        tracks: /^(track|arc) |line .\.Cu$/,
         vias: /^via /,
         pads: / pad( |$)/,
         holes: /-hole/,
-        zones: /^zone /,
+        zones: /^zone |path .\.Cu$/,
         keepouts: /^keepout/,
         'footprint-text': /text /,
         'solder-mask': / .\.Mask$/,
@@ -56,7 +59,120 @@ const REACHED = {
         silkscreen: / L3[34]$/,
         fabrication: / L57$/,
         page: /^board/
+    }),
+    CircuitJSON: () => ({
+        'components-top': /^R1 /,
+        'components-bottom': /^R2 /,
+        tracks: /track$/,
+        vias: /via( ring)?$/,
+        // The hole of a drilled pad goes with the pad.
+        pads: /pad( hole)?$/,
+        holes: /hole$/,
+        zones: /zone( edge)?$/,
+        keepouts: /keepout$/,
+        'footprint-text': /text$/,
+        'rats-nest': /^ratsnest/,
+        'solder-mask': /mask/,
+        'solder-paste': /paste/,
+        silkscreen: /silkscreen/,
+        fabrication: /fabrication/,
+        courtyards: /courtyard/,
+        groups: /^group/,
+        'anchor-offsets': /^anchor-offset/,
+        page: /^board/
+    }),
+    Gerber: () => ({
+        tracks: /copper line$/,
+        vias: /copper circle$/,
+        pads: /copper rect$/,
+        holes: /drill/,
+        zones: /copper polygon$/,
+        silkscreen: /silkscreen/,
+        page: /^board/
+    }),
+    // Files that the drawing of the whole board leaves out.
+    'Gerber files': () => ({
+        'solder-mask': /mask/,
+        'solder-paste': /paste/,
+        fabrication: /^fabrication/
     })
+}
+
+/**
+ * What a measured area lists around some places on the top of a board, in
+ * millimeters: the objects by the kind of their row. The sidebar has one row
+ * for all drawings that belong to no part.
+ */
+const LISTED = {
+    KiCad: [
+        [[106, 90], { pad: 'R1 pad F.Cu' }],
+        [
+            [108, 92],
+            {
+                track: 'R1 line F.Cu',
+                silkscreen: 'R1 line F.SilkS',
+                note: 'R1 line F.Mask'
+            }
+        ],
+        [
+            [108, 86],
+            {
+                silkscreen: 'R1 text F.SilkS',
+                silkscreen_text: 'R1 text F.SilkS'
+            }
+        ],
+        [[108, 94], { 'copper-text': 'R1 text F.Cu' }],
+        [
+            [126, 102],
+            { track: 'line F.Cu', note: ['line F.SilkS', 'line F.Mask'] }
+        ],
+        [
+            [126, 97],
+            {
+                'copper-text': 'text F.Cu',
+                silkscreen_text: 'text F.SilkS',
+                note: 'text F.Mask'
+            }
+        ],
+        [[140, 86], { track: 'track F.Cu' }],
+        [[140, 102], { zone: 'zone F.Cu' }],
+        [[140, 108], { note: 'zone F.SilkS' }],
+        [[140, 112], { note: 'zone F.Mask' }],
+        [[146, 90], { via: 'via F.Cu' }],
+        [[148, 102], { keepout: 'keepout F.Cu' }],
+        [[148, 109], { zone: 'path F.Cu' }],
+        [[152, 90], { via: 'J1 pad' }]
+    ],
+    Altium: [
+        [[5.08, 10.16], { pad: 'R1 pad L1' }],
+        [[8.407, 7.62], { track: 'R1 arc L1' }],
+        [[8.128, 12.446], { silkscreen: 'R1 region L33' }],
+        [
+            [7.62, 40.64],
+            {
+                'copper-text': 'R1 text L1',
+                silkscreen: 'R1 text L33',
+                silkscreen_text: 'R1 text L33'
+            }
+        ],
+        [
+            [7.62, 43.18],
+            { 'copper-text': 'text L1', silkscreen_text: 'text L33' }
+        ],
+        [[11.43, 25.146], { track: 'track L1' }],
+        [[38.1, 20.32], { via: 'via' }],
+        [[38.1, 10.16], { via: 'J1 pad' }]
+    ],
+    Gerber: [
+        [[10, 5], { track: 'top-copper line' }],
+        [[22, 5], { zone: 'top-copper polygon' }],
+        [[28, 5], { pad: 'top-copper rect', note: 'top-soldermask rect' }],
+        [[32, 5], { pad: 'top-copper rect' }],
+        [[24, 24], { pad: 'top-copper circle', via: 'plated-drill circle' }],
+        [[36, 4], { via: 'nonplated-drill circle' }],
+        [[4, 11], { silkscreen: 'top-silkscreen line' }],
+        [[10, 7], { note: 'fabrication-layer line' }]
+    ]
 }
 
 /**
@@ -65,8 +181,20 @@ const REACHED = {
  * @returns {Promise<{ app: FakeBoardApp, id: string }>}
  */
 async function openBoard(format) {
-    const documents = await FakeViewerPage.open(FakeSliderBoards.files(format))
-    return { app: new FakeBoardApp(documents), id: documents[0].id }
+    if (format !== 'Gerber files') {
+        const documents = await FakeViewerPage.open(
+            FakeSliderBoards.files(format)
+        )
+        return { app: new FakeBoardApp(documents), id: documents[0].id }
+    }
+    const id = 'board'
+    const app = await FakeGerberApp.open({
+        [id]: FakeSliderBoards.files('Gerber')
+    })
+    app.choose('F_Mask')
+    app.choose('F_Paste', { ctrlKey: true })
+    app.choose('F_Fab', { ctrlKey: true })
+    return { app, id }
 }
 
 /**
@@ -85,14 +213,30 @@ function slide({ app, id }, opacities) {
  * @returns {string}
  */
 function nameOf(shape) {
+    const row = shape.closest('[data-pcb-primitive-id]')
+    if (row) {
+        // Shapes of the same row have a number behind its name.
+        const [name] = row.getAttribute('data-pcb-primitive-id').split(':')
+        return shape.matches('.pcb-via__hole') ? name + ' hole' : name
+    }
+    if (shape.matches('.pcb-label')) {
+        return shape.getAttribute('data-component-key') + ' text'
+    }
+    const [, role] =
+        /gerber-role-([\w-]+)/.exec(
+            shape.closest('.gerber-layer')?.getAttribute('class')
+        ) || []
+    if (role) return `${role} ${shape.localName}`
+
     const object =
         shape.closest('[data-primitive], .pcb-target, .pcb-board') || shape
+    const kind = object.matches('.pcb-drawing--zone')
+        ? 'zone'
+        : object.getAttribute('data-primitive') ||
+          /pcb-([\w-]+)/.exec(object.getAttribute('class'))?.[1]
     return [
         object.getAttribute('data-component'),
-        object.matches('.pcb-drawing--zone')
-            ? 'zone'
-            : object.getAttribute('data-primitive') ||
-              object.getAttribute('class')?.replace('pcb-', ''),
+        kind === 'drawing' ? shape.localName : kind,
         object.getAttribute('data-layer-key')
     ]
         .filter(Boolean)
@@ -125,7 +269,7 @@ function strengths({ app }) {
     const { drawing } = app
     const paint = new SvgPaint(SHEET, drawing)
     return drawing
-        .querySelectorAll('path, line, rect, circle, text')
+        .querySelectorAll('path, line, rect, circle, polygon, text')
         .filter((shape) => !shape.closest('defs, mask, .svg-paint-cover'))
         .map((shape) => {
             let whole = 1
@@ -201,22 +345,38 @@ for (const [format, objects] of Object.entries(REACHED)) {
     })
 }
 
+/**
+ * Finds sliders that reach the same objects. The hole of a pad can lie in the
+ * group of the pad, so each slider weakens it on its own.
+ * @param {string} format Name of the format.
+ * @param {{ name: string }[]} shapes Shapes of the drawing.
+ * @returns {string[][]} Pairs of sliders.
+ */
+function pairsOf(format, shapes) {
+    const reached = REACHED[format]('top')
+    const sliders = Object.keys(reached).filter(
+        (slider) =>
+            slider !== 'holes' || !['Altium', 'CircuitJSON'].includes(format)
+    )
+    return sliders.flatMap((first, index) =>
+        sliders
+            .slice(index + 1)
+            .filter((second) =>
+                shapes.some(({ name }) =>
+                    [first, second].every((slider) =>
+                        reached[slider].test(name)
+                    )
+                )
+            )
+            .map((second) => [first, second])
+    )
+}
+
 test('The lowest of several sliders counts, whichever moved last', async () => {
-    const pairs = [
-        ['components-top', 'silkscreen'],
-        ['components-top', 'footprint-text'],
-        ['components-top', 'solder-mask'],
-        ['components-top', 'pads'],
-        ['components-top', 'tracks'],
-        ['silkscreen', 'footprint-text'],
-        ['silkscreen', 'zones'],
-        ['solder-mask', 'zones'],
-        ['solder-mask', 'footprint-text']
-    ]
     for (const [format, objects] of Object.entries(REACHED)) {
         const board = await openBoard(format)
         const before = strengths(board)
-        for (const [first, second] of pairs) {
+        for (const [first, second] of pairsOf(format, before)) {
             for (const [high, low] of [
                 [50, 0],
                 [70, 30]
@@ -287,66 +447,69 @@ test('A moving slider looks like it will after its release', async () => {
     }
 })
 
-test('Only objects that can follow several sliders get rules for them', () => {
-    const drawing = FakePage.mount(
-        `<svg class="pcb-svg"><line class="pcb-track"/>
-        <line class="pcb-track" data-component-side="top"/></svg>`
-    )
-    const paint = new SvgPaint(
-        PcbMarkedObjectCss.render([{ key: 'tracks', opacity: 0.5 }], {
-            tracks: ['.pcb-track']
-        }),
-        drawing
-    )
-    assert.deepEqual(
-        drawing.children.map((line) =>
-            numberOf(paint, line, paint.own(line, 'stroke-opacity'))
-        ),
-        [1, 0.5]
-    )
-})
+/**
+ * Lists what a measured area around a place contains, without the board.
+ * @param {FakeBoardApp} app App with an opened board.
+ * @param {number[]} place Place in millimeters.
+ * @param {number} radius Room on every side.
+ * @returns {string[]} Kinds of the rows.
+ */
+function listedAround(app, [x, y], radius) {
+    return app
+        .selectArea([x - radius, y - radius], [x + radius, y + radius])
+        .map(({ kind }) => kind)
+        .filter((kind) => kind !== 'board')
+        .sort()
+}
 
-test('Other formats keep their rules, and show at once what a slider brings back', async () => {
-    const [{ documentModel }] = await FakeViewerPage.open(
-        FakeSliderBoards.files('KiCad')
-    )
-    for (const files of [
-        { 'made/board.json': JSON.stringify(documentModel.model) },
-        FakeGerberPackage.FILES
-    ]) {
-        const [{ id, documentModel }] = await FakeViewerPage.open(files)
-        const app = new FakeBoardApp([{ id, documentModel }])
-        app.set({ activeSidebarTab: 'objects' })
-        assert.equal(
-            app.drawing.querySelectorAll(
-                '[data-component-side], [data-layer-role], .pcb-text, g.pcb-label'
-            ).length,
-            0
-        )
-
-        slide({ app, id }, { tracks: 0 })
-        const hidden = strengths({ app })
-        await drag({ app }, 'tracks', 50)
-        assert.notDeepEqual(strengths({ app }), hidden)
-
-        for (const [stored, slider] of [
-            [{ tracks: 0 }, 'tracks'],
-            // What another slider hides stays hidden.
-            [{ silkscreen: 0 }, 'components-top'],
-            [{ 'components-top': 0 }, 'silkscreen'],
-            [{ 'components-top': 0, silkscreen: 0 }, 'components-top'],
-            [{ holes: 0 }, 'pads'],
-            [{ vias: 0, holes: 0 }, 'vias']
-        ]) {
-            for (const opacity of [50, 0]) {
-                slide({ app, id }, stored)
-                const release = await drag({ app }, slider, opacity)
-                const moving = strengths({ app })
-                release()
+for (const [format, places] of Object.entries(LISTED)) {
+    test(`A measured area leaves out what a slider hides: ${format}`, async () => {
+        const board = await openBoard(format)
+        const reached = {
+            ...REACHED[format]('top'),
+            ...(format === 'Gerber' && REACHED['Gerber files']())
+        }
+        for (const slider of ['', ...SLIDERS]) {
+            slide(board, slider ? { [slider]: 0 } : {})
+            for (const [place, rows] of places) {
+                const isShown = ([, objects]) =>
+                    [objects]
+                        .flat()
+                        .some((name) => !reached[slider]?.test(name))
                 assert.deepEqual(
-                    moving,
-                    strengths({ app }),
-                    JSON.stringify([stored, slider, opacity])
+                    listedAround(board.app, place, 0.1),
+                    Object.entries(rows)
+                        .filter(isShown)
+                        .map(([kind]) => kind)
+                        .sort(),
+                    `${place} without ${slider}`
+                )
+            }
+        }
+    })
+}
+
+test('A measured area leaves out what a slider hides: CircuitJSON', async () => {
+    const board = await openBoard('CircuitJSON')
+    const reached = REACHED.CircuitJSON()
+    // Every object has a square of the board for itself.
+    const listed = ({ place }) => listedAround(board.app, place, 3)
+
+    for (const side of ['top', 'bottom']) {
+        slide(board, {})
+        board.app.turn(side)
+        const objects = FakeObjectRows.objects()
+            .filter((object) => object.side !== OTHER_SIDE[side])
+            .map((object) => ({ ...object, rows: listed(object) }))
+        assert.ok(objects.every(({ rows }) => rows.length))
+
+        for (const slider of SLIDERS) {
+            slide(board, { [slider]: 0 })
+            for (const object of objects) {
+                assert.deepEqual(
+                    listed(object),
+                    reached[slider]?.test(object.name) ? [] : object.rows,
+                    `${object.name} without ${slider}`
                 )
             }
         }

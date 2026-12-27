@@ -447,18 +447,18 @@ test('PcbViewRenderer applies requested PCB object opacity categories', () => {
     )
 
     assert.match(html, /class="pcb-object-opacity-style"/)
-    assert.match(html, /\.pcb-svg \.pcb-track/)
-    assert.match(html, /\.pcb-svg \.pcb-via/)
-    assert.match(html, /\.pcb-svg \.pcb-pad/)
-    assert.match(html, /\.pcb-svg \.pcb-via__hole/)
-    assert.match(html, /\.pcb-svg \.pcb-zone/)
+    assert.match(html, /\.pcb-svg--kicad \.pcb-track/)
+    assert.match(html, /\.pcb-svg--kicad \.pcb-via/)
+    assert.match(html, /\.pcb-svg--kicad \.pcb-pad/)
+    assert.match(html, /\.pcb-svg--kicad \.pcb-via__hole/)
+    assert.match(html, /\.pcb-svg--kicad \.pcb-zone/)
     assert.match(html, /\.pcb-svg \.pcb-grid/)
     assert.match(html, /\.pcb-svg \.pcb-board/)
     assert.match(
         html,
-        /\.pcb-svg \.pcb-track:not\(g, text\)\s*\{\s*fill-opacity: 0\.4 !important; stroke-opacity: 0\.4 !important;/
+        /\.pcb-track[^{}]*\{ opacity: 1 !important; fill-opacity: 0\.4 !important; stroke-opacity: 0\.4 !important;/
     )
-    assert.match(html, /\.pcb-svg \.pcb-via\s*\{\s*opacity: 0 !important;/)
+    assert.match(html, /\.pcb-via[^{}]*\{ opacity: 0 !important;/)
     assert.doesNotMatch(html, /display: none/)
 })
 

@@ -378,19 +378,27 @@ remains accessible when JavaScript or WebMCP is unavailable.
 
 ## Sliders of objects
 
-- Every slider in the list of objects makes its own objects of a KiCad or an Altium board
-  paler, on both sides, and hides them at 0 %. Nothing else changes.
+- Every slider in the list of objects makes its own objects paler, on both sides of the boards
+  of every format, and hides them at 0 %. Nothing else changes.
 - An object keeps the share of its strength that the slider states, so it is never stronger than
   without a slider.
 - The sliders for parts take all that belongs to the parts of a side: pads and their holes,
   silkscreen, texts, copper drawings, and openings of the solder mask.
 - Areas that KiCad fills on the silkscreen or the solder mask follow the slider of their layer
   and the one of the zones.
+- Shapes that a KiCad board or footprint draws on copper follow the slider of the zones if they are
+  filled, and the one of the tracks otherwise.
+- A drilled pad follows the slider of the pads together with its hole. The slider of the holes
+  takes the hole alone, and holes without copper around them.
+- Notes and drawings follow the slider of the layer that they lie on, and texts on every layer also
+  the one of the footprint texts.
 - An object that follows several sliders is as pale as the lowest one says, in whatever order
   they were moved.
 - A moving slider shows at once what its release will show.
-- What stands at 0 % takes no clicks. That includes the pads of hidden parts, and these parts
-  do not count in a measured area either.
+- What stands at 0 % takes no clicks, and a measured area leaves it out. That includes the pads of
+  hidden parts. All that is still visible can be clicked and counts in a measured area.
+- Drawings of Gerber files do not tell the side of a part, so the sliders for parts change nothing
+  there.
 
 ## Areas beside the copper
 

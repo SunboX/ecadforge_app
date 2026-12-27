@@ -7,7 +7,6 @@ import { PcbLayerVisibilityCssRenderer } from '../core/PcbLayerVisibilityCssRend
 import { PcbLayerVisibilityModel } from '../core/PcbLayerVisibilityModel.mjs'
 import { PcbObjectOpacityCssRenderer } from '../core/PcbObjectOpacityCssRenderer.mjs'
 import { SvgFadeCss } from '../core/SvgFadeCss.mjs'
-import { PcbComponentSideAttributeRenderer } from './PcbComponentSideAttributeRenderer.mjs'
 import { PcbComponentSelectionMarkerRenderer } from './PcbComponentSelectionMarkerRenderer.mjs'
 import { PcbBaseDrawing } from './PcbBaseDrawing.mjs'
 import { PcbBaseSvgCacheKey } from './PcbBaseSvgCacheKey.mjs'
@@ -97,8 +96,7 @@ export class PcbViewRenderer {
             (layerId) =>
                 PcbViewRenderer.#resolveWholeGerberBoard(
                     documentModel,
-                    normalizedSide,
-                    interaction?.model
+                    normalizedSide
                 ).includes(
                     ' data-layer-id="' +
                         PcbViewRenderer.#escapeHtml(layerId) +
@@ -225,7 +223,6 @@ export class PcbViewRenderer {
             documentModel,
             side,
             gerberOptions,
-            interaction?.model ?? null,
             // Gerber files are drawn in full, whichever layers are hidden.
             gerberOptions.renderMode ? [] : layerTargets.viewportAliases
         )
@@ -300,7 +297,6 @@ export class PcbViewRenderer {
      * @param {object} documentModel Document model.
      * @param {'top' | 'bottom'} side Active board side.
      * @param {import('./PcbViewGerberLayerSelection.mjs').PcbGerberDrawingSelection} gerberOptions Gerber render options.
-     * @param {object | null} [interactionModel] Prepared interaction model.
      * @param {string[]} [hiddenLayerAliases] Renderer layer aliases excluded from viewport bounds.
      * @returns {PcbBaseDrawing}
      */
@@ -308,7 +304,6 @@ export class PcbViewRenderer {
         documentModel,
         side,
         gerberOptions,
-        interactionModel = null,
         hiddenLayerAliases = []
     ) {
         const cacheKey = PcbBaseSvgCacheKey.resolve(
@@ -322,7 +317,6 @@ export class PcbViewRenderer {
                     documentModel,
                     side,
                     gerberOptions,
-                    interactionModel,
                     hiddenLayerAliases
                 ),
                 cacheKey
@@ -353,19 +347,13 @@ export class PcbViewRenderer {
      * of its single files are measured by.
      * @param {object} documentModel Document model.
      * @param {'top' | 'bottom'} side Active board side.
-     * @param {object | null} [interactionModel] Prepared interaction model.
      * @returns {PcbBaseDrawing}
      */
-    static #resolveWholeGerberBoard(
-        documentModel,
-        side,
-        interactionModel = null
-    ) {
+    static #resolveWholeGerberBoard(documentModel, side) {
         return PcbViewRenderer.#resolveDrawing(
             documentModel,
             side,
-            PcbViewGerberLayerSelection.wholeBoard(documentModel),
-            interactionModel
+            PcbViewGerberLayerSelection.wholeBoard(documentModel)
         )
     }
 
@@ -374,7 +362,6 @@ export class PcbViewRenderer {
      * @param {object} documentModel Document model.
      * @param {'top' | 'bottom'} side Active board side.
      * @param {import('./PcbViewGerberLayerSelection.mjs').PcbGerberDrawingSelection} gerberOptions Gerber render options.
-     * @param {object | null} [interactionModel] Prepared interaction model.
      * @param {string[]} [hiddenLayerAliases] Renderer layer aliases excluded from viewport bounds.
      * @returns {string}
      */
@@ -382,16 +369,11 @@ export class PcbViewRenderer {
         documentModel,
         side,
         gerberOptions,
-        interactionModel = null,
         hiddenLayerAliases = []
     ) {
         const wholeBoard =
             gerberOptions.renderMode === 'separated'
-                ? PcbViewRenderer.#resolveWholeGerberBoard(
-                      documentModel,
-                      side,
-                      interactionModel
-                  )
+                ? PcbViewRenderer.#resolveWholeGerberBoard(documentModel, side)
                 : null
         const markup = EcadRendererService.renderPcb(documentModel, {
             side,
@@ -406,23 +388,13 @@ export class PcbViewRenderer {
                 : markup,
             documentModel
         )
-        const components = EcadDocumentComponents.resolve(documentModel)
         const sideComponents = PcbViewRenderer.#resolveSideComponents(
-            components,
+            EcadDocumentComponents.resolve(documentModel),
             side
-        )
-        const componentMarkup = PcbViewRenderer.#tagComponentGroups(
-            netMarkup,
-            sideComponents
         )
 
         return SvgPanelChromeStripper.stripMetadataHeader(
-            PcbComponentSideAttributeRenderer.render(
-                componentMarkup,
-                documentModel,
-                components,
-                interactionModel
-            )
+            PcbViewRenderer.#tagComponentGroups(netMarkup, sideComponents)
         )
     }
 

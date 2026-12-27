@@ -13,10 +13,10 @@ const COLOR_PROPERTIES = ['fill-opacity', 'stroke-opacity']
  */
 export class SvgFadeCss {
     /** Declarations that show elements without any fading. */
-    static OPAQUE = SvgFadeCss.declarations(
+    static OPAQUE = SvgFadeCss.#declarations(
         ['opacity', ...COLOR_PROPERTIES],
         1,
-        { isImportant: true }
+        true
     )
 
     /**
@@ -28,22 +28,13 @@ export class SvgFadeCss {
     /**
      * Renders the rules for elements that match one of the selectors.
      * @param {string[]} selectors CSS selectors of the elements.
-     * @param {number} opacity Opacity from 0 to 1.
-     * @param {{ isImportant?: boolean, isWhole?: boolean, isShare?: boolean }} [options] Whether the rules win over others, whether shapes with own translucent colors fade as a whole, too, and whether the opacity is a share of the own one of an element instead of replacing it.
+     * @param {number} opacity Opacity above 0 and up to 1.
      * @returns {string}
      */
-    static render(selectors, opacity, options = {}) {
-        // What cannot be seen is not painted at all.
-        if (opacity === 0 || options.isWhole) {
-            return `${selectors.join(', ')} { ${SvgFadeCss.declarations(['opacity'], opacity, options)} }`
-        }
-
-        const { isImportant } = options
-        const whole = SvgFadeCss.declarations(['opacity'], opacity, {
-            isImportant
-        })
+    static render(selectors, opacity) {
+        const whole = SvgFadeCss.#declarations(['opacity'], opacity)
         const colors = (value) =>
-            SvgFadeCss.declarations(COLOR_PROPERTIES, value, options)
+            SvgFadeCss.#declarations(COLOR_PROPERTIES, value)
         return (
             SvgFadeCss.#narrow(selectors, ':is(' + LAYERED_ELEMENTS + ')') +
             ` { ${whole} ${colors(1)} }` +
@@ -53,28 +44,63 @@ export class SvgFadeCss {
     }
 
     /**
-     * Renders declarations of an opacity. For a share of the own opacity of an
-     * element, the plain values stand in front. They are for programs that open
-     * an exported drawing and do not know variables.
-     * @param {string[]} properties CSS properties.
+     * Renders declarations that win over others and weaken an element as a
+     * whole.
      * @param {number} opacity Opacity from 0 to 1.
-     * @param {{ isImportant?: boolean, isShare?: boolean }} [options] Whether they win over other rules, and whether the opacity is a share of the own one.
      * @returns {string}
      */
-    static declarations(properties, opacity, options = {}) {
-        const { isImportant = false, isShare = false } = options
-        const values = [opacity]
-        if (isShare && opacity) {
-            values.push(`calc(${opacity} * var(${SvgFadeCss.OWN_OPACITY}, 1))`)
-        }
+    static whole(opacity) {
+        return SvgFadeCss.#declarations(['opacity'], opacity, true)
+    }
 
-        return values
-            .flatMap((value) =>
-                properties.map(
-                    (property) =>
-                        `${property}: ${value}${isImportant ? ' !important' : ''};`
-                )
-            )
+    /**
+     * Renders declarations that win over others and leave a share of the
+     * opacity that the colors of an element have by themselves.
+     * @param {number} share Share from 0 to 1.
+     * @returns {string}
+     */
+    static shareOfColors(share) {
+        return SvgFadeCss.#shares(COLOR_PROPERTIES, share)
+    }
+
+    /**
+     * Renders declarations that win over others and leave a share of the
+     * opacity that an element has as a whole.
+     * @param {number} share Share from 0 to 1.
+     * @returns {string}
+     */
+    static shareOfWhole(share) {
+        return (
+            SvgFadeCss.#shares(['opacity'], share) +
+            ' ' +
+            SvgFadeCss.#declarations(COLOR_PROPERTIES, 1, true)
+        )
+    }
+
+    /**
+     * Renders declarations of a share. The plain values stand in front. They
+     * are for programs that open an exported drawing and do not know variables.
+     * @param {string[]} properties CSS properties.
+     * @param {number} share Share from 0 to 1.
+     * @returns {string}
+     */
+    static #shares(properties, share) {
+        return [share, `calc(${share} * var(${SvgFadeCss.OWN_OPACITY}, 1))`]
+            .map((value) => SvgFadeCss.#declarations(properties, value, true))
+            .join(' ')
+    }
+
+    /**
+     * Renders declarations with one value.
+     * @param {string[]} properties CSS properties.
+     * @param {number | string} value Value of all of them.
+     * @param {boolean} [isImportant] Whether they win over other rules.
+     * @returns {string}
+     */
+    static #declarations(properties, value, isImportant = false) {
+        const end = isImportant ? ' !important;' : ';'
+        return properties
+            .map((property) => `${property}: ${value}${end}`)
             .join(' ')
     }
 

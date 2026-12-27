@@ -1,70 +1,22 @@
-import { PcbMarkedObjectCss } from './PcbMarkedObjectCss.mjs'
+import { PcbObjectSelectors } from './PcbObjectSelectors.mjs'
 import { PcbObjectVisibilityModel } from './PcbObjectVisibilityModel.mjs'
 import { SvgFadeCss } from './SvgFadeCss.mjs'
 
-const PCB_OBJECT_VISIBILITY_SELECTORS = {
-    // Tracks and areas of a side carry its name, too, but belong to no part.
-    'components-top': ["[data-component-key][data-pcb-component-side='top']"],
-    'components-bottom': [
-        "[data-component-key][data-pcb-component-side='bottom']"
-    ],
-    tracks: ['.pcb-track', '.pcb-segment', '.pcb-arc'],
-    vias: ['.pcb-via'],
-    pads: ['.pcb-pad', '.pcb-smd-pad'],
-    holes: [
-        '.pcb-via__hole',
-        '.pcb-pad__hole',
-        '.pcb-pad__hole--slot',
-        '.pcb-via-drill',
-        '.pcb-pad-drill'
-    ],
-    zones: [
-        '.pcb-zone',
-        // KiCad also fills areas on the silkscreen and the solder mask.
-        '.pcb-drawing--zone',
-        '.pcb-polygon',
-        '.pcb-fill',
-        '.pcb-region'
-    ],
-    keepouts: ['.pcb-keepout'],
-    'footprint-text': [
-        // Altium boards have such a group, too, but their texts fade one by one.
-        '.pcb-footprints.pcb-texts',
-        '.pcb-reference',
-        '.pcb-value',
-        '.pcb-footprint-text'
-    ],
-    'rats-nest': ['.pcb-ratsnest', '.pcb-ratsnest-line', '.pcb-airwire'],
-    'solder-mask': ['.pcb-solder-mask', '.pcb-soldermask'],
-    'solder-paste': ['.pcb-solder-paste', '.pcb-solderpaste'],
-    silkscreen: [
-        '.pcb-silkscreen',
-        '.pcb-silkscreen-text',
-        '.pcb-silkscreen-line'
-    ],
-    fabrication: [
-        '.pcb-fabrication',
-        '.pcb-fabrication-note',
-        '.pcb-note',
-        '.pcb-dimension'
-    ],
-    courtyards: ['.pcb-courtyard'],
-    groups: ['.pcb-groups', '.pcb-group-outline'],
-    'anchor-offsets': ['.pcb-anchor-offsets', '.pcb-anchor-offset'],
-    grid: ['.pcb-grid', '.schematic-grid', '.grid'],
-    page: [
-        '.pcb-board',
-        '.board-outline',
-        '.board-outline--stroke',
-        '.sheet-backdrop'
-    ]
-}
-
-// Keepouts have translucent areas of their own.
-const TRANSLUCENT_OBJECTS = new Set(['keepouts'])
+/**
+ * Elements whose parts lie above each other, so they fade as a whole. The texts
+ * of Altium boards have no line around their letters, and KiCad draws a text as
+ * a group of lines side by side. A board has thousands of them, and fading
+ * through colors is much faster.
+ */
+const LAYERED = ':where(g:not(.pcb-label), text:not(.pcb-text))'
 
 /**
  * Renders SVG-local CSS for PCB object opacity categories.
+ *
+ * One object can belong to several categories: a line of the silkscreen that
+ * belongs to a part follows the slider of the silkscreen and that of the parts.
+ * The lowest slider counts. All rules weigh the same and each of them states
+ * all values, so the last one wins, and that is the one of the lowest slider.
  */
 export class PcbObjectOpacityCssRenderer {
     /**
@@ -74,11 +26,12 @@ export class PcbObjectOpacityCssRenderer {
      * @returns {string}
      */
     static render(hiddenObjectKeys = [], objectOpacities = {}) {
-        const entries = PcbObjectVisibilityModel.resolveOpacityEntries(
-            hiddenObjectKeys,
-            objectOpacities
+        return PcbObjectOpacityCssRenderer.#rules(
+            PcbObjectVisibilityModel.resolveOpacityEntries(
+                hiddenObjectKeys,
+                objectOpacities
+            )
         )
-        return PcbObjectOpacityCssRenderer.#rules(entries, entries)
     }
 
     /**
@@ -95,80 +48,61 @@ export class PcbObjectOpacityCssRenderer {
         objectOpacities,
         otherOpacities = {}
     ) {
-        const others = PcbObjectVisibilityModel.resolveOpacityEntries(
-            [],
-            otherOpacities
-        )
         const lowered = PcbObjectVisibilityModel.resolveOpacityEntries(
             hiddenObjectKeys,
-            objectOpacities
+            { ...otherOpacities, ...objectOpacities }
         )
-        const moving = [
-            ...lowered,
-            ...Object.keys(objectOpacities)
-                .filter((key) => !lowered.some((entry) => entry.key === key))
-                .map((key) => ({ key, opacity: 1 }))
-        ]
-        return (
-            PcbObjectOpacityCssRenderer.#shownAgain(moving, others) +
-            PcbObjectOpacityCssRenderer.#rules(moving, [...others, ...moving])
+        const full = PcbObjectVisibilityModel.filterSupportedKeys(
+            Object.keys(objectOpacities)
         )
+            .filter((key) => !lowered.some((entry) => entry.key === key))
+            .map((key) => ({ key, opacity: 1 }))
+        return PcbObjectOpacityCssRenderer.#rules([...full, ...lowered])
     }
 
     /**
-     * Renders the rules that bring back what the stored value of a moving
-     * slider hides. Only a value of 0 percent hides shapes, others fade them.
-     * What another slider hides stays hidden.
-     * @param {{ key: string, opacity: number }[]} moving Categories of the moving sliders.
-     * @param {{ key: string, opacity: number }[]} others Lowered categories of the other sliders.
+     * Renders the rules of several categories, those of the lowest one last.
+     * @param {{ key: string, opacity: number }[]} entries Opacity from 0 to 1 by object category.
      * @returns {string}
      */
-    static #shownAgain(moving, others) {
-        const selectorsOf = (entries) =>
-            entries.flatMap(
-                ({ key }) => PCB_OBJECT_VISIBILITY_SELECTORS[key] || []
-            )
-        const hidden = selectorsOf(others.filter(({ opacity }) => !opacity))
-        // `:where()` keeps the weight of the selectors as it is.
-        const condition = hidden.length
-            ? `:not(:where(${hidden.join(', ')}))`
-            : ''
-        return selectorsOf(moving)
-            .map(
-                (selector) =>
-                    `.pcb-svg ${selector}${condition} { opacity: 1 !important; }`
-            )
+    static #rules(entries) {
+        return [...entries]
+            .sort((first, second) => second.opacity - first.opacity)
+            .map(({ key, opacity }) => {
+                const rules = PcbObjectSelectors.of(key).map((selectors) =>
+                    PcbObjectOpacityCssRenderer.#fade(selectors, opacity)
+                )
+                // The own opacity of these areas is one of the whole area.
+                if (key === 'keepouts' && opacity) {
+                    rules.push(
+                        `${PcbObjectSelectors.KEEPOUTS} { ${SvgFadeCss.shareOfWhole(opacity)} }`
+                    )
+                }
+                return rules.join('')
+            })
             .join('')
     }
 
     /**
-     * Renders the rules by the classes and by the marks of the shapes.
-     * @param {{ key: string, opacity: number }[]} entries Categories that need rules by their classes.
-     * @param {{ key: string, opacity: number }[]} allEntries All lowered categories, which compete for marked objects.
+     * Renders the rules that weaken shapes by a share of their own opacity.
+     * Programs that open an exported drawing and do not know the condition for
+     * layered elements still fade them through their colors.
+     * @param {string[]} selectors CSS selectors.
+     * @param {number} opacity Opacity from 0 to 1.
      * @returns {string}
      */
-    static #rules(entries, allEntries) {
+    static #fade(selectors, opacity) {
+        const list = selectors.join(', ')
+        // What cannot be seen is not painted at all.
+        if (!opacity) return `${list} { ${SvgFadeCss.whole(0)} }`
+
+        const layered = selectors
+            .map((selector) => selector + LAYERED)
+            .join(', ')
+        const { shareOfColors, whole } = SvgFadeCss
         return (
-            entries
-                .flatMap(({ key, opacity }) =>
-                    (PCB_OBJECT_VISIBILITY_SELECTORS[key] || []).map(
-                        (selector) =>
-                            SvgFadeCss.render(
-                                ['.pcb-svg ' + selector],
-                                opacity,
-                                {
-                                    isImportant: true,
-                                    isShare: true,
-                                    isWhole: TRANSLUCENT_OBJECTS.has(key)
-                                }
-                            )
-                    )
-                )
-                .join('') +
-            PcbMarkedObjectCss.render(
-                allEntries,
-                PCB_OBJECT_VISIBILITY_SELECTORS
-            )
+            `${list} { ${whole(1)} ${shareOfColors(opacity)} }` +
+            `${layered} { ${whole(opacity)} ${shareOfColors(1)} }`
         )
     }
 }

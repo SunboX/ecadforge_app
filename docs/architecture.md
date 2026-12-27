@@ -685,38 +685,46 @@ footprint and the sheets hold the symbol.
   holes this way, which the viewer connects with their outline by an index.
 - The drawing of a Gerber file has the classes that `PcbObjectOpacityCssRenderer` fades and
   hides: those of copper and holes at their shapes, and those of silkscreen, solder mask,
-  and paste at their layers. The hit test gets the hidden layers and objects as well, so
-  clicks and hovering reach nothing that is hidden.
+  paste, and fabrication at their layers. The hit test gets the hidden layers and objects as
+  well, so clicks and hovering reach nothing that is hidden.
 - Every shape on an Altium board states the layer that it lies on, by the number and the
   name that the board gives it, from both sides. A hidden layer takes exactly these shapes
   along, whether or not the file lists the stack of the board, and the hit test passes over
   the items of the same layer. `PcbViewRenderer` hides whole groups of copper only on boards
   whose layers have no number, because the groups of Altium drawings hold several layers.
-- An object of a KiCad or an Altium board can follow several sliders: a line of the
-  silkscreen that belongs to a part follows the one of the silkscreen and the one of the
-  parts. The drawings mark every object with the side of its part (`data-component-side`)
-  and with what its layer is for (`data-layer-role`). `PcbMarkedObjectCss` writes rules for
-  these marks, and the lowest slider counts. Only the outermost element of an object carries
-  marks, so nothing fades twice. An area that KiCad fills beside the copper is a drawing of
-  its layer with the class `pcb-drawing--zone`, by which the slider of the zones reaches it
-  as well, as in KiCad. Drawings of CircuitJSON and Gerber boards have no marks and
-  follow the rules for classes alone.
-- A slider leaves an object of a KiCad or an Altium board a share of the strength that it has
-  without sliders. Many shapes are translucent on their own, so the style sheet repeats this
-  opacity in `--pcb-own-opacity`, and the rules of `SvgFadeCss` multiply by it. The plain share
-  stands in front, for programs that know no variables. `PcbDrawingPageStyles` replaces all
-  variables of an exported drawing except this one, which differs from shape to shape. For
-  CircuitJSON and Gerber boards the style sheet states no such value, and there the share
-  replaces the own opacity of a shape.
+- An object can follow several sliders: a line of the silkscreen that belongs to a part follows
+  the one of the silkscreen and the one of the parts. `PcbObjectSelectors` knows by which marks
+  and classes the drawings of all formats tell the objects of a slider apart, and
+  `PcbObjectOpacityCssRenderer` writes one set of rules per slider. All of them weigh the same,
+  and those of the lowest slider come last, so the lowest slider counts.
+- KiCad and Altium drawings mark every object with the side of its part (`data-component-side`)
+  and with what its layer is for (`data-layer-role`). Only the outermost element of an object
+  carries marks, so nothing fades twice. An area that KiCad fills beside the copper is a drawing
+  of its layer with the class `pcb-drawing--zone`, by which the slider of the zones reaches it
+  as well, as in KiCad. Shapes that a KiCad board draws on copper name their slider in
+  `data-pcb-objects`: that of the zones if they are filled, that of the tracks otherwise.
+- The shapes of a CircuitJSON drawing name all of their sliders in `data-pcb-objects`. Those with
+  a single slider that their class tells go without it: pads and tracks without a part, the
+  board, and the rats nest. The group of a drilled pad has the marks of the pad, so the pad fades
+  together with its hole.
+  `PcbObjectCategories` of `circuitjson-toolkit` finds the categories. Clicks on these boards and
+  the measured areas of all formats use the same class, so they agree with the drawing.
+- A slider leaves an object a share of the strength that it has without sliders. Many shapes are
+  translucent on their own, so the style sheet repeats this opacity in `--pcb-own-opacity`, and
+  the rules of `SvgFadeCss` multiply by it. The plain share stands in front, for programs that
+  know no variables. `PcbDrawingPageStyles` replaces all variables of an exported drawing except
+  this one, which differs from shape to shape. A rule of the style sheet that makes shapes of a
+  board translucent has to state the variable as well.
 - While a slider moves, `PcbObjectOpacityPreviewScheduler` lays rules of
   `PcbObjectOpacityCssRenderer.renderPreview` over the stored ones. They know the values of
   the other sliders, and they show what a stored value of 0 % has hidden.
 - `PcbObjectVisibilityModel.resolveInvisibleKeys` names the objects whose slider stands at
   0 %. `PcbViewController` hands them to hit tests and to the measured area, for boards of
-  every format. The sliders for parts name a side, which no toolkit knows:
-  `EcadPcbHiddenParts` leaves the parts of a hidden side out, together with their pads,
-  since the drawing hides a part with all that belongs to it. Only drawings of Gerber files
-  keep showing it, because their shapes do not tell the side of a part.
+  every format. The sliders for parts name a side, which the hit tests of KiCad and Altium
+  boards do not know: `EcadPcbHiddenParts` leaves the parts of a hidden side out, together with
+  their pads, since the drawing hides a part with all that belongs to it. Only drawings of
+  Gerber files keep showing it, because their shapes do not tell the side of a part, so clicks
+  and measured areas keep it there as well.
 - Every pad of a Gerber drawing is one element, also when its file puts it together from
   several shapes. So a pad needs no rules for its parts, and it is as translucent as a pad
   in one piece. The block of a panel is no pad, but the shapes in it are pads and tracks.

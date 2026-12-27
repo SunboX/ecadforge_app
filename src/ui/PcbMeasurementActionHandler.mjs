@@ -107,16 +107,15 @@ export class PcbMeasurementActionHandler {
             {
                 side: options.side,
                 hiddenLayers: options.hiddenLayers,
-                hiddenObjects: options.hiddenObjects
+                hiddenObjects: EcadPcbHiddenParts.hiddenCategories(
+                    options.documentModel,
+                    options.hiddenObjects
+                )
             }
         )
         const candidates = EcadPcbNetIdentity.withRawNetNames(
             options.documentModel,
-            EcadPcbHiddenParts.withoutHidden(
-                options.documentModel,
-                selection.candidates,
-                options.hiddenObjects
-            )
+            selection.candidates
         )
         options.emitCandidates?.(
             selection.point ||

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PcbInteractionPrimitiveModel } from 'circuitjson-toolkit/extensions'
-import { PcbComponentSideAttributeRenderer } from '../../src/ui/PcbComponentSideAttributeRenderer.mjs'
 import { PcbDiagnosticFocusRenderer } from '../../src/ui/PcbDiagnosticFocusRenderer.mjs'
 import { PcbViewRenderer } from '../../src/ui/PcbViewRenderer.mjs'
 import { PcbViewportToolbarRenderer } from '../../src/ui/PcbViewportToolbarRenderer.mjs'
@@ -156,53 +155,23 @@ test('PcbViewRenderer skips unused hidden-toolbar primitive preparation', () => 
     )
 
     assert.equal(result.count, 0)
-    assert.match(result.markup, /data-pcb-component-side="top"/)
-    assert.match(
-        result.markup,
-        /<[^>]*data-pcb-component-side="bottom"[^>]*data-component-key="B1"/
-    )
+    for (const [part, objects] of [
+        ['A1', 'components-top'],
+        ['B1', 'components-bottom']
+    ]) {
+        assert.match(
+            result.markup,
+            new RegExp(
+                `data-component-key="${part}"[^>]*data-pcb-objects="${objects}[ "]`
+            )
+        )
+    }
     assert.match(result.markup, /hidden[^>]*data-pcb-view-reset="true"/)
     assert.match(
         result.markup,
         /hidden[^>]*data-pcb-trace-length-toggle="true"/
     )
     assert.doesNotMatch(result.markup, /class="[^"]*\bpcb-diagnostic-panel\b/)
-})
-
-/**
- * Verifies incomplete reused component rows retain the primitive fallback.
- */
-test('PcbComponentSideAttributeRenderer falls back for unmapped reused rows', () => {
-    const documentModel = createInteractionPcbDocument()
-    const result = countPrimitiveBuilds(() =>
-        PcbComponentSideAttributeRenderer.render(
-            '<svg><g data-component-key="A1"></g></svg>',
-            documentModel,
-            []
-        )
-    )
-
-    assert.equal(result.count, 1)
-    assert.match(result.markup, /data-pcb-component-side="top"/)
-})
-
-/**
- * Verifies an already prepared model also serves the unmapped-key fallback.
- */
-test('PcbComponentSideAttributeRenderer reuses prepared fallback data', () => {
-    const documentModel = createInteractionPcbDocument()
-    const interactionModel = PcbInteractionPrimitiveModel.build(documentModel)
-    const result = countPrimitiveBuilds(() =>
-        PcbComponentSideAttributeRenderer.render(
-            '<svg><g data-component-key="A1"></g></svg>',
-            documentModel,
-            [],
-            interactionModel
-        )
-    )
-
-    assert.equal(result.count, 0)
-    assert.match(result.markup, /data-pcb-component-side="top"/)
 })
 
 /**
@@ -241,7 +210,7 @@ test('PcbViewRenderer prepares canonical PCB interaction primitives once', () =>
     )
 
     assert.equal(result.count, 1)
-    assert.match(result.markup, /data-pcb-component-side="top"/)
+    assert.match(result.markup, /data-pcb-objects="components-top[ "]/)
     assert.match(
         result.markup,
         /hidden[^>]*data-pcb-trace-length-toggle="true"/

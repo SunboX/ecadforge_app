@@ -120,8 +120,8 @@ const FORMATS = {
             track: [['tracks']],
             via: [['vias']],
             pad: [['pads', 'parts']],
-            // A drilled pad is drawn like a via. Its part lies on the top.
-            drill: [['vias', 'components-top']]
+            // The part of the drilled pad lies on the top.
+            drill: [['pads', 'components-top']]
         }
     }
 }
@@ -300,6 +300,8 @@ test('A measured area leaves invisible objects out', async () => {
         (name) =>
         ({ kind }) =>
             kind === name
+    // The list calls drilled pads vias, too.
+    const isDrilledPad = (row) => isKind('via')(row) && isPart('J1')(row)
 
     for (const [format, corners, files] of [
         [
@@ -336,8 +338,8 @@ test('A measured area leaves invisible objects out', async () => {
 
         for (const [slider, isHidden] of [
             ['tracks', isKind('track')],
-            ['vias', isKind('via')],
-            ['pads', isKind('pad')],
+            ['vias', (row) => isKind('via')(row) && !isDrilledPad(row)],
+            ['pads', (row) => isKind('pad')(row) || isDrilledPad(row)],
             ['components-top', isPart('R1', 'J1')]
         ]) {
             slide(board, { [slider]: 0 })

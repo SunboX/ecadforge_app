@@ -222,6 +222,48 @@ export class FakeGerberPackage {
     }
 
     /**
+     * Returns the files of a board that shows every kind of object on both
+     * sides: a track, an area, pads, a small via, and the silkscreen. One more
+     * file is for the fabrication.
+     * @returns {{ [path: string]: string }}
+     */
+    static varied() {
+        const { FILES } = FakeGerberPackage
+        const via = FakeGerberPackage.#pads('C,0.8', [24, 24])
+        const copper = (y) =>
+            FakeGerberPackage.#layer([
+                ...FakeGerberPackage.#line('C,0.5', [5, y], [15, y]),
+                ...FakeGerberPackage.#area(
+                    [20, y - 1],
+                    [24, y - 1],
+                    [24, y + 1],
+                    [20, y + 1]
+                ),
+                ...FakeGerberPackage.#pads('R,2X1.4', [28, y], [32, y]),
+                ...via
+            ])
+        const openings = (y) =>
+            FakeGerberPackage.#layer(
+                FakeGerberPackage.#pads('R,2.2X1.6', [28, y])
+            )
+
+        return {
+            ...FILES,
+            'made/board-F_Cu.gtl': copper(5),
+            'made/board-B_Cu.gbl': copper(10),
+            'made/board-F_Mask.gts': openings(5),
+            'made/board-B_Mask.gbs': openings(10),
+            'made/board-F_Fab.gbr': FakeGerberPackage.#stating(
+                'AssemblyDrawing,Top',
+                FakeGerberPackage.#layer(
+                    FakeGerberPackage.#line('C,0.1', [5, 7], [15, 7])
+                )
+            ),
+            'made/board-PTH.drl': FakeGerberPackage.#holes(0.4, [24, 24])
+        }
+    }
+
+    /**
      * Returns the files of a board that clears shapes of every kind out of an
      * area, a pad, a track, and the silkscreen. A pad that comes later fills
      * one of the gaps again. All copper of the top is bare. The silkscreen has

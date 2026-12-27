@@ -169,10 +169,12 @@ Some costs of the browser grow with the page and not with the change:
   times as long as all the rest. A single shape is therefore translucent through
   `fill-opacity` and `stroke-opacity`. Groups and texts keep `opacity`, because their
   parts lie on top of each other. `SvgFadeCss` writes such rules for the sliders and
-  for highlighted parts and nets, and `PcbMarkedObjectCss` for objects that follow
-  several sliders. The texts of KiCad boards are groups of lines that lie side by side,
-  so they fade through the colors, too. A rule of a stylesheet that is meant to win over
-  them states all three properties, as the one for pads of the other side does.
+  for highlighted parts and nets, and `PcbObjectOpacityCssRenderer` decides which objects
+  of a slider fade as a whole. The texts of KiCad boards are groups of lines that lie side
+  by side, and those of Altium boards have no line around their letters, so they fade
+  through the colors, too. Those of CircuitJSON boards have one and fade as a whole. A rule
+  of a stylesheet that is meant to win over them states all three properties, as the one
+  for pads of the other side does.
 - Every element takes time and memory when the page builds and lays out a drawing.
   `EcadRendererService` asks the toolkits to join neighboring tracks of one net, and
   in Altium boards also neighboring arcs, up to 16 in one element (`joinTracks`).

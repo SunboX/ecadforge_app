@@ -3,8 +3,8 @@
  * paints each shape on a surface of its own. For the thousands of shapes of a
  * board, that takes many times as long, again on every step of a zoom.
  *
- * Shapes of KiCad boards repeat this opacity in `--pcb-own-opacity`. The sliders
- * of the objects weaken them by a share of it.
+ * Rules that state such an opacity repeat it in `--pcb-own-opacity`. The sliders
+ * of the objects weaken the shapes by a share of it.
  */
 .pcb-svg--app-palette {
     --pcb-surface-fill: rgba(199, 109, 61, 0.24);
@@ -129,11 +129,13 @@
 }
 
 .pcb-svg--gerber .pcb-copper--surface .pcb-track {
+    --pcb-own-opacity: 0.94;
     stroke: var(--pcb-surface-track-color);
     stroke-opacity: 0.94;
 }
 
 .pcb-svg--circuitjson .pcb-copper--surface .pcb-track {
+    --pcb-own-opacity: 0.94;
     stroke: var(--pcb-surface-track-color);
     stroke-opacity: 0.94;
 }
@@ -179,11 +181,13 @@
 }
 
 .pcb-svg--gerber .pcb-copper--subsurface .pcb-track {
+    --pcb-own-opacity: 0.78;
     stroke: var(--pcb-subsurface-track-color);
     stroke-opacity: 0.78;
 }
 
 .pcb-svg--circuitjson .pcb-copper--subsurface .pcb-track {
+    --pcb-own-opacity: 0.78;
     stroke: var(--pcb-subsurface-track-color);
     stroke-opacity: 0.78;
 }
@@ -231,6 +235,7 @@
 .pcb-svg--gerber
     .gerber-role-bottom-silkscreen
     .pcb-drawing--silk.gerber-polarity-dark {
+    --pcb-own-opacity: 0.94;
     fill: var(--pcb-component-text);
     stroke: var(--pcb-component-text);
     fill-opacity: 0.94;
@@ -259,6 +264,7 @@
 }
 
 .pcb-svg--circuitjson :is(circle, rect, polygon).pcb-pad {
+    --pcb-own-opacity: 0.96;
     fill: var(--pcb-copper-solid-fill);
     stroke: var(--pcb-surface-track-color);
     stroke-width: 0.04;
@@ -272,6 +278,7 @@
 }
 
 .pcb-svg--gerber .pcb-copper--surface .pcb-pad {
+    --pcb-own-opacity: 0.96;
     fill: var(--pcb-copper-solid-fill);
     stroke: var(--pcb-surface-track-color);
     fill-opacity: 0.96;
@@ -279,6 +286,7 @@
 }
 
 .pcb-svg--gerber .pcb-copper--subsurface .pcb-pad {
+    --pcb-own-opacity: 0.72;
     fill: var(--pcb-subsurface-track-color);
     stroke: var(--pcb-subsurface-track-color);
     fill-opacity: 0.72;
@@ -291,6 +299,7 @@
 }
 
 .pcb-svg--gerber .pcb-copper .pcb-via {
+    --pcb-own-opacity: 1;
     fill: var(--pcb-via-ring-fill);
     stroke: var(--pcb-surface-track-color);
     fill-opacity: 1;
@@ -305,12 +314,14 @@
 }
 
 .pcb-svg--gerber .pcb-copper--surface .pcb-copper--mask-covered.pcb-track {
+    --pcb-own-opacity: 0.92;
     stroke: var(--pcb-mask-covered-track-color);
     stroke-opacity: 0.92;
 }
 
 .pcb-svg--gerber .pcb-copper--surface .pcb-copper--mask-covered.pcb-pad,
 .pcb-svg--gerber .pcb-copper--surface .pcb-copper--mask-covered.pcb-via {
+    --pcb-own-opacity: 0.9;
     fill: var(--pcb-mask-covered-pad-fill);
     stroke: var(--pcb-mask-covered-track-color);
     fill-opacity: 0.9;
@@ -322,6 +333,7 @@
     .pcb-copper--mask-open.gerber-region.gerber-polarity-dark,
 .pcb-svg--gerber .pcb-copper--surface .pcb-copper--mask-open.pcb-pad,
 .pcb-svg--gerber .pcb-copper--surface .pcb-copper--mask-open.pcb-via {
+    --pcb-own-opacity: 0.98;
     fill: var(--pcb-exposed-copper-fill);
     stroke: var(--pcb-exposed-copper-stroke);
     fill-opacity: 0.98;
@@ -329,6 +341,7 @@
 }
 
 .pcb-svg--gerber .pcb-copper--surface .pcb-copper--mask-open.pcb-track {
+    --pcb-own-opacity: 0.98;
     stroke: var(--pcb-exposed-copper-fill);
     stroke-opacity: 0.98;
 }
@@ -383,6 +396,7 @@
 }
 
 .pcb-svg--gerber .gerber-layer .gerber-polarity-clear {
+    --pcb-own-opacity: 1;
     fill: var(--canvas, #f8f5ef);
     stroke: var(--canvas, #f8f5ef);
     fill-opacity: 1;
@@ -421,6 +435,7 @@
 }
 
 .pcb-svg--circuitjson .pcb-label {
+    --pcb-own-opacity: 0.9;
     fill: var(--pcb-component-text);
     font-size: 0.42px;
     font-weight: 700;
@@ -489,11 +504,12 @@
     --pcb-own-opacity: 0.45;
 }
 
-:is(.pcb-svg--circuitjson, .pcb-svg--kicad) .pcb-keepout {
+.pcb-svg .pcb-keepout {
     fill: rgba(210, 70, 70, 0.1);
     fill-opacity: 1;
     pointer-events: none;
     stroke: rgba(210, 70, 70, 0.74);
+    stroke-opacity: 1;
     /* Lengths of non-scaling strokes are screen pixels, not millimeters. */
     stroke-dasharray: 5 3;
     stroke-width: 1.2;

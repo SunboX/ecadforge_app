@@ -114,8 +114,11 @@ test('the object list dims and hides keepouts without touching copper', async ()
         ['keepouts']
     )
 
-    assert.match(html, /\.pcb-svg \.pcb-keepout \{ opacity: 0 !important; \}/u)
-    assert.doesNotMatch(html, /\.pcb-svg \.pcb-zone \{ opacity/u)
+    assert.match(
+        html,
+        /\.pcb-svg \.pcb-keepout[^{}]* \{ opacity: 0 !important; \}/u
+    )
+    assert.doesNotMatch(html, /\.pcb-zone[^{}]* \{ opacity/u)
     assert.match(html, /data-pcb-view-setting="keepouts"/u)
 })
 

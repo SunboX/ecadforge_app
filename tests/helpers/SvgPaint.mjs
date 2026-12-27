@@ -2,10 +2,20 @@ import { FakeSelector } from './FakeSelector.mjs'
 
 /**
  * Tells how the shapes of a drawing look. It decides between the rules of the
- * page and those of the drawing itself like a browser.
+ * page and those of the drawing itself like a browser. Each instance shows one
+ * state of the drawing.
  */
 export class SvgPaint {
+    /**
+     * Rules by the text of their style sheet. A test looks at many states of a
+     * drawing in the same page.
+     * @type {Map<string, { selector: string, declarations: Map<string, [string, boolean]> }[]>}
+     */
+    static #sheets = new Map()
+
     #rules
+    /** Own values by element and property, since shapes share their parents. */
+    #values = new WeakMap()
 
     /**
      * @param {string} sheet Style sheet of the page.
@@ -40,6 +50,21 @@ export class SvgPaint {
      * @returns {string | undefined}
      */
     own(element, property) {
+        if (!this.#values.has(element)) this.#values.set(element, new Map())
+        const values = this.#values.get(element)
+        if (!values.has(property)) {
+            values.set(property, this.#decide(element, property))
+        }
+        return values.get(property)
+    }
+
+    /**
+     * Decides between all rules for an element and its attribute.
+     * @param {any} element Fake element.
+     * @param {string} property Property.
+     * @returns {string | undefined}
+     */
+    #decide(element, property) {
         let value = element.getAttribute(property) ?? undefined
         let heaviest = 0
         for (const { selector, declarations } of this.#rules) {
@@ -62,8 +87,11 @@ export class SvgPaint {
      * @returns {{ selector: string, declarations: Map<string, [string, boolean]> }[]}
      */
     static #read(sheet) {
+        const known = SvgPaint.#sheets.get(sheet)
+        if (known) return known
+
         const text = sheet.replace(/\/\*[\s\S]*?\*\//g, '')
-        return [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
+        const rules = [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
             ([, selector, body]) => ({
                 selector: selector.trim(),
                 declarations: new Map(
@@ -81,5 +109,7 @@ export class SvgPaint {
                 )
             })
         )
+        SvgPaint.#sheets.set(sheet, rules)
+        return rules
     }
 }

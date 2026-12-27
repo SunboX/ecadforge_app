@@ -212,12 +212,15 @@ test('PcbViewRenderer hides PCB view settings controls', () => {
         )
     })
     assert.match(html, /hidden[^>]*data-pcb-trace-length-toggle="true"/)
-    assert.match(html, /data-pcb-component-side="top"/)
-    assert.match(
-        html,
-        /\.pcb-svg \[data-component-key\]\[data-pcb-component-side='bottom'\]\s*\{\s*opacity: 0/
-    )
-    assert.match(html, /\.pcb-svg \.pcb-silkscreen\s*\{\s*opacity: 0/)
+    assert.match(html, /data-pcb-objects="components-top[ "]/)
+    for (const objects of ['components-bottom', 'silkscreen']) {
+        assert.match(
+            html,
+            new RegExp(
+                `\\.pcb-svg \\[data-pcb-objects~='${objects}'\\][^{}]*\\{ opacity: 0`
+            )
+        )
+    }
 })
 
 /**
