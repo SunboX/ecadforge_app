@@ -20,6 +20,8 @@ export class DocumentViewCompatibility {
         if (viewName === 'schematic') {
             return (
                 Boolean(documentModel.schematic) ||
+                // A blank linked page has no symbols but can still be opened.
+                documentModel.extensions?.kicad?.kind === 'schematic' ||
                 DocumentViewCompatibility.#hasElementPrefix(
                     documentModel,
                     'schematic_'

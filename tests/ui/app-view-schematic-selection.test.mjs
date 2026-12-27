@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { AppController } from '../../src/AppController.mjs'
+import { AppState } from '../../src/core/AppState.mjs'
+import { EcadParserService } from '../../src/core/ecad/EcadParserService.mjs'
 import { AppView } from '../../src/ui/AppView.mjs'
 import { SchematicSelectionMarkerBoundsResolver } from '../../src/ui/SchematicSelectionMarkerBoundsResolver.mjs'
 
@@ -252,11 +255,12 @@ class FakeContentNode extends FakeNode {
 /**
  * Minimal document that exposes the AppView mount nodes.
  */
-class FakeDocument {
+class FakeDocument extends FakeEventTarget {
     /** @type {Map<string, FakeNode>} */
     #nodes
 
     constructor() {
+        super()
         this.body = new FakeNode()
         this.documentElement = new FakeNode()
         this.defaultView = { localStorage: null }
@@ -692,4 +696,178 @@ test('AppView focuses selected schematic symbols on first mount', () => {
     assert.ok(bounds.y >= viewBoxY)
     assert.ok(bounds.x + bounds.width <= viewBoxX + viewBoxWidth)
     assert.ok(bounds.y + bounds.height <= viewBoxY + viewBoxHeight)
+})
+
+/**
+ * Make a KiCad hierarchy with a repeated sheet name and two different drawings
+ * sharing a basename. The project occupies a subdirectory, like a ZIP entry.
+ * @returns {Promise<object>} Initial viewer state with an old selection URL.
+ */
+async function sheetSnapshot() {
+    const source = (file) => `(kicad_sch (version 20260306) (generator "fake")
+        (uuid "00000000-0000-0000-0000-000000000001") (paper "A4")
+        (lib_symbols)
+        (sheet (at 20 30) (size 45 14)
+            (property "Sheetname" "Part") (property "Sheetfile" "${file}")))`
+    const { documents } = await EcadParserService.parseEntries(
+        [
+            ['fake/top.kicad_pro', '{}'],
+            ['fake/top.kicad_sch', source('out/leaf.kicad_sch')],
+            ['fake/leaf.kicad_sch', source('missing.kicad_sch')],
+            ['fake/out/leaf.kicad_sch', source('${KIPRJMOD}/leaf.kicad_sch')]
+        ].map(([name, text]) => ({
+            name,
+            buffer: new TextEncoder().encode(text).buffer
+        })),
+        { worker: false }
+    )
+    const entries = documents.map((documentModel) => ({
+        id: documentModel.source.fileName,
+        opening: 2,
+        documentModel
+    }))
+    const parent = entries.find(({ id }) => id === 'fake/top.kicad_sch')
+    const child = entries.find(({ id }) => id === 'fake/out/leaf.kicad_sch')
+    return {
+        ...createSnapshot(),
+        activeFileName: parent.id,
+        activeDocumentId: parent.id,
+        documentModel: parent.documentModel,
+        documents: [{ ...child, id: 'previous', opening: 1 }, ...entries],
+        selectedPcbComponents: { [parent.id]: 'Part' }
+    }
+}
+
+/**
+ * Read the actual link from the hit area. Both the margin and the full
+ * rectangle must point to the same file.
+ * @param {FakeNode} content Drawing panel.
+ * @returns {FakeSchematicComponentTarget} Link target.
+ */
+function sheetTarget(content) {
+    const links = [
+        ...content.innerHTML.matchAll(
+            /<g class="schematic-symbol-hit-target" data-schematic-component-key="([^"]*)" data-schematic-sheet-file="([^"]*)"/gu
+        )
+    ]
+    assert.equal(links.length, 2)
+    assert.equal(links[0][2], links[1][2])
+    const target = new FakeSchematicComponentTarget(links[0][1])
+    target.setAttribute('data-schematic-sheet-file', links[0][2])
+    return target
+}
+
+test('one click opens the linked KiCad document and updates the address, even on an already highlighted box', async (t) => {
+    const fakeDocument = new FakeDocument()
+    const view = new AppView(fakeDocument)
+    const state = new AppState(await sheetSnapshot())
+    const controller = new AppController({ state, view })
+    const location = {
+        href: 'https://example.test/?view=schematic&document=fake%2Ftop.kicad_sch&component=Part'
+    }
+    const original = {
+        history: globalThis.history,
+        location: globalThis.location
+    }
+    globalThis.location = location
+    globalThis.history = {
+        replaceState: (_state, _title, url) => {
+            location.href = url
+        }
+    }
+    t.after(() => {
+        controller.dispose()
+        for (const [name, value] of Object.entries(original)) {
+            if (value === undefined) delete globalThis[name]
+            else globalThis[name] = value
+        }
+    })
+    await controller.init()
+    const content = fakeDocument.querySelector('#viewContent')
+    assert.equal(state.getSnapshot().activeFileName, 'fake/top.kicad_sch')
+    assert.match(
+        content.innerHTML,
+        /class="schematic-symbol-highlight"[^>]+data-schematic-sheet-file="out\/leaf.kicad_sch"/u
+    )
+    for (const path of ['fake/out/leaf.kicad_sch', 'fake/leaf.kicad_sch']) {
+        content
+            .querySelector('.schematic-svg')
+            .dispatch('click', { target: sheetTarget(content) })
+        assert.equal(state.getSnapshot().activeFileName, path)
+        assert.equal(state.getSnapshot().activeDocumentId, path)
+        assert.equal(state.getSnapshot().activeView, 'schematic')
+        const params = new URL(location.href, 'https://example.test')
+            .searchParams
+        assert.equal(params.get('document'), path)
+        assert.equal(params.has('component'), false)
+    }
+
+    const rail = fakeDocument.querySelector('#documentRail')
+    const clickRow = (attribute, value) => {
+        const button = new FakeNode()
+        button.setAttribute(attribute, value)
+        button.closest = (selector) =>
+            selector === '[' + attribute + ']' ? button : null
+        rail.dispatch('click', { target: button })
+    }
+    clickRow('data-sidebar-tab', 'project')
+    assert.match(
+        rail.innerHTML,
+        /data-document-id="fake\/leaf.kicad_sch" aria-pressed="true"/u
+    )
+    clickRow('data-document-id', 'fake/top.kicad_sch')
+    assert.equal(state.getSnapshot().activeFileName, 'fake/top.kicad_sch')
+    assert.match(
+        rail.innerHTML,
+        /data-document-id="fake\/top.kicad_sch" aria-pressed="true"/u
+    )
+    const params = new URL(location.href, 'https://example.test').searchParams
+    assert.equal(params.get('document'), 'fake/top.kicad_sch')
+    assert.equal(params.get('component'), 'Part')
+})
+
+test('KiCad sheet taps open the linked file, drags and missing links never select components or nets', async () => {
+    const fakeDocument = new FakeDocument()
+    const view = new AppView(fakeDocument)
+    const snapshot = await sheetSnapshot()
+    const received = []
+    const errors = []
+    view.setStatus = (message) => errors.push(message)
+    view.bindDocumentSelection((id) => received.push(id))
+    view.bindPcbComponentSelectionChange((change) => received.push(change))
+    view.bindPcbNetSelectionChange((change) => received.push(change))
+    view.render(snapshot)
+    const content = fakeDocument.querySelector('#viewContent')
+    const svg = content.querySelector('.schematic-svg')
+    const target = sheetTarget(content)
+    dragSchematicAndClick(svg, target)
+    const point = { clientX: 120, clientY: 80 }
+    const moved = { clientX: 180, clientY: 80 }
+    for (const end of [moved, point]) {
+        svg.dispatch('touchstart', {
+            target,
+            touches: [point],
+            preventDefault() {}
+        })
+        if (end === moved) {
+            svg.dispatch('touchmove', {
+                target,
+                touches: [end],
+                preventDefault() {}
+            })
+        }
+        svg.dispatch('touchend', { target, touches: [], changedTouches: [end] })
+        if (end === moved) assert.deepEqual(received, [])
+    }
+    assert.deepEqual(received, ['fake/out/leaf.kicad_sch'])
+    // The other opening and the other directory both still have a leaf.
+    view.render({
+        ...snapshot,
+        documents: snapshot.documents.filter(
+            ({ id }) => id !== 'fake/out/leaf.kicad_sch'
+        )
+    })
+    content.querySelector('.schematic-svg').dispatch('click', { target })
+    assert.deepEqual(received, ['fake/out/leaf.kicad_sch'])
+    assert.match(errors[0], /out\/leaf.kicad_sch/u)
 })

@@ -77,6 +77,11 @@ npm test
 2. Open a bundled sample from `/demo/kicad`, `/demo/altium`, `/?demo=kicad`, or `/?demo=altium`; paste a public GitHub or GitLab project homepage, blob/raw file URL, or tree folder URL; or drop a standalone native Altium `.SchDoc`/`.PcbDoc` file, a KiCad `.kicad_pro` project with its `.kicad_sch`/`.kicad_pcb` files, a standalone KiCad schematic or PCB file, Gerber/Excellon files, a CircuitJSON `.json` file, or a ZIP archive with files of any of these formats into the upload zone. KiCad project folders can also be opened from the header, and hosted project folders can include project-local STEP/STP, WRL/VRML, GLB/GLTF, STL, OBJ, and 3MF models for the `3D` view.
 3. Wait for the worker-backed parser to finish.
 4. Switch between `Schematic`, `PCB`, `3D`, `BOM`, and `Diagnostics`.
+   In a KiCad schematic, click or tap a sheet rectangle to open its drawing.
+   Use **Project** to return to the overview or switch between open sheets.
+   For local projects, open the folder or ZIP so the browser can read the
+   linked files. If you choose a single file, you can grant the browser access
+   to its companion folder when prompted.
 5. In the `PCB` view, use the view settings menu to toggle trace lengths, connectivity guides, manufacturing overlays, grouping overlays, and top/bottom components. Hidden component sides are also excluded from hover and bounds candidate previews. Click a file of a Gerber package in the project sidebar to see it alone, from its side of the board. Hold Ctrl or Cmd to add further files, and click `Composite` for the whole board.
 6. Use `Diagnostics` to inspect parser recovery details when a document is only partially understood. PCB diagnostic focus remains visible while you inspect related primitives and moves the viewport to the focused issue.
 7. In the `3D` view, Gerber/Excellon packages render as bare-board fabrication scenes. Enable missing-model search only when you want the app to fetch unresolved STEP or WRL models from known KiCad library paths, close same-folder KiCad package matches, or the configured component source.

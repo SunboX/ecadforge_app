@@ -167,7 +167,10 @@ export class GitSourceUrlResolver {
         }
 
         const selected = candidates[0]
-        if (selected.fileType === 'kicad_pro' && treeSource.apiUrl) {
+        if (
+            ['kicad_pro', 'kicad_sch'].includes(selected.fileType) &&
+            treeSource.apiUrl
+        ) {
             // A project can reference other files. Resolve its location from
             // the selected folder and revision, never an entry's download URL.
             const name = selected.fileName

@@ -59,7 +59,7 @@ export class AppViewSchematicPanelRenderer {
 
     /**
      * Mounts the schematic view and remembers what it shows.
-     * @param {{ contentNode: HTMLElement, snapshot: object, preservedViewBox: string, mount?: import('./SchematicViewMount.mjs').SchematicViewMount | null, onComponentSelectionChange: (change: { documentId: string, componentKey: string, source?: string }, options?: { isFollowed?: boolean }) => void, onNetSelectionChange: ((change: { documentId: string, netName: string, source?: string }) => void) | null }} options Render options.
+     * @param {{ contentNode: HTMLElement, snapshot: object, preservedViewBox: string, mount?: import('./SchematicViewMount.mjs').SchematicViewMount | null, onSheetSelection?: (sheetFile: string) => void, onComponentSelectionChange: (change: { documentId: string, componentKey: string, source?: string }, options?: { isFollowed?: boolean }) => void, onNetSelectionChange: ((change: { documentId: string, netName: string, source?: string }) => void) | null }} options Render options.
      * @returns {SchematicViewController}
      */
     static render(options) {
@@ -75,6 +75,7 @@ export class AppViewSchematicPanelRenderer {
                 documentId,
                 preservedViewBox: options.preservedViewBox,
                 mount: options.mount,
+                onSheetSelection: options.onSheetSelection,
                 onComponentSelectionChange: options.onComponentSelectionChange,
                 onNetSelectionChange: options.onNetSelectionChange
             }

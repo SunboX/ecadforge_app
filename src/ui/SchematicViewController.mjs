@@ -33,6 +33,7 @@ export class SchematicViewController {
      * @param {any} contentNode Mount node of the view.
      * @param {object} documentModel Document model.
      * @param {object} options View options.
+     * @param {((sheetFile: string) => void) | null} [options.onSheetSelection] Open a linked sheet.
      * @param {string} options.documentId Document id of the emitted selections.
      * @param {object} [options.worksheet] Optional manual KiCad layout.
      * @param {string} [options.drawingSheet] Drawing sheet preference.
@@ -67,7 +68,8 @@ export class SchematicViewController {
             svgNode,
             options.documentId,
             options.onComponentSelectionChange || null,
-            options.onNetSelectionChange || null
+            options.onNetSelectionChange || null,
+            options.onSheetSelection || null
         )
     }
 

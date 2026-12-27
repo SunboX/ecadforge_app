@@ -17,12 +17,12 @@ const WKS = '(kicad_wks (version 20231118) (tbtext "Project" (pos 5 5)))'
 const SCH =
     '(kicad_sch (version 20260306) (generator example) (paper "A4") (lib_symbols)'
 
-/** @param {string} path Layout reference. @returns {string} Test project. */
-function project(path) {
+/** @param {string} path Layout reference. @param {string} [root] Declared root file. @returns {string} Test project. */
+function project(path, root = 'unit.kicad_sch') {
     return JSON.stringify({
         schematic: {
             page_layout_descr_file: path,
-            top_level_sheets: [{ filename: ROOT }]
+            top_level_sheets: [{ filename: root }]
         }
     })
 }
@@ -45,7 +45,7 @@ function embeddedFiles() {
     ]).toString('base64')
     const checksum = createHash('sha256').update(bytes).digest('hex')
     return {
-        [PROJECT]: project(EMBED),
+        [PROJECT]: project(EMBED, ROOT),
         [CHILD]: SCH + ')',
         [ROOT]:
             SCH +

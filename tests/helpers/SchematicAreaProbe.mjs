@@ -108,7 +108,7 @@ export class SchematicAreaProbe {
         const pattern = new RegExp(
             '<g class="' +
                 groupClass +
-                '" data-schematic-component-key="([^"]*)"><rect class="' +
+                '" data-schematic-component-key="([^"]*)"(?: data-schematic-sheet-file="[^"]+")?><rect class="' +
                 rectClass +
                 BOX,
             'g'

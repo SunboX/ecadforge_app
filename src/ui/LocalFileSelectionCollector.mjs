@@ -1,4 +1,5 @@
 import { EcadFormatRegistry } from '../core/ecad/EcadFormatRegistry.mjs'
+import { KicadSheetPath } from '../KicadSheetPath.mjs'
 import { KicadProjectDrawingSheet } from 'kicad-toolkit/extensions'
 
 /**
@@ -237,39 +238,87 @@ export class LocalFileSelectionCollector {
                     )
                 }
             )
-        // A selected child sheet may get its layout from the root schematic.
-        // Only open declared roots from this user-approved directory.
-        const selected = selectedFiles.map(
-            (file) => file.webkitRelativePath || file.name
+        if (sheets.size) {
+            await LocalFileSelectionCollector.#collectLinkedSheets(
+                selectedFiles,
+                companions,
+                sheets
+            )
+        }
+        return companions
+    }
+
+    /**
+     * Walks only the links of selected sheets and project roots. Paths stay
+     * relative to the granted folder, whose index is the only source of files.
+     * @param {File[]} selectedFiles Files chosen explicitly.
+     * @param {File[]} companions Project context and additional sheets to open.
+     * @param {Map<string, FileSystemFileHandle>} sheets Schematics in the chosen folder.
+     */
+    static async #collectLinkedSheets(selectedFiles, companions, sheets) {
+        const selected = new Map(
+            selectedFiles.map((file) => [
+                file.webkitRelativePath || file.name,
+                file
+            ])
         )
+        const pending = new Map()
+        for (const path of selected.keys()) {
+            if (/\.kicad_sch$/iu.test(path)) pending.set(path, '')
+        }
         const projects = [...selectedFiles, ...companions].filter((file) =>
             /\.kicad_pro$/iu.test(file.name)
         )
         for (const project of projects) {
             const path = project.webkitRelativePath || project.name
             const directory = path.slice(0, path.lastIndexOf('/') + 1)
-            if (!selected.some((name) => name.startsWith(directory))) continue
-            const roots = KicadProjectDrawingSheet.embeddedRoots(
-                await project.arrayBuffer(),
-                path
+            const members = [...selected.keys()].filter((name) =>
+                name.startsWith(directory)
             )
-            for (const root of roots) {
-                if (!sheets.has(root) || selected.includes(root)) continue
-                try {
-                    const file = await sheets.get(root).getFile()
+            if (!members.length) continue
+            for (const member of members) {
+                if (pending.has(member)) pending.set(member, path)
+            }
+            try {
+                const buffer = await project.arrayBuffer()
+                // A project found beside a selected child only needs to
+                // supply its root when the root carries the embedded layout.
+                const roots = selected.has(path)
+                    ? KicadSheetPath.roots(buffer, path)
+                    : KicadProjectDrawingSheet.embeddedRoots(buffer, path)
+                for (const root of roots) pending.set(root, path)
+            } catch {
+                // An unavailable project does not prevent reading a selected sheet.
+            }
+        }
+
+        // Map iteration includes newly discovered paths. Retaining each key
+        // also prevents cycles and duplicate reads of shared child sheets.
+        for (const [path, project] of pending) {
+            const original = selected.get(path)
+            if (!original && !sheets.has(path)) continue
+            try {
+                const file = original || (await sheets.get(path).getFile())
+                const buffer = await file.arrayBuffer()
+                if (!original) {
                     companions.push(
                         LocalFileSelectionCollector.#withRelativePath(
                             file,
-                            root
+                            path
                         )
                     )
-                    sheets.delete(root)
-                } catch {
-                    // The linked schematic still works with a default sheet.
                 }
+                for (const child of KicadSheetPath.children(
+                    buffer,
+                    path,
+                    project
+                )) {
+                    if (!pending.has(child)) pending.set(child, project)
+                }
+            } catch {
+                // A linked sheet may have disappeared since the folder scan.
             }
         }
-        return companions
     }
 
     /**

@@ -4,6 +4,7 @@ import { OpenedFiles } from '../core/OpenedFiles.mjs'
 import { EcadDocumentDiagnostics } from '../core/ecad/EcadDocumentDiagnostics.mjs'
 import { AppViewRenderGraph } from './AppViewRenderGraph.mjs'
 import { AppViewBomPanelRenderer } from './AppViewBomPanelRenderer.mjs'
+import { KicadSheetNavigation } from './KicadSheetNavigation.mjs'
 import { DocumentRailRenderer } from './DocumentRailRenderer.mjs'
 import { ViewerModeClassRenderer } from './ViewerModeClassRenderer.mjs'
 import { HeroPreviewController } from './HeroPreviewController.mjs'
@@ -84,6 +85,8 @@ export class AppView {
 
     /** @type {import('./SchematicViewController.mjs').SchematicViewController | null} */
     #schematicViewController
+    /** @type {((sheetFile: string) => void) | null} */
+    #openSheet = null
 
     /** @type {import('./PcbViewController.mjs').PcbViewController | null} */
     #pcbViewController
@@ -274,10 +277,7 @@ export class AppView {
         this.#statusMessages.show(value, status)
     }
 
-    /**
-     * Renders app version.
-     * @param {string} version
-     */
+    /** @param {string} version App version. */
     setVersion(version) {
         if (this.#versionNode) {
             this.#versionNode.textContent = version || '—'
@@ -397,8 +397,17 @@ export class AppView {
         })
     }
 
-    /** @param {(documentId: string) => void} callback Document selected in the preview rail. */
+    /** @param {(documentId: string) => void} callback Document selected in the rail or drawing. */
     bindDocumentSelection(callback) {
+        this.#openSheet = (file) => {
+            const id = KicadSheetNavigation.documentId(this.#lastSnapshot, file)
+            if (id) callback(id)
+            else
+                this.setStatus(
+                    file + ' – ' + this.#translate('preview.unavailable'),
+                    'error'
+                )
+        }
         ViewerSidebarEventBinder.bindDocumentSelection(
             this.#documentRailNode,
             callback
@@ -904,6 +913,7 @@ export class AppView {
                     contentNode: this.#contentNode,
                     snapshot,
                     preservedViewBox: preservedSchematicViewBox,
+                    onSheetSelection: (file) => this.#openSheet?.(file),
                     mount,
                     onComponentSelectionChange,
                     onNetSelectionChange: this.#pcbNetSelectionCallback
@@ -973,21 +983,13 @@ export class AppView {
         )
     }
 
-    /**
-     * Disposes the active schematic view controller before the panel content
-     * changes.
-     * @returns {void}
-     */
+    /** Disposes the active schematic view before the panel changes. */
     #disposeSchematicViewController() {
         this.#schematicViewController?.dispose()
         this.#schematicViewController = null
     }
 
-    /**
-     * Disposes the active PCB view controller before the panel content
-     * changes.
-     * @returns {void}
-     */
+    /** Disposes the active PCB view before the panel changes. */
     #disposePcbViewController() {
         this.#pcbViewController?.dispose()
         this.#pcbViewController = null

@@ -5,6 +5,7 @@ import { GitHubAltiumProjectManifest } from './GitHubAltiumProjectManifest.mjs'
 import { GitHubCompanionAssetLoader } from './GitHubCompanionAssetLoader.mjs'
 import { GitHubStepDownload } from './GitHubStepDownload.mjs'
 import { GitKicadProjectFiles } from './GitKicadProjectFiles.mjs'
+import { GitKicadSheetLoader } from './GitKicadSheetLoader.mjs'
 import { GitProjectRootSourceLoader } from './GitProjectRootSourceLoader.mjs'
 import { GitSourceError } from './GitSourceError.mjs'
 import { GitSourceUrlResolver } from './GitSourceUrlResolver.mjs'
@@ -359,8 +360,8 @@ export class GitHubSourceLoader {
      * @returns {Promise<{ name: string, buffer: ArrayBuffer }[]>} Parser entries.
      */
     async #loadEntryFiles(files) {
-        const loaded = await Promise.all(
-            files.map(async (file) => {
+        return GitKicadSheetLoader.load(
+            async (file) => {
                 try {
                     return {
                         name: file.fileName,
@@ -380,13 +381,14 @@ export class GitHubSourceLoader {
                         return null
                     throw error
                 }
-            })
+            },
+            files,
+            this.#files
         )
-        return loaded.filter(Boolean)
     }
 
     /**
-     * Loads only the requested project document and buffered project context.
+     * Loads the requested document with its linked sheets and project context.
      * @param {object} resolved Resolved source.
      * @param {object[]} files Files of the project.
      * @param {unknown} preferredDocument Requested document path.
@@ -418,7 +420,7 @@ export class GitHubSourceLoader {
                 (file.buffer instanceof ArrayBuffer &&
                     resolved.fileType !== 'kicad_pro') ||
                 (needsProject &&
-                    (file.embeddedRoot ||
+                    (/\.kicad_sch$/iu.test(file.fileName) ||
                         EcadFormatRegistry.isProjectContext(file.fileName)))
         )
         const initialSet = new Set(initialFiles)

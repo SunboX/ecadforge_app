@@ -20,6 +20,12 @@
 
 ## Network Behavior
 
+- Opening a GitHub or GitLab KiCad project or schematic reads linked
+  `.kicad_sch` files on the same host, repository and revision. The viewer
+  requests up to six sheets concurrently and at most 512 sheets per import,
+  including declared roots. It rejects absolute paths, URLs, encoded escapes,
+  links above the repository root and redirects on companion requests.
+  Local sheet links only use selected files and directories or archive entries.
 - The Request support link opens GitHub Issues only when activated. The
   `prepare_issue_report` WebMCP tool prepares public report text and a GitHub
   URL locally; submission uses the user's or agent's authenticated GitHub

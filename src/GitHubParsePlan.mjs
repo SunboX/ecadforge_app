@@ -1,6 +1,5 @@
 import { EcadFormatRegistry } from './core/ecad/EcadFormatRegistry.mjs'
 import { EcadDocumentType } from './core/ecad/EcadDocumentType.mjs'
-import { KicadProjectDrawingSheet } from 'kicad-toolkit/extensions'
 
 /**
  * Builds prioritized parser batches for GitHub project deep links.
@@ -32,23 +31,15 @@ export class GitHubParsePlan {
         const projectEntries = sourceEntries.filter((entry) =>
             EcadFormatRegistry.isProjectContext(entry.name)
         )
-        const roots = new Set(
-            projectEntries
-                .filter((entry) => /\.kicad_pro$/iu.test(entry.name))
-                .flatMap((entry) =>
-                    KicadProjectDrawingSheet.embeddedRoots(
-                        entry.buffer,
-                        entry.name
-                    )
-                )
-        )
-        const rootEntries = sourceEntries.filter((entry) =>
-            roots.has(entry.name)
-        )
+        // A linked sheet must be available on the first click. Splitting
+        // the hierarchy here can also lose it when a deferred PCB already exists.
+        const sheets = /\.kicad_sch$/iu.test(preferredEntry.name)
+            ? sourceEntries.filter((entry) => /\.kicad_sch$/iu.test(entry.name))
+            : []
         const initialEntries = GitHubParsePlan.#dedupeEntries([
             ...projectEntries,
             preferredEntry,
-            ...(/\.kicad_sch$/iu.test(preferredEntry.name) ? rootEntries : [])
+            ...sheets
         ])
         const initialKeys = new Set(
             initialEntries.map((entry) =>
@@ -60,15 +51,7 @@ export class GitHubParsePlan {
                 !initialKeys.has(GitHubParsePlan.#normalizePath(entry?.name))
         )
         const deferredEntries = remaining.length
-            ? GitHubParsePlan.#dedupeEntries([
-                  ...projectEntries,
-                  ...remaining,
-                  ...(remaining.some((entry) =>
-                      /\.kicad_sch$/iu.test(entry.name)
-                  )
-                      ? rootEntries
-                      : [])
-              ])
+            ? GitHubParsePlan.#dedupeEntries([...projectEntries, ...remaining])
             : []
 
         return {
@@ -179,10 +162,11 @@ export class GitHubParsePlan {
      * @returns {string}
      */
     static #normalizePath(value) {
-        return String(value || '')
+        const path = String(value || '')
             .trim()
             .replaceAll('\\', '/')
             .replace(/\/+/gu, '/')
-            .toLowerCase()
+        // Git paths differing only by case can name distinct sheets.
+        return /\.kicad_sch$/iu.test(path) ? path : path.toLowerCase()
     }
 }

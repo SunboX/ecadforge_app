@@ -253,6 +253,14 @@ remains accessible when JavaScript or WebMCP is unavailable.
   until it is closed.
 - Files loaded through a GitHub or GitLab address follow the same rules, also
   the project files that are loaded after the first document has opened.
+- Opening a hosted KiCad project or schematic follows linked sheets recursively
+  and includes each reachable file once. Relative paths start at the referring
+  sheet. The project directory anchors `${KIPRJMOD}`. Shared or cyclic links
+  terminate and unavailable children leave other sheets usable.
+- One click or tap on a KiCad sheet rectangle opens its drawing within the
+  same import and updates the document URL. Dragging pans without following a
+  link. The project list provides a route back. These actions also work with
+  local folders, ZIP archives and files from a granted companion directory.
 - For GitHub, GitLab and bundled projects, `view=pcb` lets users work with the
   board while sheets and their layouts download. With `view=schematic`, users
   can switch sheets while boards download. The toolbar shows background activity

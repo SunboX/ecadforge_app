@@ -12,10 +12,21 @@ export class SchematicComponentSelectionBinder {
      * @param {string} documentId Active document id.
      * @param {((change: { documentId: string, componentKey: string, source: string }, options: { isFollowed: boolean }) => void) | null} componentCallback Component selection callback. The options tell whether the net selection of the same click follows at once.
      * @param {((change: { documentId: string, netName: string, source: string }) => void) | null} [netCallback] Net selection callback.
+     * @param {((sheetFile: string) => void) | null} [sheetCallback] Open a linked sheet.
      * @returns {() => void} Function that removes the bound listeners.
      */
-    static bind(svgNode, documentId, componentCallback, netCallback = null) {
-        if (!svgNode || (!componentCallback && !netCallback) || !documentId) {
+    static bind(
+        svgNode,
+        documentId,
+        componentCallback,
+        netCallback = null,
+        sheetCallback = null
+    ) {
+        if (
+            !svgNode ||
+            (!componentCallback && !netCallback && !sheetCallback) ||
+            !documentId
+        ) {
             return () => {}
         }
 
@@ -33,7 +44,8 @@ export class SchematicComponentSelectionBinder {
                 event,
                 documentId,
                 componentCallback,
-                netCallback
+                netCallback,
+                sheetCallback
             )
         }
         const handleTouchStart = (event) => {
@@ -52,7 +64,8 @@ export class SchematicComponentSelectionBinder {
                 tap,
                 documentId,
                 componentCallback,
-                netCallback
+                netCallback,
+                sheetCallback
             )
         }
         const handleTouchCancel = () => {
@@ -84,13 +97,27 @@ export class SchematicComponentSelectionBinder {
      * @param {string} documentId Active document id.
      * @param {((change: { documentId: string, componentKey: string, source: string }, options: { isFollowed: boolean }) => void) | null} componentCallback Component selection callback.
      * @param {((change: { documentId: string, netName: string, source: string }) => void) | null} netCallback Net selection callback.
+     * @param {((sheetFile: string) => void) | null} sheetCallback Open a linked sheet.
      * @returns {void}
      */
-    static #emitSelection(event, documentId, componentCallback, netCallback) {
+    static #emitSelection(
+        event,
+        documentId,
+        componentCallback,
+        netCallback,
+        sheetCallback
+    ) {
         const netNode = event.target?.closest?.('[data-schematic-net-name]')
         const componentNode = event.target?.closest?.(
             '[data-schematic-component-key]'
         )
+        const sheetFile = componentNode?.getAttribute?.(
+            'data-schematic-sheet-file'
+        )
+        if (sheetFile) {
+            sheetCallback?.(sheetFile)
+            return
+        }
         if (typeof componentCallback === 'function') {
             componentCallback(
                 {

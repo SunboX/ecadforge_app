@@ -1,3 +1,5 @@
+import { KicadExtensionResolver } from 'kicad-toolkit/extensions'
+import { KicadSheetPath } from './KicadSheetPath.mjs'
 import { AppControllerRecentDocuments } from './AppControllerRecentDocuments.mjs'
 import { DocumentViewCompatibility } from './DocumentViewCompatibility.mjs'
 import { DocumentPreferredViewResolver } from './DocumentPreferredViewResolver.mjs'
@@ -285,10 +287,29 @@ export class AppControllerDocumentSelection {
      * @returns {string}
      */
     static #resolveBestLoadedDocumentId(documents, viewName) {
+        const linked = new Set()
+        if (viewName === 'schematic') {
+            for (const { documentModel } of documents || []) {
+                const schematic =
+                    KicadExtensionResolver.nativeModel(documentModel)?.schematic
+                const file = EcadDocumentType.fileName(documentModel)
+                for (const symbol of schematic?.sheetSymbols || []) {
+                    const path = KicadSheetPath.resolve(
+                        file,
+                        symbol.fileName,
+                        schematic.sheet?.projectFileName
+                    )
+                    if (path && path !== file) linked.add(path)
+                }
+            }
+        }
         const rankedDocuments = (documents || [])
             .map((entry, index) => ({
                 entry,
                 index,
+                child: linked.has(
+                    EcadDocumentType.fileName(entry.documentModel)
+                ),
                 score: AppControllerDocumentSelection.#scoreLoadedDocument(
                     entry?.documentModel,
                     viewName
@@ -296,7 +317,12 @@ export class AppControllerDocumentSelection {
             }))
             .filter((ranked) => Number.isFinite(ranked.score))
             .sort((left, right) => {
-                return right.score - left.score || left.index - right.index
+                // Prefer a hierarchy root even if a child sorts first in the folder.
+                return (
+                    Number(left.child) - Number(right.child) ||
+                    right.score - left.score ||
+                    left.index - right.index
+                )
             })
 
         return rankedDocuments[0]?.entry?.id || ''

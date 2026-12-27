@@ -81,8 +81,12 @@ export class SchematicComponentHighlightRenderer {
         )
         const areas = SchematicComponentAreaModel.resolve(elements)
         const margins = SchematicSelectionScale.resolve(elements, areas)
+        const isKicad =
+            EcadFormatRegistry.sourceFormatForDocument(documentModel) ===
+            'kicad'
         const targets = areas.map((area) => ({
             ...area,
+            sheetFile: isKicad ? area.sheetFile : undefined,
             box: this.#growBounds(area.bounds, margins),
             anchorBoundsList: area.bodies
         }))
@@ -92,8 +96,8 @@ export class SchematicComponentHighlightRenderer {
 
     /**
      * Describes the symbols as an overlay of the drawing.
-     * @param {{ key: string, box: { x: number, y: number, width: number, height: number, radius: number }, anchorBoundsList: { minX: number, minY: number, maxX: number, maxY: number }[] }[]} targets Component targets.
-     * @param {{ key: string, box: { x: number, y: number, width: number, height: number, radius: number } }[]} hitTargets Areas that take clicks, from the bottom to the top.
+     * @param {{ key: string, sheetFile?: string, box: { x: number, y: number, width: number, height: number, radius: number }, anchorBoundsList: { minX: number, minY: number, maxX: number, maxY: number }[] }[]} targets Component targets.
+     * @param {{ key: string, sheetFile?: string, box: { x: number, y: number, width: number, height: number, radius: number } }[]} hitTargets Areas that take clicks, from the bottom to the top.
      * @returns {import('./SchematicSheetDrawing.mjs').SchematicOverlay | null}
      */
     static #createOverlay(targets, hitTargets) {
@@ -106,7 +110,7 @@ export class SchematicComponentHighlightRenderer {
                 targets
                     .filter((target) => target.key === key)
                     .map((target) => ({
-                        markup: this.#renderHighlight(target.key, target.box),
+                        markup: this.#renderHighlight(target),
                         anchors: target.anchorBoundsList
                     }))
         }
@@ -117,13 +121,14 @@ export class SchematicComponentHighlightRenderer {
      * lie below everything that is drawn, so a margin only takes clicks beside
      * the symbols. In both layers the smaller symbol lies on top, so a large
      * one does not cover what stands within it.
-     * @param {{ key: string, bounds: { minX: number, minY: number, maxX: number, maxY: number }, box: { x: number, y: number, width: number, height: number, radius: number } }[]} targets Component targets.
-     * @returns {{ key: string, box: { x: number, y: number, width: number, height: number, radius: number } }[]} Stacked targets.
+     * @param {{ key: string, sheetFile?: string, bounds: { minX: number, minY: number, maxX: number, maxY: number }, box: { x: number, y: number, width: number, height: number, radius: number } }[]} targets Component targets.
+     * @returns {{ key: string, sheetFile?: string, box: { x: number, y: number, width: number, height: number, radius: number } }[]} Stacked targets.
      */
     static #stackTargets(targets) {
         const drawings = targets
-            .map(({ key, bounds, box }) => ({
+            .map(({ key, sheetFile, bounds, box }) => ({
                 key,
+                sheetFile,
                 margin: box,
                 box: {
                     x: bounds.minX,
@@ -140,7 +145,11 @@ export class SchematicComponentHighlightRenderer {
             )
 
         return [
-            ...drawings.map(({ key, margin }) => ({ key, box: margin })),
+            ...drawings.map(({ key, sheetFile, margin }) => ({
+                key,
+                sheetFile,
+                box: margin
+            })),
             ...drawings.filter(({ box }) => box.width > 0 && box.height > 0)
         ]
     }
@@ -151,7 +160,7 @@ export class SchematicComponentHighlightRenderer {
      * @param {any} component Component metadata.
      * @param {number} index Component index.
      * @param {boolean} isKicad Whether coordinates are direct.
-     * @returns {{ key: string, box: { x: number, y: number, width: number, height: number, radius: number }, anchorBoundsList: { minX: number, minY: number, maxX: number, maxY: number }[] } | null}
+     * @returns {{ key: string, sheetFile?: string, box: { x: number, y: number, width: number, height: number, radius: number }, anchorBoundsList: { minX: number, minY: number, maxX: number, maxY: number }[] } | null}
      */
     static #resolveComponentTarget(schematic, component, index, isKicad) {
         const key = PcbComponentSelectionModel.resolveComponentKey(
@@ -769,8 +778,28 @@ export class SchematicComponentHighlightRenderer {
     }
 
     /**
+     * Keep the file on the drawn box, its margin and any highlight. The
+     * displayed name alone cannot disambiguate a sheet and a component.
+     * @param {{ key: string, sheetFile?: string }} target Symbol or sheet.
+     * @returns {string} Escaped SVG attributes.
+     */
+    static #targetAttributes({ key, sheetFile }) {
+        const keyAttribute =
+            ' data-schematic-component-key="' +
+            SchematicMarkupTools.escapeHtml(key) +
+            '"'
+        if (!sheetFile) return keyAttribute
+        return (
+            keyAttribute +
+            ' data-schematic-sheet-file="' +
+            SchematicMarkupTools.escapeHtml(sheetFile) +
+            '"'
+        )
+    }
+
+    /**
      * Renders invisible symbol click targets.
-     * @param {{ key: string, box: { x: number, y: number, width: number, height: number, radius: number } }[]} targets Component targets.
+     * @param {{ key: string, sheetFile?: string, box: { x: number, y: number, width: number, height: number, radius: number } }[]} targets Component targets.
      * @returns {string}
      */
     static #renderHitTargets(targets) {
@@ -779,9 +808,9 @@ export class SchematicComponentHighlightRenderer {
             targets
                 .map(
                     (target) =>
-                        '<g class="schematic-symbol-hit-target" data-schematic-component-key="' +
-                        SchematicMarkupTools.escapeHtml(target.key) +
-                        '"><rect class="schematic-symbol-hit-target__area" x="' +
+                        '<g class="schematic-symbol-hit-target"' +
+                        this.#targetAttributes(target) +
+                        '><rect class="schematic-symbol-hit-target__area" x="' +
                         SchematicMarkupTools.formatNumber(target.box.x) +
                         '" y="' +
                         SchematicMarkupTools.formatNumber(target.box.y) +
@@ -800,15 +829,15 @@ export class SchematicComponentHighlightRenderer {
 
     /**
      * Renders the SVG selection marker.
-     * @param {string} key Selected component key.
-     * @param {{ x: number, y: number, width: number, height: number, radius: number }} box Highlight box.
+     * @param {{ key: string, sheetFile?: string, box: { x: number, y: number, width: number, height: number, radius: number } }} target Highlight target.
      * @returns {string}
      */
-    static #renderHighlight(key, box) {
+    static #renderHighlight(target) {
+        const { box } = target
         return (
-            '<g class="schematic-symbol-highlight" data-schematic-component-key="' +
-            SchematicMarkupTools.escapeHtml(key) +
-            '"><rect class="schematic-symbol-highlight__fill" x="' +
+            '<g class="schematic-symbol-highlight"' +
+            this.#targetAttributes(target) +
+            '><rect class="schematic-symbol-highlight__fill" x="' +
             SchematicMarkupTools.formatNumber(box.x) +
             '" y="' +
             SchematicMarkupTools.formatNumber(box.y) +

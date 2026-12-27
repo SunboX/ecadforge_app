@@ -1,17 +1,17 @@
 import { KicadProjectDrawingSheet } from 'kicad-toolkit/extensions'
+import { KicadSheetPath } from './KicadSheetPath.mjs'
 import { GitSourceError } from './GitSourceError.mjs'
 
 /** Plans KiCad project files under the selected repository and revision. */
 export class GitKicadProjectFiles {
+    /** Upper bound on declared and recursively discovered hosted sheets together. */
+    static MAX_SHEETS = 512
+
     /**
-     * Keeps the ref outside the path namespace seen by the project. Only a
-     * worksheet above the project directory requires repository-relative names.
-     * @param {string} rawUrl Normalized GitHub or GitLab manifest URL.
-     * @param {ArrayBuffer} buffer Project metadata.
-     * @param {string} [preferredDocument] Linked sheet or board.
-     * @returns {object[]} File descriptors for the source loader.
+     * @param {string} rawUrl Normalized raw file URL.
+     * @returns {{ base: string, path: string[] }} Fixed revision URL and decoded file path.
      */
-    static build(rawUrl, buffer, preferredDocument = '') {
+    static location(rawUrl) {
         const url = new URL(rawUrl)
         const parts = url.pathname.slice(1).split('/')
         const start =
@@ -28,24 +28,47 @@ export class GitKicadProjectFiles {
             throw new GitSourceError('sourceFormat')
         }
 
+        return {
+            base: url.origin + '/' + parts.slice(0, start).join('/') + '/',
+            path
+        }
+    }
+
+    /**
+     * Keep the ref outside the project namespace. A worksheet or root sheet
+     * above the project directory requires repository-relative names.
+     * @param {string} rawUrl Normalized GitHub or GitLab manifest URL.
+     * @param {ArrayBuffer} buffer Project metadata.
+     * @param {string} [preferredDocument] Linked sheet or board.
+     * @returns {object[]} File descriptors for the source loader.
+     */
+    static build(rawUrl, buffer, preferredDocument = '') {
+        const { base, path } = this.location(rawUrl)
         const project = path.at(-1)
         const repositoryPath = path.join('/')
-        const local = KicadProjectDrawingSheet.relativePath(buffer, project)
-        const worksheet =
-            local ||
-            KicadProjectDrawingSheet.relativePath(buffer, repositoryPath)
-        const rebase = !local && Boolean(worksheet)
-        const fileName = rebase ? repositoryPath : project
-        const base = parts.slice(0, rebase ? start : -1).join('/')
-        const roots = KicadProjectDrawingSheet.embeddedRoots(buffer, fileName)
+        const directory = repositoryPath.slice(0, -project.length)
+        const layout = KicadProjectDrawingSheet.relativePath(
+            buffer,
+            repositoryPath
+        )
+        const roots = KicadSheetPath.roots(buffer, repositoryPath).slice(
+            0,
+            this.MAX_SHEETS
+        )
+        const rebase =
+            Boolean(layout && !layout.startsWith(directory)) ||
+            roots.some((name) => !name.startsWith(directory))
+        const prefix = rebase ? '' : directory
+        const fileName = repositoryPath.slice(prefix.length)
         const stem = fileName.replace(/\.kicad_pro$/iu, '')
+        const worksheet = layout.slice(prefix.length)
         const files = []
         const child = GitKicadProjectFiles.#preferredSheet(
             preferredDocument,
             path,
             rebase
         )
-        const schematics = roots.length ? roots : [stem + '.kicad_sch']
+        const schematics = roots.map((name) => name.slice(prefix.length))
         if (
             child &&
             !schematics.some(
@@ -55,9 +78,9 @@ export class GitKicadProjectFiles {
             files.push({ fileName: child, optional: true })
         }
         for (const sheet of schematics) {
+            if (files.length >= this.MAX_SHEETS) break
             files.push({
                 fileName: sheet,
-                embeddedRoot: roots.length > 0,
                 optional: Boolean(child && child !== sheet) || roots.length > 1
             })
         }
@@ -72,11 +95,12 @@ export class GitKicadProjectFiles {
                 throw new GitSourceError('sourceFormat')
             }
             file.rawUrl =
-                url.origin +
-                '/' +
                 base +
-                '/' +
-                segments.map(encodeURIComponent).join('/')
+                (prefix + file.fileName)
+                    .split('/')
+                    .map(encodeURIComponent)
+                    .join('/')
+            file.projectName = fileName
             file.restrictRedirects = true
         }
         return [{ rawUrl, fileName, buffer }, ...files]

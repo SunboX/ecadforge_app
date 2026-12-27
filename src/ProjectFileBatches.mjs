@@ -37,7 +37,15 @@ export class ProjectFileBatches {
         if (!hasDrawing || !later.length) return { entries: await read(files) }
 
         const requested = read(first)
-        const remaining = read(later)
+        // A linked sheet can move the common directory up a level. Let
+        // discovery name the already buffered project in that same directory.
+        const buffered = first.filter(
+            (file) =>
+                view === 'pcb' &&
+                file.buffer &&
+                /\.kicad_pro$/iu.test(file.fileName)
+        )
+        const remaining = read([...buffered, ...later])
         // Observe an early background failure without hiding it from the caller.
         void remaining.catch(() => {})
         const entries = await requested
@@ -47,7 +55,7 @@ export class ProjectFileBatches {
             )
         ) {
             // The requested drawing was optional and absent. Open the other view.
-            return { entries: [...entries, ...(await remaining)] }
+            return { entries: this.withContext(entries, await remaining) }
         }
         return { entries, remaining }
     }
@@ -72,8 +80,12 @@ export class ProjectFileBatches {
      */
     static withContext(initial, remaining) {
         if (!remaining.length) return []
-        const context = initial.filter((entry) =>
-            EcadFormatRegistry.isProjectContext(entry.name)
+        const context = initial.filter(
+            (entry) =>
+                EcadFormatRegistry.isProjectContext(entry.name) &&
+                !remaining.some(
+                    (file) => file.buffer && file.buffer === entry.buffer
+                )
         )
         return [...context, ...remaining]
     }

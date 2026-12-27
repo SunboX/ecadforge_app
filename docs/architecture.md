@@ -18,6 +18,12 @@
 - `src/StartupSourceResolver.mjs`: route and query-string startup source detection
 - `src/DemoProjectRegistry.mjs`: bundled demo metadata, source URLs, and license metadata
 - `src/GitHubSourceLoader.mjs`: GitHub/GitLab raw/blob/tree URL loading, folder discovery, browser fetch handling, Gerber/CircuitJSON direct-source handling, and project-local KiCad model asset discovery
+- `GitKicadSheetLoader` follows KiCad sheet references with a queue of unique
+  paths. The selected schematic and its hierarchy reach the parser together,
+  independently of deferred PCB and model downloads. `KicadSheetPath` uses
+  the toolkit syntax tree and normalizes paths for Git, local directory
+  handles and clicks. `KicadSheetNavigation` resolves a click against the
+  documents from the same opening, then uses the normal document selector.
 - `src/ProjectFileBatches.mjs` starts Git and demo downloads for the requested view first. With `view=pcb`, the boards can render while the sheets and their layouts download. With `view=schematic`, the sheets can render while the boards download. The controller adds the remaining files to the same project after the first render, reusing the project metadata. A link to a specific Git document keeps its existing priority.
 - `src/GitHubCompanionAssetLoader.mjs` uses the Altium project listing to find the optional `3D Bodies` directory. It requests the directory only when listed, using the spelling returned by GitHub or GitLab. Missing models do not prevent the project from opening.
 - `src/GitSourceUrlResolver.mjs`: Git host URL normalization and folder API entry resolution for GitHub and GitLab sources
