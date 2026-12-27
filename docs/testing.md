@@ -511,6 +511,10 @@ npm run build:static
 - `tests/core/inner-copper-faces.test.mjs`: zones and pads of a made-up KiCad board with four
   copper layers; the scene of the 3D view and exported GLB, GLTF, WRL, and STEP files show those
   of the outer layers only, each on its face
+- `tests/core/pcb-export-open-holes.test.mjs`: holes in copper areas, beside them, and at the end
+  of a track are open on both faces of exported GLB, GLTF, WRL, and STEP files, with the copper
+  around them. `tests/helpers/FakePouredBoards.mjs` writes the same made-up board as a KiCad, an
+  Altium, a CircuitJSON, and a Gerber file. STEP files of small boards hold solids
 - `tests/core/kicad-own-pad-shapes.test.mjs`: clicks on the whole form of KiCad pads with
   shapes of their own, on both sides and on turned parts, and lines in the width of the file
 - `tests/core/pcb-hole-offsets.test.mjs`: place of holes beside the middle of their pad in the

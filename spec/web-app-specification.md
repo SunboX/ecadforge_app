@@ -421,6 +421,8 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - Loose lines, repeated lines, and gaps of up to 0.01 mm in the outline do not change the shape
   of the board, in the board view, in 3D, and in exported files.
 - The overview states the board in its full size, with long arcs and curves as far as they reach.
+- Every hole and cutout is open in exported STEP, WRL, GLTF, and GLB files, also under copper
+  areas, at the ends of tracks, and under other pads and texts, for boards of every format.
 
 ## Areas beside the copper
 

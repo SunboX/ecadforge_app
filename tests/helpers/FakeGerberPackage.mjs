@@ -385,6 +385,50 @@ export class FakeGerberPackage {
     }
 
     /**
+     * Returns the files of a board with an area of copper on both sides. Some
+     * of its holes lie in the area, and a track on the top ends at another one.
+     * @param {{ size: number[], area: number[][], hole: number, vias: number[][], pads: number[][], copper: { via: number, pad: number }, track: number[][] }} board Places, widths of the holes and of the copper around them, corners of the area, and ends of the track, all in millimeters.
+     * @returns {{ [path: string]: string }}
+     */
+    static poured({ size, area, hole, vias, pads, copper, track }) {
+        const [width, height] = size
+        const [[left, low], [right, high]] = area
+        const both = [
+            ...FakeGerberPackage.#area(
+                [left, low],
+                [right, low],
+                [right, high],
+                [left, high]
+            ),
+            ...FakeGerberPackage.#pads('C,' + copper.via, ...vias),
+            ...FakeGerberPackage.#pads('C,' + copper.pad, ...pads)
+        ]
+
+        return {
+            'made/board-F_Cu.gtl': FakeGerberPackage.#layer([
+                ...both,
+                ...FakeGerberPackage.#line('C,0.5', ...track)
+            ]),
+            'made/board-B_Cu.gbl': FakeGerberPackage.#layer(both),
+            'made/board-Edge_Cuts.gm1': FakeGerberPackage.#layer(
+                FakeGerberPackage.#line(
+                    'C,0.1',
+                    [0, 0],
+                    [width, 0],
+                    [width, height],
+                    [0, height],
+                    [0, 0]
+                )
+            ),
+            'made/board-PTH.drl': FakeGerberPackage.#holes(
+                hole,
+                ...vias,
+                ...pads
+            )
+        }
+    }
+
+    /**
      * Returns the files of a board with open and covered copper, in the way
      * that KiCad writes them. Pads with round corners are macros, in the copper
      * and in the mask, and one drill file holds plated and other holes. It also

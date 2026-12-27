@@ -726,6 +726,9 @@ footprint and the sheets hold the symbol.
   out in the view and in exported boards. Tracks that end in a flashed pad stop in front of its
   hole instead. A plated slot in drawn copper has a pad without sizes, which says with
   `barrelOnly` that the wall of the slot is copper.
+- Exported boards leave every hole open, whatever lies over it. `pcb-scene3d-viewer` cuts the
+  holes and cutouts of a scene out of all copper, silkscreen, solder paste, and texts, for boards
+  of every source format. The app adds nothing to this.
 - A clear shape of a Gerber file erases what the file has drawn before it. The drawing does
   this with masks. For 3D scenes and exported boards, `gerber-toolkit` cuts every shape by the
   clear ones that come after it, on copper and on the silkscreen. Pieces of a line or an arc say
