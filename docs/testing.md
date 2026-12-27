@@ -391,6 +391,8 @@ npm run build:static
 - `tests/core/ecad-model-search-progress.test.mjs`: the search for missing models counts
   the parts it has looked up
 - `tests/core/ecad-localized-bom-renderer.test.mjs`: the parts list in other languages
+- `tests/git-lfs-source-loader.test.mjs`: models and design files that GitHub or GitLab
+  keeps in Git LFS are loaded, and a pointer stays when its content is not delivered
 - `tests/git-source-error.test.mjs`: problems with a Git address are reported in the
   language of the page
 - `tests/core/ecad-project-progress.test.mjs` and
