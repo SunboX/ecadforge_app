@@ -238,6 +238,8 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - A Git LFS pointer behind a GitHub or GitLab address is replaced by the file
   that it stands for, for design files and for 3D models. Only when the host
   does not deliver that file does the pointer count as the file.
+- When a 3D model is a Git LFS pointer, the message below the 3D view names the
+  file, the pointer, and the remedy.
 
 ## New version while the page is open
 
