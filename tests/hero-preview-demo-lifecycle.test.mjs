@@ -268,13 +268,14 @@ test('a parse already running is cached and delivered only after returning to la
 })
 
 test('a failed preview retries on a later landing transition without retrying every state update', async () => {
+    let unavailable = true
     let requestCount = 0
     const harness = createHarness({
-        /** Fails the first request batch, then serves synthetic demo bytes. */
+        /** Keep the outage active through all transport retries. */
         async fetcher() {
             requestCount += 1
             return new Response('demo', {
-                status: requestCount <= 3 ? 503 : 200
+                status: unavailable ? 503 : 200
             })
         }
     })
@@ -282,6 +283,8 @@ test('a failed preview retries on a later landing transition without retrying ev
     HeroPreviewDemoLoader.schedule(view, options)
     assert.equal(scheduler.callbacks.size, 1)
     assert.equal(await scheduler.runNext(), false)
+    assert.ok(requestCount > 3)
+    unavailable = false
     state.patch({ statusMessage: 'ready' })
     assert.equal(scheduler.callbacks.size, 0)
     assert.equal(parsed.length, 0)

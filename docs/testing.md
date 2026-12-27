@@ -106,6 +106,11 @@ npm run build:static
 - `tests/static-module-bundler.test.mjs` checks that worker and module URLs stay
   valid, error classes keep their names and missing modules stop the build. It
   runs the split lazy reader and checks its exports and import order.
+- `tests/demo-file-download.test.mjs` checks recovery from a connection reset
+  during a response body or a temporary HTTP error, replacement by a full
+  response, rejection of mismatched ranges and file revisions, and cancellation.
+  `tests/hero-preview-demo-lifecycle.test.mjs` covers a sustained outage followed
+  by a return to the landing page.
 - `tests/startup-guard.test.mjs` checks the limit of three parallel startup downloads,
   interrupted and stalled bodies, serial retries and native entry order. It also checks
   the single fallback reload, its deadline, offline use and blocked storage.

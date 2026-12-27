@@ -187,6 +187,10 @@ remains accessible when JavaScript or WebMCP is unavailable.
 21. The UI opens the Altium, KiCad, Gerber, and CircuitJSON documents of a ZIP archive, also when it mixes these formats, and shows a schematic or board of it first, not a project file or a library. It names every file of the archive that did not open, and says why an archive without a design or with a damaged directory does not open. Boards find the 3D models of their archive in every folder of it, as with files that are opened one by one.
 22. With several designs open, a viewer tab keeps the current document if it can show it, and otherwise comes up with the board or schematic that was opened or shown last. Opening a file that the current tab cannot show leaves the document on display in place.
 23. Every board keeps the 3D models and sheets that were opened with it, also when files of other open projects have the same names and paths. The 3D view and all exports of boards and parts hold nothing of other projects, whatever was opened or exported before. 3D models, libraries, and sheets that were opened without a board serve every open board.
+24. Bundled projects and the landing page preview retry interrupted file downloads
+    within a finite request budget. A partial response may extend a file only
+    when the strong ETag, byte range and total length match. A fresh full
+    response replaces the previous bytes. Cancelling a preview stops retries.
 
 ## WebMCP observability acceptance
 

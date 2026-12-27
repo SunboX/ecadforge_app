@@ -82,6 +82,14 @@ The build writes scripts marked with `data-inline` into the page, so the guard c
 lost with the files it watches. A new script or style that a start needs gets
 `data-startup`.
 
+Bundled examples and the home page preview use `DemoFileDownload`. To allow a
+download to resume, serve the uncompressed file with a strong ETag, a known
+length and `Accept-Ranges: bytes`. A resumed request sends `If-Range` and the
+first unread offset. A 206 response must match the ETag and the entire remaining
+range. A 200 response replaces the partial download. Other files restart after
+a transfer error. Each file has at most three retries without progress and a
+limit of twelve requests in total.
+
 Files below `/releases/<id>/` are sent with `Cache-Control: public, max-age=31536000,
 immutable`: the id contains a hash of the content, so a changed file has a new address.
 Pages, `/api/`, the files with a root URL, and every error answer stay without this

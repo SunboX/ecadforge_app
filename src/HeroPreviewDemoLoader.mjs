@@ -1,6 +1,7 @@
 import { EcadArchiveFiles } from './core/ecad/EcadArchiveFiles.mjs'
 import { EcadFormatRegistry } from './core/ecad/EcadFormatRegistry.mjs'
 import { EcadParserService } from './core/ecad/EcadParserService.mjs'
+import { DemoFileDownload } from './DemoFileDownload.mjs'
 import { DemoProjectRegistry } from './DemoProjectRegistry.mjs'
 
 /**
@@ -317,20 +318,11 @@ export class HeroPreviewDemoLoader {
      * @returns {Promise<{ name: string, buffer: ArrayBuffer } | null>}
      */
     static async #fetchEntry(fetcher, file, signal) {
-        const response = await fetcher(file.path, { signal })
-        if (signal?.aborted) {
-            return null
-        }
-        if (!response?.ok) {
-            throw new Error(
-                'Could not load preview demo file. HTTP ' +
-                    String(response?.status || 0)
-            )
-        }
-
-        return {
-            name: file.name,
-            buffer: await response.arrayBuffer()
-        }
+        const buffer = await DemoFileDownload.read(fetcher, file.path, {
+            signal,
+            httpError: (status) =>
+                new Error('Could not load preview demo file. HTTP ' + status)
+        })
+        return buffer ? { name: file.name, buffer } : null
     }
 }

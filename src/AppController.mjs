@@ -10,6 +10,7 @@ import { AppControllerModelSearchPreferenceHandler } from './AppControllerModelS
 import { AppControllerMessages } from './AppControllerMessages.mjs'
 import { AppControllerViewChoice } from './AppControllerViewChoice.mjs'
 import { AppControllerViewIntent } from './AppControllerViewIntent.mjs'
+import { DemoFileDownload } from './DemoFileDownload.mjs'
 import { DemoProjectRegistry } from './DemoProjectRegistry.mjs'
 import { AppControllerParserClient } from './AppControllerParserClient.mjs'
 import { AppControllerParserData } from './AppControllerParserData.mjs'
@@ -84,7 +85,7 @@ export class AppController {
      * i18n?: { getLocale: () => string, setLocale: (locale: string) => void, translate: (key: string) => string, applyToDom: (node: Document) => void } | null,
      * workerFactory?: (() => Worker) | null,
      * parser?: { parseArrayBuffer?: (fileName: string, buffer: ArrayBuffer) => object, parseEntries?: (entries: { name: string, buffer: ArrayBuffer }[]) => Promise<object> | object },
-     * fetcher?: (url: string) => Promise<Response>,
+     * fetcher?: (url: string, init?: RequestInit) => Promise<Response>,
      * githubSourceLoader?: { loadUrl: (url: string) => Promise<object>, loadGitHubPath?: (path: string, ref?: string) => Promise<object> },
      * activity?: import('./ui/LoadActivityIndicator.mjs').LoadActivityIndicator,
      * analytics?: { track: (eventName: string, properties?: object) => void },
@@ -709,19 +710,13 @@ export class AppController {
             throw new Error(this.#translate('status.browserFetchUnavailable'))
         }
 
-        const response = await this.#fetcher(url)
-        if (!response?.ok) {
-            throw new Error(
-                this.#translate('status.sampleLoadHttp') +
-                    ' ' +
-                    String(response?.status || 0)
-            )
-        }
-
-        return {
-            name: fileName,
-            buffer: await response.arrayBuffer()
-        }
+        const buffer = await DemoFileDownload.read(this.#fetcher, url, {
+            httpError: (status) =>
+                new Error(
+                    this.#translate('status.sampleLoadHttp') + ' ' + status
+                )
+        })
+        return { name: fileName, buffer }
     }
 
     /**
