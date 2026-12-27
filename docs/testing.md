@@ -684,6 +684,8 @@ together with a Git LFS pointer saved as `.SchDoc`: the sheet opens and the
 error names the pointer. A ZIP archive with the same two files and a project
 file has to open the sheet in the `Schematic` tab and to name the pointer with
 the folder of the archive.
+A board whose 3D model is a Git LFS pointer has to open in the `3D` tab, and the
+message below the view has to name the pointer.
 
 After changes to the landing page or the progress indicator, press a sample button
 at phone size (375 x 812). The indicator has to be visible at once, and afterwards
