@@ -269,6 +269,68 @@ test('SchematicViewportController animates focused document bounds', () => {
 })
 
 /**
+ * Focuses bounds on a made-up sheet and returns the resulting viewBox.
+ * @param {{ x: number, y: number, width: number, height: number }} bounds Bounds to focus.
+ * @param {{ viewBox?: string, defaultViewBox?: string, paddingFactor?: number }} [options] Sheet and focus options.
+ * @returns {string | null}
+ */
+function focusOnSheet(bounds, options = {}) {
+    const svg = new FakeSvgElement({
+        viewBox: options.viewBox || '0 0 400 200',
+        rect: { left: 0, top: 0, width: 800, height: 400 }
+    })
+    const controller = new SchematicViewportController(svg, {
+        defaultViewBox: options.defaultViewBox
+    })
+    controller.focusBounds(bounds, { paddingFactor: options.paddingFactor })
+    controller.dispose()
+    return svg.getAttribute('viewBox')
+}
+
+/**
+ * Verifies a small part is still enlarged with some room around it.
+ */
+test('SchematicViewportController zooms to small bounds', () => {
+    assert.equal(
+        focusOnSheet({ x: 100, y: 50, width: 20, height: 10 }),
+        '30 15 160 80'
+    )
+})
+
+/**
+ * Verifies a large part never shrinks the drawing below its fitted size.
+ */
+test('SchematicViewportController shows the whole drawing for large bounds', () => {
+    const wide = { x: 40, y: 80, width: 120, height: 10 }
+    const tall = { x: 300, y: 20, width: 10, height: 150 }
+
+    assert.equal(focusOnSheet(wide), '0 0 400 200')
+    assert.equal(focusOnSheet(tall), '0 0 400 200')
+    assert.equal(focusOnSheet(wide, { paddingFactor: 4 }), '0 0 400 200')
+    assert.equal(
+        focusOnSheet(wide, {
+            viewBox: '10 10 40 20',
+            defaultViewBox: '-20 -10 400 200'
+        }),
+        '-20 -10 400 200'
+    )
+})
+
+/**
+ * Verifies parts beside the fitted drawing are shown without needless room.
+ */
+test('SchematicViewportController reaches bounds beside the drawing', () => {
+    assert.equal(
+        focusOnSheet({ x: 500, y: 80, width: 100, height: 40 }),
+        '350 0 400 200'
+    )
+    assert.equal(
+        focusOnSheet({ x: -100, y: 0, width: 600, height: 200 }),
+        '-100 -50 600 300'
+    )
+})
+
+/**
  * Verifies callers can restore the original fitted SVG viewBox.
  */
 test('SchematicViewportController resets to the default viewBox', () => {

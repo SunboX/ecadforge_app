@@ -120,6 +120,8 @@ export class SchematicViewportController {
 
     /**
      * Centers document-space bounds and zooms to a readable detail scale.
+     * The view never shows more than the fitted drawing, unless the bounds
+     * themselves reach beyond it.
      * @param {{ x?: number, y?: number, width?: number, height?: number } | null} bounds Bounds to focus.
      * @param {{ paddingFactor?: number, animate?: boolean, animationDurationMs?: number }} [options] Focus options.
      * @returns {boolean}
@@ -141,13 +143,37 @@ export class SchematicViewportController {
             normalizedBounds.height * paddingFactor * aspectRatio,
             this.#defaultViewBox.width * MIN_SCALE_RATIO
         )
-        const nextWidth = this.#clampWidth(paddedWidth)
-        const nextHeight = this.#clampHeight(nextWidth / aspectRatio)
-
-        this.#centerBoundsWithSize(normalizedBounds, nextWidth, nextHeight, {
+        const applyOptions = {
             animate: options.animate === true,
             durationMs: options.animationDurationMs
-        })
+        }
+        const fitted = this.#defaultViewBox
+        if (
+            paddedWidth >= fitted.width &&
+            SchematicViewportController.#containsBounds(
+                fitted,
+                normalizedBounds
+            )
+        ) {
+            this.#applyViewBoxChange(fitted, applyOptions)
+            return true
+        }
+
+        // Bounds outside of the fitted drawing still have to fit into the view.
+        const widestWidth = Math.max(
+            fitted.width,
+            normalizedBounds.width,
+            normalizedBounds.height * aspectRatio
+        )
+        const nextWidth = this.#clampWidth(Math.min(paddedWidth, widestWidth))
+        const nextHeight = this.#clampHeight(nextWidth / aspectRatio)
+
+        this.#centerBoundsWithSize(
+            normalizedBounds,
+            nextWidth,
+            nextHeight,
+            applyOptions
+        )
 
         return true
     }
@@ -165,7 +191,12 @@ export class SchematicViewportController {
             return false
         }
 
-        if (this.#containsBounds(normalizedBounds)) {
+        if (
+            SchematicViewportController.#containsBounds(
+                this.#viewBox,
+                normalizedBounds
+            )
+        ) {
             return false
         }
 
@@ -635,16 +666,17 @@ export class SchematicViewportController {
     }
 
     /**
-     * Returns whether bounds are fully inside the current viewBox.
+     * Returns whether bounds are fully inside a viewBox.
+     * @param {{ x: number, y: number, width: number, height: number }} viewBox Enclosing viewBox.
      * @param {{ x: number, y: number, width: number, height: number }} bounds Bounds to test.
      * @returns {boolean}
      */
-    #containsBounds(bounds) {
+    static #containsBounds(viewBox, bounds) {
         return (
-            bounds.x >= this.#viewBox.x &&
-            bounds.y >= this.#viewBox.y &&
-            bounds.x + bounds.width <= this.#viewBox.x + this.#viewBox.width &&
-            bounds.y + bounds.height <= this.#viewBox.y + this.#viewBox.height
+            bounds.x >= viewBox.x &&
+            bounds.y >= viewBox.y &&
+            bounds.x + bounds.width <= viewBox.x + viewBox.width &&
+            bounds.y + bounds.height <= viewBox.y + viewBox.height
         )
     }
 
