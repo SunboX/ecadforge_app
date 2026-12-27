@@ -132,7 +132,7 @@ export class SelectedPartDiagnostics {
      */
     static #symbol(reference, model, hasStandIn) {
         if (SelectedPartCircuitJson.hasSymbol(model)) return []
-        const cause = 'No open schematic shows ' + reference
+        const cause = 'No open schematic of this design shows ' + reference
         if (!hasStandIn) {
             return SelectedPartDiagnostics.#warning(
                 'selected_part_symbol_unavailable',

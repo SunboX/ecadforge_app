@@ -162,12 +162,21 @@ npm run build:static
 - `tests/core/selected-part-repeated-reference.test.mjs`: a part that shares its
   reference with others is exported with its own pads, and the keepout of a
   footprint is exported with it
+- `tests/core/selected-part-foreign-sheets.test.mjs`: a sheet of another design with the
+  same references lends an exported part nothing in any format, and a part of a sheet gets
+  no footprint of another design, while sheets and boards that were opened one by one, with
+  values written differently or left out, changed parts, and units on further sheets still
+  belong together
+- `tests/core/ecad-part-value.test.mjs`: values that mean the same however sheets and
+  boards write them, and texts that state no value
 - `tests/core/circuitjson-rows-without-part.test.mjs`: texts, notes, and 3D models of a
   board that name no part are drawn, exported, and kept out of the parts list and of
   the parts around them
 - `tests/ui/viewer-sidebar-component-canonical.test.mjs`: footprints of canonical
   documents in the sidebar and their selection, own values for parts that share a
   reference, and symbols instead of kinds on sheets
+- `tests/ui/viewer-sidebar-foreign-values.test.mjs`: the sidebar shows the values of a
+  board and of its own sheets, never those of another design that is open
 - `tests/ui/pcb-net-highlight-css-renderer.test.mjs`: pads and vias of a
   highlighted net take the color of its tracks, also as grouped shapes, and drill
   holes keep theirs

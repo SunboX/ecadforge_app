@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { EcadParserService } from '../src/core/ecad/EcadParserService.mjs'
+import { FakeDesign } from './helpers/FakeDesign.mjs'
 import { FakePartDocuments } from './helpers/FakePartDocuments.mjs'
 import { FakeProjectArchives } from './helpers/FakeProjectArchives.mjs'
 import { FakeProjectSession } from './helpers/FakeProjectSession.mjs'
@@ -218,6 +219,38 @@ test('a sheet opened on its own belongs to the open board', async () => {
             symbol: 'LATER'
         })
     }
+})
+
+test('a sheet of another design lends no symbol to a board', async () => {
+    const session = await FakeProjectSession.start()
+    const pins = FakeDesign.numbers(16)
+    await session.open({
+        'other.kicad_sch': FakeDesign.sheet([
+            { reference: 'U1', symbol: 'FOREIGN', pins },
+            { reference: 'U2', symbol: 'FOREIGN', pins }
+        ])
+    })
+    const pads = FakeDesign.numbers(5, 'P')
+    await session.open({
+        'board.kicad_pcb': FakeDesign.board([
+            { reference: 'U1', footprint: 'BOX', pads }
+        ])
+    })
+
+    // Neither of them finds a counterpart, as if it were open alone.
+    assert.deepEqual(await session.part('board.kicad_pcb'), {
+        models: [],
+        symbol: 'BOX'
+    })
+    assert.match(
+        session.status,
+        /No open schematic of this design shows U1, so its symbol is only a box/u
+    )
+    assert.deepEqual(await session.part('other.kicad_sch'), {
+        models: [],
+        symbol: 'FOREIGN'
+    })
+    assert.match(session.status, /1 warning/u)
 })
 
 test('a board without model files gets none from another project', async () => {

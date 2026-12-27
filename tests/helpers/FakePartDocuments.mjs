@@ -70,7 +70,7 @@ export class FakePartDocuments {
 
     /**
      * Writes a sheet.
-     * @param {{ reference?: string, symbol?: string, place?: string, unit?: number, more?: string }[]} [parts] Parts on the sheet, with further nodes. The place is what KiCad writes, with a turn and a mirror.
+     * @param {{ reference?: string, symbol?: string, value?: string, place?: string, unit?: number, more?: string }[]} [parts] Parts on the sheet, with further nodes. The place is what KiCad writes, with a turn and a mirror. The value is the name of the symbol unless it is given.
      * @param {string[]} [symbols] Library symbols of the sheet.
      * @returns {string}
      */
@@ -80,6 +80,7 @@ export class FakePartDocuments {
                 {
                     reference = 'U1',
                     symbol = 'UNEVEN',
+                    value = symbol,
                     place = '(at 50.8 63.5 0)',
                     unit = 1,
                     more = ''
@@ -89,7 +90,7 @@ export class FakePartDocuments {
                 (in_bom yes) (on_board yes)
                 (uuid "00000000-0000-0000-0000-0000000001${String(index).padStart(2, '0')}")
                 (property "Reference" "${reference}" (at 50.8 50.8 0) ${FONT})
-                (property "Value" "${symbol}" (at 50.8 76.2 0) ${FONT}) ${more})`
+                (property "Value" "${value}" (at 50.8 76.2 0) ${FONT}) ${more})`
         )
         return `(kicad_sch (version 20250114) (generator "made")
             (uuid "00000000-0000-0000-0000-000000000001") (paper "A4")
@@ -100,11 +101,13 @@ export class FakePartDocuments {
      * Writes a footprint on a board the way KiCad stores one: pads state their
      * angle on the board, and a footprint on the bottom side turns over around
      * its horizontal axis.
-     * @param {{ reference?: string, x?: number, y?: number, angle?: number, isBottom?: boolean, pads?: Array, more?: string }} [options] Placement, pads, and further nodes.
+     * @param {{ reference?: string, name?: string, value?: string, x?: number, y?: number, angle?: number, isBottom?: boolean, pads?: Array, more?: string }} [options] Names, placement, pads, and further nodes.
      * @returns {string}
      */
     static footprint({
         reference = 'U1',
+        name = 'LAND',
+        value = 'UNEVEN',
         x = 60,
         y = 60,
         angle = 0,
@@ -120,9 +123,9 @@ export class FakePartDocuments {
                 `(pad "${number}" smd rect (at ${px} ${flip * py} ${turned(own)})
                     (size ${width} ${height}) (layers "${side}.Cu" "${side}.Mask" "${side}.Paste"))`
         )
-        return `(footprint "Made:LAND" (layer "${side}.Cu") (at ${x} ${y} ${angle})
+        return `(footprint "Made:${name}" (layer "${side}.Cu") (at ${x} ${y} ${angle})
             (property "Reference" "${reference}" (at 0 ${flip * -3} ${angle}) (layer "${side}.SilkS") ${FONT})
-            (property "Value" "UNEVEN" (at 0 ${flip * 3} ${angle}) (layer "${side}.Fab") ${FONT})
+            (property "Value" "${value}" (at 0 ${flip * 3} ${angle}) (layer "${side}.Fab") ${FONT})
             (fp_line (start -3 ${flip * -1.5}) (end 2 ${flip * -1.5})
                 (stroke (width 0.12) (type solid)) (layer "${side}.SilkS"))
             (pad "" np_thru_hole circle (at 2.5 ${flip * -1} ${turned(0)})

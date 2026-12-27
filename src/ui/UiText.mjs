@@ -50,9 +50,9 @@ const FALLBACK_MESSAGES = {
     'export.selectedPartPadsUnnumbered':
         'Exported {fileName}. The numbers of the pads of {part} are not known, so its symbol and footprint are not connected yet.',
     'export.selectedPartSymbolGenerated':
-        'Exported {fileName}. No open schematic shows {part}, so its symbol is only a box with pins.',
+        'Exported {fileName}. No open schematic of this design shows {part}, so its symbol is only a box with pins.',
     'export.selectedPartSymbolMissing':
-        'Exported {fileName} without a symbol, because no open schematic shows {part}.',
+        'Exported {fileName} without a symbol, because no open schematic of this design shows {part}.',
     'exportProgress.board': 'Building board substrate',
     'exportProgress.copperArcs': 'Building copper arcs {completed}/{total}',
     'exportProgress.copperFills': 'Building copper fills {completed}/{total}',

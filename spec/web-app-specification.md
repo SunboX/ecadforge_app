@@ -479,6 +479,13 @@ remains accessible when JavaScript or WebMCP is unavailable.
   their place, direction, length, name, and number, and its drawing keeps its
   lines, fills, and texts. Its origin is the one it has on the sheet. Units on
   other open sheets of the project belong to it.
+- A sheet of another design lends the part nothing, although it has a part with the
+  same reference: no symbol, no name, and no value. The export is then the same as
+  without this sheet, in every format. A part that is selected on a sheet likewise gets
+  no footprint of another design. The files decide this by what they state: unique ids,
+  values, footprints, pins and pads, and folders.
+- A board and its sheets belong together also when they were opened one after the other
+  as single files, when they write values differently, and when the board states none.
 - The footprint lies as in a library, whatever its place, angle, and side on the
   board, and so do its designator and value. Unplated holes stay holes and are no
   pins. Pads without a number stay without one, and openings of the paste mask are

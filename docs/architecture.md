@@ -582,6 +582,8 @@ path alone therefore never tells which file is meant.
   both exports take their files from `OpenedFiles`, so they show the same models. A board
   that was opened later without its models does not get those of another project. They are
   missing then, and the export says so.
+- The sidebar takes the values of the parts of a board from `OpenedFiles`, too: from the
+  sheets and parts lists of its design, and then from the board. Another board states none.
 - New files reach the state together with the documents of their step, with
   `AppState.stage()`. Until then they would count as files without a board.
 - Both exports read their models with `ExportModelMeshLoader`. It keeps one loader for the
@@ -598,12 +600,39 @@ CircuitJSON rows of all open documents of the design, because the board holds th
 footprint and the sheets hold the symbol.
 
 - `SelectedPartRows` finds the part by its reference, since a board and its
-  sheets are documents of their own whose ids never match. When several open
-  sheets draw the reference, the one nearest to the board in the folder tree
-  decides. Units on other sheets of the project belong to the part when they
-  have the same library name and bring pins of their own.
+  sheets are documents of their own whose ids never match. Sheets that clearly
+  draw another part under this reference are left out first. When several others
+  draw it, the one nearest to the board in the folder tree decides. Units on other
+  sheets of the project belong to the part when they have the same library name and
+  bring pins of their own. Without a sheet, the export is that of a board that is
+  open alone. The same holds the other way round: a part that is selected on a sheet
+  gets no footprint from a board on which the reference names another part.
   A key can also be the id of a row. Of several footprints with one reference, the
   reference names the first and the id any of them.
+- `EcadDesignMatch` tells whether a reference clearly names different parts on a board
+  and on a sheet. Every design has a `U1`, and a sheet that was opened on its own serves
+  every board, so the reference alone proves nothing. `EcadPartFacts` reads from both
+  what they state about their parts: the unique ids of Altium symbols, values, names of
+  footprints, and the numbers of pins and pads. `EcadPartValue` compares values that are
+  written differently, such as `100n` and `0.1uF 50V`. What a document does not state
+  counts neither for nor against the sheet.
+    - A part whose unique id is the same on both is always the same part.
+    - A part is another one when fewer than half of its pins have a pad and neither id,
+      value, nor footprint agree, but at least one of them differs. This holds within one
+      design, too, because a sheet can be newer than the board.
+    - In all other cases the documents decide, not the part, which often proves little: a
+      value may have changed, and two pins fit every resistor. Board and sheet show one
+      design when at least as many of their shared parts agree in one of the three names
+      as differ in all that are known. Then the sheet stays.
+    - Otherwise doubts count, and two of them leave the sheet out. One doubt each: the ids,
+      the values, or the footprints of most shared parts differ; parts with a pin that has
+      no pad are at least as many as parts with more than two pins that all have one; the
+      board lacks more than half of the parts of the sheet; both come from different
+      software; the sheet lies nearer to another board that `OpenedFiles` lists with them.
+      A sheet in the folder of the board has one doubt less. The doubt about the pins is
+      enough on its own for a part of which fewer than half of the pins have a pad.
+    - The sidebar asks the same class before it shows the value that a sheet states for a
+      part of a board.
 - `SelectedPartCanonicalResolver` names the part. The files are called after the
   footprint, or else after the symbol: its entry in a library, its reference on a
   sheet. `ftype` states a kind that many parts share, so it names no file.

@@ -1,7 +1,9 @@
 import { UiIcon } from '../UiIcon.mjs'
 import { FrozenDocumentCache } from '../core/FrozenDocumentCache.mjs'
 import { NaturalTextOrder } from '../core/NaturalTextOrder.mjs'
+import { OpenedFiles } from '../core/OpenedFiles.mjs'
 import { PcbComponentSelectionModel } from '../core/PcbComponentSelectionModel.mjs'
+import { EcadDesignMatch } from '../core/ecad/EcadDesignMatch.mjs'
 import { EcadDocumentBom } from '../core/ecad/EcadDocumentBom.mjs'
 import { EcadDocumentComponents } from '../core/ecad/EcadDocumentComponents.mjs'
 import { EcadDocumentType } from '../core/ecad/EcadDocumentType.mjs'
@@ -77,7 +79,9 @@ export class ViewerSidebarComponentRenderer {
         const rows = ViewerSidebarComponentRenderer.#componentRows(
             components,
             documentModel,
-            snapshot?.documents || []
+            OpenedFiles.documentsOf(snapshot, documentModel).map(
+                (entry) => entry.documentModel
+            )
         ).map((row) => ({
             ...row,
             documentId,
@@ -104,11 +108,10 @@ export class ViewerSidebarComponentRenderer {
      * the same as long as the opened documents do.
      * @param {any[]} components Component metadata.
      * @param {any} documentModel Active document model.
-     * @param {{ id: string, documentModel: any }[]} sessionDocuments Loaded session documents.
+     * @param {any[]} sources Loaded documents of its design.
      * @returns {{ component: any, detail: string, group: string, key: string, label: string, search: string, value: string }[]}
      */
-    static #componentRows(components, documentModel, sessionDocuments) {
-        const sources = sessionDocuments.map((entry) => entry?.documentModel)
+    static #componentRows(components, documentModel, sources) {
         const kept = ViewerSidebarComponentRenderer.#rows.resolve(
             documentModel,
             () => ({ sources: [], rows: null })
@@ -123,13 +126,17 @@ export class ViewerSidebarComponentRenderer {
         if (!isKept) {
             const repeatedReferences =
                 ViewerSidebarComponentRenderer.#repeatedReferences(components)
+            const valueSources = ViewerSidebarComponentRenderer.#valueSources(
+                documentModel,
+                sources
+            )
             kept.sources = sources
             kept.rows = components.map((component, index) =>
                 ViewerSidebarComponentRenderer.#buildComponentRow(
                     component,
                     index,
                     documentModel,
-                    sessionDocuments,
+                    valueSources,
                     repeatedReferences
                 )
             )
@@ -164,7 +171,7 @@ export class ViewerSidebarComponentRenderer {
      * @param {any} component Component metadata.
      * @param {number} index Component index.
      * @param {any} documentModel Active document model.
-     * @param {{ id: string, documentModel: any }[]} sessionDocuments Loaded session documents.
+     * @param {{ documentModel: any, match: EcadDesignMatch }[]} valueSources Documents that may state its value.
      * @param {Set<string>} repeatedReferences References that several components share.
      * @returns {{ component: any, detail: string, group: string, key: string, label: string, search: string, value: string }}
      */
@@ -172,7 +179,7 @@ export class ViewerSidebarComponentRenderer {
         component,
         index,
         documentModel,
-        sessionDocuments,
+        valueSources,
         repeatedReferences
     ) {
         const isPcb = EcadDocumentType.isPcb(documentModel)
@@ -192,7 +199,7 @@ export class ViewerSidebarComponentRenderer {
             ? ViewerSidebarComponentRenderer.#resolvePcbValue(
                   component,
                   documentModel,
-                  sessionDocuments,
+                  valueSources,
                   reference,
                   detail,
                   repeatedReferences.has(reference)
@@ -271,7 +278,7 @@ export class ViewerSidebarComponentRenderer {
      * Resolves the electrical value shown at the row end for PCB components.
      * @param {any} component Component metadata.
      * @param {any} documentModel Active document model.
-     * @param {{ id: string, documentModel: any }[]} sessionDocuments Loaded session documents.
+     * @param {{ documentModel: any, match: EcadDesignMatch }[]} valueSources Documents that may state its value.
      * @param {string} componentKey Row component key.
      * @param {string} detail Row package/source detail.
      * @param {boolean} isRepeated Whether several rows share the key.
@@ -280,7 +287,7 @@ export class ViewerSidebarComponentRenderer {
     static #resolvePcbValue(
         component,
         documentModel,
-        sessionDocuments,
+        valueSources,
         componentKey,
         detail,
         isRepeated
@@ -308,8 +315,7 @@ export class ViewerSidebarComponentRenderer {
         }
         const sessionBomValue =
             ViewerSidebarComponentRenderer.#resolveSessionBomValue(
-                documentModel,
-                sessionDocuments,
+                valueSources,
                 componentKey,
                 rejectedTexts
             )
@@ -389,30 +395,22 @@ export class ViewerSidebarComponentRenderer {
     }
 
     /**
-     * Resolves a value from sibling session BOMs before the active PCB BOM.
-     * @param {any} activeDocumentModel Active document model.
-     * @param {{ id: string, documentModel: any }[]} sessionDocuments Loaded session documents.
+     * Resolves a value from the BOMs of the design. A document that shows
+     * another part under the designator is passed over.
+     * @param {{ documentModel: any, match: EcadDesignMatch }[]} valueSources Documents that may state the value.
      * @param {string} componentKey Component designator.
      * @param {Set<string>} rejectedTexts Text values that are package/source metadata.
      * @returns {string}
      */
-    static #resolveSessionBomValue(
-        activeDocumentModel,
-        sessionDocuments,
-        componentKey,
-        rejectedTexts
-    ) {
-        const documentModels =
-            ViewerSidebarComponentRenderer.#orderedBomDocuments(
-                activeDocumentModel,
-                sessionDocuments
-            )
-        for (const documentModel of documentModels) {
-            const value = ViewerSidebarComponentRenderer.#resolveBomValue(
-                documentModel,
-                componentKey,
-                rejectedTexts
-            )
+    static #resolveSessionBomValue(valueSources, componentKey, rejectedTexts) {
+        for (const { documentModel, match } of valueSources) {
+            const value = match.isOtherPart(componentKey)
+                ? ''
+                : ViewerSidebarComponentRenderer.#resolveBomValue(
+                      documentModel,
+                      componentKey,
+                      rejectedTexts
+                  )
             if (value) {
                 return value
             }
@@ -422,33 +420,25 @@ export class ViewerSidebarComponentRenderer {
     }
 
     /**
-     * Returns BOM-bearing documents with sibling docs before the active PCB.
-     * @param {any} activeDocumentModel Active document model.
-     * @param {{ id: string, documentModel: any }[]} sessionDocuments Loaded session documents.
-     * @returns {any[]}
+     * Lists the documents that may state the values of a board: its sheets and
+     * parts lists before the board itself. Another board states the values of
+     * its own parts, and a library those of none.
+     * @param {any} board Active document model.
+     * @param {any[]} documentModels Loaded documents of the design.
+     * @returns {{ documentModel: any, match: EcadDesignMatch }[]}
      */
-    static #orderedBomDocuments(activeDocumentModel, sessionDocuments) {
-        const documentModels = (
-            Array.isArray(sessionDocuments) ? sessionDocuments : []
+    static #valueSources(board, documentModels) {
+        const others = documentModels.filter(
+            (documentModel) =>
+                documentModel &&
+                documentModel !== board &&
+                !EcadDocumentType.isPcb(documentModel) &&
+                !EcadDocumentType.isLibrary(documentModel)
         )
-            .map((entry) => entry?.documentModel)
-            .filter(Boolean)
-
-        if (
-            activeDocumentModel &&
-            !documentModels.includes(activeDocumentModel)
-        ) {
-            documentModels.push(activeDocumentModel)
-        }
-
-        return [
-            ...documentModels.filter(
-                (documentModel) => documentModel !== activeDocumentModel
-            ),
-            ...documentModels.filter(
-                (documentModel) => documentModel === activeDocumentModel
-            )
-        ]
+        return [...others, board].map((documentModel) => ({
+            documentModel,
+            match: new EcadDesignMatch(board, documentModel, documentModels)
+        }))
     }
 
     /**

@@ -1,10 +1,14 @@
 import { CircuitJsonPcbPrimitiveBuilder } from 'circuitjson-toolkit/extensions'
+import { EcadDesignMatch } from './ecad/EcadDesignMatch.mjs'
 import { EcadDocumentType } from './ecad/EcadDocumentType.mjs'
 import { EcadFormatRegistry } from './ecad/EcadFormatRegistry.mjs'
+import { EcadPartFacts } from './ecad/EcadPartFacts.mjs'
+import { EcadProjectPath } from './ecad/EcadProjectPath.mjs'
 
 /**
  * Finds the rows of one part in the open documents. A board and its sheets are
- * documents of their own whose ids never match, so the reference connects them.
+ * documents of their own whose ids never match, so the reference connects them,
+ * unless it clearly names another part in one of them.
  */
 export class SelectedPartRows {
     /**
@@ -56,11 +60,7 @@ export class SelectedPartRows {
      * @returns {string}
      */
     static pinNumber(port) {
-        const hints = Array.isArray(port?.port_hints) ? port.port_hints : []
-        return SelectedPartRows.#text(port?.pin_number ?? hints[0]).replace(
-            /^pin(?=\d+$)/iu,
-            ''
-        )
+        return EcadPartFacts.pinNumber(port)
     }
 
     /**
@@ -75,6 +75,7 @@ export class SelectedPartRows {
     /**
      * Finds the footprint of the part, in the active document first. The key
      * tells parts with one reference apart, a mere reference names the first.
+     * A board on which another part has the reference is passed over.
      * @param {{ documentModel: object, elements: object[] }[]} documents Open documents.
      * @param {string} key Selected component key.
      * @returns {{ documentModel: object, elements: object[], source: object | null, component: object, reference: string } | null}
@@ -103,23 +104,52 @@ export class SelectedPartRows {
                                   'name'
                               ])
                       )
-            if (position < 0) continue
+            const reference = names[position]?.reference
+            if (
+                position < 0 ||
+                SelectedPartRows.#isOtherPart(
+                    documents,
+                    documentModel,
+                    documents[0].documentModel,
+                    reference
+                )
+            ) {
+                continue
+            }
             const component = components[position]
             return {
                 documentModel,
                 elements,
                 source: sources.get(component.source_component_id) || null,
                 component,
-                reference: names[position].reference
+                reference
             }
         }
         return null
     }
 
     /**
+     * Tells whether a reference clearly names another part on a board than in
+     * a second document.
+     * @param {{ documentModel: object }[]} documents Open documents.
+     * @param {object} board Board document.
+     * @param {object} sheet Second document.
+     * @param {string} reference Reference of the part.
+     * @returns {boolean}
+     */
+    static #isOtherPart(documents, board, sheet, reference) {
+        return new EcadDesignMatch(
+            board,
+            sheet,
+            documents.map(({ documentModel }) => documentModel)
+        ).isOtherPart(reference)
+    }
+
+    /**
      * Finds the drawings of the symbol. A part may have several units, also on
      * several sheets, while other projects and backups use the same reference.
-     * The sheet nearest to the board decides which symbol it is.
+     * Sheets that clearly show another part are left out. Among the others, the
+     * one nearest to the board decides which symbol it is.
      * @param {{ documentModel: object, elements: object[] }[]} documents Open documents.
      * @param {{ documentModel: object, source: object | null } | null} board Footprint of the part.
      * @param {string} key Selected component key.
@@ -133,6 +163,16 @@ export class SelectedPartRows {
                 ({ documentModel }) =>
                     documentModel === home ||
                     !EcadDocumentType.isLibrary(documentModel)
+            )
+            .filter(
+                ({ documentModel }) =>
+                    !board ||
+                    !SelectedPartRows.#isOtherPart(
+                        documents,
+                        home,
+                        documentModel,
+                        reference
+                    )
             )
             .map((document) => ({
                 units: SelectedPartRows.#units(
@@ -155,7 +195,7 @@ export class SelectedPartRows {
                 ]
             }))
             .sort((left, right) =>
-                SelectedPartRows.#compareRanks(left.rank, right.rank)
+                EcadProjectPath.compareDistances(left.rank, right.rank)
             )
         if (!sheets.length) return []
 
@@ -331,46 +371,16 @@ export class SelectedPartRows {
      * @returns {number[]}
      */
     static #rank(home, documentModel) {
-        const from = SelectedPartRows.#path(home)
-        const to = SelectedPartRows.#path(documentModel)
-        const isApart = from.folders.findIndex(
-            (folder, index) => folder !== to.folders[index]
-        )
-        const shared = isApart < 0 ? from.folders.length : isApart
         const format = (candidate) =>
             EcadFormatRegistry.sourceFormatForDocument(candidate)
         return [
             home === documentModel ? 0 : 1,
             format(home) === format(documentModel) ? 0 : 1,
-            from.folders.length - shared,
-            to.folders.length - shared,
-            from.name === to.name ? 0 : 1
+            ...EcadProjectPath.distance(
+                EcadDocumentType.fileName(home),
+                EcadDocumentType.fileName(documentModel)
+            )
         ]
-    }
-
-    /**
-     * Splits the path of a document into its folders and its bare name.
-     * @param {object} documentModel Open document.
-     * @returns {{ folders: string[], name: string }}
-     */
-    static #path(documentModel) {
-        const steps = EcadDocumentType.fileName(documentModel)
-            .replaceAll('\\', '/')
-            .split('/')
-            .filter(Boolean)
-        const name = steps.pop() || ''
-        return { folders: steps, name: name.replace(/\.[^.]*$/u, '') }
-    }
-
-    /**
-     * Compares two ranks, the first difference decides.
-     * @param {number[]} left Left rank.
-     * @param {number[]} right Right rank.
-     * @returns {number}
-     */
-    static #compareRanks(left, right) {
-        const index = left.findIndex((value, at) => value !== right[at])
-        return index < 0 ? 0 : left[index] - right[index]
     }
 
     /**

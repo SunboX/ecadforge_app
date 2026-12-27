@@ -273,8 +273,8 @@ test('what an exported part lacks is reported in German', async () => {
     assert.deepEqual(
         view.statuses.map((entry) => entry.message),
         [
-            'LAND-kicad-part.zip exportiert. Kein offener Schaltplan zeigt Q7, das Symbol ist deshalb nur ein Kasten mit Pins.',
-            'LAND-kicad-part.zip ohne Symbol exportiert, weil kein offener Schaltplan Q7 zeigt.',
+            'LAND-kicad-part.zip exportiert. Kein offener Schaltplan dieses Designs zeigt Q7, das Symbol ist deshalb nur ein Kasten mit Pins.',
+            'LAND-kicad-part.zip ohne Symbol exportiert, weil kein offener Schaltplan dieses Designs Q7 zeigt.',
             'LAND-kicad-part.zip exportiert. Die Padnummern von Q7 sind nicht bekannt, Symbol und Footprint sind deshalb noch nicht verbunden.',
             'LAND-kicad-part.zip exportiert. Aus der offenen Platine ließen sich keine Pads von Q7 lesen, das Footprint hat deshalb keine.',
             'LAND-kicad-part.zip mit 2 Warnungen exportiert',

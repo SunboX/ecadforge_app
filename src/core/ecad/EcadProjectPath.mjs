@@ -46,4 +46,39 @@ export class EcadProjectPath {
             !parts.some((part) => part === '__MACOSX' || part.startsWith('.'))
         )
     }
+
+    /**
+     * Measures how far a project file lies from another one.
+     * @param {string} from Path of the file to start at.
+     * @param {string} to Path of the other file.
+     * @returns {number[]} Folders to go up, folders to go down, and 0 for files that share their bare name or else 1.
+     */
+    static distance(from, to) {
+        const [start, end] = [from, to].map((name) => {
+            const steps = name.replaceAll('\\', '/').split('/').filter(Boolean)
+            const bareName = (steps.pop() || '').replace(/\.[^.]*$/u, '')
+            return { folders: steps, bareName }
+        })
+        const isApart = start.folders.findIndex(
+            (folder, index) => folder !== end.folders[index]
+        )
+        const shared = isApart < 0 ? start.folders.length : isApart
+        return [
+            start.folders.length - shared,
+            end.folders.length - shared,
+            start.bareName === end.bareName ? 0 : 1
+        ]
+    }
+
+    /**
+     * Compares two distances, or other lists that rank files. The first
+     * difference decides.
+     * @param {number[]} left Left list.
+     * @param {number[]} right Right list.
+     * @returns {number} Negative when the left one is nearer.
+     */
+    static compareDistances(left, right) {
+        const index = left.findIndex((value, at) => value !== right[at])
+        return index < 0 ? 0 : left[index] - right[index]
+    }
 }

@@ -37,7 +37,7 @@ function concatBytes(chunks) {
 
 /**
  * Encodes one placed component as a length-prefixed native record.
- * @param {{ designator: string, footprint: string, side?: 'top' | 'bottom', rotation?: number }} part Placed part.
+ * @param {{ designator: string, footprint: string, uniqueId?: string, side?: 'top' | 'bottom', rotation?: number }} part Placed part.
  * @returns {Uint8Array}
  */
 function createComponentRecord(part) {
@@ -51,6 +51,7 @@ function createComponentRecord(part) {
             '|SOURCELIBREFERENCE=GENERIC_PART' +
             '|SOURCEDESCRIPTION=Generic part|SOURCEDESIGNATOR=' +
             part.designator +
+            (part.uniqueId ? '|SOURCEUNIQUEID=\\' + part.uniqueId : '') +
             '|NAMEON=TRUE|COMMENTON=FALSE\0'
     )
     const length = new Uint8Array(4)
@@ -205,8 +206,8 @@ function createOutlineRecord(corners, layerNames) {
 /**
  * Creates a generated native board file with placed parts. Every part owns
  * its designator, a free footprint text, its comment if it has one, and its
- * pads.
- * @param {{ designator: string, footprint: string, comment?: string, side?: 'top' | 'bottom', rotation?: number, pads?: { name: string, x: number, y: number, layer?: number, sizes?: (number | [number, number])[], hole?: number, isRound?: boolean, rotation?: number }[] }[]} parts Placed parts.
+ * pads. The unique id is that of the symbol that it was made from.
+ * @param {{ designator: string, footprint: string, comment?: string, uniqueId?: string, side?: 'top' | 'bottom', rotation?: number, pads?: { name: string, x: number, y: number, layer?: number, sizes?: (number | [number, number])[], hole?: number, isRound?: boolean, rotation?: number }[] }[]} parts Placed parts.
  * @param {{ outline?: { x: number, y: number, arc?: { x: number, y: number, radius: number, startAngle: number, endAngle: number } }[], layerNames?: Record<number, string>, regions?: { x: number, y: number }[][], records?: Record<string, Uint8Array[]> }} [options] Corners of the board, names of the layers of a board with corners, corners of copper areas on its top layer, and further records by the name of their storage.
  * @returns {ArrayBuffer}
  */

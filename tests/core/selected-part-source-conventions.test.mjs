@@ -211,7 +211,7 @@ test('a board that states no pads is reported', async () => {
     assert.equal(pads.code, 'selected_part_pads_unavailable')
     assert.equal(
         symbol.message,
-        'No open schematic shows U1, so its symbol is an empty box.'
+        'No open schematic of this design shows U1, so its symbol is an empty box.'
     )
 })
 
