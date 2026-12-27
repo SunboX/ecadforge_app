@@ -1,4 +1,5 @@
 import { EcadFormatRegistry } from './core/ecad/EcadFormatRegistry.mjs'
+import { GitFileFetcher } from './GitFileFetcher.mjs'
 import { GitHubAltiumProjectManifest } from './GitHubAltiumProjectManifest.mjs'
 import { GitHubCompanionAssetLoader } from './GitHubCompanionAssetLoader.mjs'
 import { GitProjectRootSourceLoader } from './GitProjectRootSourceLoader.mjs'
@@ -22,6 +23,9 @@ export class GitHubSourceLoader {
     /** @type {(url: string) => Promise<Response>} */
     #fetcher
 
+    /** @type {GitFileFetcher} */
+    #files
+
     /**
      * @param {{ fetcher?: (url: string) => Promise<Response> }} [dependencies]
      */
@@ -31,6 +35,7 @@ export class GitHubSourceLoader {
             (typeof globalThis.fetch === 'function'
                 ? globalThis.fetch.bind(globalThis)
                 : undefined)
+        this.#files = new GitFileFetcher(this.#fetcher)
     }
 
     /**
@@ -90,7 +95,7 @@ export class GitHubSourceLoader {
             )),
             ...(await GitHubCompanionAssetLoader.loadAssetFiles(
                 resolved.companionAssetFiles || [],
-                (rawUrl) => this.#fetchArrayBuffer(rawUrl)
+                (rawUrl) => this.#files.fetchArrayBuffer(rawUrl)
             ))
         ])
 
@@ -153,7 +158,7 @@ export class GitHubSourceLoader {
             )),
             ...(await GitHubCompanionAssetLoader.loadAssetFiles(
                 resolved.companionAssetFiles || [],
-                (rawUrl) => this.#fetchArrayBuffer(rawUrl)
+                (rawUrl) => this.#files.fetchArrayBuffer(rawUrl)
             ))
         ])
         const projectEntries = deferredEntries.length
@@ -198,7 +203,7 @@ export class GitHubSourceLoader {
                     directoryUrl,
                     relativePath
                 )
-                const buffer = await this.#fetchArrayBuffer(modelUrl)
+                const buffer = await this.#files.fetchArrayBuffer(modelUrl)
                 const data = new Uint8Array(buffer)
                 assets.push({
                     name:
@@ -277,7 +282,7 @@ export class GitHubSourceLoader {
         const projectEntry = projectEntries[0]
         const projectRawUrl = String(projectEntry.rawUrl)
         const projectManifestBuffer =
-            await this.#fetchArrayBuffer(projectRawUrl)
+            await this.#files.fetchArrayBuffer(projectRawUrl)
         const manifestText = new TextDecoder().decode(projectManifestBuffer)
         const projectFiles = GitHubAltiumProjectManifest.resolveSourceFiles(
             projectRawUrl,
@@ -352,7 +357,7 @@ export class GitHubSourceLoader {
                         name: file.fileName,
                         buffer:
                             file.buffer ??
-                            (await this.#fetchArrayBuffer(file.rawUrl))
+                            (await this.#files.fetchArrayBuffer(file.rawUrl))
                     }
                 } catch (error) {
                     // A schematic project can have no board.
@@ -383,7 +388,10 @@ export class GitHubSourceLoader {
             name
         )
         try {
-            entries.push({ name, buffer: await this.#fetchArrayBuffer(url) })
+            entries.push({
+                name,
+                buffer: await this.#files.fetchArrayBuffer(url)
+            })
         } catch {
             // The project loader reports the unavailable layout and draws
             // the standard sheet instead.
@@ -464,51 +472,6 @@ export class GitHubSourceLoader {
             entryPath.endsWith('/' + preferredPath) ||
             preferredPath.endsWith('/' + entryPath)
         )
-    }
-
-    /**
-     * Fetches one URL as an ArrayBuffer with user-facing error buckets.
-     * @param {string} rawUrl Hosted Git raw URL.
-     * @returns {Promise<ArrayBuffer>}
-     */
-    async #fetchArrayBuffer(rawUrl) {
-        const provider = GitHubSourceLoader.#resolveRawUrlProviderLabel(rawUrl)
-        if (typeof this.#fetcher !== 'function') {
-            throw new GitSourceError('unavailable', { provider })
-        }
-
-        let response
-        try {
-            response = await this.#fetcher(
-                GitSourceUrlResolver.resolveFetchUrl(rawUrl)
-            )
-        } catch (_error) {
-            throw new GitSourceError('fileBlocked', { provider })
-        }
-
-        if (!response || !response.ok) {
-            throw new GitSourceError('fileHttp', {
-                provider,
-                status: response?.status || 0
-            })
-        }
-
-        return response.arrayBuffer()
-    }
-
-    /**
-     * Resolves the display label for one raw source URL.
-     * @param {string} rawUrl Raw source URL.
-     * @returns {string}
-     */
-    static #resolveRawUrlProviderLabel(rawUrl) {
-        try {
-            return new URL(rawUrl).hostname === 'gitlab.com'
-                ? 'GitLab'
-                : 'GitHub'
-        } catch (_error) {
-            return 'Git'
-        }
     }
 
     /**

@@ -267,6 +267,40 @@ export class GitSourceUrlResolver {
     }
 
     /**
+     * Resolves the address of the content that a Git LFS pointer stands for.
+     * GitLab delivers it from the same endpoint on request, and GitHub from a
+     * host of its own. Both allow requests from other websites.
+     * @param {string} rawUrl Raw URL of the pointer.
+     * @returns {string} Address of the content, or an empty string for other hosts.
+     */
+    static resolveLfsFetchUrl(rawUrl) {
+        let fetchUrl
+        try {
+            fetchUrl = GitSourceUrlResolver.#parseHttpsUrl(
+                GitSourceUrlResolver.resolveFetchUrl(rawUrl)
+            )
+        } catch (_error) {
+            return ''
+        }
+
+        if (fetchUrl.hostname === 'raw.githubusercontent.com') {
+            return (
+                'https://media.githubusercontent.com/media' + fetchUrl.pathname
+            )
+        }
+
+        if (
+            fetchUrl.hostname === 'gitlab.com' &&
+            fetchUrl.pathname.startsWith('/api/')
+        ) {
+            fetchUrl.searchParams.set('lfs', 'true')
+            return fetchUrl.href
+        }
+
+        return ''
+    }
+
+    /**
      * Returns the display label for one Git host source.
      * @param {{ providerLabel?: string, provider?: string } | null} source Source descriptor.
      * @returns {string}
