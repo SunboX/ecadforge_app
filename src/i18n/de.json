@@ -489,8 +489,6 @@
     "home.copy": "Ziehe deine Dateien hierher oder wähle sie auf deinem Gerät aus.",
     "home.examples": "Beispielprojekte",
     "home.local": "Deine Dateien bleiben auf deinem Gerät.",
-    "home.close": "Vorschau schließen",
-    "home.board": "Kupferleiterbahnen der RP2040-Platine",
     "home.open": "Dateien öffnen",
     "home.git": "GitHub- oder GitLab-URL"
 }

@@ -489,8 +489,6 @@
     "home.copy": "Arraste os arquivos para cá ou selecione-os no seu dispositivo.",
     "home.examples": "Projetos de exemplo",
     "home.local": "Seus arquivos ficam no seu dispositivo.",
-    "home.close": "Fechar prévia",
-    "home.board": "Trilhas de cobre da placa RP2040",
     "home.open": "Abrir arquivos",
     "home.git": "URL do GitHub ou GitLab"
 }

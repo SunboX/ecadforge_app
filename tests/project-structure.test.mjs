@@ -511,10 +511,6 @@ test('app shell implements the marketing landingpage design shell', async () => 
     assert.doesNotMatch(indexRaw, /no tracking/)
     assert.match(indexRaw, /id="heroPreviewScreen"/)
     assert.match(indexRaw, /class="hero-proof__screen"/)
-    assert.match(indexRaw, /src="\/og\/ecadforge-product-preview\.png"/)
-    assert.match(indexRaw, /class="hero-proof__fallback--light"/)
-    assert.match(indexRaw, /class="hero-proof__fallback--dark"/)
-    assert.match(indexRaw, /src="\/og\/ecadforge-product-preview-dark\.png"/)
     assert.match(indexRaw, /Preview of supported views/)
     assert.match(indexRaw, /id="heroViewChips"/)
     assert.match(
@@ -608,19 +604,17 @@ test('landing page offers files, folder, Git URL and sample projects beside the 
     }
 })
 
-/** The thumbnail and the five live views belong to the same switcher. */
-test('landing preview starts on the copper board and can return from every view', async () => {
+/** The live board and the other four views belong to the same switcher. */
+test('landing preview starts on the live board without a picture in its place', async () => {
     const html = await readFile(new URL('src/index.html', root), 'utf8')
     const preview = html.match(
         /<aside\s+class="hero-proof"[\s\S]*?<\/aside>/u
     )?.[0]
-    assert.match(preview, /id="heroPreviewScreen"\s+data-preview-cover="pcb"/u)
-    const images = preview.match(/<img\b[^>]+>/gu)
-    assert.equal(images.length, 2)
-    for (const image of images) {
-        assert.match(image, /srcset="\/og\/forge-copper\.webp"/u)
-        assert.match(image, /alt="[^"]+"[^>]*data-i18n-attr="alt:home.board"/u)
-    }
+    assert.match(
+        preview,
+        /<figure[^>]*id="heroPreviewScreen"[^>]*>\s*<\/figure>/u
+    )
+    assert.doesNotMatch(preview, /<img\b/u)
     // Icon rules must not shrink drawings. Mobile 3D must use the preview height.
     const styles = await readFile(
         new URL('src/styles/64-start.css', root),
@@ -632,10 +626,6 @@ test('landing preview starts on the copper board and can return from every view'
         styles,
         /#heroPreviewScreen \.scene-3d__viewport\s*\{[^}]*height:\s*100%;\s*min-height:\s*0;/u
     )
-    const board = await readFile(new URL('src/og/forge-copper.webp', root))
-    assert.equal(board.toString('ascii', 0, 4), 'RIFF')
-    assert.equal(board.toString('ascii', 8, 12), 'WEBP')
-    assert.equal(board.readUInt32LE(4) + 8, board.length)
     const menu = preview.match(/<ul[^>]*id="heroViewChips"[\s\S]*?<\/ul>/u)?.[0]
     const chips = [
         ...menu.matchAll(
@@ -650,36 +640,6 @@ test('landing preview starts on the copper board and can return from every view'
         assert.equal(pressed, String(view === 'pcb'))
         assert.match(content, /<svg\b[\s\S]*?<span data-i18n="view\./u)
     }
-    assert.match(
-        preview,
-        /<button\s+type="button"\s+id="heroPreviewClose"[^>]*aria-label:home.close[^>]*hidden/u
-    )
-})
-
-/**
- * Verifies the static product preview is a fresh renderer capture at the
- * dimensions expected by the landing-page frame.
- */
-test('marketing product preview uses the refreshed PCB render asset', async () => {
-    const preview = await readFile(
-        new URL('src/og/ecadforge-product-preview.png', root)
-    )
-    const stalePreKiCadViewDigest =
-        '1e4f58b2a6974a0dc0d9c70202eec86b2a828d629162ad562bb5914db09f7380'
-    const digest = createHash('sha256').update(preview).digest('hex')
-
-    assert.equal(preview.subarray(1, 4).toString('ascii'), 'PNG')
-    assert.deepEqual(readPngDimensions(preview), {
-        width: 760,
-        height: 430
-    })
-    assert.notEqual(digest, stalePreKiCadViewDigest)
-    const darkPreview = await readFile(
-        new URL('src/og/ecadforge-product-preview-dark.png', root)
-    )
-    assert.equal(darkPreview.subarray(1, 4).toString('ascii'), 'PNG')
-    assert.deepEqual(readPngDimensions(darkPreview), readPngDimensions(preview))
-    assert.notDeepEqual(darkPreview, preview)
 })
 
 /**

@@ -124,6 +124,9 @@ async function bootstrap() {
     })
 
     await controller.init()
+    // The board is the picture of the start page, so it goes ahead of the
+    // services below. An opening project still takes precedence.
+    HeroPreviewDemoLoader.schedule(view, { state })
     state.subscribe((snapshot) => {
         const renderStatistics = view.getRenderStatistics()
         analytics.setContext({
@@ -142,7 +145,6 @@ async function bootstrap() {
     consent.initialize()
     const webMcpRuntime = await WebMcpRuntimeLoader.initialize()
     await webMcpAdapter.initialize(webMcpRuntime)
-    HeroPreviewDemoLoader.schedule(view, { state })
 
     const updateNotice = new AppUpdateNoticeController(document)
     const versionWatcher = new AppVersionWatcher(loadedVersion, {

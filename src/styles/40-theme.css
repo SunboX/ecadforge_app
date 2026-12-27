@@ -264,16 +264,3 @@
     border-color: #04bac7;
     box-shadow: 0 0 18px rgb(0 184 199 / 10%);
 }
-
-/* Static captures also follow manual overrides while live preview parsing waits. */
-.hero-proof__screen > .hero-proof__fallback--dark {
-    display: none;
-}
-
-[data-theme='dark'] .hero-proof__screen > .hero-proof__fallback--light {
-    display: none;
-}
-
-[data-theme='dark'] .hero-proof__screen > .hero-proof__fallback--dark {
-    display: block;
-}

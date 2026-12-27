@@ -5,6 +5,9 @@ import { HeroPreviewRenderer } from './HeroPreviewRenderer.mjs'
  * Manages the landing-page preview switcher and its renderer-backed content.
  */
 export class HeroPreviewController {
+    // The landing page opens with this view, as if its tab had been pressed.
+    static #START_VIEW = 'pcb'
+
     // Match the PCB artwork in 65-preview.css, including its translucent copper pour over navy.
     static #BOARD_COLORS = Object.freeze({
         surfaceColor: 0x112436,
@@ -15,9 +18,6 @@ export class HeroPreviewController {
 
     #previewNode
     #chipsNode
-    #closeNode
-    #coverImages = []
-    #lastChip = null
     #documentModels
     #hasReceivedDocuments
     #activeView
@@ -37,21 +37,20 @@ export class HeroPreviewController {
     constructor(documentRef, options = {}) {
         this.#previewNode = documentRef.querySelector('#heroPreviewScreen')
         this.#chipsNode = documentRef.querySelector('#heroViewChips')
-        this.#closeNode = documentRef.querySelector('#heroPreviewClose')
         this.#documentModels = []
         this.#hasReceivedDocuments = false
-        this.#activeView = this.#previewNode?.dataset?.previewCover || 'pcb'
+        this.#activeView = HeroPreviewController.#START_VIEW
         this.#createScene3dController =
             options.createScene3dController || (() => ({ dispose() {} }))
         this.#scene3dController = null
         this.#translate = options.translate || null
         this.#locale = ''
         this.#bindSelection()
-        this.#bindClose(documentRef)
     }
 
     /**
-     * Stores parsed demo documents and refreshes the selected preview.
+     * Stores parsed demo documents and draws the selected preview, which is the
+     * board until the visitor chooses another tab.
      * @param {any[]} documentModels Parsed demo document models.
      * @param {(signal: AbortSignal) => Promise<object[]>} [loadModelAssets] Lazy 3D models for this demo.
      * @returns {void}
@@ -63,19 +62,11 @@ export class HeroPreviewController {
             ? documentModels
             : []
         this.#hasReceivedDocuments = true
-        // Keep the illustration until the visitor requests a live preview.
-        // In particular, do not start WebGL just because the demo was parsed.
-        if (
-            this.#isLive ||
-            (!this.#coverImages.length &&
-                !this.#previewNode?.dataset?.previewCover)
-        ) {
-            this.#render()
-        }
+        this.#render()
     }
 
     /**
-     * Translate a live preview. The page translates the cover when visible.
+     * Translate the preview once there is one.
      * @param {string} locale Language of the app.
      * @returns {void}
      */
@@ -102,7 +93,6 @@ export class HeroPreviewController {
             }
 
             event.preventDefault?.()
-            this.#lastChip = button
             const view = button.getAttribute('data-view-chip') || 'pcb'
             if (this.#isLive && view === this.#activeView) return
             this.#activeView = view
@@ -111,64 +101,20 @@ export class HeroPreviewController {
     }
 
     /**
-     * Keep the original images when a page offers a return to the cover.
-     * @param {Document} documentRef Browser document.
+     * Release the landing page canvas before a project opens. The start view
+     * takes its place, so a return to the landing page shows the board again.
+     * @returns {void}
      */
-    #bindClose(documentRef) {
-        if (!this.#closeNode || !this.#previewNode) return
-        this.#closeNode.hidden = true
-        this.#coverImages = Array.from(
-            this.#previewNode.querySelectorAll('img')
-        )
-        if (!this.#coverImages.length) return
-
-        this.#closeNode.addEventListener('click', () => this.#restoreCover())
-        const proof = this.#previewNode.closest('.hero-proof')
-        proof?.addEventListener('keydown', (event) => {
-            if (
-                event.key === 'Escape' &&
-                !event.defaultPrevented &&
-                proof.contains(documentRef.activeElement)
-            ) {
-                this.#restoreCover()
-            }
-        })
-    }
-
-    /** Release the landing page canvas before a project opens. */
     leaveScene() {
-        if (this.#activeView === '3d' && this.#coverImages.length) {
-            this.#restoreCover(false)
+        if (this.#isLive && this.#activeView === '3d') {
+            this.#activeView = HeroPreviewController.#START_VIEW
+            this.#render()
         }
-    }
-
-    /**
-     * Restore the original images and release any pending preview.
-     * @param {boolean} [focus] Return focus only on explicit dismissal.
-     */
-    #restoreCover(focus = true) {
-        if (!this.#isLive) return
-        this.#isLive = false
-        this.#disposeScene3dController()
-        // A language change cannot reach images detached from the document.
-        for (const image of this.#coverImages) {
-            const key = image
-                .getAttribute('data-i18n-attr')
-                ?.match(/(?:^|,)\s*alt\s*:\s*([^,\s]+)/u)?.[1]
-            const alt = key && this.#translate?.(key)
-            if (alt && alt !== key) image.alt = alt
-        }
-        this.#previewNode.replaceChildren(...this.#coverImages)
-        this.#closeNode.hidden = true
-        this.#activeView = this.#previewNode.dataset?.previewCover || 'pcb'
-        this.#renderChips()
-        if (focus) this.#lastChip?.focus()
     }
 
     /** Renders the selected preview without touching main viewer state. */
     #render() {
         this.#isLive = true
-        if (this.#coverImages.length) this.#closeNode.hidden = false
         this.#disposeScene3dController()
         this.#renderChips()
         if (!this.#previewNode) {
