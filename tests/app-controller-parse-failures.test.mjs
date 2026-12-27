@@ -306,8 +306,10 @@ test('AppController reports a Git LFS pointer behind a GitHub address', async ()
     })
     const snapshot = state.getSnapshot()
 
+    // The host answers with the pointer again when it does not hold the file.
     assert.deepEqual(fetched, [
-        'https://raw.githubusercontent.com/example-owner/example-board/main/hardware/sheet.SchDoc'
+        'https://raw.githubusercontent.com/example-owner/example-board/main/hardware/sheet.SchDoc',
+        'https://media.githubusercontent.com/media/example-owner/example-board/main/hardware/sheet.SchDoc'
     ])
     assert.equal(snapshot.documents.length, 0)
     assert.equal(snapshot.parseStatus, 'error')
