@@ -94,6 +94,27 @@ test('3D components of KiCad boards carry their footprint', async () => {
     )
 })
 
+test('KiCad footprint transforms place the 3D component and its pad on the board', async () => {
+    const source = `(kicad_pcb (version 20260616)
+        (gr_rect (start 20 5) (end 35 20) (layer "Edge.Cuts"))
+        (footprint "Made:Contact" (layer "F.Cu")
+            (transform (translate 25.4 12.7) (rotate 90) (scale 1 1))
+            (property "Reference" "J1" (at 0 2 90) (layer "F.SilkS"))
+            (pad "1" smd rect (at 2.54 0 90) (size 1 2) (layers "F.Cu"))
+            (model "body.step")))`
+    const board = EcadParserService.parseArrayBuffer(
+        'made.kicad_pcb',
+        new TextEncoder().encode(source).buffer
+    )
+    const scene = await EcadScene3dService.prepare(board)
+    const { boardPositionMil, rotationDeg } = scene.components[0]
+    const [pad] = scene.detail.pads
+
+    assert.deepEqual([boardPositionMil.x, boardPositionMil.y], [1000, 500])
+    assert.equal(rotationDeg, 90)
+    assert.deepEqual([pad.x, pad.y], [1000, 400])
+})
+
 test('3D components of Altium boards carry their comment as value', async () => {
     const expected = { C1: '100nF', R1: '4k7', J1: '' }
 

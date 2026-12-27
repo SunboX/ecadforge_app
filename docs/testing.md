@@ -808,6 +808,12 @@ the reference. Export it, and look for its own pads in the footprint. Open the
 address of the page again, and once more with `component=REF**`, which selects the
 first of the parts.
 
+For KiCad placement changes, compare two copies of a made-up board. Use
+`(at x y angle)` for the footprints in one and `(transform (translate x y)
+(rotate angle) (scale 1 1))` in the other. Place parts on both sides, away from
+the origin. The pads, selected parts, 3D models and pick-and-place coordinates
+must agree between the two files.
+
 After changes to 3D models, open a made-up KiCad board that places the same body as
 WRL and as STEP, also turned, on the bottom, and with a scale of its own. Compare it
 with `kicad-cli pcb render`. Both bodies must have the same size in the 3D view and in
