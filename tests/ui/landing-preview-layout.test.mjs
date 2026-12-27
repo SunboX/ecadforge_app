@@ -91,3 +91,22 @@ test('the switcher and live previews use a single full-width illustration area',
     )
     assert.match(art, /prefers-reduced-motion: no-preference/u)
 })
+
+test('the preview and workspace share a silhouette shadow on the 3D canvas', async () => {
+    const scene = await readStyles('30-scene3d.css')
+    const palette = await readStyles('60-foundations.css')
+    const preview = await readStyles('65-preview.css')
+    assert.match(
+        rule(scene, '.scene-3d__canvas-mount'),
+        /filter: drop-shadow\(0 28px 20px var\(--art-shadow\)\);/u
+    )
+    assert.match(rule(palette, ':root'), /--art-shadow: #0e264b3b;/u)
+    assert.match(
+        rule(palette, ":root[data-theme='dark']"),
+        /--art-shadow: #0207128a;/u
+    )
+    assert.doesNotMatch(
+        rule(preview, '#heroPreviewScreen .scene-3d__canvas-mount'),
+        /filter:/u
+    )
+})

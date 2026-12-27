@@ -112,6 +112,8 @@ body.is-viewer-mode.is-viewer-3d .viewer-stage.is-sidebar-visible .viewer-main {
 .scene-3d__canvas-mount {
     position: absolute;
     inset: 0;
+    /* Follow the transparent board silhouette in both preview and workspace. */
+    filter: drop-shadow(0 28px 20px var(--art-shadow));
 }
 
 .scene-3d__loading {

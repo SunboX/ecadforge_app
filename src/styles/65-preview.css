@@ -3,7 +3,6 @@
 #heroPreviewScreen {
     --art-center: calc(var(--art-start) + var(--art-width) / 2);
     --art-accent: #bb440b;
-    --art-shadow: #0e264b3b;
     --art-ink: #17488a;
     --board-width: min(71vw, 85rem);
     --board-x: max(79%, calc(50% + 30rem));
@@ -15,7 +14,6 @@
 }
 [data-theme='dark'] #heroPreviewScreen {
     --art-accent: #ff9552;
-    --art-shadow: #0207128a;
     --art-ink: #8ebdfd;
 }
 #heroPreviewScreen .hero-proof__svg {
@@ -113,7 +111,6 @@
     width: min(104cqw, (100cqh - var(--art-top) - 4.5rem) * 1.53);
     aspect-ratio: 1;
     transform: translate(-50%, -55%);
-    filter: drop-shadow(0 28px 20px var(--art-shadow));
 }
 #heroPreviewScreen .scene-3d__loading {
     backdrop-filter: none;
