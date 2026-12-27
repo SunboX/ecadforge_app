@@ -489,8 +489,6 @@
     "home.copy": "Drop your files here or select them from your device.",
     "home.examples": "Sample projects",
     "home.local": "Your files stay on your device.",
-    "home.close": "Close preview",
-    "home.board": "Copper traces on the RP2040 board",
     "home.open": "Open files",
     "home.git": "GitHub or GitLab URL"
 }

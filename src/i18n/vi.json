@@ -489,8 +489,6 @@
     "home.copy": "Thả tệp vào đây hoặc chọn tệp trên thiết bị của bạn.",
     "home.examples": "Dự án mẫu",
     "home.local": "Tệp vẫn ở trên thiết bị của bạn.",
-    "home.close": "Đóng bản xem trước",
-    "home.board": "Đường mạch đồng trên bo mạch RP2040",
     "home.open": "Mở tệp",
     "home.git": "URL GitHub hoặc GitLab"
 }
