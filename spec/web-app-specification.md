@@ -255,7 +255,8 @@ remains accessible when JavaScript or WebMCP is unavailable.
   the project files that are loaded after the first document has opened.
 - For GitHub, GitLab and bundled projects, `view=pcb` lets users work with the
   board while sheets and their layouts download. With `view=schematic`, users
-  can switch sheets while boards download. The toolbar shows background activity.
+  can switch sheets while boards download. The toolbar shows background activity
+  even when the user flips the board or changes its controls.
   When more files arrive, the current selection stays active. If the background
   download fails, the first drawings stay open. Returning home prevents a late
   download from reopening the project.

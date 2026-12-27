@@ -291,6 +291,29 @@ test('PcbViewMount shows a drawing that lies in the page as if it was new', () =
     assert.deepEqual(content.ownerDocument.changes, [])
 })
 
+test('board controls and side changes keep the same background download indicator', () => {
+    const { content, mount, views } = showFirst((drawing) => [
+        createView(drawing),
+        createView(drawing, {
+            toolbar:
+                '<div class="pcb-view__toolbar"><button>Measure</button></div>'
+        }),
+        createView(createDrawing(), { attributes: { 'data-side': 'bottom' } })
+    ])
+    const activity = content.ownerDocument.createElement('div')
+    activity.setAttribute('class', 'load-activity')
+    content.querySelector('.pcb-view__toolbar').append(activity)
+
+    assert.equal(mount.update(views[1]), true)
+    assert.equal(content.querySelector('.load-activity'), activity)
+    mount.replace(views[2])
+    assert.equal(content.querySelector('.load-activity'), activity)
+    assert.equal(
+        activity.parentElement,
+        content.querySelector('.pcb-view__toolbar')
+    )
+})
+
 test('PcbViewMount hands the focus on when the toolbar changes', () => {
     const toolbar = (state) =>
         `<div class="pcb-view__toolbar"><button data-act="flip" data-state="${state}"></button></div>`

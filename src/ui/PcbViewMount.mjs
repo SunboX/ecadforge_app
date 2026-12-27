@@ -87,12 +87,30 @@ export class PcbViewMount {
         }
 
         RenderedFocusKeeper.keep(this.#contentNode, () => {
-            this.#contentNode.innerHTML = view.toString()
+            this.#keepToolbarActivity(() => {
+                this.#contentNode.innerHTML = view.toString()
+            })
         })
         this.#svgNode = this.#findSvgNode()
         this.#viewBox = this.#svgNode?.getAttribute?.('viewBox') || ''
         this.#view = view
         SvgPaintCover.addTo(this.#svgNode)
+    }
+
+    /**
+     * The progress indicator belongs to the running download and is mounted
+     * separately from the rendered controls. Move it when those are replaced.
+     * @param {(toolbar: any) => void} replace Replace the toolbar or the whole board.
+     */
+    #keepToolbarActivity(replace) {
+        const toolbar = this.#contentNode.querySelector?.('.pcb-view__toolbar')
+        const activity = toolbar?.querySelector?.('.load-activity')
+        replace(toolbar)
+        if (activity) {
+            this.#contentNode
+                .querySelector('.pcb-view__toolbar')
+                ?.append(activity)
+        }
     }
 
     /**
@@ -112,8 +130,9 @@ export class PcbViewMount {
         this.#updateMarks(view.marks)
         RenderedFocusKeeper.keep(this.#contentNode, () => {
             if (view.toolbar !== this.#view.toolbar) {
-                root.querySelector('.pcb-view__toolbar').outerHTML =
-                    view.toolbar
+                this.#keepToolbarActivity((toolbar) => {
+                    toolbar.outerHTML = view.toolbar
+                })
             }
             if (view.tools !== this.#view.tools) this.#updateTools(view.tools)
         })
