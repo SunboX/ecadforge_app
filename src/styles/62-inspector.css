@@ -511,6 +511,39 @@
     background: var(--accent-soft);
 }
 
+.viewer-sidebar__drawing-sheet {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.45rem;
+    margin-inline: var(--inspector-inset);
+    padding-block: 0.45rem 0.8rem;
+    border-bottom: 1px solid var(--border);
+    overflow-wrap: anywhere;
+}
+
+.viewer-sidebar__drawing-sheet label {
+    font-weight: 600;
+}
+
+.viewer-sidebar__drawing-sheet select {
+    min-width: 0;
+    width: 100%;
+    min-height: 2.5rem;
+    padding-inline: 0.5rem;
+    border: 1px solid color-mix(in srgb, var(--border) 68%, var(--muted));
+    border-radius: 0.375rem;
+    background: var(--panel-strong);
+    color: var(--text);
+    cursor: pointer;
+}
+
+.viewer-sidebar__drawing-sheet p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.83rem;
+    line-height: 1.5;
+}
+
 .viewer-sidebar__table {
     width: calc(100% - var(--inspector-inset) * 2);
     margin-inline: var(--inspector-inset);

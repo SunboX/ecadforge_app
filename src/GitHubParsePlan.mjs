@@ -17,7 +17,10 @@ export class GitHubParsePlan {
             sourceEntries,
             preferredDocumentPath
         )
-        if (!preferredEntry) {
+        if (
+            !preferredEntry ||
+            EcadFormatRegistry.isProjectContext(preferredEntry.name)
+        ) {
             return {
                 initialEntries: sourceEntries,
                 deferredEntries: [],
@@ -26,7 +29,7 @@ export class GitHubParsePlan {
         }
 
         const projectEntries = sourceEntries.filter((entry) =>
-            GitHubParsePlan.#isProjectEntry(entry)
+            EcadFormatRegistry.isProjectContext(entry.name)
         )
         const initialEntries = GitHubParsePlan.#dedupeEntries([
             ...projectEntries,
@@ -37,15 +40,13 @@ export class GitHubParsePlan {
                 GitHubParsePlan.#normalizePath(entry?.name)
             )
         )
-        const deferredEntries = GitHubParsePlan.#dedupeEntries([
-            ...projectEntries,
-            ...sourceEntries.filter(
-                (entry) =>
-                    !initialKeys.has(
-                        GitHubParsePlan.#normalizePath(entry?.name)
-                    )
-            )
-        ])
+        const remaining = sourceEntries.filter(
+            (entry) =>
+                !initialKeys.has(GitHubParsePlan.#normalizePath(entry?.name))
+        )
+        const deferredEntries = remaining.length
+            ? GitHubParsePlan.#dedupeEntries([...projectEntries, ...remaining])
+            : []
 
         return {
             initialEntries,
@@ -121,20 +122,6 @@ export class GitHubParsePlan {
             entryPath === preferredPath ||
             entryPath.endsWith('/' + preferredPath) ||
             preferredPath.endsWith('/' + entryPath)
-        )
-    }
-
-    /**
-     * Returns true for project manifest entries that provide parser context.
-     * @param {object} entry Source entry.
-     * @returns {boolean}
-     */
-    static #isProjectEntry(entry) {
-        const name = String(entry?.name || '')
-        const nativeRole = EcadFormatRegistry.resolveNativeRole(name)
-        return (
-            nativeRole?.fileType === 'kicad_pro' ||
-            EcadFormatRegistry.resolveCompanionFormat(name) === 'altium-project'
         )
     }
 

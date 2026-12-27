@@ -821,3 +821,18 @@ board has to appear.
 - Add/update app tests for ECAD Forge interaction, server, state, and package integration behavior
 - Add parser, deterministic renderer, and non-interactive scene-data tests in the relevant toolkit repository
 - Keep fixture expectations in the toolkit repository and preserve the existing obfuscation rules
+
+## Schematic drawing sheets
+
+`tests/drawing-sheet.test.mjs` covers the default for each format, stored
+preferences, renderer caches, worker handoff, selection and zoom.
+`tests/ui/drawing-sheet-preferences.test.mjs` exercises the translated selector
+and keyboard focus. `tests/core/kicad-drawing-sheet-intake.test.mjs` checks
+local, archive and Git project intake with and without a worksheet.
+
+For a visual check, open a schematic with symbols near the lower right,
+zoom in, select one symbol and switch between all three modes in Settings.
+Check that the view stays put, that a source frame obeys the file's flags,
+and that the same mode is selected again after reloading. Repeat with a
+KiCad project referencing a custom worksheet and one referencing a blank
+worksheet.

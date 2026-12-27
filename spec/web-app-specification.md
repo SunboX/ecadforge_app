@@ -317,6 +317,21 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - Where the browser has no fullscreen mode for pages or refuses it, the document
   fills the window.
 
+## Schematic drawing sheets
+
+- The Settings panel offers automatic, source and hidden drawing sheets.
+  A saved choice applies to later sessions. Unknown choices use automatic mode.
+- Automatic mode opens Altium imports without an added frame, zone labels or
+  title block. Source mode draws the enabled Altium elements at the sheet's
+  native coordinates. Graphics authored in the schematic remain visible.
+- In automatic and source modes the KiCad project worksheet replaces the
+  standard drawing sheet, including when the selected template is blank.
+  Hidden mode omits the worksheet. Missing referenced templates produce a
+  warning and use the standard sheet.
+- Changing the preference preserves zoom, pan, component and net selection.
+  The first drawing and the final drawing agree even when other project files
+  finish loading later.
+
 ## Sidebar width
 
 - A handle between the sidebar and the drawing changes the width of the sidebar

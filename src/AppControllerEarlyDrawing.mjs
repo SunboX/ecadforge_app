@@ -29,12 +29,16 @@ export class AppControllerEarlyDrawing {
 
     /**
      * Returns what the parser worker needs to know to draw the right document.
-     * @returns {{ activeView: string, adoptPreferredView: boolean, chosenView: string, preferredView: string, preferredDocument: string }}
+     * @returns {{ activeView: string, drawingSheet?: string, adoptPreferredView: boolean, chosenView: string, preferredView: string, preferredDocument: string }}
      */
     get wish() {
         const load = this.#load
+        const { activeView, drawingSheet } = this.#state.getSnapshot()
         return {
-            activeView: this.#state.getSnapshot().activeView,
+            activeView,
+            ...(drawingSheet && drawingSheet !== 'auto'
+                ? { drawingSheet }
+                : {}),
             adoptPreferredView: load.adoptPreferredView,
             chosenView: load.chosenView(),
             preferredView: String(load.preferredView || ''),

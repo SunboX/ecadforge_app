@@ -4,7 +4,10 @@ import { GitHubCompanionAssetLoader } from './GitHubCompanionAssetLoader.mjs'
 import { GitProjectRootSourceLoader } from './GitProjectRootSourceLoader.mjs'
 import { GitSourceError } from './GitSourceError.mjs'
 import { GitSourceUrlResolver } from './GitSourceUrlResolver.mjs'
-import { SExpressionParser } from 'kicad-toolkit/extensions'
+import {
+    KicadProjectDrawingSheet,
+    SExpressionParser
+} from 'kicad-toolkit/extensions'
 
 /**
  * Loads supported ECAD files from hosted Git raw, blob, or tree URLs.
@@ -153,9 +156,11 @@ export class GitHubSourceLoader {
                 (rawUrl) => this.#fetchArrayBuffer(rawUrl)
             ))
         ])
-        const projectEntries = initialEntries.filter((entry) =>
-            GitHubSourceLoader.#isProjectEntry(entry.name)
-        )
+        const projectEntries = deferredEntries.length
+            ? initialEntries.filter((entry) =>
+                  EcadFormatRegistry.isProjectContext(entry.name)
+              )
+            : []
 
         return {
             entries: [...projectEntries, ...deferredEntries],
@@ -336,19 +341,54 @@ export class GitHubSourceLoader {
 
     /**
      * Fetches one explicit source-file collection.
-     * @param {{ rawUrl: string, fileName: string, buffer?: ArrayBuffer }[]} files Source files.
+     * @param {{ rawUrl: string, fileName: string, buffer?: ArrayBuffer, optional?: boolean }[]} files Source files.
      * @returns {Promise<{ name: string, buffer: ArrayBuffer }[]>} Parser entries.
      */
     async #loadEntryFiles(files) {
-        return Promise.all(
-            files.map(async (file) => ({
-                name: file.fileName,
-                buffer:
-                    file.buffer instanceof ArrayBuffer
-                        ? file.buffer
-                        : await this.#fetchArrayBuffer(file.rawUrl)
-            }))
+        const loaded = await Promise.all(
+            files.map(async (file) => {
+                try {
+                    return {
+                        name: file.fileName,
+                        buffer:
+                            file.buffer ??
+                            (await this.#fetchArrayBuffer(file.rawUrl))
+                    }
+                } catch (error) {
+                    // A schematic project can have no board.
+                    if (file.optional && error.messageValues?.status === 404)
+                        return null
+                    throw error
+                }
+            })
         )
+        const entries = loaded.filter(Boolean)
+        const project = files.find(
+            (file) =>
+                EcadFormatRegistry.resolveNativeRole(file.fileName)
+                    ?.fileType === 'kicad_pro'
+        )
+        if (!project) return entries
+
+        const manifest = entries.find(
+            (entry) => entry.name === project.fileName
+        )
+        const name = KicadProjectDrawingSheet.relativePath(manifest.buffer)
+        if (!name) return entries
+
+        // The layout is part of the schematic's first drawing. It must reach
+        // the parser before the viewer gets that drawing from the worker.
+        const url = GitHubSourceLoader.#resolveRawAssetUrl(
+            GitHubSourceLoader.#resolveRawDirectoryUrl(project.rawUrl),
+            name
+        )
+        try {
+            entries.push({ name, buffer: await this.#fetchArrayBuffer(url) })
+        } catch {
+            // The project loader reports the unavailable layout and draws
+            // the standard sheet instead.
+        }
+        return entries
     }
 
     /**
@@ -369,31 +409,34 @@ export class GitHubSourceLoader {
                 preferredPath
             )
         )
-        if (!preferredFile) return null
+        if (
+            !preferredFile ||
+            EcadFormatRegistry.isProjectContext(preferredFile.fileName)
+        ) {
+            return null
+        }
+        const needsProject =
+            EcadFormatRegistry.resolveNativeRole(preferredFile.fileName)
+                ?.fileType === 'kicad_sch'
         const initialFiles = files.filter(
             (file) =>
-                file === preferredFile || file.buffer instanceof ArrayBuffer
+                file === preferredFile ||
+                file.buffer instanceof ArrayBuffer ||
+                (needsProject &&
+                    EcadFormatRegistry.isProjectContext(file.fileName))
         )
         const initialSet = new Set(initialFiles)
 
-        return {
-            entries: await this.#loadEntryFiles(initialFiles),
-            deferredFiles: files.filter((file) => !initialSet.has(file))
+        const entries = await this.#loadEntryFiles(initialFiles)
+        const deferredFiles = files.filter((file) => !initialSet.has(file))
+        // A link may still request a board that is no longer in the project.
+        if (!entries.length) {
+            return {
+                entries: await this.#loadEntryFiles(deferredFiles),
+                deferredFiles: []
+            }
         }
-    }
-
-    /**
-     * Returns true for project context entries required in deferred batches.
-     * @param {unknown} fileName Entry file name.
-     * @returns {boolean} Whether the entry is project context.
-     */
-    static #isProjectEntry(fileName) {
-        const role = EcadFormatRegistry.resolveNativeRole(fileName)
-        return (
-            role?.fileType === 'kicad_pro' ||
-            EcadFormatRegistry.resolveCompanionFormat(fileName) ===
-                'altium-project'
-        )
+        return { entries, deferredFiles }
     }
 
     /**
@@ -596,7 +639,7 @@ export class GitHubSourceLoader {
     /**
      * Resolves the set of files required to parse one source.
      * @param {{ rawUrl: string, fileName: string, formatFamily: string, fileType: string, projectFiles?: { rawUrl: string, fileName: string }[], projectManifestBuffer?: ArrayBuffer }} resolved Resolved URL.
-     * @returns {{ rawUrl: string, fileName: string, buffer?: ArrayBuffer }[]}
+     * @returns {{ rawUrl: string, fileName: string, buffer?: ArrayBuffer, optional?: boolean }[]}
      */
     static #resolveProjectFiles(resolved) {
         if (
@@ -625,7 +668,8 @@ export class GitHubSourceLoader {
 
         return ['.kicad_pro', '.kicad_sch', '.kicad_pcb'].map((extension) => ({
             rawUrl: stemUrl + extension,
-            fileName: stemName + extension
+            fileName: stemName + extension,
+            optional: extension === '.kicad_pcb'
         }))
     }
 

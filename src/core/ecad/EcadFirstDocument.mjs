@@ -1,3 +1,5 @@
+import { EcadFormatRegistry } from './EcadFormatRegistry.mjs'
+
 /** Formats in the order in which their documents follow in a parse result. */
 const FORMATS = ['altium', 'circuitjson', 'gerber', 'kicad']
 
@@ -41,11 +43,17 @@ export class EcadFirstDocument {
         return {
             [design]: {
                 firstDocument: {
-                    select: (fileNames) =>
-                        viewer.select(
+                    select: (fileNames) => {
+                        const drawings = fileNames.filter(
+                            (name) =>
+                                EcadFormatRegistry.resolveCompanionFormat(
+                                    name
+                                ) !== 'kicad-worksheet'
+                        )
+                        return viewer.select(
                             formats.flatMap((format) =>
                                 format === design
-                                    ? fileNames.map((fileName) =>
+                                    ? drawings.map((fileName) =>
                                           EcadFirstDocument.#outline(
                                               fileName,
                                               format
@@ -53,7 +61,8 @@ export class EcadFirstDocument {
                                       )
                                     : [EcadFirstDocument.#fabrication(format)]
                             )
-                        ),
+                        )
+                    },
                     onNativeModel: viewer.onNativeModel
                 }
             }

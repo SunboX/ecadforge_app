@@ -377,8 +377,11 @@ export class EcadParserService {
             return { sourceFormat: 'altium', fileType: 'prjpcb' }
         }
 
-        if (companionFormat === 'kicad-library') {
-            return { sourceFormat: 'kicad', fileType: 'kicad-library' }
+        if (
+            companionFormat === 'kicad-library' ||
+            companionFormat === 'kicad-worksheet'
+        ) {
+            return { sourceFormat: 'kicad', fileType: companionFormat }
         }
 
         if (EcadFormatRegistry.isModelFile(fileName)) {
@@ -398,7 +401,12 @@ export class EcadParserService {
      * @returns {object[]}
      */
     static #documentsFromResult(result) {
-        return Array.isArray(result?.documents) ? result.documents : []
+        if (!Array.isArray(result?.documents)) return []
+        // The toolkit also exposes each worksheet as a document. In the
+        // viewer it belongs to its schematic and has no separate tab.
+        return result.documents.filter(
+            (document) => document?.source?.fileType !== 'kicad_wks'
+        )
     }
 
     /**

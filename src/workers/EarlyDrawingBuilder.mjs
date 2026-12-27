@@ -14,7 +14,7 @@ const DOCUMENT_ID = 'early-drawing'
  * files and everything else about them are still being read.
  */
 export class EarlyDrawingBuilder {
-    /** @type {{ activeView?: string, adoptPreferredView?: boolean, chosenView?: string, preferredView?: string, preferredDocument?: string }} */
+    /** @type {{ activeView?: string, drawingSheet?: string, adoptPreferredView?: boolean, chosenView?: string, preferredView?: string, preferredDocument?: string }} */
     #wish
 
     /** @type {(drawing: object) => void} */
@@ -24,7 +24,7 @@ export class EarlyDrawingBuilder {
     #view = ''
 
     /**
-     * @param {{ activeView?: string, adoptPreferredView?: boolean, chosenView?: string, preferredView?: string, preferredDocument?: string }} wish What the page knows about the view that comes first.
+     * @param {{ activeView?: string, drawingSheet?: string, adoptPreferredView?: boolean, chosenView?: string, preferredView?: string, preferredDocument?: string }} wish What the page knows about the view that comes first.
      * @param {(drawing: object) => void} onDrawing Receives the drawing as data that can be sent to the page.
      */
     constructor(wish, onDrawing) {
@@ -94,7 +94,10 @@ export class EarlyDrawingBuilder {
             drawing =
                 this.#view === 'pcb'
                     ? EarlyDrawingBuilder.#drawBoard(native, sourceNets)
-                    : EarlyDrawingBuilder.#drawSheet(native)
+                    : EarlyDrawingBuilder.#drawSheet(
+                          native,
+                          this.#wish.drawingSheet
+                      )
         } catch {
             return
         }
@@ -105,11 +108,16 @@ export class EarlyDrawingBuilder {
     /**
      * Draws a sheet. The page adds what can be selected on it later.
      * @param {object} native Native model.
-     * @returns {{ markup: string } | null} `null` for a sheet with nothing on it, whose document may open in another view.
+     * @param {string} [drawingSheet] Requested worksheet mode.
+     * @returns {{ markup: string, drawingSheet?: string } | null} `null` for a sheet with nothing on it, whose document may open in another view.
      */
-    static #drawSheet(native) {
-        const markup = SchematicViewRenderer.draw(native, { isSettled: true })
-        return new SchematicSheetDrawing(markup).isEmpty ? null : { markup }
+    static #drawSheet(native, drawingSheet) {
+        const markup = SchematicViewRenderer.draw(native, {
+            isSettled: true,
+            drawingSheet
+        })
+        if (new SchematicSheetDrawing(markup).isEmpty) return null
+        return drawingSheet ? { markup, drawingSheet } : { markup }
     }
 
     /**

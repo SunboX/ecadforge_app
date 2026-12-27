@@ -420,6 +420,14 @@ export class AppView {
         )
     }
 
+    /** @param {(mode: 'auto' | 'source' | 'empty') => void} callback Drawing sheet preference callback. */
+    bindDrawingSheetChange(callback) {
+        ViewerSidebarEventBinder.bindDrawingSheetChange(
+            this.#documentRailNode,
+            callback
+        )
+    }
+
     /**
      * Binds PCB layer visibility row clicks.
      * @param {(change: { documentId: string, layerKey: string, visible: boolean }) => void} callback
