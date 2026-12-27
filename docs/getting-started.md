@@ -19,6 +19,12 @@ npm start
 
 Open [http://localhost:3000/](http://localhost:3000/).
 
+`PORT` sets another port, and with `PORT=0` the system picks a free one. The
+server answers on all addresses of the computer; `ECAD_FORGE_HOST=127.0.0.1`
+limits it to the computer itself. It prints its address once it answers. If it
+cannot start, for instance on a port in use, it says why and ends with exit
+code 1.
+
 ## Search Indexing
 
 The production origin is [https://ecadforge.app/](https://ecadforge.app/).

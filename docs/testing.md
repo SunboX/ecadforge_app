@@ -107,6 +107,9 @@ npm run build:static
 - `tests/startup-guard.test.mjs`: a page that misses a file its start needs loads itself again once, then shows a message with a button; other files, later errors, a missing connection, and blocked storage never make it reload; `index.html` marks every file its start needs
 - `tests/static-release-build.test.mjs`: every page, import, and worker of the built directory stays inside its release, and no module that the app loads is missing, also those of rare model formats; the app starts with at most 40 modules; the STEP importer starts small and reports a reader that does not arrive; public URLs keep their root path
 - `tests/static-release-deployer.test.mjs`: upload, switch, rollback, and cleanup against a small FTP server; the served release is complete at every stored file
+- `tests/server-startup.test.mjs`: the local server states the address under which it
+  answers, a port in use ends its start with an error, and it delivers pages, modules, and
+  component searches
 - `tests/server-startup.test.mjs` and `tests/static-deploy-builder.test.mjs`:
   the local server delivers the STEP importer as the plain modules of its package, and
   the website holds its worker, which reads a STEP file, and its license files
@@ -887,6 +890,10 @@ board has to appear.
 - Add/update app tests for ECAD Forge interaction, server, state, and package integration behavior
 - Add parser, deterministic renderer, and non-interactive scene-data tests in the relevant toolkit repository
 - Keep fixture expectations in the toolkit repository and preserve the existing obfuscation rules
+- Start the server of a test with `tests/helpers/ServerProcess.mjs`. It listens on 127.0.0.1 on a
+  port that the system picks in that moment. Do not look up a free port beforehand: a connection of
+  another program can hold it on another address of the computer. A failed request names its cause
+  and the output of the server
 
 ## Schematic drawing sheets
 

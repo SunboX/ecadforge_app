@@ -2,7 +2,9 @@
 
 ## Server does not start (EADDRINUSE)
 
-Use a different port:
+`Server could not start: listen EADDRINUSE` names a port in use. The other
+program need not be a server: on macOS its connection to another computer can
+hold the port as well. Use a different port:
 
 ```bash
 PORT=3100 npm start

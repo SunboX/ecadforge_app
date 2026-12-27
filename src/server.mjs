@@ -311,16 +311,36 @@ class ServerRuntime {
     }
 
     /**
-     * Parses a valid TCP port.
+     * Parses a valid TCP port. With 0 the system picks a free one.
      * @param {string | undefined} rawPort
      * @returns {number}
      */
     static parsePort(rawPort) {
         const parsed = Number.parseInt(String(rawPort || ''), 10)
-        if (Number.isInteger(parsed) && parsed > 0 && parsed <= 65535) {
+        if (Number.isInteger(parsed) && parsed >= 0 && parsed <= 65535) {
             return parsed
         }
         return 3000
+    }
+
+    /**
+     * Reads the address the server is limited to.
+     * @param {string | undefined} rawHost
+     * @returns {string | undefined} Nothing for all addresses of the computer.
+     */
+    static parseHost(rawHost) {
+        return String(rawHost || '').trim() || undefined
+    }
+
+    /**
+     * Names the URL under which the server answers.
+     * @param {string | undefined} host Address the server is limited to.
+     * @param {number} port Port it listens on.
+     * @returns {string}
+     */
+    static formatServerUrl(host, port) {
+        const name = host?.includes(':') ? '[' + host + ']' : host
+        return 'http://' + (name || 'localhost') + ':' + String(port)
     }
 
     /**
@@ -518,7 +538,17 @@ class ServerRuntime {
 }
 
 const port = ServerRuntime.parsePort(process.env.PORT)
+const host = ServerRuntime.parseHost(process.env.ECAD_FORGE_HOST)
 
-app.listen(port, () => {
-    console.log('Server listening on http://localhost:' + port)
+const server = app.listen(port, host, (error) => {
+    // Express calls back for a failed start as well, such as a port in use.
+    if (error) {
+        console.error('Server could not start: ' + error.message)
+        process.exitCode = 1
+        return
+    }
+    console.log(
+        'Server listening on ' +
+            ServerRuntime.formatServerUrl(host, server.address().port)
+    )
 })

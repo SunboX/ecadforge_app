@@ -1,54 +1,15 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
-import { createServer } from 'node:net'
-import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-
-/** Allocates an ephemeral loopback port for the real app server. */
-async function allocatePort() {
-    const server = createServer()
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-    const port = server.address().port
-    await new Promise((resolve) => server.close(resolve))
-    return port
-}
+import { ServerProcess } from './helpers/ServerProcess.mjs'
 
 test(
     'installed KiCad parser falls back when module worker options are unavailable',
     { skip: !process.env.WORKER_BROWSER_MODULE, timeout: 30_000 },
-    async () => {
+    async (t) => {
         const { chromium } = await import(process.env.WORKER_BROWSER_MODULE)
-        const port = await allocatePort()
-        const server = spawn(
-            process.execPath,
-            [fileURLToPath(new URL('../src/server.mjs', import.meta.url))],
-            {
-                env: { ...process.env, PORT: String(port) },
-                stdio: ['ignore', 'pipe', 'pipe']
-            }
-        )
+        const server = await ServerProcess.startApp(t)
         let browser
         try {
-            await new Promise((resolve, reject) => {
-                const timeout = setTimeout(
-                    () => reject(new Error('App server did not start.')),
-                    5_000
-                )
-                server.once('error', reject)
-                server.once('exit', (code) =>
-                    reject(new Error(`App server exited: ${code}`))
-                )
-                server.stdout.on('data', (chunk) => {
-                    if (
-                        String(chunk).includes(
-                            `Server listening on http://localhost:${port}`
-                        )
-                    ) {
-                        clearTimeout(timeout)
-                        resolve()
-                    }
-                })
-            })
             browser = await chromium.launch({
                 headless: true,
                 executablePath: process.env.WORKER_BROWSER_EXECUTABLE
@@ -65,7 +26,7 @@ test(
                     }
                 }
             })
-            await page.goto(`http://127.0.0.1:${port}/`)
+            await page.goto(server.address + '/')
             const result = await page.evaluate(async () => {
                 const { Parser } =
                     await import('/node_modules/kicad-toolkit/src/parser.mjs')
@@ -98,7 +59,6 @@ test(
             assert.deepEqual(errors, [])
         } finally {
             await browser?.close()
-            server.kill()
         }
     }
 )

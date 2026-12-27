@@ -6,7 +6,7 @@ Build a browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design f
 
 ## 2. Functional Requirements
 
-1. The app starts via `npm start` and serves the browser app locally.
+1. The app starts via `npm start` and serves the browser app locally. A start that fails, such as on a port in use, states its reason and ends with an error code.
 2. The app accepts standalone native `.SchDoc` and `.PcbDoc` files, KiCad `.kicad_pro`/`.kicad_sch`/`.kicad_pcb` files, Gerber/Excellon files, CircuitJSON `.json` files, ZIP archives with files of any of these formats, companion `.PrjPcb`/`WRL`/`STEP` assets, and project-folder selections through drag-and-drop or file selection. Files and folders can be dropped anywhere on the page, also over an open document. 3D models and libraries opened before any design file are kept, and a message says that they show nothing on their own. A ZIP archive opens by its content with the toolkit of every format inside. Files of an archive that cannot be read are named while the others open.
 3. Parsing runs client-side in browser JavaScript with worker offload and main-thread fallback.
 4. The app normalizes shared data as CircuitJSON, accepts canonical toolkit

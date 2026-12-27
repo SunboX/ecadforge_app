@@ -1,144 +1,8 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
-import { once } from 'node:events'
 import { readFile } from 'node:fs/promises'
 import { createServer as createHttpServer } from 'node:http'
-import { createServer } from 'node:net'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
-
-const serverEntryPath = fileURLToPath(
-    new URL('../src/server.mjs', import.meta.url)
-)
-
-/**
- * Allocates an available TCP port for the spawned server process.
- * @returns {Promise<number>}
- */
-async function allocatePort() {
-    return await new Promise((resolve, reject) => {
-        const probeServer = createServer()
-
-        probeServer.once('error', reject)
-        probeServer.listen(0, '127.0.0.1', () => {
-            const address = probeServer.address()
-            if (!address || typeof address === 'string') {
-                probeServer.close()
-                reject(new Error('Unable to resolve an available TCP port'))
-                return
-            }
-
-            probeServer.close((error) => {
-                if (error) {
-                    reject(error)
-                    return
-                }
-                resolve(address.port)
-            })
-        })
-    })
-}
-
-/**
- * Waits until the server process logs that it is listening on the requested
- * port, or rejects with captured process output if the process exits first.
- * @param {import('node:child_process').ChildProcessWithoutNullStreams} childProcess
- * @param {number} port
- * @returns {Promise<{ stdout: string, stderr: string }>}
- */
-async function waitForServerListening(childProcess, port) {
-    return await new Promise((resolve, reject) => {
-        const listeningMessage =
-            'Server listening on http://localhost:' + String(port)
-        let stdout = ''
-        let stderr = ''
-        let settled = false
-
-        const cleanup = () => {
-            clearTimeout(timeoutId)
-            childProcess.stdout.off('data', handleStdout)
-            childProcess.stderr.off('data', handleStderr)
-            childProcess.off('error', handleError)
-            childProcess.off('exit', handleExit)
-        }
-
-        const settle = (callback) => {
-            if (settled) return
-            settled = true
-            cleanup()
-            callback()
-        }
-
-        const handleStdout = (chunk) => {
-            stdout += String(chunk)
-            if (stdout.includes(listeningMessage)) {
-                settle(() => resolve({ stdout, stderr }))
-            }
-        }
-
-        const handleStderr = (chunk) => {
-            stderr += String(chunk)
-        }
-
-        const handleError = (error) => {
-            settle(() => reject(error))
-        }
-
-        const handleExit = (code, signal) => {
-            const output = [stderr.trim(), stdout.trim()]
-                .filter(Boolean)
-                .join('\n')
-            const details = output ? '\n' + output : ''
-            settle(() => {
-                reject(
-                    new Error(
-                        'Server exited before listening (code=' +
-                            String(code) +
-                            ', signal=' +
-                            String(signal) +
-                            ')' +
-                            details
-                    )
-                )
-            })
-        }
-
-        const timeoutId = setTimeout(() => {
-            const output = [stderr.trim(), stdout.trim()]
-                .filter(Boolean)
-                .join('\n')
-            const details = output ? '\n' + output : ''
-            settle(() => {
-                reject(
-                    new Error(
-                        'Timed out waiting for server startup on port ' +
-                            String(port) +
-                            details
-                    )
-                )
-            })
-        }, 5000)
-
-        childProcess.stdout.on('data', handleStdout)
-        childProcess.stderr.on('data', handleStderr)
-        childProcess.once('error', handleError)
-        childProcess.once('exit', handleExit)
-    })
-}
-
-/**
- * Stops the spawned server process if it is still running.
- * @param {import('node:child_process').ChildProcessWithoutNullStreams} childProcess
- * @returns {Promise<void>}
- */
-async function stopChildProcess(childProcess) {
-    if (childProcess.exitCode !== null || childProcess.signalCode !== null) {
-        return
-    }
-
-    childProcess.kill('SIGTERM')
-    await once(childProcess, 'exit')
-}
+import { ServerProcess } from './helpers/ServerProcess.mjs'
 
 /**
  * Starts a fake source service for component-source proxy tests.
@@ -203,23 +67,14 @@ async function startFakeComponentSource(t) {
 }
 
 /**
- * Verifies the browser server entrypoint boots and starts listening.
+ * Verifies the browser server entrypoint boots and answers under the address
+ * that it states, here with a port that the system picks.
  */
-test('server entrypoint starts listening on the configured port', async (t) => {
-    const port = await allocatePort()
-    const childProcess = spawn(process.execPath, [serverEntryPath], {
-        env: { ...process.env, PORT: String(port) },
-        stdio: ['ignore', 'pipe', 'pipe']
-    })
+test('server entrypoint starts listening and states its address', async (t) => {
+    const server = await ServerProcess.startApp(t)
+    assert.match(server.address, /^http:\/\/127\.0\.0\.1:[1-9]\d*$/)
 
-    t.after(async () => {
-        await stopChildProcess(childProcess)
-    })
-
-    const output = await waitForServerListening(childProcess, port)
-    assert.match(output.stdout, new RegExp('localhost:' + String(port)))
-
-    const supportGuide = await fetch('http://127.0.0.1:' + port + '/llms.txt')
+    const supportGuide = await server.fetch('/llms.txt')
     assert.equal(supportGuide.status, 200)
     assert.match(supportGuide.headers.get('content-type'), /^text\/plain/)
     assert.equal(
@@ -229,25 +84,43 @@ test('server entrypoint starts listening on the configured port', async (t) => {
 })
 
 /**
+ * Verifies a port in use ends the start with an error. A server that claims to
+ * listen all the same leaves the browser without an answer, or with one of the
+ * other program.
+ */
+test('server reports a configured port that is in use', async (t) => {
+    for (const [host, name] of [
+        ['127.0.0.1', '127.0.0.1'],
+        // Without an address the server listens on all of the computer.
+        ['', 'localhost']
+    ]) {
+        const first = await ServerProcess.startApp(t, { ECAD_FORGE_HOST: host })
+        const { hostname, port } = new URL(first.address)
+        assert.equal(hostname, name)
+
+        await assert.rejects(
+            ServerProcess.startApp(t, { ECAD_FORGE_HOST: host, PORT: port }),
+            (error) => {
+                assert.match(error.message, /ended before listening \(code=1,/)
+                assert.match(
+                    error.message,
+                    new RegExp('could not start: .*EADDRINUSE.*:' + port)
+                )
+                assert.doesNotMatch(error.message, /Server listening/)
+                return true
+            }
+        )
+    }
+})
+
+/**
  * Verifies frontend modules are served with no-store cache headers so browser
  * reloads do not keep stale parser worker code after local edits.
  */
 test('server serves static app modules with no-store cache headers', async (t) => {
-    const port = await allocatePort()
-    const childProcess = spawn(process.execPath, [serverEntryPath], {
-        env: { ...process.env, PORT: String(port) },
-        stdio: ['ignore', 'pipe', 'pipe']
-    })
+    const server = await ServerProcess.startApp(t)
 
-    t.after(async () => {
-        await stopChildProcess(childProcess)
-    })
-
-    await waitForServerListening(childProcess, port)
-
-    const response = await fetch(
-        'http://127.0.0.1:' + String(port) + '/main.mjs'
-    )
+    const response = await server.fetch('/main.mjs')
 
     assert.equal(response.ok, true)
     assert.match(
@@ -261,23 +134,9 @@ test('server serves static app modules with no-store cache headers', async (t) =
  * no-store policy used by the app source.
  */
 test('server serves browser vendor modules with no-store cache headers', async (t) => {
-    const port = await allocatePort()
-    const childProcess = spawn(process.execPath, [serverEntryPath], {
-        env: { ...process.env, PORT: String(port) },
-        stdio: ['ignore', 'pipe', 'pipe']
-    })
+    const server = await ServerProcess.startApp(t)
 
-    t.after(async () => {
-        await stopChildProcess(childProcess)
-    })
-
-    await waitForServerListening(childProcess, port)
-
-    const response = await fetch(
-        'http://127.0.0.1:' +
-            String(port) +
-            '/vendor/three/build/three.module.js'
-    )
+    const response = await server.fetch('/vendor/three/build/three.module.js')
 
     assert.equal(response.ok, true)
     assert.match(
@@ -291,22 +150,10 @@ test('server serves browser vendor modules with no-store cache headers', async (
  * localhost matches the static FTP deployment shape.
  */
 test('server serves browser node_modules modules with no-store cache headers', async (t) => {
-    const port = await allocatePort()
-    const childProcess = spawn(process.execPath, [serverEntryPath], {
-        env: { ...process.env, PORT: String(port) },
-        stdio: ['ignore', 'pipe', 'pipe']
-    })
+    const server = await ServerProcess.startApp(t)
 
-    t.after(async () => {
-        await stopChildProcess(childProcess)
-    })
-
-    await waitForServerListening(childProcess, port)
-
-    const response = await fetch(
-        'http://127.0.0.1:' +
-            String(port) +
-            '/node_modules/three/examples/jsm/controls/OrbitControls.js'
+    const response = await server.fetch(
+        '/node_modules/three/examples/jsm/controls/OrbitControls.js'
     )
 
     assert.equal(response.ok, true)
@@ -321,22 +168,10 @@ test('server serves browser node_modules modules with no-store cache headers', a
  * inside module workers, where the page import map is not available.
  */
 test('server rewrites browser node_modules JavaScript module imports', async (t) => {
-    const port = await allocatePort()
-    const childProcess = spawn(process.execPath, [serverEntryPath], {
-        env: { ...process.env, PORT: String(port) },
-        stdio: ['ignore', 'pipe', 'pipe']
-    })
+    const server = await ServerProcess.startApp(t)
 
-    t.after(async () => {
-        await stopChildProcess(childProcess)
-    })
-
-    await waitForServerListening(childProcess, port)
-
-    const response = await fetch(
-        'http://127.0.0.1:' +
-            String(port) +
-            '/node_modules/polygon-clipping/dist/polygon-clipping.esm.js?v=worker-route-test'
+    const response = await server.fetch(
+        '/node_modules/polygon-clipping/dist/polygon-clipping.esm.js?v=worker-route-test'
     )
     const source = await response.text()
 
@@ -363,20 +198,8 @@ test('server rewrites browser node_modules JavaScript module imports', async (t)
  * The Altium and KiCad parsers use browser modules for ZIP and Zstandard.
  */
 test('server serves the compression modules with no-store cache headers', async (t) => {
-    const port = await allocatePort()
-    const childProcess = spawn(process.execPath, [serverEntryPath], {
-        env: { ...process.env, PORT: String(port) },
-        stdio: ['ignore', 'pipe', 'pipe']
-    })
-
-    t.after(async () => {
-        await stopChildProcess(childProcess)
-    })
-
-    await waitForServerListening(childProcess, port)
-
-    const base = 'http://127.0.0.1:' + String(port)
-    const html = await (await fetch(base + '/')).text()
+    const server = await ServerProcess.startApp(t)
+    const html = await (await server.fetch('/')).text()
     const map = html.match(/<script type="importmap">([\s\S]*?)<\/script>/)
     const { imports } = JSON.parse(map[1])
     for (const [name, file, symbol] of [
@@ -384,7 +207,7 @@ test('server serves the compression modules with no-store cache headers', async 
         ['fzstd', 'esm/index.mjs', 'decompress']
     ]) {
         assert.equal(imports[name], '/node_modules/' + name + '/' + file)
-        const response = await fetch(base + imports[name])
+        const response = await server.fetch(imports[name])
         assert.equal(response.ok, true)
         assert.match(response.headers.get('content-type'), /javascript/i)
         assert.match(response.headers.get('cache-control'), /no-store/i)
@@ -397,22 +220,10 @@ test('server serves the compression modules with no-store cache headers', async 
  * instead of retaining bare package imports.
  */
 test('server rewrites browser vendor addon modules away from bare three imports', async (t) => {
-    const port = await allocatePort()
-    const childProcess = spawn(process.execPath, [serverEntryPath], {
-        env: { ...process.env, PORT: String(port) },
-        stdio: ['ignore', 'pipe', 'pipe']
-    })
+    const server = await ServerProcess.startApp(t)
 
-    t.after(async () => {
-        await stopChildProcess(childProcess)
-    })
-
-    await waitForServerListening(childProcess, port)
-
-    const response = await fetch(
-        'http://127.0.0.1:' +
-            String(port) +
-            '/vendor/three/examples/jsm/loaders/VRMLLoader.js'
+    const response = await server.fetch(
+        '/vendor/three/examples/jsm/loaders/VRMLLoader.js'
     )
     const source = await response.text()
 
@@ -435,22 +246,10 @@ test('server rewrites Three.js build module relative imports with the current ve
         'utf8'
     )
     const pkg = JSON.parse(packageRaw)
-    const port = await allocatePort()
-    const childProcess = spawn(process.execPath, [serverEntryPath], {
-        env: { ...process.env, PORT: String(port) },
-        stdio: ['ignore', 'pipe', 'pipe']
-    })
+    const server = await ServerProcess.startApp(t)
 
-    t.after(async () => {
-        await stopChildProcess(childProcess)
-    })
-
-    await waitForServerListening(childProcess, port)
-
-    const response = await fetch(
-        'http://127.0.0.1:' +
-            String(port) +
-            '/vendor/three/build/three.module.js?v=' +
+    const response = await server.fetch(
+        '/vendor/three/build/three.module.js?v=' +
             encodeURIComponent(String(pkg.version))
     )
     const source = await response.text()
@@ -469,22 +268,10 @@ test('server rewrites Three.js build module relative imports with the current ve
  * worker module graphs do not depend on the page import map.
  */
 test('server rewrites browser Altium Toolkit parser module bare imports', async (t) => {
-    const port = await allocatePort()
-    const childProcess = spawn(process.execPath, [serverEntryPath], {
-        env: { ...process.env, PORT: String(port) },
-        stdio: ['ignore', 'pipe', 'pipe']
-    })
+    const server = await ServerProcess.startApp(t)
 
-    t.after(async () => {
-        await stopChildProcess(childProcess)
-    })
-
-    await waitForServerListening(childProcess, port)
-
-    const response = await fetch(
-        'http://127.0.0.1:' +
-            String(port) +
-            '/node_modules/altium-toolkit/src/core/altium/PcbEmbeddedModelExtractor.mjs'
+    const response = await server.fetch(
+        '/node_modules/altium-toolkit/src/core/altium/PcbEmbeddedModelExtractor.mjs'
     )
     const source = await response.text()
 
@@ -506,22 +293,10 @@ test('server rewrites browser Altium Toolkit parser module bare imports', async 
  * source copied from the sibling library can run under static browser paths.
  */
 test('server rewrites browser Scene3D viewer module bare imports', async (t) => {
-    const port = await allocatePort()
-    const childProcess = spawn(process.execPath, [serverEntryPath], {
-        env: { ...process.env, PORT: String(port) },
-        stdio: ['ignore', 'pipe', 'pipe']
-    })
+    const server = await ServerProcess.startApp(t)
 
-    t.after(async () => {
-        await stopChildProcess(childProcess)
-    })
-
-    await waitForServerListening(childProcess, port)
-
-    const response = await fetch(
-        'http://127.0.0.1:' +
-            String(port) +
-            '/node_modules/pcb-scene3d-viewer/src/PcbScene3dCircuitJsonAdapter.mjs'
+    const response = await server.fetch(
+        '/node_modules/pcb-scene3d-viewer/src/PcbScene3dCircuitJsonAdapter.mjs'
     )
     const source = await response.text()
 
@@ -542,22 +317,13 @@ test('server rewrites browser Scene3D viewer module bare imports', async (t) => 
  * package, and that the browser can keep them until they change.
  */
 test('server delivers the STEP importer as the plain modules of its package', async (t) => {
-    const port = await allocatePort()
-    const childProcess = spawn(process.execPath, [serverEntryPath], {
-        env: { ...process.env, PORT: String(port) },
-        stdio: ['ignore', 'pipe', 'pipe']
-    })
+    const server = await ServerProcess.startApp(t)
 
-    t.after(async () => {
-        await stopChildProcess(childProcess)
-    })
-
-    await waitForServerListening(childProcess, port)
-
-    const address =
-        'http://127.0.0.1:' + String(port) + '/node_modules/trislate/'
+    const folder = '/node_modules/trislate/'
     for (const file of ['src/index.mjs', 'src/browser/import-worker.mjs']) {
-        const response = await fetch(address + file + '?v=worker-route-test')
+        const response = await server.fetch(
+            folder + file + '?v=worker-route-test'
+        )
         const entityTag = response.headers.get('etag')
 
         assert.equal(response.status, 200, file)
@@ -576,7 +342,7 @@ test('server delivers the STEP importer as the plain modules of its package', as
         )
         assert.equal(response.headers.get('cache-control'), 'no-cache', file)
         // A browser that asks again sends no `no-cache`, which fetch would add here.
-        const second = await fetch(address + file, {
+        const second = await server.fetch(folder + file, {
             headers: {
                 'Cache-Control': 'max-age=0',
                 'If-None-Match': String(entityTag)
@@ -584,7 +350,7 @@ test('server delivers the STEP importer as the plain modules of its package', as
         })
         assert.equal(second.status, 304, file)
     }
-    const missing = await fetch(address + 'src/missing.mjs')
+    const missing = await server.fetch(folder + 'src/missing.mjs')
     assert.equal(missing.status, 404)
 })
 
@@ -598,36 +364,25 @@ test('server serves versioned HTML and module imports', async (t) => {
         'utf8'
     )
     const pkg = JSON.parse(packageRaw)
-    const port = await allocatePort()
-    const childProcess = spawn(process.execPath, [serverEntryPath], {
-        env: { ...process.env, PORT: String(port) },
-        stdio: ['ignore', 'pipe', 'pipe']
-    })
+    const server = await ServerProcess.startApp(t)
 
-    t.after(async () => {
-        await stopChildProcess(childProcess)
-    })
-
-    await waitForServerListening(childProcess, port)
-
-    const baseUrl = 'http://127.0.0.1:' + String(port)
-    const appMetaResponse = await fetch(baseUrl + '/api/app-meta')
+    const appMetaResponse = await server.fetch('/api/app-meta')
     const appMeta = await appMetaResponse.json()
     const versionSuffix = '?v=' + String(appMeta.version)
-    const indexResponse = await fetch(baseUrl + '/')
+    const indexResponse = await server.fetch('/')
     const indexHtml = await indexResponse.text()
-    const mainResponse = await fetch(baseUrl + '/main.mjs' + versionSuffix)
+    const mainResponse = await server.fetch('/main.mjs' + versionSuffix)
     const mainSource = await mainResponse.text()
-    const workerResponse = await fetch(
-        baseUrl + '/workers/ecad-parser.worker.mjs' + versionSuffix
+    const workerResponse = await server.fetch(
+        '/workers/ecad-parser.worker.mjs' + versionSuffix
     )
     const workerSource = await workerResponse.text()
-    const parserServiceResponse = await fetch(
-        baseUrl + '/core/ecad/EcadParserService.mjs' + versionSuffix
+    const parserServiceResponse = await server.fetch(
+        '/core/ecad/EcadParserService.mjs' + versionSuffix
     )
     const parserServiceSource = await parserServiceResponse.text()
-    const sceneWorkerResponse = await fetch(
-        baseUrl + '/workers/pcb-scene3d.worker.mjs' + versionSuffix
+    const sceneWorkerResponse = await server.fetch(
+        '/workers/pcb-scene3d.worker.mjs' + versionSuffix
     )
     const sceneWorkerSource = await sceneWorkerResponse.text()
 
@@ -707,35 +462,22 @@ test('server serves versioned HTML and module imports', async (t) => {
  */
 test('server proxies component source search and STEP downloads', async (t) => {
     const upstreamBaseUrl = await startFakeComponentSource(t)
-    const port = await allocatePort()
-    const childProcess = spawn(process.execPath, [serverEntryPath], {
-        env: {
-            ...process.env,
-            PORT: String(port),
-            ECAD_FORGE_EASYEDA_SEARCH_API: upstreamBaseUrl + '/search',
-            ECAD_FORGE_EASYEDA_COMPONENT_API: upstreamBaseUrl + '/components/',
-            ECAD_FORGE_EASYEDA_STEP_API: upstreamBaseUrl + '/models/'
-        },
-        stdio: ['ignore', 'pipe', 'pipe']
+    const server = await ServerProcess.startApp(t, {
+        ECAD_FORGE_EASYEDA_SEARCH_API: upstreamBaseUrl + '/search',
+        ECAD_FORGE_EASYEDA_COMPONENT_API: upstreamBaseUrl + '/components/',
+        ECAD_FORGE_EASYEDA_STEP_API: upstreamBaseUrl + '/models/'
     })
 
-    t.after(async () => {
-        await stopChildProcess(childProcess)
-    })
-
-    await waitForServerListening(childProcess, port)
-
-    const baseUrl = 'http://127.0.0.1:' + String(port)
-    const searchResponse = await fetch(
-        baseUrl + '/api/component-source/search?q=C2040&limit=1'
+    const searchResponse = await server.fetch(
+        '/api/component-source/search?q=C2040&limit=1'
     )
     const searchPayload = await searchResponse.json()
-    const componentResponse = await fetch(
-        baseUrl + '/api/component-source/components/seed-model'
+    const componentResponse = await server.fetch(
+        '/api/component-source/components/seed-model'
     )
     const componentPayload = await componentResponse.json()
-    const modelResponse = await fetch(
-        baseUrl + '/api/component-source/models/resolved-model.step'
+    const modelResponse = await server.fetch(
+        '/api/component-source/models/resolved-model.step'
     )
     const modelText = await modelResponse.text()
 
@@ -756,19 +498,8 @@ test('server proxies component source search and STEP downloads', async (t) => {
  * not expose accidental noindex directives.
  */
 test('server exposes public indexable app URLs and crawl assets', async (t) => {
-    const port = await allocatePort()
-    const childProcess = spawn(process.execPath, [serverEntryPath], {
-        env: { ...process.env, PORT: String(port) },
-        stdio: ['ignore', 'pipe', 'pipe']
-    })
+    const server = await ServerProcess.startApp(t)
 
-    t.after(async () => {
-        await stopChildProcess(childProcess)
-    })
-
-    await waitForServerListening(childProcess, port)
-
-    const baseUrl = 'http://127.0.0.1:' + String(port)
     const publicPaths = [
         '/',
         '/index.html',
@@ -792,15 +523,15 @@ test('server exposes public indexable app URLs and crawl assets', async (t) => {
     ]
 
     for (const publicPath of publicPaths) {
-        const response = await fetch(baseUrl + publicPath)
+        const response = await server.fetch(publicPath)
         assert.equal(response.status, 200, publicPath + ' should return 200')
     }
 
-    const indexResponse = await fetch(baseUrl + '/schematic')
+    const indexResponse = await server.fetch('/schematic')
     const indexHtml = await indexResponse.text()
-    const robotsResponse = await fetch(baseUrl + '/robots.txt')
+    const robotsResponse = await server.fetch('/robots.txt')
     const robotsText = await robotsResponse.text()
-    const sitemapResponse = await fetch(baseUrl + '/sitemap.xml')
+    const sitemapResponse = await server.fetch('/sitemap.xml')
     const sitemapText = await sitemapResponse.text()
 
     assert.doesNotMatch(indexHtml, /noindex/i)
