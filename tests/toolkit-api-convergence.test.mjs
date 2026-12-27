@@ -7,7 +7,7 @@ const root = new URL('../', import.meta.url)
 const TARGET_DEPENDENCIES = {
     'altium-toolkit': '^1.4.100',
     'circuitjson-toolkit': '1.4.32',
-    'gerber-toolkit': '^0.4.18',
+    'gerber-toolkit': '^0.4.20',
     'kicad-toolkit': '^1.3.68',
     'pcb-scene3d-viewer': '^2.2.4',
     three: '0.188.0'
@@ -400,14 +400,14 @@ test('Gerber rotated plated slots flow through canonical CircuitJSON into the vi
     const { PcbScene3dCircuitJsonAdapter, PcbScene3dDrillPathFactory } =
         await import('pcb-scene3d-viewer/scene3d')
     const cases = [
-        { x: '030000', y: '010000', rotation: 0, length: 2.6 },
+        { x: '030000', y: '010000', rotation: 0, length: 20.6 },
         {
             x: '030000',
             y: '030000',
             rotation: 45,
-            length: Math.hypot(2, 2) + 0.6
+            length: Math.hypot(20, 20) + 0.6
         },
-        { x: '010000', y: '030000', rotation: 90, length: 2.6 }
+        { x: '010000', y: '030000', rotation: 90, length: 20.6 }
     ]
 
     for (const candidate of cases) {

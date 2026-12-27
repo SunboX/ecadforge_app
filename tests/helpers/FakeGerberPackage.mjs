@@ -375,6 +375,60 @@ export class FakeGerberPackage {
     }
 
     /**
+     * Returns the files of a board whose drill files state holes in short: as a
+     * row, behind a moved zero point, relative to the last one, by one axis, as
+     * a milled circle, and as a repeated pattern. The machine also pauses and
+     * parks, which drills nothing.
+     * @param {boolean} [isShort] False to state every hole in full instead.
+     * @returns {{ [path: string]: string }}
+     */
+    static drilled(isShort = true) {
+        const drills = (tools, commands) =>
+            ['M48', 'METRIC', ...tools, '%', 'G90', ...commands, 'M30', '']
+                .flat()
+                .join('\n')
+        const row = [6, 8, 10, 12, 14, 16].map((x) => [x, 26])
+        const vias = [
+            [6, 20],
+            [8, 20],
+            [8, 18]
+        ]
+        const pattern = [6, 8, 11, 13, 16, 18].map((x) => [x, 6])
+        const full = (points) =>
+            points.map(([x, y]) => `X${x.toFixed(1)}Y${y.toFixed(1)}`)
+        const pads = FakeGerberPackage.#layer([
+            ...FakeGerberPackage.#pads('C,1.8', ...row),
+            ...FakeGerberPackage.#pads('O,5X2', [23.5, 13]),
+            ...FakeGerberPackage.#pads('C,1.2', ...vias, ...pattern)
+        ])
+
+        return {
+            'made/board-F_Cu.gtl': pads,
+            'made/board-B_Cu.gbl': pads,
+            'made/board-Edge_Cuts.gm1':
+                FakeGerberPackage.FILES['made/board-Edge_Cuts.gm1'],
+            'made/board-PTH.drl': drills(
+                ['T1C1.000', 'T2C0.600'],
+                isShort
+                    ? [
+                          ['T1F200S65', 'G04X5.0', 'X6.0Y26.0', 'R5X2.0'],
+                          ['G93X20.0Y10.0', 'X2.0Y3.0G85X5.0', 'G93X0Y0'],
+                          ['T2', 'X6.0Y20.0', 'G91', 'X2.0', 'Y-2.0', 'G90'],
+                          ['M00X39.0Y29.0', 'M25', 'X6.0Y6.0', 'X8.0'],
+                          ['M01', 'R2M02X5.0Y0', 'M08']
+                      ]
+                    : [
+                          ['T1', ...full(row), 'X22.0Y13.0G85X25.0Y13.0'],
+                          ['T2', ...full([...vias, ...pattern])]
+                      ]
+            ),
+            'made/board-NPTH.drl': isShort
+                ? drills(['T1C1.000'], ['T1', 'G32X34.0Y6.0A1.6'])
+                : drills(['T1C3.200'], ['T1', 'X34.0Y6.0'])
+        }
+    }
+
+    /**
      * Returns the files of a panel. Both of its boards are flashes of one block
      * with a track and a pad.
      * @returns {{ [path: string]: string }}

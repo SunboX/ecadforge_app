@@ -585,8 +585,8 @@ npm run build:static
   `tests/helpers/SvgPaint.mjs` decides between the
   rules of the page and those of the drawing like a browser
 - `tests/ui/gerber-clicks.test.mjs`: clicks go through hidden files and objects of a Gerber
-  package, hit bends, slots, and milled arcs where they are drawn, and find nothing beside
-  flat, round, and turned pads and in the opening of a ring
+  package, hit bends, slots, milled arcs, and repeated holes where they are drawn, and find
+  nothing beside flat, round, and turned pads and in the opening of a ring
 - `tests/ui/invisible-object-clicks.test.mjs`: every slider of the objects at 0 %, on both
   sides of opened KiCad, Altium, CircuitJSON, and Gerber boards: clicks, the pointer, and a
   measured area reach what is visible, and nothing else. `tests/helpers/FakeBoardApp.mjs`
@@ -615,6 +615,10 @@ npm run build:static
   by point, only the pads and the gap are open in 3D
 - `tests/core/ecad-gerber-round-boards.test.mjs`: drill files in the Excellon and in the Gerber
   format give the same holes, drawing, and 3D scene, and a round board has a surface
+- `tests/core/ecad-gerber-drill-commands.test.mjs`: a drill file that states its holes in short,
+  as rows, relative places, and repeated patterns, gives the same holes, drawing, 3D scene, and
+  exported board as one with every hole in full, a metric file without decimal points gives the
+  same holes as with them, and the app tells which holes are missing
 - `tests/ui/pcb-board-side-clicks.test.mjs`: clicks on both sides of opened KiCad, Altium,
   and Gerber boards meet what is drawn there, also in a zoomed section and with two
   Altium parts on top of each other
@@ -759,6 +763,12 @@ in the Gerber format. `kicad-cli pcb export drill --format gerber` writes such f
 look the same in the board view, with single files, and in 3D. Compare them with
 `kicad-cli pcb export svg`. Hide and fade silkscreen, solder mask, and paste, and click where
 something is hidden.
+
+After changes to the commands of drill files, open a made-up package twice: once with rows,
+moved zero points, relative places, slots with one axis, milled circles, and repeated patterns,
+and once with every hole in full. The board view, the 3D view, clicks, and exported files have to
+be the same. Add a drilled text: the view `Diagnostics` has to name its command, and no hole may
+appear for it.
 
 After changes to the solder mask or to drill files, plot a made-up KiCad board with pads of
 every shape, turned and straight, with and without holes, some of them without an opening in

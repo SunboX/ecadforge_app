@@ -98,6 +98,38 @@ test('Clicks hit milled bends of a Gerber package where they are drawn', async (
     }
 })
 
+test('Clicks hit the holes that a drill file states in short', async () => {
+    const app = await FakeGerberApp.open({ board: FakeGerberPackage.drilled() })
+
+    assert.deepEqual(
+        clicks(app, [
+            // End of the row, of the slot, of the vias, and of the pattern.
+            [16, 26],
+            [25.3, 13],
+            [8, 18],
+            [18, 6],
+            // Edge of the milled circle, and beside it.
+            [35.4, 6],
+            [36, 6],
+            // Length of the row, moved zero point, and parking place.
+            [2, 26],
+            [20, 10],
+            [39, 29]
+        ]),
+        [
+            'flash flash drill',
+            'flash flash slot',
+            'flash flash drill',
+            'flash flash drill',
+            'drill',
+            '',
+            '',
+            '',
+            ''
+        ]
+    )
+})
+
 test('Clicks closely beside a flat pad of a Gerber package find nothing', async () => {
     const app = await FakeGerberApp.open()
 

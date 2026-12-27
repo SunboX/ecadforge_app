@@ -634,6 +634,12 @@ footprint and the sheets hold the symbol.
   milled arc is a row of slots in both. Every hole states whether it is plated, because one
   file may hold both kinds. `GerberDrillLayerNames` gives the files the shortest names that
   tell them apart.
+- `gerber-toolkit` resolves the commands with which Excellon files state holes in short, such
+  as rows, moved zero points, relative places, and repeated patterns. Numbers without a decimal
+  point get the digits that the file states, or else the usual ones of its unit. The app only
+  gets the holes. Holes that only the machine knows, such as those of drilled texts, are missing, and
+  the parser reports this among the `diagnostics` of the document, which the view
+  `Diagnostics` lists.
 - `gerber-toolkit` compares the exact shapes of copper and solder mask. Pads, tracks, areas,
   and vias state in the 3D scene and in the drawing whether they are bare. The app adds
   nothing to this. Rows of slots overlap, which `pcb-scene3d-viewer` cuts as one opening.
