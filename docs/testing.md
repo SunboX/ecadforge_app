@@ -201,6 +201,8 @@ npm run build:static
   generated native Altium and KiCad sheets, read and drawn like an opened file,
   with the pins of every symbol, also of every unit of a KiCad component that
   is placed in several units or shown in the preview of a symbol library
+- `tests/core/altium-schematic-symbol-layout.test.mjs` loads a generated Altium sheet through the app
+  and checks that a square symbol keeps its corners and that its pin name and number use separate fonts.
 - `tests/core/altium-schematic-connections.test.mjs`: generated native Altium
   sheets connect objects that touch without a wire, keep wires apart that
   differ in their decimals only, count a component drawn in several parts once
