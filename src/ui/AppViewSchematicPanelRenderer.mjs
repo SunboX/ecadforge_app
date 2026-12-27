@@ -70,6 +70,7 @@ export class AppViewSchematicPanelRenderer {
             snapshot.documentModel,
             {
                 ...AppViewSchematicPanelRenderer.#selection(snapshot),
+                drawingSheet: snapshot.drawingSheet,
                 documentId,
                 preservedViewBox: options.preservedViewBox,
                 mount: options.mount,

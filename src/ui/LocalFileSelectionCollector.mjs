@@ -35,7 +35,8 @@ export class LocalFileSelectionCollector {
             scan = options.activity?.start('progress.scanning')
             const companionFiles =
                 await LocalFileSelectionCollector.#collectCompanionFiles(
-                    directoryHandle
+                    directoryHandle,
+                    selectedFiles
                 )
 
             return LocalFileSelectionCollector.#dedupeFiles([
@@ -211,14 +212,23 @@ export class LocalFileSelectionCollector {
     /**
      * Recursively collects supported companion files from a directory handle.
      * @param {any} directoryHandle Browser directory handle.
-     * @param {string[]} [pathParts] Path parts relative to the chosen folder.
+     * @param {File[]} selectedFiles Files already selected.
      * @returns {Promise<File[]>}
      */
-    static async #collectCompanionFiles(directoryHandle, pathParts = []) {
+    static async #collectCompanionFiles(directoryHandle, selectedFiles) {
+        const types = selectedFiles.map(
+            (file) => EcadFormatRegistry.resolveNativeRole(file.name)?.fileType
+        )
+        const needsProject =
+            types.includes('kicad_sch') && !types.includes('kicad_pro')
         return LocalFileSelectionCollector.#collectDirectoryFiles(
             directoryHandle,
-            pathParts,
-            EcadFormatRegistry.isCompanionAsset
+            [],
+            (name) =>
+                EcadFormatRegistry.isCompanionAsset(name) ||
+                (needsProject &&
+                    EcadFormatRegistry.resolveNativeRole(name)?.fileType ===
+                        'kicad_pro')
         )
     }
 

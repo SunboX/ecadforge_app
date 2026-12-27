@@ -55,16 +55,14 @@ export class AppControllerLocalFileParserFiles {
             return nativeFiles
         }
 
-        const kicadLibraryFiles = companionFiles.filter((file) => {
-            return (
-                EcadFormatRegistry.resolveCompanionFormat(file?.name) ===
-                'kicad-library'
-            )
+        const kicadCompanions = companionFiles.filter((file) => {
+            const format = EcadFormatRegistry.resolveCompanionFormat(file?.name)
+            return format === 'kicad-library' || format === 'kicad-worksheet'
         })
 
         return AppControllerLocalFileParserFiles.#dedupeByRelativePath([
             ...nativeFiles,
-            ...kicadLibraryFiles
+            ...kicadCompanions
         ])
     }
 

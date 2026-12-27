@@ -517,6 +517,28 @@ Both pictures show the local app at 1440 x 900 on 2026-12-27; the texts of the s
     on either board face. Single-line stroke strings can also supply their native
     glyph span for placement along that baseline.
 
+## Drawing sheets in the schematic viewer
+
+The viewer stores the drawing sheet preference locally under
+`ecadforge.drawingSheet`. In automatic mode an Altium import uses a blank
+drawing sheet, as in the KiCad schematic editor. A KiCad schematic uses the
+worksheet selected by its project or the standard KiCad sheet. Source mode
+honours the Altium border and title block flags independently. Empty mode
+suppresses the generated layout for either format. All three modes keep the
+source drawing, page size, selection and viewport.
+
+The parser worker receives the same preference as the mounted viewer. The
+prepared drawing, hit targets and rendered SVG are cached by document and
+resolved layout. Switching modes needs no second file read. The toolkit
+renders the layout before selection overlays are attached.
+
+A worksheet belongs to the project that references it. Local folders and
+archives supply it alongside the project. A Git project may request the
+relative worksheet path from the same directory tree. A link to a single
+schematic does not request project files. The toolkit resolves a supplied
+blank worksheet to a blank drawing sheet. If the selected file is missing
+or unusable, it reports a warning and draws the standard sheet.
+
 ## Several Projects in One Session
 
 What somebody opens stays open until the start page is shown again, and projects use

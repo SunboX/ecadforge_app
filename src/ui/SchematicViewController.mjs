@@ -14,6 +14,9 @@ export class SchematicViewController {
     #documentModel
 
     /** @type {string} */
+    #drawingSheet
+
+    /** @type {string} */
     #selectedComponentKey
 
     /** @type {SchematicViewMount} */
@@ -30,6 +33,7 @@ export class SchematicViewController {
      * @param {object} documentModel Document model.
      * @param {object} options View options.
      * @param {string} options.documentId Document id of the emitted selections.
+     * @param {string} [options.drawingSheet] Drawing sheet preference.
      * @param {string} [options.selectedComponentKey] Reference of the selected symbol.
      * @param {string} [options.selectedNetName] Name of the selected net.
      * @param {string} [options.preservedViewBox] View box that the sheet had before.
@@ -39,6 +43,7 @@ export class SchematicViewController {
      */
     constructor(contentNode, documentModel, options) {
         this.#documentModel = documentModel
+        this.#drawingSheet = options.drawingSheet || 'auto'
         this.#selectedComponentKey = String(options.selectedComponentKey || '')
         this.#mount = options.mount || new SchematicViewMount(contentNode)
         const view = this.#prepare(options)
@@ -101,7 +106,8 @@ export class SchematicViewController {
         return SchematicViewRenderer.prepare(
             this.#documentModel,
             selection.selectedComponentKey,
-            selection.selectedNetName
+            selection.selectedNetName,
+            this.#drawingSheet
         )
     }
 

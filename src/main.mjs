@@ -1,3 +1,4 @@
+import { DrawingSheetPreference } from './core/DrawingSheetPreference.mjs'
 import { LoadActivityIndicator } from './ui/LoadActivityIndicator.mjs'
 import { AppController } from './AppController.mjs'
 import { AnalyticsTrackerLoader } from './AnalyticsTrackerLoader.mjs'
@@ -34,6 +35,7 @@ async function bootstrap() {
     const state = new AppState({
         locale: i18n ? i18n.getLocale() : 'en',
         activeView: 'schematic',
+        drawingSheet: DrawingSheetPreference.read(),
         activeSidebarTab: ViewDeepLinkState.resolvePanel(window.location.href),
         autoSearchMissingModels: EcadModelSearchPreference.read(
             resolveBrowserStorage()

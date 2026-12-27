@@ -19,6 +19,9 @@ export class EarlyDrawing {
     /** @type {string} */
     #fileName
 
+    /** @type {string} Layout used by the worker before the document was ready. */
+    #drawingSheet
+
     /** @type {{ attributes: { [name: string]: string }, toolbar: string, styles: { name: string, rules: string, attributes?: { [name: string]: string } }[], marks: string, tools: string, gate: string } | null} */
     #parts
 
@@ -29,9 +32,10 @@ export class EarlyDrawing {
     #documentModel = null
 
     /**
-     * @param {{ view: string, fileName: string, markup: string, key?: string, parts?: { attributes: { [name: string]: string }, toolbar: string, styles: { name: string, rules: string, attributes?: { [name: string]: string } }[], marks: string, tools: string, gate: string } }} data Drawing as the parser worker sends it.
+     * @param {{ view: string, fileName: string, markup: string, drawingSheet?: string, key?: string, parts?: { attributes: { [name: string]: string }, toolbar: string, styles: { name: string, rules: string, attributes?: { [name: string]: string } }[], marks: string, tools: string, gate: string } }} data Drawing as the parser worker sends it.
      */
-    constructor({ view, fileName, markup, key, parts }) {
+    constructor({ view, fileName, markup, drawingSheet = 'auto', key, parts }) {
+        this.#drawingSheet = drawingSheet
         this.#view = view
         this.#fileName = fileName
         this.#parts = parts || null
@@ -72,7 +76,11 @@ export class EarlyDrawing {
         if (this.#parts) {
             PcbViewRenderer.adopt(documentModel, this.#drawing)
         } else {
-            SchematicViewRenderer.adopt(documentModel, this.#drawing.markup)
+            SchematicViewRenderer.adopt(
+                documentModel,
+                this.#drawing.markup,
+                this.#drawingSheet
+            )
         }
     }
 

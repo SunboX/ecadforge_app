@@ -1,3 +1,4 @@
+import { DrawingSheetPreference } from '../core/DrawingSheetPreference.mjs'
 import { EcadPartSearchMatcher } from '../core/ecad/EcadPartSearchMatcher.mjs'
 import { PcbObjectOpacityPreviewScheduler } from './PcbObjectOpacityPreviewScheduler.mjs'
 
@@ -35,6 +36,24 @@ export class ViewerSidebarEventBinder {
             (button) =>
                 callback(button.getAttribute('data-sidebar-tab') || 'info')
         )
+    }
+
+    /**
+     * Listens on the rail so switching panels keeps the preference binding.
+     * @param {HTMLElement | null} mount Sidebar mount node.
+     * @param {(mode: 'auto' | 'source' | 'empty') => void} callback Preference callback.
+     * @returns {void}
+     */
+    static bindDrawingSheetChange(mount, callback) {
+        mount?.addEventListener('change', (event) => {
+            const select = ViewerSidebarEventBinder.#closest(
+                event.target,
+                'select[data-drawing-sheet]'
+            )
+            if (select && DrawingSheetPreference.modes.includes(select.value)) {
+                callback(select.value)
+            }
+        })
     }
 
     /**

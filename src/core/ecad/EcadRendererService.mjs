@@ -1,3 +1,4 @@
+import { DrawingSheetPreference } from '../DrawingSheetPreference.mjs'
 import {
     AltiumExtensionResolver,
     BomTableRenderer as AltiumBomTableRenderer,
@@ -70,70 +71,77 @@ export class EcadRendererService {
     }
 
     /**
+     * Resolves the physical worksheet for the main view and its worker drawing.
+     * @param {object} documentModel Native or canonical document.
+     * @param {string} [preference] Drawing sheet preference.
+     * @returns {'source' | 'empty'} Renderer option and cache key.
+     */
+    static drawingSheetFor(documentModel, preference) {
+        return DrawingSheetPreference.resolve(
+            preference,
+            EcadFormatRegistry.sourceFormatForDocument(documentModel)
+        )
+    }
+
+    /**
      * Renders a schematic document.
      * @param {object} documentModel Document model.
-     * @param {{ isSettled?: boolean }} [options] Whether a native model comes right from the parser.
+     * @param {{ isSettled?: boolean, drawingSheet?: string }} [options] Parsed model and drawing sheet options.
      * @returns {string}
      */
     static renderSchematic(documentModel, options = {}) {
-        const altiumDocument =
-            AltiumExtensionResolver.nativeModel(documentModel)
-        if (altiumDocument) {
-            return EcadRendererService.#renderCached(
-                EcadRendererService.#schematicSvgCache,
-                documentModel,
-                'schematic',
-                () =>
-                    AltiumSchematicSvgRenderer.render(altiumDocument, {
-                        ...EcadRendererService.#altiumSchematicRenderOptions(
-                            altiumDocument
-                        ),
-                        // The parser has settled the model that it puts into
-                        // its documents. Other models may be older.
-                        repairLegacyModel:
-                            altiumDocument === documentModel &&
-                            !options.isSettled
-                    })
-            )
-        }
-        const kicadDocument = EcadRendererService.#kicadNativeModelFor(
+        const drawingSheet = EcadRendererService.drawingSheetFor(
             documentModel,
-            'schematic'
+            options.drawingSheet
         )
-        if (kicadDocument) {
-            return EcadRendererService.#renderCached(
-                EcadRendererService.#schematicSvgCache,
-                documentModel,
-                'schematic',
-                () => KicadPlainSvgRenderer.renderSchematic(kicadDocument)
-            )
-        }
-        if (EcadRendererService.#isCircuitJson(documentModel)) {
-            return EcadRendererService.#renderCached(
-                EcadRendererService.#schematicSvgCache,
-                documentModel,
-                'schematic',
-                () =>
-                    EcadCircuitJsonRendererService.renderSchematic(
-                        documentModel
-                    )
-            )
-        }
         return EcadRendererService.#renderCached(
             EcadRendererService.#schematicSvgCache,
             documentModel,
-            'schematic',
-            () =>
-                EcadRendererService.#isKiCad(documentModel)
-                    ? KicadPlainSvgRenderer.renderSchematic(documentModel)
-                    : AltiumSchematicSvgRenderer.render(
-                          documentModel,
-                          EcadRendererService.#altiumSchematicRenderOptions(
-                              documentModel
-                          )
-                      )
+            drawingSheet,
+            () => {
+                const altium =
+                    AltiumExtensionResolver.nativeModel(documentModel)
+                if (altium) {
+                    return AltiumSchematicSvgRenderer.render(altium, {
+                        ...EcadRendererService.#altiumSchematicRenderOptions(
+                            altium
+                        ),
+                        drawingSheet,
+                        // The parser settles native models. Older documents may need repair.
+                        repairLegacyModel:
+                            altium === documentModel && !options.isSettled
+                    })
+                }
+                const kicad = EcadRendererService.#kicadNativeModelFor(
+                    documentModel,
+                    'schematic'
+                )
+                if (kicad) {
+                    return KicadPlainSvgRenderer.renderSchematic(kicad, {
+                        drawingSheet
+                    })
+                }
+                if (EcadRendererService.#isCircuitJson(documentModel)) {
+                    return EcadCircuitJsonRendererService.renderSchematic(
+                        documentModel
+                    )
+                }
+                if (EcadRendererService.#isKiCad(documentModel)) {
+                    return KicadPlainSvgRenderer.renderSchematic(
+                        documentModel,
+                        { drawingSheet }
+                    )
+                }
+                return AltiumSchematicSvgRenderer.render(documentModel, {
+                    ...EcadRendererService.#altiumSchematicRenderOptions(
+                        documentModel
+                    ),
+                    drawingSheet
+                })
+            }
         )
     }
+
     /**
      * Renders a PCB document.
      * @param {object} documentModel Document model.

@@ -93,6 +93,21 @@ export class EcadFormatRegistry {
     }
 
     /**
+     * Identifies project information needed alongside a prioritized drawing.
+     * @param {string} fileName Project path.
+     * @returns {boolean}
+     */
+    static isProjectContext(fileName) {
+        const format = EcadFormatRegistry.resolveCompanionFormat(fileName)
+        return (
+            format === 'altium-project' ||
+            format === 'kicad-worksheet' ||
+            EcadFormatRegistry.resolveNativeRole(fileName)?.fileType ===
+                'kicad_pro'
+        )
+    }
+
+    /**
      * Returns true when a file is a 3D model that accompanies a design.
      * @param {string} fileName Source file name.
      * @returns {boolean}
@@ -218,6 +233,10 @@ export class EcadFormatRegistry {
 
         if (normalized.endsWith('.prjpcb')) {
             return 'altium-project'
+        }
+
+        if (normalized.endsWith('.kicad_wks')) {
+            return 'kicad-worksheet'
         }
 
         if (

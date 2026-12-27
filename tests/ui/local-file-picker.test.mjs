@@ -30,6 +30,7 @@ test('the file dialog still names the design files by their endings', async () =
         '.SchDoc',
         '.PcbDoc',
         '.kicad_sch',
+        '.kicad_wks',
         '.kicad_pcb',
         '.json',
         '.gbr',

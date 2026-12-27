@@ -1,3 +1,4 @@
+import { DrawingSheetPreference } from '../core/DrawingSheetPreference.mjs'
 import { UiIcon } from '../UiIcon.mjs'
 import { UiText } from './UiText.mjs'
 import { EcadDocumentDiagnostics } from '../core/ecad/EcadDocumentDiagnostics.mjs'
@@ -37,7 +38,7 @@ const SIDEBAR_TABS = [
 export class ViewerSidebarRenderer {
     /**
      * Renders the full sidebar for one app snapshot.
-     * @param {{ activeSidebarTab?: string, activeView?: string, activeDocumentId?: string, hiddenPcbLayers?: { [documentId: string]: string[] }, hiddenPcbObjects?: { [documentId: string]: string[] }, documents?: { id: string, documentModel: any }[], sessionAssets?: any[], documentModel?: any, gerberRenderSelections?: { [documentId: string]: { renderMode?: string, layerId?: string } } }} snapshot Viewer snapshot.
+     * @param {{ activeSidebarTab?: string, activeView?: string, drawingSheet?: string, activeDocumentId?: string, hiddenPcbLayers?: { [documentId: string]: string[] }, hiddenPcbObjects?: { [documentId: string]: string[] }, documents?: { id: string, documentModel: any }[], sessionAssets?: any[], documentModel?: any, gerberRenderSelections?: { [documentId: string]: { renderMode?: string, layerId?: string } } }} snapshot Viewer snapshot.
      * @param {((key: string) => string) | null} [translate] Translation lookup.
      * @returns {string}
      */
@@ -170,7 +171,7 @@ export class ViewerSidebarRenderer {
 
     /**
      * Renders the active sidebar panel.
-     * @param {{ activeView?: string, activeDocumentId?: string, hiddenPcbLayers?: { [documentId: string]: string[] }, hiddenPcbObjects?: { [documentId: string]: string[] }, documents?: { id: string, documentModel: any }[], sessionAssets?: any[], documentModel?: any, gerberRenderSelections?: { [documentId: string]: { renderMode?: string, layerId?: string } } }} snapshot Viewer snapshot.
+     * @param {{ activeView?: string, drawingSheet?: string, activeDocumentId?: string, hiddenPcbLayers?: { [documentId: string]: string[] }, hiddenPcbObjects?: { [documentId: string]: string[] }, documents?: { id: string, documentModel: any }[], sessionAssets?: any[], documentModel?: any, gerberRenderSelections?: { [documentId: string]: { renderMode?: string, layerId?: string } } }} snapshot Viewer snapshot.
      * @param {string} activeTab Active tab id.
      * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
@@ -221,7 +222,10 @@ export class ViewerSidebarRenderer {
             }
 
             if (activeTab === 'preferences') {
-                return ViewerSidebarRenderer.#renderPreferencesPanel(translate)
+                return ViewerSidebarRenderer.#renderPreferencesPanel(
+                    snapshot.drawingSheet,
+                    translate
+                )
             }
 
             if (activeTab === 'help') {
@@ -560,10 +564,26 @@ export class ViewerSidebarRenderer {
 
     /**
      * Renders available preferences.
+     * @param {string | undefined} drawingSheet Requested drawing sheet mode.
      * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
-    static #renderPreferencesPanel(translate) {
+    static #renderPreferencesPanel(drawingSheet, translate) {
+        const selected = DrawingSheetPreference.normalize(drawingSheet)
+        const options = DrawingSheetPreference.modes
+            .map(
+                (mode) =>
+                    '<option value="' +
+                    mode +
+                    '"' +
+                    (mode === selected ? ' selected' : '') +
+                    '>' +
+                    ViewerSidebarRenderer.#escapeHtml(
+                        translate('drawingSheet.' + mode)
+                    ) +
+                    '</option>'
+            )
+            .join('')
         const rows = [
             [
                 'sidebar.preferenceTheme',
@@ -582,7 +602,19 @@ export class ViewerSidebarRenderer {
         return (
             ViewerSidebarRenderer.#renderPanelHeader(
                 translate('sidebar.preferences')
-            ) + ViewerSidebarRenderer.#renderKeyValueRows(rows, translate)
+            ) +
+            '<div class="viewer-sidebar__drawing-sheet">' +
+            '<label for="drawing-sheet-mode">' +
+            ViewerSidebarRenderer.#escapeHtml(translate('drawingSheet.label')) +
+            '</label>' +
+            '<select id="drawing-sheet-mode" data-drawing-sheet aria-describedby="drawing-sheet-hint">' +
+            options +
+            '</select><p id="drawing-sheet-hint">' +
+            ViewerSidebarRenderer.#escapeHtml(
+                translate('drawingSheet.' + selected + 'Hint')
+            ) +
+            '</p></div>' +
+            ViewerSidebarRenderer.#renderKeyValueRows(rows, translate)
         )
     }
 

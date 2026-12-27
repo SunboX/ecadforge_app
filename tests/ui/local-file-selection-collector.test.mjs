@@ -176,6 +176,32 @@ test('LocalFileSelectionCollector appends companion directory files for KiCad se
     )
 })
 
+test('a single schematic can find its project and nested worksheet in the companion directory', async () => {
+    const folder = new FakeDirectoryHandle('p', [
+        new FakeFileHandle('a.kicad_pro'),
+        new FakeDirectoryHandle('layouts', [
+            new FakeFileHandle('ab.kicad_wks')
+        ]),
+        new FakeFileHandle('other.kicad_sch')
+    ])
+    const windowRef = { showDirectoryPicker: async () => folder }
+    const files = await LocalFileSelectionCollector.collectFileInputSelection(
+        [new FakeFile('a.kicad_sch')],
+        { windowRef }
+    )
+    assert.deepEqual(
+        files.map((file) => file.webkitRelativePath || file.name),
+        ['a.kicad_sch', 'a.kicad_pro', 'layouts/ab.kicad_wks']
+    )
+    const all = await LocalFileSelectionCollector.collectFolderInputSelection({
+        windowRef
+    })
+    assert.deepEqual(
+        all.map((file) => file.webkitRelativePath),
+        ['a.kicad_pro', 'layouts/ab.kicad_wks', 'other.kicad_sch']
+    )
+})
+
 /**
  * Verifies non-KiCad selections keep their normal file-picker behavior. An
  * archive brings the files of its project along, whatever its format.
