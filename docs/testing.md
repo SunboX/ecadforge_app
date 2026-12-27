@@ -598,6 +598,9 @@ npm run build:static
   with their layer, and are listed as drawings and not as copper in a measured area
 - `tests/ui/gerber-drill-layer-names.test.mjs`: names of the drill files in the layer list,
   for packages with one file, with several, and with files that hold both kinds of holes
+- `tests/core/ecad-gerber-covered-copper.test.mjs`: vias below the solder mask in a plane, on its
+  edge, and below teardrops: their copper is drawn once at every place in 3D, on both sides, and
+  a bend has round ends in exported GLB, WRL, and STEP boards
 - `tests/core/ecad-gerber-open-copper.test.mjs`: bare and covered pads and vias of an opened
   package in 3D, on both sides, the plating of every tool, a milled half circle, and an
   exported board without holes where the package has no drill file

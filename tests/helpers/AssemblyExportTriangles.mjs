@@ -9,12 +9,12 @@ globalThis.ProgressEvent ??= class extends Event {}
 const MM_PER_METER = 1000
 
 /**
- * Lists the triangles of a loaded scene.
- * @param {object} scene Loaded scene.
- * @param {number} scale Millimeters per unit of the file.
- * @returns {number[][][]} Triangles in millimeters with the height on `y`.
+ * Lists the triangles of a loaded scene, or of a group of the 3D view.
+ * @param {object} scene Scene or group.
+ * @param {number} scale Millimeters per unit.
+ * @returns {number[][][]} Triangles in millimeters. Exported boards have their height on `y`, and the 3D view has it on `z`.
  */
-function sceneTriangles(scene, scale) {
+export function sceneTriangles(scene, scale) {
     const triangles = []
     scene.updateMatrixWorld(true)
     scene.traverse((part) => {

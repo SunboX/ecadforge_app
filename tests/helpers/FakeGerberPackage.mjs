@@ -156,6 +156,45 @@ export class FakeGerberPackage {
     }
 
     /**
+     * Returns the files of a board with vias below the solder mask, the same on
+     * both sides: in a plane, on its edge, and with teardrops that overlap each
+     * other. A bend with free ends lies beside them.
+     * @returns {{ [path: string]: string }}
+     */
+    static tented() {
+        const area = FakeGerberPackage.#area
+        const vias = [
+            [6, 6],
+            [10, 24],
+            [16, 14],
+            [34, 24],
+            [34, 6]
+        ]
+        const copper = FakeGerberPackage.#layer([
+            ...area([2, 2], [16, 2], [16, 28], [2, 28]),
+            ...FakeGerberPackage.#pads('C,1.2', ...vias),
+            ...area([34, 5.4], [34, 6.6], [37, 6]),
+            ...area([34.6, 6], [33.4, 6], [34, 9]),
+            ...FakeGerberPackage.#arc('C,1', [30, 15], [20, 25])
+        ])
+        // Only the holes of the board edge are free of the solder mask.
+        const mask = FakeGerberPackage.#layer(
+            FakeGerberPackage.#pads('C,3.4', [36, 15])
+        )
+
+        return {
+            'made/board-F_Cu.gtl': copper,
+            'made/board-B_Cu.gbl': copper,
+            'made/board-F_Mask.gts': mask,
+            'made/board-B_Mask.gbs': mask,
+            'made/board-Edge_Cuts.gm1':
+                FakeGerberPackage.FILES['made/board-Edge_Cuts.gm1'],
+            'made/board-PTH.drl': FakeGerberPackage.#holes(0.6, ...vias),
+            'made/board-NPTH.drl': FakeGerberPackage.#holes(3.2, [36, 15])
+        }
+    }
+
+    /**
      * Returns the files of a board with a pad of own shape beside a round one,
      * on both sides and on the silkscreen. An outline, a circle, and a line
      * form the pad, and a second circle clears its middle.

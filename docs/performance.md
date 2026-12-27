@@ -44,6 +44,10 @@ address these paths for all inputs:
   silkscreen. `pcb-scene3d-viewer` and `gerber-toolkit` cut only those out of it.
   Whether the solder mask leaves a Gerber pad free is clear from the edges of one
   opening in most cases, and only the others need an exact comparison.
+- Copper areas of a Gerber file may overlap. Below the solder mask, `pcb-scene3d-viewer`
+  draws each of them without what earlier ones cover. It compares an area only with those
+  whose sides it can meet, so the time grows with the number of areas and not with its
+  square. A covered via that lies completely in a plane needs no comparison.
 
 The app keeps session-asset snapshots outside render-tracking proxies. These
 assets are replaced through app state and passed to asynchronous model loading
