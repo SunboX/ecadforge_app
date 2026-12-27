@@ -606,6 +606,9 @@ npm run build:static
   kind of object
 - `tests/core/pcb-object-opacity-css.test.mjs`: the rules of all sliders weigh the same, the one
   of the lowest slider comes last, and programs that do not know a condition still know a rule
+- `tests/core/kicad-board-cutouts.test.mjs`: a notch, a slot, and the slot of a turned part stay
+  empty in the board view of a KiCad board, on both sides, and the overview states a round board
+  with a flat side in its full size
 - `tests/ui/kicad-zone-layers.test.mjs`: areas that KiCad fills on the silkscreen and the
   solder mask of an opened board look like polygons drawn there, on both sides, disappear
   with their layer, and are listed as drawings and not as copper in a measured area

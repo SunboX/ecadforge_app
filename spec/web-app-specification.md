@@ -400,6 +400,14 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - Drawings of Gerber files do not tell the side of a part, so the sliders for parts change nothing
   there.
 
+## Shape of the board
+
+- The board view shows a KiCad board as it is cut, on both sides: slots, holes, and other cutouts
+  stay empty, also those that parts bring along, and round boards are round.
+- Loose lines, repeated lines, and gaps of up to 0.01 mm in the outline do not change the shape
+  of the board, in the board view, in 3D, and in exported files.
+- The overview states the board in its full size, with long arcs and curves as far as they reach.
+
 ## Areas beside the copper
 
 - An area that KiCad fills on the silkscreen, the solder mask, or another layer beside the
