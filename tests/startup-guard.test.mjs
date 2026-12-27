@@ -309,6 +309,71 @@ function builtPage(options) {
     })
 }
 
+/** Starts a built page with each response body held until the test settles it. */
+function holdStartupBodies() {
+    const requests = []
+    const page = builtPage({
+        async fetch(url) {
+            const body = new Promise((resolve, reject) => {
+                requests.push({ url, resolve, reject })
+            })
+            return { ok: true, arrayBuffer: () => body }
+        }
+    })
+    page.parsed()
+    page.load()
+    return { page, requests }
+}
+
+test('each free slot starts another transfer while the first body is still pending', async () => {
+    const { page, requests } = holdStartupBodies()
+    await setImmediate()
+    assert.equal(requests.length, 3)
+    for (const index of [1, 3, 4]) {
+        const started = requests.length
+        requests[index].resolve()
+        await setImmediate()
+        assert.equal(requests.length, started + 1)
+    }
+    requests[2].resolve()
+    requests[5].resolve()
+    await setImmediate()
+    assert.deepEqual(page.modules, [])
+    requests[0].resolve()
+    await setImmediate()
+    assert.deepEqual(page.modules, [requests[0].url, requests[1].url])
+})
+
+test('a failed body stops new transfers, drains active ones and retries serially', async () => {
+    const { page, requests } = holdStartupBodies()
+    await setImmediate()
+    assert.equal(requests.length, 3)
+    requests[2].reject(new TypeError('Short body'))
+    await setImmediate()
+    assert.equal(requests.length, 3)
+    requests[0].resolve()
+    await setImmediate()
+    assert.equal(requests.length, 3)
+    requests[1].reject(new TypeError('Reset'))
+    const remaining = [
+        requests[1].url,
+        requests[2].url,
+        release + 'two.mjs',
+        release + 'three.mjs',
+        release + 'four.mjs'
+    ]
+    for (const [index, url] of remaining.entries()) {
+        await setImmediate()
+        assert.equal(requests.length, 4 + index)
+        assert.equal(requests.at(-1).url, url)
+        assert.deepEqual(page.modules, [])
+        requests.at(-1).resolve()
+    }
+    await setImmediate()
+    assert.deepEqual(page.modules, [requests[0].url, requests[1].url])
+    assert.equal(page.reloads, 0)
+})
+
 test('interrupted transfers retry individually before either module runs', async () => {
     const calls = []
     let reading = 0

@@ -112,7 +112,8 @@ npm run build:static
   `tests/hero-preview-demo-lifecycle.test.mjs` covers a sustained outage followed
   by a return to the landing page.
 - `tests/startup-guard.test.mjs` checks the limit of three parallel startup downloads,
-  interrupted and stalled bodies, serial retries and native entry order. It also checks
+  immediate reuse of each free slot and the switch to serial retries after
+  an interruption. It covers stalled bodies, native entry order,
   the single fallback reload, its deadline, offline use and blocked storage.
 - `tests/static-release-build.test.mjs` checks that every page, import and worker
   stays inside its release. The startup list covers the static graph exactly once,

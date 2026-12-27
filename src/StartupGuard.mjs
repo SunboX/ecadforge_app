@@ -68,24 +68,46 @@ class StartupGuard {
         if (!entries.every((url) => modules.includes(url))) {
             throw new Error('Missing startup entry')
         }
-        const queue = [...modules]
-        let parallel = StartupGuard.#parallel
-        while (queue.length && !this.#hasFailed) {
-            const batch = queue.splice(0, parallel)
-            const results = await Promise.all(
-                batch.map((url) => this.#read(url))
-            )
-            for (const [index, complete] of results.entries()) {
-                if (complete) continue
-                // One broken connection can interrupt several responses.
-                // Repeat them one at a time and finish this start serially.
-                parallel = 1
-                await this.#retryTransfer(batch[index])
-            }
-        }
+        await this.#download(modules)
         for (const url of entries) {
             if (this.#hasFailed) return
             await this.#runModule(url)
+        }
+    }
+
+    /**
+     * Refill each slot as soon as its body arrives. If a connection breaks,
+     * let the other active transfers settle before retrying in list order.
+     * @param {string[]} modules Release files in the build's startup list.
+     * @returns {Promise<void>}
+     */
+    async #download(modules) {
+        let next = 0
+        const interrupted = []
+        /** @returns {Promise<void>} One slot in the bounded download queue. */
+        const download = async () => {
+            while (
+                !this.#hasFailed &&
+                !interrupted.length &&
+                next < modules.length
+            ) {
+                const index = next++
+                if (!(await this.#read(modules[index]))) interrupted.push(index)
+            }
+        }
+        await Promise.all(
+            Array.from({ length: StartupGuard.#parallel }, download)
+        )
+        if (!interrupted.length) return
+
+        // Stay serial for the remainder of this start, even after recovery.
+        for (const index of interrupted.sort((a, b) => a - b)) {
+            if (this.#hasFailed) return
+            await this.#retryTransfer(modules[index])
+        }
+        while (!this.#hasFailed && next < modules.length) {
+            const url = modules[next++]
+            if (!(await this.#read(url))) await this.#retryTransfer(url)
         }
     }
 

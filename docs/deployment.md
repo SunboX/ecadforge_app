@@ -76,9 +76,12 @@ The build lists the static dependencies of the marked entry points once in
 `data-startup-modules` and moves the entry addresses to `data-src`. This keeps the
 browser from requesting the entire graph as soon as it sees the script tags.
 `StartupGuard.mjs` reads up to three responses at a time, including their bodies.
-Each attempt has 25 seconds. If the connection breaks or the server returns
-408 or 5xx, the guard retries that file up to three times with increasing delays
-and finishes this start one file at a time. If the transfer keeps failing,
+As soon as a response body finishes, the next file can start even when an
+earlier response is still in flight. Each attempt has 25 seconds. If a
+connection breaks or the server returns 408 or 5xx, the guard stops taking
+new files and lets the active requests finish. It retries interrupted files
+in list order, up to three times each with increasing delays, and downloads
+the remaining files one at a time. If the transfer keeps failing,
 the page offers a manual reload.
 
 Once all files have arrived, the guard starts the native modules in document
