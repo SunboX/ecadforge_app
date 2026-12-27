@@ -515,6 +515,9 @@ Both pictures show the local app at 1440 x 900 on 2026-12-27; the texts of the s
    Texts have the strokes of the 3D view as bodies. GLTF and GLB exports leave them out on
    sides with a picture, which shows them already. Texts on the copper of Altium boards
    belong to the copper in the board view, so the pictures show them in its color.
+   Inverted texts of Altium boards state their filled area and the place of every line in
+   the scene as `invertedArea`. `altium-toolkit` calculates it as for the board view, and
+   the 3D view and the exports use it as it is, so all of them show the same.
    Assembly meshes hold linear colors, whatever their source states, and the WRL and
    STEP writers turn them into display colors.
    `PcbAssemblyBoardTextureRenderer` takes the drawing of the PCB view,

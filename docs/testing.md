@@ -270,6 +270,11 @@ npm run build:static
   of a generated native Altium board, whose font comes with it, fit their letters from the
   first drawing on, on both sides, whatever widths the browser measures before it has
   loaded the font
+- `tests/core/altium-scene3d-inverted-text-areas.test.mjs`: the filled areas of inverted
+  texts of a generated native Altium board and the letters in them lie at the same places
+  in the board view, in the 3D view, and in exported GLB, GLTF, WRL, and STEP files. It has
+  areas at all nine points, turned, turned over, with two lines, too small for their
+  letters, and without a size of their own, on the silkscreen and on copper of both sides
 - `tests/core/altium-pcb-outline-size.test.mjs`: the overview and the 3D view of generated
   round and half round Altium boards use the size with the arcs of the outline; boards
   keep the narrow slots of their stored outline, and an arc counts as one segment

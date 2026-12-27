@@ -553,6 +553,9 @@ remains accessible when JavaScript or WebMCP is unavailable.
   with the board and the browser has not loaded it yet.
 - An area with a size of its own lies at the place and holds the letters at the point that
   the board states. It grows when they do not fit.
+- The 3D view and exported boards show the same areas with the letters at the same places as
+  the board view, on the silkscreen and on copper of both sides, also for turned and
+  mirrored texts and for several lines.
 
 ## Sidebar of the 3D view
 

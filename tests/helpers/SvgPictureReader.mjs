@@ -7,16 +7,17 @@ const TAG = /<(\/?)([a-z][\w-]*)((?:=\s*"[^"]*"|[^>])*?)(\/?)>/giu
 export class SvgPictureReader {
     /**
      * Lists the elements that match, with the matrix that leads from their own
-     * coordinates to the picture.
+     * coordinates to the picture, and the text right behind their tag.
      * @param {string} markup SVG markup.
      * @param {(attributes: Record<string, string>, tagName: string) => boolean} matches Element filter.
-     * @returns {{ tagName: string, attributes: Record<string, string>, matrix: number[] }[]}
+     * @returns {{ tagName: string, attributes: Record<string, string>, matrix: number[], text: string }[]}
      */
     static elements(markup, matches) {
         const stack = [[1, 0, 0, 1, 0, 0]]
         const found = []
 
-        for (const [, isEnd, tagName, text, isEmpty] of markup.matchAll(TAG)) {
+        for (const tag of markup.matchAll(TAG)) {
+            const [, isEnd, tagName, text, isEmpty] = tag
             if (isEnd) {
                 stack.pop()
                 continue
@@ -30,7 +31,13 @@ export class SvgPictureReader {
                 attributes.transform || ''
             ).reduce(SvgPictureReader.#multiply, stack.at(-1))
             if (matches(attributes, tagName)) {
-                found.push({ tagName, attributes, matrix })
+                const end = tag.index + tag[0].length
+                found.push({
+                    tagName,
+                    attributes,
+                    matrix,
+                    text: markup.slice(end, markup.indexOf('<', end))
+                })
             }
             if (!isEmpty) stack.push(matrix)
         }

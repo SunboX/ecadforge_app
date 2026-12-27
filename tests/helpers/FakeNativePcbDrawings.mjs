@@ -129,8 +129,9 @@ export class FakeNativePcbDrawings {
      * it names a TrueType font. A mirrored text runs the other way before it
      * turns around its place. An inverted text has a TrueType font and a filled
      * area, which either reaches around the letters or has a size and holds the
-     * text at one of nine points.
-     * @param {{ layer: number, owner?: number, height?: number, rotation?: number, isMirrored?: boolean, margin?: number, frame?: { width: number, height: number, point: number }, font?: string, isBold?: boolean }} drawing Layer number, index of the part, height, angle in degrees, whether it is mirrored, the filled area of an inverted text, the characters in the field of the font name, and whether the letters are bold.
+     * text at one of nine points, with an inset from the edges that the text is
+     * aligned to.
+     * @param {{ layer: number, owner?: number, height?: number, rotation?: number, isMirrored?: boolean, margin?: number, frame?: { width: number, height: number, point: number, inset?: number }, font?: string, isBold?: boolean }} drawing Layer number, index of the part, height, angle in degrees, whether it is mirrored, the filled area of an inverted text, the characters in the field of the font name, and whether the letters are bold.
      * @param {[number, number]} place Place.
      * @param {string} text Shown characters.
      * @returns {Uint8Array}
@@ -152,7 +153,12 @@ export class FakeNativePcbDrawings {
     ) {
         const isInverted = Boolean(frame || margin >= 0)
         const label = new TextEncoder().encode(text)
-        const head = FakeNativePcbDrawings.#head(5, 136, layer, owner)
+        const head = FakeNativePcbDrawings.#head(
+            5,
+            frame ? 137 : 136,
+            layer,
+            owner
+        )
         const view = new DataView(head.buffer, 5)
         FakeNativePcbDrawings.#lengths(head, 13, [...place, height])
         view.setUint16(25, 1, true)
@@ -177,6 +183,7 @@ export class FakeNativePcbDrawings {
                 frame.height
             ])
             view.setUint8(132, frame.point)
+            FakeNativePcbDrawings.#lengths(head, 133, [frame.inset ?? 0])
         }
         view.setUint32(115, NO_WIDE_STRING, true)
         const bytes = new Uint8Array(head.length + 5 + label.length)
