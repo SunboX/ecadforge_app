@@ -171,8 +171,14 @@ test('every module reachable from the app stays inside its release', async () =>
     }
 })
 
-test('the deployed 3D controls and model loaders use the installed renderer', async () => {
+test('the deployed 3D controls and model loaders use the installed renderer', async (t) => {
     const root = path.join(build.releaseRoot, 'node_modules/three')
+    // Browsers read each script of the release as a module, older versions of
+    // Node.js only with this note. It goes again, because the release id
+    // follows every file.
+    const note = path.join(root, 'package.json')
+    await writeFile(note, '{"type":"module"}')
+    t.after(() => rm(note))
     const [three, { OrbitControls }, { ThreeMFLoader }, { VRMLLoader }] =
         await Promise.all(
             [

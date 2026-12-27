@@ -20,6 +20,8 @@ The local server says when it cannot start. The website does not change.
   moment. A failed request names its cause and the output of the server.
 - A server of a test may take a minute to start. The former limit of five seconds failed servers without
   a fault while the computer was busy with other test runs.
+- The test of the deployed 3D controls and model loaders passes under Node.js 20.17 as well. This version
+  read the scripts of the release as CommonJS, while browsers read them as modules.
 
 ## Dependencies and scope
 
