@@ -493,33 +493,13 @@ body:not(.is-viewer-mode) .app-shell:has(#dropZone) .footer-inline__meta {
     perspective: 100vw;
     perspective-origin: 68% 50%;
 }
-#heroPreviewScreen img {
-    position: absolute;
-    left: max(79%, calc(50% + 24rem));
-    top: 48%;
-    width: min(91.4vw, 112rem);
-    height: auto;
-    max-width: none;
-    max-height: none;
-    transform: translate(-50%, -50%) rotateX(27deg) rotateY(-12deg)
-        rotateZ(22deg);
-    filter: drop-shadow(0 26px 26px #0e264b31);
-    mask-image: linear-gradient(
-        transparent 0.6%,
-        black 2% 94%,
-        transparent 99.3%
-    );
-}
-[data-theme='dark'] #heroPreviewScreen img {
-    filter: drop-shadow(0 35px 25px #050d1977);
-}
 .start-tabs {
     position: relative;
     grid-row: 1;
     display: flex;
     align-items: center;
     min-width: 0;
-    padding-inline: 1rem 2.45rem;
+    padding-inline: 1rem;
     z-index: 1;
     border: 1px solid var(--border);
     border-radius: 12px;
@@ -535,8 +515,7 @@ body:not(.is-viewer-mode) .app-shell:has(#dropZone) .footer-inline__meta {
     gap: 0;
     min-width: 0;
 }
-#heroViewChips button,
-#heroPreviewClose {
+#heroViewChips button {
     appearance: none;
     display: flex;
     align-items: center;
@@ -562,15 +541,7 @@ body:not(.is-viewer-mode) .app-shell:has(#dropZone) .footer-inline__meta {
     width: 1.28rem;
     height: 1.28rem;
 }
-#heroPreviewClose {
-    position: absolute;
-    right: 0.25rem;
-    width: 2.25rem;
-    padding: 0;
-    min-height: 2.5rem;
-}
-#heroViewChips button:hover,
-#heroPreviewClose:hover {
+#heroViewChips button:hover {
     color: var(--accent);
 }
 #heroPreviewScreen .scene-3d__viewport {
@@ -580,10 +551,6 @@ body:not(.is-viewer-mode) .app-shell:has(#dropZone) .footer-inline__meta {
 @media (max-width: 1270px) {
     #dropZone {
         --intake-width: clamp(20rem, 35vw, 27rem);
-    }
-    #heroPreviewScreen img {
-        left: 82%;
-        width: 98vw;
     }
     #heroViewChips button {
         padding-inline: 0.42rem;
@@ -613,10 +580,6 @@ body:not(.is-viewer-mode) .app-shell:has(#dropZone) .footer-inline__meta {
     }
     #dropZone .hero-actions .file-pill {
         font-size: 0.92rem;
-    }
-    #heroPreviewScreen img {
-        width: 107vw;
-        left: 85%;
     }
 }
 @media (max-width: 880px) {
@@ -678,11 +641,6 @@ body:not(.is-viewer-mode) .app-shell:has(#dropZone) .footer-inline__meta {
             black 4.1rem
         );
     }
-    #heroPreviewScreen img {
-        left: 57%;
-        width: 142vw;
-        top: 54%;
-    }
     #heroViewChips button {
         flex-direction: row;
         font-size: 0.9rem;
@@ -730,11 +688,7 @@ body:not(.is-viewer-mode) .app-shell:has(#dropZone) .footer-inline__meta {
         gap: 0.25rem;
     }
     #dropZone .start-tabs {
-        padding-inline: 0.3rem 2.1rem;
-    }
-    #heroPreviewClose {
-        right: 0;
-        width: 2.1rem;
+        padding-inline: 0.3rem;
     }
     .start-examples {
         display: block;
@@ -756,10 +710,6 @@ body:not(.is-viewer-mode) .app-shell:has(#dropZone) .footer-inline__meta {
     }
     #dropZone .hero-proof {
         min-height: 21rem;
-    }
-    #heroPreviewScreen img {
-        width: 157vw;
-        top: 56%;
     }
     .start-info .formats {
         gap: 0.55rem;
@@ -792,12 +742,9 @@ body:not(.is-viewer-mode) .app-shell:has(#dropZone) .footer-inline__meta {
         font-size: 1.13rem;
     }
     #dropZone .start-tabs {
-        padding-inline: 0 1.8rem;
+        padding-inline: 0;
     }
     #heroViewChips button {
         padding-inline: 0.14rem;
-    }
-    #heroPreviewClose {
-        width: 1.8rem;
     }
 }

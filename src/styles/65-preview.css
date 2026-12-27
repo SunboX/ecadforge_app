@@ -1,11 +1,13 @@
-/* The drawings extend behind the tab strip. Fade the left edge before it
-   reaches the project controls, even in a short desktop window. */
+/* The drawings extend behind the tab strip. A sheet is wider than the space
+   beside the project controls, so its left edge fades before it reaches them.
+   The board ends in front of them. */
 #heroPreviewScreen {
     --art-center: calc(var(--art-start) + var(--art-width) / 2);
     --art-accent: #bb440b;
     --art-ink: #17488a;
-    --board-width: min(71vw, 85rem);
-    --board-x: max(79%, calc(50% + 30rem));
+    --board-width: min(67.9vw, 83.2rem);
+    --board-x: max(79%, calc(50% + 24rem));
+    --board-y: 48%;
     --art-mask: linear-gradient(
         90deg,
         transparent var(--art-start),
@@ -39,6 +41,7 @@
     --pcb-footprint-track-color: #a4d5f5;
     width: var(--board-width);
     left: var(--board-x);
+    top: var(--board-y);
     transform: translate(-50%, -50%) rotateX(27deg) rotateY(-12deg)
         rotateZ(22deg);
     filter: drop-shadow(0 10px 0 #091523)
@@ -75,7 +78,7 @@
 #heroPreviewScreen .schematic-shape-stroke {
     stroke: var(--art-accent);
 }
-#heroPreviewScreen:has(> .hero-proof__svg) {
+#heroPreviewScreen:has(> .hero-proof__svg--schematic) {
     mask-image: var(--art-mask);
 }
 
@@ -252,14 +255,21 @@
 }
 @media (max-width: 1270px) {
     #heroPreviewScreen {
-        --board-width: 78vw;
+        --board-width: 79.5vw;
         --board-x: 85%;
+    }
+}
+@media (max-width: 1090px) {
+    #heroPreviewScreen {
+        --board-width: 72.8vw;
+        --board-x: 82%;
     }
 }
 @media (max-width: 880px) {
     #heroPreviewScreen {
-        --board-width: 130vw;
-        --board-x: 59%;
+        --board-width: 105.5vw;
+        --board-x: 57%;
+        --board-y: 54%;
         --art-mask: linear-gradient(transparent 1.4rem, black 4.1rem);
     }
     #heroPreviewScreen .hero-proof__svg--schematic {
@@ -308,8 +318,14 @@
         width: 31%;
     }
 }
+@media (max-width: 650px) {
+    #heroPreviewScreen {
+        --board-width: 116.7vw;
+        --board-y: 56%;
+    }
+}
 @media (prefers-reduced-motion: no-preference) {
-    #heroPreviewScreen > :not(img) {
+    #heroPreviewScreen > * {
         animation: preview-appear 280ms ease-out;
     }
     @keyframes preview-appear {
