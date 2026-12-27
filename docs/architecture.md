@@ -18,6 +18,7 @@
 - `src/StartupSourceResolver.mjs`: route and query-string startup source detection
 - `src/DemoProjectRegistry.mjs`: bundled demo metadata, source URLs, and license metadata
 - `src/GitHubSourceLoader.mjs`: GitHub/GitLab raw/blob/tree URL loading, folder discovery, browser fetch handling, Gerber/CircuitJSON direct-source handling, and project-local KiCad model asset discovery
+- `src/GitHubCompanionAssetLoader.mjs` uses the Altium project listing to find the optional `3D Bodies` directory. It requests the directory only when listed, using the spelling returned by GitHub or GitLab. Missing models do not prevent the project from opening.
 - `src/GitSourceUrlResolver.mjs`: Git host URL normalization and folder API entry resolution for GitHub and GitLab sources
 - `src/GitFileFetcher.mjs`: requests the files of a hosted repository and replaces a Git LFS pointer by the content that it stands for; when the host does not deliver the content, the pointer goes on to the parser, which names it
 - `src/GitSourceError.mjs`: every problem of a Git address with its message key, its values, and its English text; `AppControllerMessages.getErrorMessage` shows it in the language of the page

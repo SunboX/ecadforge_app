@@ -236,11 +236,13 @@ test('GitHubSourceLoader discovers a KiCad project from GitLab tree folders', as
     assert.equal(result.boardUrl, baseUrl + '.kicad_pcb')
 })
 
-test('GitHubSourceLoader fetches GitLab Altium project files through API raw endpoints', async () => {
+test('GitHubSourceLoader fetches GitLab Altium documents and models using the listed folder spelling', async () => {
     const apiUrl =
         'https://gitlab.com/api/v4/projects/acme%2Fdemo/repository/tree?path=hardware%2Fproject&ref=main&per_page=100'
     const bodiesApiUrl =
-        'https://gitlab.com/api/v4/projects/acme%2Fdemo/repository/tree?path=hardware%2Fproject%2F3D+Bodies&ref=main&per_page=100'
+        'https://gitlab.com/api/v4/projects/acme%2Fdemo/repository/tree?path=hardware%2Fproject%2F3d+bodies&ref=main&per_page=100'
+    const modelApiUrl =
+        'https://gitlab.com/api/v4/projects/acme%2Fdemo/repository/files/hardware%2Fproject%2F3d%20bodies%2Fpart.step/raw?ref=main'
     const baseUrl = 'https://gitlab.com/acme/demo/-/raw/main/hardware/project/'
     const projectUrl = baseUrl + 'Demo.PrjPCB'
     const schematicUrl = baseUrl + 'Schematics/Main.SchDoc'
@@ -254,6 +256,11 @@ test('GitHubSourceLoader fetches GitLab Altium project files through API raw end
     const { fetcher, urls } = createFetchDouble({
         [apiUrl]: JSON.stringify([
             {
+                name: '3d bodies',
+                type: 'tree',
+                path: 'hardware/project/3d bodies'
+            },
+            {
                 name: 'Demo.PrjPCB',
                 type: 'blob',
                 path: 'hardware/project/Demo.PrjPCB'
@@ -264,7 +271,14 @@ test('GitHubSourceLoader fetches GitLab Altium project files through API raw end
             'DocumentPath=Schematics\\Main.SchDoc\n' +
             '[Document2]\n' +
             'DocumentPath=PCB\\Main.PcbDoc\n',
-        [bodiesApiUrl]: JSON.stringify([]),
+        [bodiesApiUrl]: JSON.stringify([
+            {
+                name: 'part.step',
+                type: 'blob',
+                path: 'hardware/project/3d bodies/part.step'
+            }
+        ]),
+        [modelApiUrl]: 'ISO-10303-21;',
         [schematicApiUrl]: '|HEADER=Schematic Document',
         [boardApiUrl]: '|HEADER=Protel for Windows - PCB'
     })
@@ -279,8 +293,13 @@ test('GitHubSourceLoader fetches GitLab Altium project files through API raw end
         projectApiUrl,
         bodiesApiUrl,
         schematicApiUrl,
-        boardApiUrl
+        boardApiUrl,
+        modelApiUrl
     ])
+    assert.deepEqual(
+        result.assets.map((asset) => asset.relativePath),
+        ['3d bodies/part.step']
+    )
     assert.equal(result.rawUrl, projectUrl)
     assert.equal(result.boardUrl, boardUrl)
     assert.deepEqual(
@@ -289,7 +308,7 @@ test('GitHubSourceLoader fetches GitLab Altium project files through API raw end
     )
 })
 
-test('GitHubSourceLoader resolves Altium project manifests before generated folder zips', async () => {
+test('GitHubSourceLoader prefers the Altium manifest over generated ZIPs and skips absent model folders', async () => {
     const apiUrl =
         'https://api.github.com/repos/acme/demo/contents/hardware/project?ref=main'
     const baseUrl =
@@ -334,7 +353,6 @@ test('GitHubSourceLoader resolves Altium project manifests before generated fold
         GITHUB_RATE_LIMIT_URL,
         apiUrl,
         projectUrl,
-        'https://api.github.com/repos/acme/demo/contents/hardware/project/3D%20Bodies?ref=main',
         schematicUrl,
         boardUrl
     ])
@@ -350,8 +368,6 @@ test('GitHubSourceLoader resolves Altium project manifests before generated fold
 test('GitHubSourceLoader fetches a preferred project document before background siblings', async () => {
     const apiUrl =
         'https://api.github.com/repos/acme/demo/contents/hardware/project?ref=main'
-    const bodiesApiUrl =
-        'https://api.github.com/repos/acme/demo/contents/hardware/project/3D%20Bodies?ref=main'
     const baseUrl =
         'https://raw.githubusercontent.com/acme/demo/main/hardware/project/'
     const projectUrl = baseUrl + 'Demo.PrjPcb'
@@ -378,6 +394,11 @@ test('GitHubSourceLoader fetches a preferred project document before background 
             return new Response(
                 JSON.stringify([
                     {
+                        name: '3D Bodies',
+                        type: 'file',
+                        download_url: baseUrl + '3D%20Bodies'
+                    },
+                    {
                         name: 'Demo.PrjPcb',
                         type: 'file',
                         download_url: projectUrl
@@ -393,7 +414,6 @@ test('GitHubSourceLoader fetches a preferred project document before background 
                     'DocumentPath=PCB\\Main.PcbDoc\n'
             )
         }
-        if (url === bodiesApiUrl) return new Response(JSON.stringify([]))
         if (url === boardUrl) return boardResponse
         if (url === schematicUrl) {
             return new Response('|HEADER=Schematic Document')
@@ -408,8 +428,12 @@ test('GitHubSourceLoader fetches a preferred project document before background 
     )
     await new Promise((resolve) => setImmediate(resolve))
 
-    assert.equal(urls.includes(boardUrl), true)
-    assert.equal(urls.includes(schematicUrl), false)
+    assert.deepEqual(urls, [
+        GITHUB_RATE_LIMIT_URL,
+        apiUrl,
+        projectUrl,
+        boardUrl
+    ])
 
     releaseBoard()
     const result = await load
@@ -437,6 +461,8 @@ test('GitHubSourceLoader fetches Altium project-local board assembly assets', as
     const assemblyUrl = baseUrl + '3D%20Bodies/FixtureBoard.step'
     const { fetcher, urls } = createFetchDouble({
         [apiUrl]: JSON.stringify([
+            { name: '3D BODIES', type: 'dir' },
+            { name: '3D Bodies', type: 'dir' },
             {
                 name: 'Demo.PrjPcb',
                 type: 'file',
@@ -458,6 +484,11 @@ test('GitHubSourceLoader fetches Altium project-local board assembly assets', as
                 name: 'notes.txt',
                 type: 'file',
                 download_url: baseUrl + '3D%20Bodies/notes.txt'
+            },
+            {
+                name: 'other.PrjPcb',
+                type: 'file',
+                download_url: baseUrl + '3D%20Bodies/other.PrjPcb'
             }
         ]),
         [assemblyUrl]: 'ISO-10303-21;'
@@ -468,8 +499,14 @@ test('GitHubSourceLoader fetches Altium project-local board assembly assets', as
         'https://github.com/acme/demo/tree/main/hardware/project'
     )
 
-    assert.ok(urls.includes(bodiesApiUrl))
-    assert.ok(urls.includes(assemblyUrl))
+    assert.deepEqual(urls, [
+        GITHUB_RATE_LIMIT_URL,
+        apiUrl,
+        projectUrl,
+        bodiesApiUrl,
+        boardUrl,
+        assemblyUrl
+    ])
     assert.deepEqual(
         result.assets.map((asset) => ({
             name: asset.name,
@@ -708,8 +745,6 @@ test('GitHubSourceLoader discovers an Altium project from a GitLab project root 
         'https://gitlab.com/api/v4/projects/acme%2Fhardware%2Fdemo/repository/files/schematics%2Fmain.SchDoc/raw?ref=stable-y'
     const boardApiUrl =
         'https://gitlab.com/api/v4/projects/acme%2Fhardware%2Fdemo/repository/files/pcb%2Fmain.PcbDoc/raw?ref=stable-y'
-    const bodiesApiUrl =
-        'https://gitlab.com/api/v4/projects/acme%2Fhardware%2Fdemo/repository/tree?path=3D+Bodies&ref=stable-y&per_page=100'
     const { fetcher, urls } = createFetchDouble({
         [metadataApiUrl]: JSON.stringify({ default_branch: 'stable-y' }),
         [apiUrl]: JSON.stringify([
@@ -720,7 +755,6 @@ test('GitHubSourceLoader discovers an Altium project from a GitLab project root 
             'DocumentPath=schematics\\main.SchDoc\n' +
             '[Document2]\n' +
             'DocumentPath=pcb\\main.PcbDoc\n',
-        [bodiesApiUrl]: JSON.stringify([]),
         [schematicApiUrl]: '|HEADER=Schematic Document',
         [boardApiUrl]: '|HEADER=Protel for Windows - PCB'
     })
@@ -728,7 +762,13 @@ test('GitHubSourceLoader discovers an Altium project from a GitLab project root 
 
     const result = await loader.loadUrl('https://gitlab.com/acme/hardware/demo')
 
-    assert.deepEqual(urls.slice(0, 2), [metadataApiUrl, apiUrl])
+    assert.deepEqual(urls, [
+        metadataApiUrl,
+        apiUrl,
+        projectApiUrl,
+        schematicApiUrl,
+        boardApiUrl
+    ])
     assert.equal(result.rawUrl, projectUrl)
     assert.equal(result.boardUrl, boardUrl)
     assert.deepEqual(

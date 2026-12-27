@@ -204,14 +204,20 @@ export class GitSourceUrlResolver {
      * @returns {{ rawUrl: string, fileName: string, formatFamily: string, fileType: string } | null}
      */
     static buildDirectoryCandidate(entry, treeSource) {
-        if (treeSource?.provider === 'gitlab') {
-            return GitSourceUrlResolver.#buildGitLabDirectoryCandidate(
-                entry,
-                treeSource
-            )
-        }
+        const file = GitSourceUrlResolver.resolveDirectoryFile(
+            entry,
+            treeSource
+        )
+        if (!file) return null
 
-        return GitSourceUrlResolver.#buildGitHubDirectoryCandidate(entry)
+        const role = EcadFormatRegistry.resolveNativeRole(file.fileName)
+        if (!role) return null
+
+        return {
+            ...file,
+            formatFamily: role.sourceFormat,
+            fileType: role.fileType
+        }
     }
 
     /**
@@ -221,14 +227,67 @@ export class GitSourceUrlResolver {
      * @returns {{ rawUrl: string, fileName: string } | null}
      */
     static buildAltiumProjectCandidate(entry, treeSource) {
+        const file = GitSourceUrlResolver.resolveDirectoryFile(
+            entry,
+            treeSource
+        )
+        if (
+            !file ||
+            EcadFormatRegistry.resolveCompanionFormat(file.fileName) !==
+                'altium-project'
+        ) {
+            return null
+        }
+        return file
+    }
+
+    /**
+     * Resolves the name and raw URL of a hosted Git file, ignoring directories.
+     * @param {object} entry Git host folder API entry.
+     * @param {{ provider?: string, projectPath?: string, ref?: string } | string} treeSource Folder source.
+     * @returns {{ rawUrl: string, fileName: string } | null}
+     */
+    static resolveDirectoryFile(entry, treeSource) {
+        const fileName = String(entry?.name || '')
+        if (!fileName) return null
+
         if (treeSource?.provider === 'gitlab') {
-            return GitSourceUrlResolver.#buildGitLabAltiumProjectCandidate(
-                entry,
-                treeSource
-            )
+            if (entry.type !== 'blob' || !entry.path) return null
+
+            return {
+                fileName,
+                rawUrl: GitSourceUrlResolver.#buildGitLabRawUrl(
+                    String(treeSource.projectPath || ''),
+                    String(treeSource.ref || 'main'),
+                    String(entry.path)
+                )
+            }
         }
 
-        return GitSourceUrlResolver.#buildGitHubAltiumProjectCandidate(entry)
+        if (entry.type !== 'file' || !entry.download_url) return null
+        return { fileName, rawUrl: String(entry.download_url) }
+    }
+
+    /**
+     * Finds an existing child directory, preferring the exact spelling when
+     * the repository contains several names differing only in case.
+     * @param {object[]} entries Parent directory listing.
+     * @param {{ provider?: string } | string} treeSource Folder source.
+     * @param {string} name Conventional directory name.
+     * @returns {string} Name as stored in Git, or an empty string if absent.
+     */
+    static findChildDirectoryName(entries, treeSource, name) {
+        const type = treeSource?.provider === 'gitlab' ? 'tree' : 'dir'
+        const target = name.toLowerCase()
+        let match = ''
+        for (const entry of entries) {
+            if (entry?.type !== type || typeof entry.name !== 'string') continue
+            if (entry.name === name) return name
+            if (!match && entry.name.toLowerCase() === target) {
+                match = entry.name
+            }
+        }
+        return match
     }
 
     /**
@@ -669,115 +728,6 @@ export class GitSourceUrlResolver {
             formatFamily: role.sourceFormat,
             fileType: role.fileType
         }
-    }
-
-    /**
-     * Builds a supported source candidate from one GitHub Contents API entry.
-     * @param {object} entry GitHub Contents API entry.
-     * @returns {{ rawUrl: string, fileName: string, formatFamily: string, fileType: string } | null}
-     */
-    static #buildGitHubDirectoryCandidate(entry) {
-        if (!entry || entry.type !== 'file' || !entry.download_url) {
-            return null
-        }
-
-        return GitSourceUrlResolver.#buildDirectoryCandidateFromFile(
-            String(entry.name || ''),
-            String(entry.download_url)
-        )
-    }
-
-    /**
-     * Builds an Altium manifest candidate from one GitHub Contents API entry.
-     * @param {object} entry GitHub Contents API entry.
-     * @returns {{ rawUrl: string, fileName: string } | null}
-     */
-    static #buildGitHubAltiumProjectCandidate(entry) {
-        if (!entry || entry.type !== 'file' || !entry.download_url) {
-            return null
-        }
-
-        return GitSourceUrlResolver.#buildAltiumProjectCandidateFromFile(
-            String(entry.name || ''),
-            String(entry.download_url)
-        )
-    }
-
-    /**
-     * Builds a supported source candidate from one GitLab tree API entry.
-     * @param {object} entry GitLab Repository Tree API entry.
-     * @param {{ projectPath?: string, ref?: string }} treeSource Folder source.
-     * @returns {{ rawUrl: string, fileName: string, formatFamily: string, fileType: string } | null}
-     */
-    static #buildGitLabDirectoryCandidate(entry, treeSource) {
-        if (!entry || entry.type !== 'blob' || !entry.path) {
-            return null
-        }
-
-        return GitSourceUrlResolver.#buildDirectoryCandidateFromFile(
-            String(entry.name || ''),
-            GitSourceUrlResolver.#buildGitLabRawUrl(
-                String(treeSource.projectPath || ''),
-                String(treeSource.ref || 'main'),
-                String(entry.path || '')
-            )
-        )
-    }
-
-    /**
-     * Builds an Altium manifest candidate from one GitLab tree API entry.
-     * @param {object} entry GitLab Repository Tree API entry.
-     * @param {{ projectPath?: string, ref?: string }} treeSource Folder source.
-     * @returns {{ rawUrl: string, fileName: string } | null}
-     */
-    static #buildGitLabAltiumProjectCandidate(entry, treeSource) {
-        if (!entry || entry.type !== 'blob' || !entry.path) {
-            return null
-        }
-
-        return GitSourceUrlResolver.#buildAltiumProjectCandidateFromFile(
-            String(entry.name || ''),
-            GitSourceUrlResolver.#buildGitLabRawUrl(
-                String(treeSource.projectPath || ''),
-                String(treeSource.ref || 'main'),
-                String(entry.path || '')
-            )
-        )
-    }
-
-    /**
-     * Builds a directory source candidate from a filename and raw URL.
-     * @param {string} fileName Candidate filename.
-     * @param {string} rawUrl Raw file URL.
-     * @returns {{ rawUrl: string, fileName: string, formatFamily: string, fileType: string } | null}
-     */
-    static #buildDirectoryCandidateFromFile(fileName, rawUrl) {
-        const role = EcadFormatRegistry.resolveNativeRole(fileName)
-        if (!role) return null
-
-        return {
-            rawUrl,
-            fileName,
-            formatFamily: role.sourceFormat,
-            fileType: role.fileType
-        }
-    }
-
-    /**
-     * Builds an Altium manifest candidate from a filename and raw URL.
-     * @param {string} fileName Candidate filename.
-     * @param {string} rawUrl Raw file URL.
-     * @returns {{ rawUrl: string, fileName: string } | null}
-     */
-    static #buildAltiumProjectCandidateFromFile(fileName, rawUrl) {
-        if (
-            EcadFormatRegistry.resolveCompanionFormat(fileName) !==
-            'altium-project'
-        ) {
-            return null
-        }
-
-        return { rawUrl, fileName }
     }
 
     /**

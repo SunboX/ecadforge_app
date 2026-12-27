@@ -305,6 +305,7 @@ export class GitHubSourceLoader {
         const companionAssetFiles =
             await GitHubCompanionAssetLoader.resolveAltiumProjectAssets(
                 treeSource,
+                entries,
                 (apiUrl) =>
                     this.#fetchJson(
                         apiUrl,

@@ -170,6 +170,7 @@ https://ecadforge.app/?github=owner/repo/path/to/project.kicad_pro
 - Unterstützung für `raw.githubusercontent.com`-URLs.
 - Unterstützung für normale GitHub-Blob-URLs, die intern in Raw-URLs umgewandelt werden.
 - Unterstützung für GitHub-Tree-Ordner-URLs, wenn der Ordner genau ein bevorzugtes unterstütztes ECAD-Projekt enthält.
+- Bei Altium-Projekten fragt der Import den optionalen Ordner `3D Bodies` nur ab, wenn GitHub oder GitLab ihn im Projektverzeichnis als Ordner aufführt. Die Anfrage übernimmt die tatsächliche Groß- und Kleinschreibung.
 - GitHub-Tree-Ordner-URLs laden projektlokale KiCad-`STEP`/`WRL`-Modelle mit, wenn Footprints diese über `${KIPRJMOD}` referenzieren.
 - Fehleranzeige bei nicht unterstützten Dateien.
 - Klare CORS-/Fetch-Fehlerbehandlung.

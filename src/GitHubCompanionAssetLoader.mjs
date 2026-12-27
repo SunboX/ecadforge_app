@@ -8,11 +8,24 @@ export class GitHubCompanionAssetLoader {
     /**
      * Resolves conventional Altium project-local companion model files.
      * @param {{ provider?: string, apiUrl?: string, projectPath?: string, ref?: string, directoryPath?: string } | string} directorySource Git host folder source.
+     * @param {object[]} entries Project folder listing used to find the manifest.
      * @param {(apiUrl: string) => Promise<object[]>} fetchJson JSON fetcher.
      * @returns {Promise<{ rawUrl: string, fileName: string, relativePath: string, format: string }[]>}
      */
-    static async resolveAltiumProjectAssets(directorySource, fetchJson) {
-        const modelFolderPath = '3D Bodies'
+    static async resolveAltiumProjectAssets(
+        directorySource,
+        entries,
+        fetchJson
+    ) {
+        const modelFolderPath = GitSourceUrlResolver.findChildDirectoryName(
+            entries,
+            directorySource,
+            '3D Bodies'
+        )
+        if (!modelFolderPath) {
+            return []
+        }
+
         const modelEntries =
             await GitHubCompanionAssetLoader.#fetchOptionalJson(
                 GitSourceUrlResolver.buildChildDirectoryApiUrl(
@@ -22,10 +35,20 @@ export class GitHubCompanionAssetLoader {
                 fetchJson
             )
 
-        return GitHubCompanionAssetLoader.#buildCompanionAssetFiles(
-            modelFolderPath,
-            modelEntries
-        )
+        return modelEntries
+            .map((entry) =>
+                GitSourceUrlResolver.resolveDirectoryFile(
+                    entry,
+                    directorySource
+                )
+            )
+            .map((file) =>
+                GitHubCompanionAssetLoader.#buildCompanionAssetFile(
+                    modelFolderPath,
+                    file
+                )
+            )
+            .filter(Boolean)
     }
 
     /**
@@ -107,47 +130,27 @@ export class GitHubCompanionAssetLoader {
     }
 
     /**
-     * Builds companion asset descriptors from one hosted Git folder listing.
-     * @param {string} folderPath Project-relative folder path.
-     * @param {object[]} entries GitHub Contents API entries.
-     * @returns {{ rawUrl: string, fileName: string, relativePath: string, format: string }[]}
-     */
-    static #buildCompanionAssetFiles(folderPath, entries) {
-        return (entries || [])
-            .map((entry) =>
-                GitHubCompanionAssetLoader.#buildCompanionAssetFile(
-                    folderPath,
-                    entry
-                )
-            )
-            .filter(Boolean)
-    }
-
-    /**
      * Builds one companion asset descriptor.
      * @param {string} folderPath Project-relative folder path.
-     * @param {object} entry GitHub Contents API entry.
+     * @param {{ fileName: string, rawUrl: string } | null} file Hosted Git file.
      * @returns {{ rawUrl: string, fileName: string, relativePath: string, format: string } | null}
      */
-    static #buildCompanionAssetFile(folderPath, entry) {
-        if (entry?.type !== 'file' || !entry?.download_url || !entry?.name) {
+    static #buildCompanionAssetFile(folderPath, file) {
+        if (!file) {
             return null
         }
 
-        const fileName = String(entry.name || '')
         const relativePath = GitHubCompanionAssetLoader.#normalizeAssetPath(
-            folderPath + '/' + fileName
+            folderPath + '/' + file.fileName
         )
-        const format = EcadFormatRegistry.resolveCompanionFormat(relativePath)
-        if (!relativePath || !format) {
+        if (!EcadFormatRegistry.isModelFile(relativePath)) {
             return null
         }
 
         return {
-            rawUrl: String(entry.download_url),
-            fileName,
+            ...file,
             relativePath,
-            format
+            format: EcadFormatRegistry.resolveCompanionFormat(relativePath)
         }
     }
 
