@@ -487,6 +487,8 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - The overview states the board in its full size, with long arcs and curves as far as they reach.
 - Every hole and cutout is open in exported STEP, WRL, GLTF, and GLB files, also under copper
   areas, at the ends of tracks, and under other pads and texts, for boards of every format.
+- Connected lines are one body in exported files, on copper and on the silkscreen, and cover the
+  same places as in the board. GLTF and GLB files hold equal corners of a body once.
 - A slot in a turned pad points the same way in the board view, in 3D, and in exported files.
 
 ## Round corners of rectangles

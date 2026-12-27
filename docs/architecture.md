@@ -504,6 +504,8 @@ Both pictures show the local app at 1440 x 900 on 2026-12-27; the texts of the s
    layers is left out, and the pictures of the board hide it as well.
    Bodies may have faces with notches. The writers split them where a format holds triangles or
    expects convex faces (GLTF, GLB, WRL, large STEP files), STEP solids keep them whole.
+   Lines whose ends meet are one body, on copper and on the silkscreen, with the name of
+   their first piece. GLTF and GLB files hold equal corners of a body once.
    Texts have the strokes of the 3D view as bodies. GLTF and GLB exports leave them out on
    sides with a picture, which shows them already. Texts on the copper of Altium boards
    belong to the copper in the board view, so the pictures show them in its color.
