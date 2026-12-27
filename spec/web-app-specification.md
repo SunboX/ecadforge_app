@@ -181,6 +181,9 @@ remains accessible when JavaScript or WebMCP is unavailable.
    The component inspector names the selected component by its designator and,
    directly below, by its value where the design has one. Its pattern is the
    footprint, never the internal part type.
+   The 3D view clips silkscreen to each board contour on both sides, including
+   routed openings. The PCB view keeps the complete drawing, including labels
+   and line ends outside the board.
 10. Docs and spec files are present and linked from `README.md`.
 11. The app version shown in UI matches the single-source version in `package.json`.
 12. Supported schematic hierarchy records, explicit junctions, bus entries, and embedded images render without breaking existing schematic content.
