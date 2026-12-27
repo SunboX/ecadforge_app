@@ -911,6 +911,21 @@ provide component metadata, board summaries, design rules, and fabrication
 signals when present, but schematic connectivity tools return a clear error if
 schematic connectivity is unavailable.
 
+## Names of Clicked Objects
+
+- KiCad and Altium boards state what an object is as `type`, CircuitJSON boards as `kind`, and
+  Gerber files only name its shape. `src/ui/PcbCandidateKind.mjs` turns all of them into one word,
+  such as `pad`, `track`, or `hole`. CircuitJSON boards treat every element with a hole like a via:
+  a plated hole with copper around it is a pad, and all other holes are drill holes.
+- `PcbInteractionCandidatePolicy` decides with this word what a click can reach,
+  `PcbViewportToolbarController` whether the pointer has moved to another object, and
+  `ViewerSidebarInteractionInspectorRenderer` how the sidebar calls it. Kinds without a text in the
+  catalogs keep their own words.
+- A line of an Altium board is a track if the number of its layer is one of copper. The names of the
+  layers do not count, because a board can choose them freely.
+- The sidebar gets copies of the clicked objects when it is drawn again. It finds the row to mark by
+  the kind, part, and net of the chosen object, which is always the first with these three.
+
 ## Interface Text
 
 - `src/i18n/<locale>.json` holds every interface text in English, German,

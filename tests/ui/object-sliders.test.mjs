@@ -100,78 +100,146 @@ const REACHED = {
 
 /**
  * What a measured area lists around some places on the top of a board, in
- * millimeters: the objects by the kind of their row. The sidebar has one row
- * for all drawings that belong to no part.
+ * millimeters: the name in front of a row, and the objects behind it. The
+ * sidebar has one row for all drawings that belong to no part.
  */
 const LISTED = {
     KiCad: [
-        [[106, 90], { pad: 'R1 pad F.Cu' }],
+        [
+            [106, 90],
+            ['Pad', 'R1 pad F.Cu']
+        ],
         [
             [108, 92],
-            {
-                track: 'R1 line F.Cu',
-                silkscreen: 'R1 line F.SilkS',
-                note: 'R1 line F.Mask'
-            }
+            ['Track', 'R1 line F.Cu'],
+            ['Silkscreen', 'R1 line F.SilkS'],
+            ['Note', 'R1 line F.Mask']
         ],
         [
             [108, 86],
-            {
-                silkscreen: 'R1 text F.SilkS',
-                silkscreen_text: 'R1 text F.SilkS'
-            }
+            ['Silkscreen', 'R1 text F.SilkS'],
+            ['Text', 'R1 text F.SilkS']
         ],
-        [[108, 94], { 'copper-text': 'R1 text F.Cu' }],
+        [
+            [108, 94],
+            ['Text', 'R1 text F.Cu']
+        ],
         [
             [126, 102],
-            { track: 'line F.Cu', note: ['line F.SilkS', 'line F.Mask'] }
+            ['Track', 'line F.Cu'],
+            ['Note', 'line F.SilkS', 'line F.Mask']
         ],
         [
             [126, 97],
-            {
-                'copper-text': 'text F.Cu',
-                silkscreen_text: 'text F.SilkS',
-                note: 'text F.Mask'
-            }
+            ['Text', 'text F.Cu'],
+            ['Text', 'text F.SilkS'],
+            ['Note', 'text F.Mask']
         ],
-        [[140, 86], { track: 'track F.Cu' }],
-        [[140, 102], { zone: 'zone F.Cu' }],
-        [[140, 108], { note: 'zone F.SilkS' }],
-        [[140, 112], { note: 'zone F.Mask' }],
-        [[146, 90], { via: 'via F.Cu' }],
-        [[148, 102], { keepout: 'keepout F.Cu' }],
-        [[148, 109], { zone: 'path F.Cu' }],
-        [[152, 90], { via: 'J1 pad' }]
+        [
+            [140, 86],
+            ['Track', 'track F.Cu']
+        ],
+        [
+            [140, 102],
+            ['Zone', 'zone F.Cu']
+        ],
+        [
+            [140, 108],
+            ['Note', 'zone F.SilkS']
+        ],
+        [
+            [140, 112],
+            ['Note', 'zone F.Mask']
+        ],
+        [
+            [146, 90],
+            ['Via', 'via F.Cu']
+        ],
+        [
+            [148, 102],
+            ['Keepout', 'keepout F.Cu']
+        ],
+        [
+            [148, 109],
+            ['Zone', 'path F.Cu']
+        ],
+        [
+            [152, 90],
+            ['Pad', 'J1 pad']
+        ]
     ],
     Altium: [
-        [[5.08, 10.16], { pad: 'R1 pad L1' }],
-        [[8.407, 7.62], { track: 'R1 arc L1' }],
-        [[8.128, 12.446], { silkscreen: 'R1 region L33' }],
+        [
+            [5.08, 10.16],
+            ['Pad', 'R1 pad L1']
+        ],
+        [
+            [8.407, 7.62],
+            ['Track', 'R1 arc L1']
+        ],
+        [
+            [8.128, 12.446],
+            ['Silkscreen', 'R1 region L33']
+        ],
         [
             [7.62, 40.64],
-            {
-                'copper-text': 'R1 text L1',
-                silkscreen: 'R1 text L33',
-                silkscreen_text: 'R1 text L33'
-            }
+            ['Text', 'R1 text L1'],
+            ['Silkscreen', 'R1 text L33'],
+            ['Text', 'R1 text L33']
         ],
         [
             [7.62, 43.18],
-            { 'copper-text': 'text L1', silkscreen_text: 'text L33' }
+            ['Text', 'text L1'],
+            ['Text', 'text L33']
         ],
-        [[11.43, 25.146], { track: 'track L1' }],
-        [[38.1, 20.32], { via: 'via' }],
-        [[38.1, 10.16], { via: 'J1 pad' }]
+        [
+            [11.43, 25.146],
+            ['Track', 'track L1']
+        ],
+        [
+            [38.1, 20.32],
+            ['Via', 'via']
+        ],
+        [
+            [38.1, 10.16],
+            ['Pad', 'J1 pad']
+        ]
     ],
     Gerber: [
-        [[10, 5], { track: 'top-copper line' }],
-        [[22, 5], { zone: 'top-copper polygon' }],
-        [[28, 5], { pad: 'top-copper rect', note: 'top-soldermask rect' }],
-        [[32, 5], { pad: 'top-copper rect' }],
-        [[24, 24], { pad: 'top-copper circle', via: 'plated-drill circle' }],
-        [[36, 4], { via: 'nonplated-drill circle' }],
-        [[4, 11], { silkscreen: 'top-silkscreen line' }],
-        [[10, 7], { note: 'fabrication-layer line' }]
+        [
+            [10, 5],
+            ['Track', 'top-copper line']
+        ],
+        [
+            [22, 5],
+            ['Zone', 'top-copper polygon']
+        ],
+        [
+            [28, 5],
+            ['Pad', 'top-copper rect'],
+            ['Note', 'top-soldermask rect']
+        ],
+        [
+            [32, 5],
+            ['Pad', 'top-copper rect']
+        ],
+        [
+            [24, 24],
+            ['Pad', 'top-copper circle'],
+            ['Drill hole', 'plated-drill circle']
+        ],
+        [
+            [36, 4],
+            ['Drill hole', 'nonplated-drill circle']
+        ],
+        [
+            [4, 11],
+            ['Silkscreen', 'top-silkscreen line']
+        ],
+        [
+            [10, 7],
+            ['Note', 'fabrication-layer line']
+        ]
     ]
 }
 
@@ -453,13 +521,13 @@ test('A moving slider looks like it will after its release', async () => {
  * @param {FakeBoardApp} app App with an opened board.
  * @param {number[]} place Place in millimeters.
  * @param {number} radius Room on every side.
- * @returns {string[]} Kinds of the rows.
+ * @returns {string[]} Names in front of the rows.
  */
 function listedAround(app, [x, y], radius) {
     return app
         .selectArea([x - radius, y - radius], [x + radius, y + radius])
         .map(({ kind }) => kind)
-        .filter((kind) => kind !== 'board')
+        .filter((kind) => kind !== 'Board')
         .sort()
 }
 
@@ -472,14 +540,12 @@ for (const [format, places] of Object.entries(LISTED)) {
         }
         for (const slider of ['', ...SLIDERS]) {
             slide(board, slider ? { [slider]: 0 } : {})
-            for (const [place, rows] of places) {
-                const isShown = ([, objects]) =>
-                    [objects]
-                        .flat()
-                        .some((name) => !reached[slider]?.test(name))
+            for (const [place, ...rows] of places) {
+                const isShown = ([, ...objects]) =>
+                    objects.some((name) => !reached[slider]?.test(name))
                 assert.deepEqual(
                     listedAround(board.app, place, 0.1),
-                    Object.entries(rows)
+                    rows
                         .filter(isShown)
                         .map(([kind]) => kind)
                         .sort(),

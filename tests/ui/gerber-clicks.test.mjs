@@ -14,29 +14,29 @@ const PLACES = [
  * Clicks several places of the board.
  * @param {FakeGerberApp} app Operated app.
  * @param {number[][]} [places] Places in millimeters.
- * @returns {string[]} Kinds of the objects that the sidebar lists.
+ * @returns {string[]} Names of the objects that the sidebar lists.
  */
 const clicks = (app, places = PLACES) => places.map(([x, y]) => app.click(x, y))
 
 test('Clicks go through hidden files of a Gerber package', async () => {
     const app = await FakeGerberApp.open()
-    assert.deepEqual(clicks(app), ['line', 'line', 'drill'])
+    assert.deepEqual(clicks(app), ['Track', 'Track', 'Drill hole'])
 
     app.pressLayer('toggle', 'F_Cu')
-    assert.deepEqual(clicks(app), ['', 'line', 'drill'])
+    assert.deepEqual(clicks(app), ['', 'Track', 'Drill hole'])
     app.pressLayer('toggle', 'NPTH')
-    assert.deepEqual(clicks(app), ['', 'line', ''])
+    assert.deepEqual(clicks(app), ['', 'Track', ''])
     app.turn('bottom')
-    assert.deepEqual(clicks(app), ['', 'line', ''])
+    assert.deepEqual(clicks(app), ['', 'Track', ''])
 
     // A chosen file is drawn, even if it is hidden on the board.
     app.choose('F_Cu')
-    assert.deepEqual(clicks(app), ['line', '', ''])
+    assert.deepEqual(clicks(app), ['Track', '', ''])
     app.chooseBoard()
-    assert.deepEqual(clicks(app), ['', 'line', ''])
+    assert.deepEqual(clicks(app), ['', 'Track', ''])
 
     app.pressPreset('all')
-    assert.deepEqual(clicks(app), ['line', 'line', 'drill'])
+    assert.deepEqual(clicks(app), ['Track', 'Track', 'Drill hole'])
 })
 
 test('Clicks go through hidden objects of a Gerber package', async () => {
@@ -45,12 +45,12 @@ test('Clicks go through hidden objects of a Gerber package', async () => {
     const places = [...PLACES, [10, 22]]
 
     for (const [hidden, expected] of [
-        [[], ['line', 'line', 'drill', 'flash line flash drill']],
-        [['tracks'], ['', '', 'drill', 'flash flash drill']],
-        [['pads'], ['line', 'line', 'drill', 'line drill']],
+        [[], ['Track', 'Track', 'Drill hole', 'Pad Track Pad Drill hole']],
+        [['tracks'], ['', '', 'Drill hole', 'Pad Pad Drill hole']],
+        [['pads'], ['Track', 'Track', 'Drill hole', 'Track Drill hole']],
         [
             ['holes', 'pads'],
-            ['line', 'line', '', 'line']
+            ['Track', 'Track', '', 'Track']
         ]
     ]) {
         app.set({ hiddenPcbObjects: { board: hidden } })
@@ -74,7 +74,7 @@ test('Clicks hit bends and slots of a Gerber package where they are drawn', asyn
                 [22.3, 7],
                 [20, 7.7]
             ]),
-            ['arc', '', 'slot', 'slot', ''],
+            ['Track', '', 'Slot', 'Slot', ''],
             format
         )
     }
@@ -94,7 +94,7 @@ test('Clicks hit milled bends of a Gerber package where they are drawn', async (
         [24, 19, false],
         [24, 26, false]
     ]) {
-        assert.equal(app.click(x, y).startsWith('slot'), isHit, `${x}, ${y}`)
+        assert.equal(app.click(x, y).startsWith('Slot'), isHit, `${x}, ${y}`)
     }
 })
 
@@ -117,11 +117,11 @@ test('Clicks hit the holes that a drill file states in short', async () => {
             [39, 29]
         ]),
         [
-            'flash flash drill',
-            'flash flash slot',
-            'flash flash drill',
-            'flash flash drill',
-            'drill',
+            'Pad Pad Drill hole',
+            'Pad Pad Slot',
+            'Pad Pad Drill hole',
+            'Pad Pad Drill hole',
+            'Drill hole',
             '',
             '',
             '',
@@ -141,7 +141,7 @@ test('Clicks closely beside a flat pad of a Gerber package find nothing', async 
             [33, 14.9],
             [33, 13.1]
         ]),
-        ['flash', 'flash', '', '']
+        ['Pad', 'Pad', '', '']
     )
 })
 
@@ -170,13 +170,13 @@ test('Clicks hit pads of a Gerber package only where they are drawn', async () =
     })
 
     for (const [x, y, expected] of [
-        [13.8, 13.8, 'flash'],
-        [10.2, 10.2, 'flash'],
+        [13.8, 13.8, 'Pad'],
+        [10.2, 10.2, 'Pad'],
         [13.8, 10.2, ''],
         [10.2, 13.8, ''],
-        [26.2, 12, 'flash'],
+        [26.2, 12, 'Pad'],
         [24, 12, ''],
-        [24, 22, 'flash'],
+        [24, 22, 'Pad'],
         [25.8, 23.8, '']
     ]) {
         assert.equal(app.click(x, y), expected, `${x}, ${y}`)

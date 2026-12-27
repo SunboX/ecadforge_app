@@ -1,20 +1,26 @@
+import { PcbLayerGroups } from 'altium-toolkit/extensions'
+import { PcbCandidateKind } from './PcbCandidateKind.mjs'
+
 const SELECTABLE_KINDS = new Set([
     'component',
-    'footprint',
+    'hole',
     'pad',
-    'pcb-component',
-    'pcb-pad',
-    'pcb-smtpad',
-    'pcb-trace',
-    'pcb-via',
-    'trace',
+    'slot',
     'track',
     'via'
 ])
 
-const GERBER_COPPER_KINDS = new Set(['arc', 'flash', 'line'])
-const GERBER_VIA_KINDS = new Set(['drill', 'slot'])
-const TRACE_KINDS = new Set(['pcb-trace', 'trace', 'track'])
+/** Kinds that are only copper on some layers of a board. */
+const GERBER_COPPER_KINDS = new Set(['pad', 'track'])
+
+/** Groups of Altium layers that hold copper. */
+const COPPER_LAYER_GROUPS = new Set([
+    'top-copper',
+    'mid-copper',
+    'bottom-copper',
+    'internal-plane',
+    'multi-layer'
+])
 const NON_COPPER_TRACE_LAYER_PATTERN =
     /(?:^|[^a-z0-9])(assembly|comment|courtyard|dimension|drawing|drill|dwg|edge|fab|keepout|legend|margin|mask|mechanical|overlay|paste|silk|silks|silkscreen|solder|user)(?:[^a-z0-9]|$)/
 
@@ -40,33 +46,39 @@ export class PcbInteractionCandidatePolicy {
      * @returns {boolean}
      */
     static #isSelectable(candidate) {
-        if (!candidate || typeof candidate !== 'object') return false
-        const kind = PcbInteractionCandidatePolicy.#token(
-            candidate.kind ?? candidate.type ?? candidate.role
-        )
-        if (SELECTABLE_KINDS.has(kind)) {
+        const kind = PcbCandidateKind.of(candidate)
+        if (!SELECTABLE_KINDS.has(kind)) return false
+        if (PcbCandidateKind.isGerber(candidate)) {
             return (
-                !TRACE_KINDS.has(kind) ||
-                PcbInteractionCandidatePolicy.#isSelectableTraceLayer(candidate)
+                !GERBER_COPPER_KINDS.has(kind) ||
+                PcbCandidateKind.token(candidate.role).includes('copper')
             )
         }
-        return PcbInteractionCandidatePolicy.#isSelectableGerber(
-            candidate,
-            kind
+        return (
+            kind !== 'track' ||
+            PcbInteractionCandidatePolicy.#isCopperTrack(candidate)
         )
     }
 
     /**
      * Returns whether a trace-shaped candidate belongs to copper rather than
-     * overlay, mechanical, mask, or other board artwork.
+     * overlay, mechanical, mask, keepout, or other board artwork. An Altium
+     * board can name its layers freely, so there the number of the layer
+     * decides.
      * @param {object} candidate Trace-shaped hit-test candidate.
      * @returns {boolean}
      */
-    static #isSelectableTraceLayer(candidate) {
+    static #isCopperTrack(candidate) {
         const source =
             candidate.source && typeof candidate.source === 'object'
                 ? candidate.source
                 : {}
+        if (Number.isInteger(source.layerId)) {
+            return COPPER_LAYER_GROUPS.has(
+                PcbLayerGroups.groupForLayerId(source.layerId)
+            )
+        }
+
         const layerLabels = [
             ...(Array.isArray(candidate.layerKeys) ? candidate.layerKeys : []),
             candidate.layer,
@@ -86,36 +98,5 @@ export class PcbInteractionCandidatePolicy {
         return !layerLabels.some((layerLabel) =>
             NON_COPPER_TRACE_LAYER_PATTERN.test(layerLabel)
         )
-    }
-
-    /**
-     * Maps raw Gerber primitive kinds only when their fabrication role is
-     * unambiguous.
-     * @param {object} candidate Gerber hit-test candidate.
-     * @param {string} kind Normalized primitive kind.
-     * @returns {boolean}
-     */
-    static #isSelectableGerber(candidate, kind) {
-        if (
-            PcbInteractionCandidatePolicy.#token(candidate.sourceFormat) !==
-            'gerber'
-        ) {
-            return false
-        }
-        if (GERBER_VIA_KINDS.has(kind)) return true
-        const role = PcbInteractionCandidatePolicy.#token(candidate.role)
-        return role.includes('copper') && GERBER_COPPER_KINDS.has(kind)
-    }
-
-    /**
-     * Normalizes one format-specific interaction token.
-     * @param {unknown} value Raw token.
-     * @returns {string}
-     */
-    static #token(value) {
-        return String(value || '')
-            .trim()
-            .toLowerCase()
-            .replaceAll('_', '-')
     }
 }

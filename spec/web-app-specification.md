@@ -385,6 +385,16 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - The bottom view shows the texts of drawing layers that name the bottom, such as
   `Bottom Assembly`, and not those that name the top.
 
+## Clicked objects of boards
+
+- The sidebar lists what lies under a click, under the pointer, or in a measured area. Every row
+  says in the language of the app what the object is: a component, a pad, a via, a track, a drill
+  hole, or a slot, and in a measured area also a zone, a text, a note, a keepout, or the board.
+- The names are the same for KiCad, Altium, CircuitJSON, and Gerber boards.
+- One row is marked, that of the object which the click has chosen.
+- Lines are tracks on copper only. Lines on the keepout layer, on overlays, and on mechanical
+  layers of an Altium board take no clicks, whatever the board calls these layers.
+
 ## Keepouts of boards
 
 - The board view shows the keepouts of KiCad, Altium, and CircuitJSON boards as tinted

@@ -1,4 +1,27 @@
+import { PcbCandidateKind } from './PcbCandidateKind.mjs'
 import { UiText } from './UiText.mjs'
+
+/** Message keys of the names of the board objects. */
+const KIND_LABELS = new Map([
+    ['board', 'sidebar.interactionBoard'],
+    ['component', 'sidebar.interactionComponent'],
+    ['courtyard', 'sidebar.interactionCourtyard'],
+    ['cutout', 'sidebar.interactionCutout'],
+    ['dimension', 'sidebar.interactionDimension'],
+    ['fabrication', 'sidebar.objectFabrication'],
+    ['hole', 'sidebar.interactionHole'],
+    ['keepout', 'sidebar.interactionKeepout'],
+    ['note', 'sidebar.interactionNote'],
+    ['pad', 'sidebar.interactionPad'],
+    ['silkscreen', 'sidebar.objectSilkscreen'],
+    ['slot', 'sidebar.interactionSlot'],
+    ['solder-mask', 'sidebar.objectSolderMask'],
+    ['solder-paste', 'sidebar.objectSolderPaste'],
+    ['text', 'sidebar.interactionText'],
+    ['track', 'sidebar.interactionTrack'],
+    ['via', 'sidebar.interactionVia'],
+    ['zone', 'sidebar.interactionZone']
+])
 
 /**
  * Renders transient PCB hover and bounds interaction candidates in the sidebar.
@@ -24,6 +47,14 @@ export class ViewerSidebarInteractionInspectorRenderer {
         ) {
             return ''
         }
+        // The views get copies of the clicked objects. The chosen one is always
+        // the first with its kind, part, and net.
+        const selectedIndex = candidates.findIndex((candidate) =>
+            ViewerSidebarInteractionInspectorRenderer.#isAlike(
+                candidate,
+                preview.selectedCandidate
+            )
+        )
 
         return (
             '<section class="viewer-sidebar__interaction" data-pcb-interaction-inspector="true" data-pcb-interaction-source="' +
@@ -44,7 +75,7 @@ export class ViewerSidebarInteractionInspectorRenderer {
                     ViewerSidebarInteractionInspectorRenderer.#renderCandidate(
                         candidate,
                         index,
-                        preview.selectedCandidate,
+                        index === selectedIndex,
                         t
                     )
                 )
@@ -57,21 +88,11 @@ export class ViewerSidebarInteractionInspectorRenderer {
      * Renders one interaction candidate row.
      * @param {object} candidate Candidate row.
      * @param {number} index Candidate index.
-     * @param {object | null} selectedCandidate Selected candidate.
+     * @param {boolean} isSelected Whether the row shows the chosen object.
      * @param {(key: string) => string} translate Translation lookup.
      * @returns {string}
      */
-    static #renderCandidate(candidate, index, selectedCandidate, translate) {
-        const selected =
-            candidate &&
-            selectedCandidate &&
-            candidate.kind === selectedCandidate.kind &&
-            candidate.componentKey === selectedCandidate.componentKey &&
-            ViewerSidebarInteractionInspectorRenderer.#netName(candidate) ===
-                ViewerSidebarInteractionInspectorRenderer.#netName(
-                    selectedCandidate
-                )
-        const label = String(candidate?.kind || candidate?.role || 'item')
+    static #renderCandidate(candidate, index, isSelected, translate) {
         const detail = [
             candidate?.componentReference || candidate?.componentKey,
             ViewerSidebarInteractionInspectorRenderer.#netName(candidate),
@@ -83,11 +104,16 @@ export class ViewerSidebarInteractionInspectorRenderer {
 
         return (
             '<span class="viewer-sidebar__interaction-row' +
-            (selected ? ' is-selected' : '') +
+            (isSelected ? ' is-selected' : '') +
             '" data-pcb-interaction-candidate="' +
             ViewerSidebarInteractionInspectorRenderer.#escapeHtml(index) +
             '"><strong>' +
-            ViewerSidebarInteractionInspectorRenderer.#escapeHtml(label) +
+            ViewerSidebarInteractionInspectorRenderer.#escapeHtml(
+                ViewerSidebarInteractionInspectorRenderer.#kindLabel(
+                    candidate,
+                    translate
+                )
+            ) +
             '</strong><span>' +
             ViewerSidebarInteractionInspectorRenderer.#escapeHtml(
                 detail || '-'
@@ -99,6 +125,36 @@ export class ViewerSidebarInteractionInspectorRenderer {
             ) +
             '</span>'
         )
+    }
+
+    /**
+     * Tells whether two objects have the same kind, part, and net.
+     * @param {object} candidate Candidate row.
+     * @param {object | null | undefined} other Other object, if there is one.
+     * @returns {boolean}
+     */
+    static #isAlike(candidate, other) {
+        const [facts, otherFacts] = [candidate, other].map((object) =>
+            JSON.stringify([
+                PcbCandidateKind.of(object),
+                String(object?.componentKey || ''),
+                ViewerSidebarInteractionInspectorRenderer.#netName(object)
+            ])
+        )
+        return Boolean(other) && facts === otherFacts
+    }
+
+    /**
+     * Returns the name of what an object is. Rare kinds without a translation
+     * keep the word of their format.
+     * @param {object} candidate Candidate row.
+     * @param {(key: string) => string} translate Translation lookup.
+     * @returns {string}
+     */
+    static #kindLabel(candidate, translate) {
+        const kind = PcbCandidateKind.of(candidate)
+        const labelKey = KIND_LABELS.get(kind)
+        return labelKey ? translate(labelKey) : kind.replaceAll('-', ' ')
     }
 
     /**

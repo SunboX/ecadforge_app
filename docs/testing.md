@@ -628,6 +628,10 @@ npm run build:static
 - `tests/ui/gerber-clicks.test.mjs`: clicks go through hidden files and objects of a Gerber
   package, hit bends, slots, milled arcs, and repeated holes where they are drawn, and find
   nothing beside flat, round, and turned pads and in the opening of a ring
+- `tests/ui/clicked-object-names.test.mjs`: what the sidebar calls the clicked objects of opened
+  KiCad, Altium, CircuitJSON, and Gerber boards, also in another language, the one marked row, the
+  view that follows the pointer from a pad without a net to its part, and lines of Altium boards,
+  which are tracks on copper only, whatever their layers are called
 - `tests/ui/invisible-object-clicks.test.mjs`: every slider of the objects at 0 %, on both
   sides of opened KiCad, Altium, CircuitJSON, and Gerber boards: clicks, the pointer, and a
   measured area reach what is visible, and nothing else. `tests/helpers/FakeBoardApp.mjs`
@@ -898,6 +902,11 @@ After changes to clicks on boards, to the scene worker, or to the copper of the 
 made-up KiCad board of about 70 MB whose zones have more than two million corners. Turn it over
 twice, click 20 different places, and open the 3D view at once. The page has to stay, and the
 board has to appear.
+
+After changes to the list of clicked objects, click a pad, a track, a via, and the body of a part on
+a KiCad, an Altium, a CircuitJSON, and a Gerber board, and select an area with the measuring tool.
+Every row has to say what the object is, in English and in another language, and one row has to be
+marked.
 
 ## Rules
 

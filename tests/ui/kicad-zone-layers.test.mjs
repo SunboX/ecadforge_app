@@ -100,13 +100,13 @@ test('A measured area lists areas beside the copper like drawings', async () => 
     const listed = (x, y) =>
         app
             .selectArea([x - 1, y - 1], [x + 5, y + 5])
-            .filter(({ kind }) => kind !== 'board')
+            .filter(({ kind }) => kind !== 'Board')
 
     for (const y of [82, 98]) {
         assert.equal(listed(104, y).length, 1)
         assert.deepEqual(listed(104, y), listed(114, y))
     }
-    assert.deepEqual(listed(122, 82), [{ kind: 'zone', detail: 'A · top' }])
+    assert.deepEqual(listed(122, 82), [{ kind: 'Zone', detail: 'A · top' }])
 })
 
 test('Areas beside the copper disappear with their layer', async () => {

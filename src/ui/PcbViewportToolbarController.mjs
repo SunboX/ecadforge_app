@@ -1,3 +1,5 @@
+import { PcbCandidateKind } from './PcbCandidateKind.mjs'
+
 /**
  * Handles PCB viewport toolbar actions that affect camera state.
  */
@@ -136,7 +138,7 @@ export class PcbViewportToolbarController {
      */
     static #candidateKey(candidate) {
         return [
-            candidate.kind || candidate.role || '',
+            PcbCandidateKind.of(candidate),
             candidate.componentKey || candidate.componentId || '',
             candidate.netName || candidate.net || '',
             candidate.layer || candidate.layerKey || ''

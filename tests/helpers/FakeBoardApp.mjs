@@ -15,9 +15,10 @@ export class FakeBoardApp {
 
     /**
      * @param {{ id: string, documentModel: object }[]} documents Opened documents.
+     * @param {{ translate?: (key: string) => string }} [options] Options of the views, such as another language.
      */
-    constructor(documents) {
-        this.#viewer = new FakeViewerPage(documents)
+    constructor(documents, options = {}) {
+        this.#viewer = new FakeViewerPage(documents, {}, options)
         this.#state = new AppState({
             activeView: 'pcb',
             documents,
@@ -119,7 +120,7 @@ export class FakeBoardApp {
      * Clicks a place of the board.
      * @param {number} x Place in millimeters.
      * @param {number} y Place in millimeters.
-     * @returns {string[]} Kinds of the objects that the sidebar lists for the click.
+     * @returns {string[]} Names of the objects that the sidebar lists for the click.
      */
     click(x, y) {
         this.point('click', x, y)

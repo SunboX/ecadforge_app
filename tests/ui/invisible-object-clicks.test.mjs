@@ -300,8 +300,6 @@ test('A measured area leaves invisible objects out', async () => {
         (name) =>
         ({ kind }) =>
             kind === name
-    // The list calls drilled pads vias, too.
-    const isDrilledPad = (row) => isKind('via')(row) && isPart('J1')(row)
 
     for (const [format, corners, files] of [
         [
@@ -332,14 +330,14 @@ test('A measured area leaves invisible objects out', async () => {
         slide(board, {})
         const all = select()
         assert.ok(
-            ['track', 'via', 'pad'].every((kind) => all.some(isKind(kind)))
+            ['Track', 'Via', 'Pad'].every((kind) => all.some(isKind(kind)))
         )
         assert.ok(['R1', 'J1'].every((part) => all.some(isPart(part))))
 
         for (const [slider, isHidden] of [
-            ['tracks', isKind('track')],
-            ['vias', (row) => isKind('via')(row) && !isDrilledPad(row)],
-            ['pads', (row) => isKind('pad')(row) || isDrilledPad(row)],
+            ['tracks', isKind('Track')],
+            ['vias', isKind('Via')],
+            ['pads', isKind('Pad')],
             ['components-top', isPart('R1', 'J1')]
         ]) {
             slide(board, { [slider]: 0 })
@@ -362,10 +360,10 @@ test('What a slider makes invisible cannot be clicked: Gerber', async () => {
     ]
 
     for (const [slider, expected] of [
-        ['page', ['line', 'drill', 'flash line flash drill']],
-        ['tracks', ['', 'drill', 'flash flash drill']],
-        ['pads', ['line', 'drill', 'line drill']],
-        ['holes', ['line', '', 'flash line flash']]
+        ['page', ['Track', 'Drill hole', 'Pad Track Pad Drill hole']],
+        ['tracks', ['', 'Drill hole', 'Pad Pad Drill hole']],
+        ['pads', ['Track', 'Drill hole', 'Track Drill hole']],
+        ['holes', ['Track', '', 'Pad Track Pad']]
     ]) {
         app.set({ pcbObjectOpacities: { board: { [slider]: 0 } } })
         assert.deepEqual(
