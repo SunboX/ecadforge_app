@@ -34,6 +34,11 @@ PORT=3100 npm start
 - Confirm LIVE serves `/node_modules/trislate/src/browser/import-worker.mjs` and every file
   in `/chunks/` that it imports. The worker starts with a few small files and asks for the
   files of the STEP reader when the first model comes.
+- A failed dynamic import can name a module whose own request succeeded. Check
+  that the browser finished downloading every dependency. When a worker fails
+  before its first message, the viewer starts a fresh worker and resends the
+  same model up to twice. An error after progress or a result from the reader
+  is reported immediately.
 - With `npm start`, the single modules of the STEP importer come from
   `/node_modules/trislate/src/`.
 - Ignore `runtime.lastError` messages from browser extensions unless the failing URL belongs to this app.

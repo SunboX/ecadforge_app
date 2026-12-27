@@ -131,6 +131,35 @@ test('workers and modules loaded by address keep it and share code', async (t) =
     assert.ok(sources.every((source) => !source.includes('import.meta.url')))
 })
 
+test('a large lazy module loads in smaller parts without exposing extra entries', async (t) => {
+    const first = 'a'.repeat(540000)
+    const second = 'b'.repeat(540000)
+    const release = await makeRelease(t, {
+        'index.html': PAGE,
+        'classic.mjs': '',
+        'style.css': '',
+        'main.mjs': "export const load = () => import('./reader.mjs')",
+        'reader.mjs': `import { part } from './part.mjs'
+            export const read = () => [part, '${second}']`,
+        'part.mjs': `export const part = '${first}'`
+    })
+    const { entries, chunks } = await release.bundle()
+    assert.deepEqual(entries, ['main.mjs', 'style.css'])
+    const files = await StaticReleaseRewriter.listFiles(release.root)
+    assert.ok(!files.includes('part.mjs'))
+    assert.ok(!files.includes('part.mjs.map'))
+    assert.ok((await release.read('main.mjs')).length < 1000)
+    assert.ok(chunks.length >= 2)
+    for (const chunk of chunks) {
+        assert.ok((await release.read(chunk)).length < 1024 * 1024, chunk)
+    }
+    const main = await import(
+        pathToFileURL(path.join(release.root, 'main.mjs')).href
+    )
+    const reader = await main.load()
+    assert.deepEqual(reader.read(), [first, second])
+})
+
 test('classes keep the names that errors are reported with', async (t) => {
     const release = await makeRelease(t, {
         'index.html': PAGE,

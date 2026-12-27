@@ -14,6 +14,7 @@ const IMPORT_MAP = /[ \t]*<script type="importmap">([\s\S]*?)<\/script>\n?/
 const INLINE_SCRIPT = /<script data-inline src="([^"]+)"><\/script>/g
 const BUNDLED_EXTENSIONS = new Set(['.mjs', '.js', '.css'])
 const CHUNK_DIRECTORY = 'chunks'
+const TARGET_CHUNK_BYTES = 1024 * 1024
 
 /**
  * Joins the modules and styles of one built release into a few files. A page
@@ -65,13 +66,14 @@ export class StaticModuleBundler {
     async #run() {
         const { entries, kept } = await this.#readPages()
         const scanned = new Set()
+        const splits = new Set()
         let result
 
         // Workers and modules that are loaded by their URL become known only
         // from the modules that load them.
-        for (let known = -1; known !== entries.size; ) {
-            known = entries.size
-            result = await this.#build([...entries])
+        for (;;) {
+            const known = entries.size
+            result = await this.#build([...entries, ...splits])
             const inputs = Object.keys(result.metafile.inputs)
                 .map((input) => this.#fileOfInput(input))
                 .filter((file) => !scanned.has(file))
@@ -83,9 +85,38 @@ export class StaticModuleBundler {
                 for (const file of modules) entries.add(file)
                 for (const directory of directories) kept.add(directory)
             }
+            if (known !== entries.size) continue
+
+            // An extra entry makes esbuild share the modules below it in a
+            // separate chunk. The browser only needs the shared code, not
+            // the extra entry that re-exports it.
+            const previous = splits.size
+            for (const [file, output] of Object.entries(
+                result.metafile.outputs
+            )) {
+                if (
+                    output.bytes <= TARGET_CHUNK_BYTES ||
+                    !file.startsWith(CHUNK_DIRECTORY + '/') ||
+                    !file.endsWith('.mjs')
+                )
+                    continue
+                const split = StaticModuleBundler.#splitPoint(
+                    result.metafile,
+                    output
+                )
+                if (split) splits.add(this.#fileOfInput(split))
+            }
+            if (splits.size === previous) break
         }
 
-        const written = await this.#write(result.outputFiles)
+        const written = await this.#write(
+            result.outputFiles.filter((output) => {
+                const file = StaticModuleBundler.#withoutSecondExtension(
+                    this.#relativePath(output.path)
+                ).replace(/\.map$/, '')
+                return !splits.has(file) || entries.has(file)
+            })
+        )
         await this.#removeSingleFiles(written, kept)
         return {
             entries: [...entries].sort(),
@@ -97,6 +128,44 @@ export class StaticModuleBundler {
                 )
                 .sort()
         }
+    }
+
+    /**
+     * Finds the static dependency tree closest to half a large download.
+     * Count cycles only once and leave indivisible modules together. Both
+     * parts must be substantial to justify another request on the shared host.
+     * @param {import('esbuild').Metafile} graph
+     * @param {import('esbuild').Metafile['outputs'][string]} chunk
+     * @returns {string | undefined} An internal module, never a public or lazy entry.
+     */
+    static #splitPoint(graph, chunk) {
+        const entries = new Set(
+            Object.values(graph.outputs).map((out) => out.entryPoint)
+        )
+        let best
+        let distance = chunk.bytes / 4
+        for (const file of Object.keys(chunk.inputs)) {
+            if (entries.has(file) || !/\.m?js$/.test(file)) continue
+            const seen = new Set([file])
+            let bytes = 0
+            for (const name of seen) {
+                bytes += chunk.inputs[name].bytesInOutput
+                for (const dependency of graph.inputs[name].imports) {
+                    if (
+                        dependency.kind === 'import-statement' &&
+                        chunk.inputs[dependency.path]
+                    ) {
+                        seen.add(dependency.path)
+                    }
+                }
+            }
+            const difference = Math.abs(bytes - chunk.bytes / 2)
+            if (difference < distance) {
+                best = file
+                distance = difference
+            }
+        }
+        return best
     }
 
     /**

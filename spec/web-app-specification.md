@@ -33,6 +33,10 @@ Build a browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design f
    GLTF/GLB files. The pictures lie on the pads and the outline of the board, and
    both read the right way round. Opt-in missing-model
    search retains fetched STEP/WRL assets as session data for view/export reuse.
+   If the STEP worker fails before its first message, the viewer retries the
+   waiting model with a fresh worker up to twice, keeping the other models in
+   order. Closing the view cancels any pending restart. A failed import result
+   from the reader reaches the user immediately.
    A click selects the component drawn under the pointer; hidden components and
    components behind the board are not hit. The mouse pointer is the pointing
    hand wherever such a click would select a component, the open hand elsewhere,

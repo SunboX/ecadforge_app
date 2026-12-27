@@ -310,6 +310,14 @@ test('the import worker starts small and reports a reader that does not arrive',
     // The mesher and the readers follow with the first file.
     assert.ok((await measure(start)) * 20 < (await measure(all)))
 
+    // Keep retries cheap on the shared host without going back to one
+    // request per source file. This includes the other lazy readers.
+    assert.ok(all.size <= 20, all.size + ' modules for the import worker')
+    for (const file of all) {
+        const bytes = Buffer.byteLength(await readRelease(file))
+        assert.ok(bytes <= 1024 * 1024, file + ' has ' + bytes + ' bytes')
+    }
+
     // A browser that gets no more than the start of the worker.
     const partialRoot = path.join(scratch, 'partial')
     for (const name of start) {

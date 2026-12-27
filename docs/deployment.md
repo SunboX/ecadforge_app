@@ -46,6 +46,12 @@ modules and styles of a release with esbuild:
   `node_modules/trislate/src/browser/import-worker.mjs`, and its license files lie in
   `node_modules/trislate/`. The worker starts with a few small files and loads the reader of
   a model format when it needs it.
+- Large shared modules used to make the browser repeat a download of about 2 MB
+  after a dropped connection. For chunks over 1 MiB the build looks for a group of
+  static dependencies that accounts for between a quarter and three quarters of
+  the bytes. It asks esbuild to split as close to half as possible, keeping each
+  module intact. If no such group exists the chunk stays together. The release
+  tests check both the sizes and the number of files the import worker can load.
 - Source maps lie next to the files, browsers load them for the developer tools only.
 - `npm start` serves the single modules, nothing is bundled there.
 
