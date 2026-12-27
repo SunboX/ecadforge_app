@@ -235,6 +235,9 @@ remains accessible when JavaScript or WebMCP is unavailable.
   until it is closed.
 - Files loaded through a GitHub or GitLab address follow the same rules, also
   the project files that are loaded after the first document has opened.
+- A Git LFS pointer behind a GitHub or GitLab address is replaced by the file
+  that it stands for, for design files and for 3D models. Only when the host
+  does not deliver that file does the pointer count as the file.
 
 ## New version while the page is open
 
