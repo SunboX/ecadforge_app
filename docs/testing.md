@@ -628,6 +628,9 @@ npm run build:static
 - `tests/core/kicad-board-cutouts.test.mjs`: a notch, a slot, and the slot of a turned part stay
   empty in the board view of a KiCad board, on both sides, and the overview states a round board
   with a flat side in its full size
+- `tests/core/kicad-round-rectangles.test.mjs`: the edge, a cutout, and a pad of a KiCad 10 board and
+  the body of a symbol have round corners in the board view, for clicks, in schematics, in symbol
+  libraries, and in an exported part
 - `tests/core/ecad-model-view-sides.test.mjs`: models of a KiCad board, on both sides and turned, stand
   on their pads in the top, isometric, and bottom view, whichever is open while they load
 - `tests/ui/kicad-zone-layers.test.mjs`: areas that KiCad fills on the silkscreen and the

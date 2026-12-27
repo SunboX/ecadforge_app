@@ -36,46 +36,6 @@ async function openBoard(content) {
     }
 }
 
-/**
- * Tells whether a drawing shows board at a place. An edge of lines alone is
- * enough for that.
- * @param {FakeBoardApp} app Opened board.
- * @param {number} x Place in millimeters.
- * @param {number} y Place in millimeters.
- * @returns {boolean}
- */
-function isBoard({ drawing }, x, y) {
-    const shapes = drawing.querySelectorAll('.pcb-board')
-    assert.equal(shapes.length, 1)
-    assert.equal(shapes[0].getAttribute('fill-rule'), 'evenodd')
-    const contours = shapes[0]
-        .getAttribute('d')
-        .split('M')
-        .slice(1)
-        .map((contour) =>
-            [...contour.matchAll(/(-?[\d.]+) (-?[\d.]+)/gu)].map((match) => [
-                Number(match[1]),
-                Number(match[2])
-            ])
-        )
-    // Every crossed line changes between board and cutout.
-    return (
-        contours.flatMap((points) =>
-            points.filter(([startX, startY], index) => {
-                const [endX, endY] = points[(index + 1) % points.length]
-                return (
-                    startY > y !== endY > y &&
-                    x <
-                        startX +
-                            ((y - startY) * (endX - startX)) / (endY - startY)
-                )
-            })
-        ).length %
-            2 ===
-        1
-    )
-}
-
 test('the board view leaves the cutouts of a KiCad board empty on both sides', async () => {
     const { app } = await openBoard(`
         ${edge([
@@ -106,11 +66,11 @@ test('the board view leaves the cutouts of a KiCad board empty on both sides', a
     for (const side of ['top', 'bottom']) {
         app.turn(side)
         const places = {
-            board: isBoard(app, 110, 105),
-            notch: isBoard(app, 125, 85),
-            slot: isBoard(app, 110, 97),
-            slotOfPart: isBoard(app, 120, 113),
-            besideSlotOfPart: isBoard(app, 123, 110)
+            board: app.showsBoard(110, 105),
+            notch: app.showsBoard(125, 85),
+            slot: app.showsBoard(110, 97),
+            slotOfPart: app.showsBoard(120, 113),
+            besideSlotOfPart: app.showsBoard(123, 110)
         }
         assert.deepEqual(
             places,

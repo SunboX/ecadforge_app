@@ -424,6 +424,16 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - Every hole and cutout is open in exported STEP, WRL, GLTF, and GLB files, also under copper
   areas, at the ends of tracks, and under other pads and texts, for boards of every format.
 
+## Round corners of rectangles
+
+- Rectangles for which KiCad 10 states a radius have round corners: as the edge or a cutout of a
+  board, on each of its layers, in pads with a shape of their own, and in symbols. This holds for
+  the board view, clicks, the 3D view, schematics, symbol libraries, and exported files.
+- The radius reaches at most to the middle of the shorter side, and dashes and dots follow the
+  round corners.
+- Exported KiCad files state lines and arcs instead of the radius, so that KiCad 8 and 9 can open
+  them. Symbols that are exported for Altium Designer have sharp corners.
+
 ## Areas beside the copper
 
 - An area that KiCad fills on the silkscreen, the solder mask, or another layer beside the

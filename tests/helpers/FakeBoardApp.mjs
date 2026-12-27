@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { AppControllerPcbStateHandlers } from '../../src/AppControllerPcbStateHandlers.mjs'
 import { AppState } from '../../src/core/AppState.mjs'
 import { PcbBoardFrame } from '../../src/core/PcbBoardFrame.mjs'
@@ -55,6 +56,45 @@ export class FakeBoardApp {
             .querySelectorAll('.pcb-object-opacity-style')
             .map((style) => style.textContent)
             .join('')
+    }
+
+    /**
+     * Tells whether the drawing shows board at a place. It draws round edges as
+     * short lines.
+     * @param {number} x Place in millimeters.
+     * @param {number} y Place in millimeters.
+     * @returns {boolean}
+     */
+    showsBoard(x, y) {
+        const shapes = this.drawing.querySelectorAll('.pcb-board')
+        assert.equal(shapes.length, 1)
+        assert.equal(shapes[0].getAttribute('fill-rule'), 'evenodd')
+        const contours = shapes[0]
+            .getAttribute('d')
+            .split('M')
+            .slice(1)
+            .map((contour) =>
+                [...contour.matchAll(/(-?[\d.]+) (-?[\d.]+)/gu)].map(
+                    (match) => [Number(match[1]), Number(match[2])]
+                )
+            )
+        // Every crossed line changes between board and cutout.
+        return (
+            contours.flatMap((points) =>
+                points.filter(([startX, startY], index) => {
+                    const [endX, endY] = points[(index + 1) % points.length]
+                    return (
+                        startY > y !== endY > y &&
+                        x <
+                            startX +
+                                ((y - startY) * (endX - startX)) /
+                                    (endY - startY)
+                    )
+                })
+            ).length %
+                2 ===
+            1
+        )
     }
 
     /**
