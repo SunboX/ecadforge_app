@@ -198,10 +198,10 @@ background is drawn about once per second. The page cannot see the work of the
 graphics process. Compare the processor time of that process before and after a
 number of redraws.
 
-The start page uses a local WebP of the copper layers for the initial PCB view.
-When the preview has a `data-preview-cover`, receiving the demo documents
-keeps the illustration in place. Selecting any preview tab replaces it
-with the selected live view. Only the live 3D view starts WebGL. Closing the preview disposes of its scene and restores the original image nodes.
+The start page opens with the live `PCB` view of the bundled KiCad demo. No picture stands
+in for it: the area stays empty until the board is drawn, and the demo is requested as
+soon as the app knows that no project opens. Only the `3D` tab starts WebGL. Opening a
+project from that tab disposes of its scene and puts the board back in its place.
 
 Landing-preview work follows app state. Opening a design cancels queued preview
 callbacks and pending fetches. Parsing already in progress completes and caches

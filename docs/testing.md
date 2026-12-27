@@ -392,6 +392,9 @@ npm run build:static
   windows and stands beside a strip of the page that scrolls
 - `tests/ui/landing-preview-layout.test.mjs` and `tests/ui/sidebar-list-icons.test.mjs`:
   the landing preview and the icons of the sidebar lists keep their shape
+- `tests/ui/app-view-landing-preview.test.mjs`: the start page shows the live board without
+  a click, a tab chosen while the demo loads stays selected, and opening a project ends
+  the 3D runtime of the preview
 - `tests/core/simulation-document-rows.test.mjs`,
   `tests/ui/simulation-graph-geometry.test.mjs`, and
   `tests/ui/simulation-result-panel-renderer.test.mjs`: simulations stored in an opened
