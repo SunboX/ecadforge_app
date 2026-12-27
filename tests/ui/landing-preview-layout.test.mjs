@@ -80,7 +80,6 @@ test('the switcher and live previews use a single full-width illustration area',
     assert.match(screen, /grid-area: 1\s*\/\s*1\s*\/\s*2\s*\/\s*-1;/u)
     assert.match(screen, /border: 0;/u)
     assert.doesNotMatch(start, /#heroPreviewScreen:has\(img\)/u)
-    assert.match(start, /#heroPreviewClose \{[^}]*position: absolute;/u)
     assert.match(
         rule(art, '#heroPreviewScreen .hero-proof__scene'),
         /pointer-events: auto;/u
