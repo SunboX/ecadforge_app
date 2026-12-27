@@ -671,6 +671,12 @@ footprint and the sheets hold the symbol.
 - `gerber-toolkit` compares the exact shapes of copper and solder mask. Pads, tracks, areas,
   and vias state in the 3D scene and in the drawing whether they are bare. The app adds
   nothing to this. Rows of slots overlap, which `pcb-scene3d-viewer` cuts as one opening.
+- A hole takes nothing but itself out of the copper of a Gerber file, whether the file flashes
+  its pads or draws them with strokes. In 3D scenes, `gerber-toolkit` names the holes in a stroke
+  that is the copper around them (`holes` of tracks and arcs), and `pcb-scene3d-viewer` cuts them
+  out in the view and in exported boards. Tracks that end in a flashed pad stop in front of its
+  hole instead. A plated slot in drawn copper has a pad without sizes, which says with
+  `barrelOnly` that the wall of the slot is copper.
 - A clear shape of a Gerber file erases what the file has drawn before it. The drawing does
   this with masks. For 3D scenes and exported boards, `gerber-toolkit` cuts every shape by the
   clear ones that come after it, on copper and on the silkscreen. Pieces of a line or an arc say

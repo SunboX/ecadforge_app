@@ -616,6 +616,11 @@ npm run build:static
 - `tests/core/ecad-gerber-clear-shapes.test.mjs`: circles, lines, and areas that a Gerber file
   clears, in an area, a pad, a track, and the silkscreen, and dots of the silkscreen, point by
   point in the 3D scene and in an exported board
+- `tests/core/ecad-gerber-drawn-pads.test.mjs`: pads that a Gerber file draws as strokes and
+  bends keep their copper around round holes and slots, also with several holes in one stroke,
+  and a track that ends in a flashed pad leaves its hole open. Point by point on both sides, as
+  bare copper, below the solder mask, and in exported GLB, WRL, and STEP boards. All walls of
+  their holes and slots are copper in 3D
 - `tests/core/ecad-gerber-silkscreen-edges.test.mjs`: areas of the silkscreen whose edge a bare
   round pad crosses, also with a gap of the area, across two sides, and in a narrow area. Point
   by point, only the pads and the gap are open in 3D
@@ -788,6 +793,14 @@ areas, pads, and tracks, and a text out of a field of the silkscreen. The 3D vie
 gaps of the board view, and lines that are cut have to be as wide as whole ones. Export the board
 as GLB and as STEP, and look at both faces. Open a board with an area of copper on each side and
 5,000 cleared circles in each. Its 3D view should take about ten seconds.
+
+After changes to holes in copper, open a made-up package twice: once with flashed pads, and once
+with the same pads drawn as strokes, straight and slanted, with round holes, with slots, and with
+several holes in one stroke. The board view and the 3D view have to show the same copper on both
+sides, with and without solder-mask files. Tilt the 3D view: the walls of all holes and slots are
+copper. Export both as GLB and as STEP. Then open a board with 5,000 drawn pads on each side: its
+3D view should take about as long as with flashed ones. Open one more with 1,000 covered vias in a
+ground plane on each side: its 3D view should be ready after about five seconds.
 
 After changes to the silkscreen in 3D, open a made-up package with bare round pads on the edges of
 silkscreen areas: beside a gap of the area, across a corner, and wider than a narrow area. The gap,

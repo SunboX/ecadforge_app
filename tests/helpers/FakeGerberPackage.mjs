@@ -300,6 +300,49 @@ export class FakeGerberPackage {
     }
 
     /**
+     * Returns the files of a board whose pads are drawn with a round pen
+     * instead of being flashed, on both sides: straight and slanted ones with a
+     * round hole or a slot, one with its hole at an end, one with two holes,
+     * and a bend. On the top, a track ends in a flashed pad.
+     * @returns {{ [path: string]: string }}
+     */
+    static drawn() {
+        const line = FakeGerberPackage.#line
+        const drawn = [
+            ...line('C,2', [4.5, 25], [7.5, 25]),
+            ...line('C,2', [12.5, 25], [15.5, 25]),
+            ...line('C,2', [20.5, 25], [23.5, 25]),
+            ...line('C,2', [4, 16], [7, 19]),
+            ...line('C,2', [11, 16], [14, 19]),
+            ...line('C,2', [5, 10], [13, 10]),
+            ...FakeGerberPackage.#arc('C,2', [25, 15], [20, 20])
+        ]
+
+        return {
+            'made/board-F_Cu.gtl': FakeGerberPackage.#layer([
+                ...drawn,
+                ...FakeGerberPackage.#pads('C,2', [30, 20]),
+                ...line('C,0.5', [30, 20], [36, 20])
+            ]),
+            'made/board-B_Cu.gbl': FakeGerberPackage.#layer(drawn),
+            'made/board-Edge_Cuts.gm1':
+                FakeGerberPackage.FILES['made/board-Edge_Cuts.gm1'],
+            'made/board-PTH.drl': FakeGerberPackage.#holes(
+                1,
+                [6, 25],
+                [13, 25, 15, 25],
+                [20.5, 25],
+                [5.5, 17.5],
+                [11.5, 16.5, 13.5, 18.5],
+                [6, 10],
+                [12, 10],
+                [23, 19],
+                [30, 20]
+            )
+        }
+    }
+
+    /**
      * Returns the files of a board with open and covered copper, in the way
      * that KiCad writes them. Pads with round corners are macros, in the copper
      * and in the mask, and one drill file holds plated and other holes. It also
