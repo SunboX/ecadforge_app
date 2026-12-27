@@ -571,7 +571,7 @@ export class AppController {
 
     /**
      * Wait for the first paint before parsing the rest of a Git or demo project.
-     * Downloads can finish or fail before the parser has read the sheets.
+     * Downloads can finish or fail before the parser has read the first batch.
      * @param {object[] | Promise<object>} pending Deferred parser entries or Git source.
      * @param {string} openedWith Document identifying the open project.
      * @param {object} [source] Git metadata, absent for bundled projects.
@@ -580,7 +580,7 @@ export class AppController {
         if (!pending?.length && typeof pending?.then !== 'function') return
         const generation = this.#lifecycle.capture()
         const result = Promise.resolve(pending)
-        // A slow download should remain visible while the sheets are interactive.
+        // A slow download should remain visible while the first view is interactive.
         // Observe errors now, but report them only after the first paint.
         if (typeof pending?.then === 'function') {
             const job = this.#activity?.start('progress.projectFiles')
@@ -599,7 +599,7 @@ export class AppController {
                 .getSnapshot()
                 .documents.some(({ id }) => id === openedWith)
 
-        /** @returns {Promise<void>} Append the board without changing the selected sheet. */
+        /** @returns {Promise<void>} Append documents without changing the selection. */
         const runDeferredParse = async () => {
             try {
                 const deferred = await result

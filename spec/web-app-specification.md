@@ -248,11 +248,12 @@ remains accessible when JavaScript or WebMCP is unavailable.
   until it is closed.
 - Files loaded through a GitHub or GitLab address follow the same rules, also
   the project files that are loaded after the first document has opened.
-- With `view=schematic`, users can view and switch sheets while a GitHub, GitLab
-  or bundled project downloads its board and models. The viewer shows the
-  remaining download in the toolbar. Adding the board preserves the current
-  selection. If the download fails, the sheets stay open. Returning home
-  prevents a late download from reopening the project.
+- For GitHub, GitLab and bundled projects, `view=pcb` lets users work with the
+  board while sheets and their layouts download. With `view=schematic`, users
+  can switch sheets while boards download. The toolbar shows background activity.
+  When more files arrive, the current selection stays active. If the background
+  download fails, the first drawings stay open. Returning home prevents a late
+  download from reopening the project.
 - A preferred board may start fetching its project-local model files while
   sibling documents load. At most three model files download at once per project.
   A repeated path is fetched once. Each placement keeps its original transform.

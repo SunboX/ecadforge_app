@@ -139,41 +139,63 @@ test('a Git project loads its layout once for a prioritized or deferred schemati
     }
 })
 
-test('a schematic view keeps the KiCad worksheet available before and after the board download', async () => {
+for (const preferredView of ['schematic', 'pcb']) {
+    test(`a ${preferredView} link keeps the KiCad layout with the sheet and the model reference with the board`, async () => {
+        const { loader, requests } = hosted({
+            'card.kicad_pro': project(),
+            'card.kicad_sch': SCHEMATIC,
+            'card.kicad_pcb': '(kicad_pcb (footprint "A" (model "body.step")))',
+            [WORKSHEET]: '(kicad_wks (tbtext "A" (pos 1 2)))',
+            'body.step': 'model'
+        })
+        const first = await loader.loadGitHubPath(
+            'a/b/design/card.kicad_pro',
+            'main',
+            { preferredView }
+        )
+        assert.deepEqual(first.assets, [])
+        const rest = await first.deferredSource
+        const boardFirst = preferredView === 'pcb'
+        const [board, sheet] = boardFirst ? [first, rest] : [rest, first]
+        assert.equal(
+            (await sheetOf(sheet.entries)).worksheet.fileName,
+            WORKSHEET
+        )
+        assert.deepEqual(
+            board.entries.map(({ name }) => name),
+            boardFirst
+                ? ['card.kicad_pro', 'card.kicad_pcb']
+                : ['card.kicad_pro', WORKSHEET, 'card.kicad_pcb']
+        )
+        assert.equal(board.modelReferences.length, 1)
+        assert.deepEqual(rest.modelReferences, board.modelReferences)
+        assert.equal(rest.assets[0].name, 'body.step')
+        assert.deepEqual(
+            requests.sort(),
+            [
+                FOLDER + 'card.kicad_pro',
+                FOLDER + 'card.kicad_sch',
+                FOLDER + 'card.kicad_pcb',
+                FOLDER + 'forms/a%20b.kicad_wks',
+                'https://api.github.com/repos/a/b/contents/design?ref=main',
+                FOLDER + 'body.step'
+            ].sort()
+        )
+    })
+}
+
+test('a PCB view falls back to sheets when the optional KiCad board is absent', async () => {
     const { loader, requests } = hosted({
         'card.kicad_pro': project(),
         'card.kicad_sch': SCHEMATIC,
-        'card.kicad_pcb': '(kicad_pcb (footprint "A" (model "body.step")))',
-        [WORKSHEET]: '(kicad_wks (tbtext "A" (pos 1 2)))',
-        'body.step': 'model'
+        [WORKSHEET]: '(kicad_wks (version 20231118))'
     })
-    const first = await loader.loadGitHubPath(
-        'a/b/design/card.kicad_pro',
-        'main',
-        {
-            preferredView: 'schematic'
-        }
-    )
-    assert.equal((await sheetOf(first.entries)).worksheet.fileName, WORKSHEET)
-    assert.deepEqual(first.assets, [])
-    const board = await first.deferredSource
-    assert.deepEqual(
-        board.entries.map(({ name }) => name),
-        ['card.kicad_pro', WORKSHEET, 'card.kicad_pcb']
-    )
-    assert.equal(board.assets[0].name, 'body.step')
-    assert.equal(board.modelReferences.length, 1)
-    assert.deepEqual(
-        requests.sort(),
-        [
-            FOLDER + 'card.kicad_pro',
-            FOLDER + 'card.kicad_sch',
-            FOLDER + 'card.kicad_pcb',
-            FOLDER + 'forms/a%20b.kicad_wks',
-            'https://api.github.com/repos/a/b/contents/design?ref=main',
-            FOLDER + 'body.step'
-        ].sort()
-    )
+    const source = await loader.loadUrl(FOLDER + 'card.kicad_pro', {
+        preferredView: 'pcb'
+    })
+    assert.equal((await sheetOf(source.entries)).borderOn, false)
+    assert.equal(source.deferredSource, undefined)
+    assert.equal(requests.length, 4)
 })
 
 test('a schematic-only project never queues a batch containing only project context', async () => {

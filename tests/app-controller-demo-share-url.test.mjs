@@ -179,8 +179,13 @@ test('AppController writes user-selected bundled demos into the share URL', asyn
     }
 })
 
-for (const id of ['altium', 'kicad']) {
-    test(`the ${id} demo link shows the schematic before its board finishes downloading`, async (t) => {
+for (const [id, view] of [
+    ['altium', 'schematic'],
+    ['kicad', 'schematic'],
+    ['altium', 'pcb'],
+    ['kicad', 'pcb']
+]) {
+    test(`the ${id} demo shows the ${view} view while other files download`, async (t) => {
         const { files } = DemoProjectRegistry.get(id)
         const sheet = files.find(({ name }) =>
             /\.(schdoc|kicad_sch)$/iu.test(name)
@@ -188,6 +193,8 @@ for (const id of ['altium', 'kicad']) {
         const board = files.find(({ name }) =>
             /\.(pcbdoc|kicad_pcb)$/iu.test(name)
         )
+        const [requested, other] =
+            view === 'pcb' ? [board, sheet] : [sheet, board]
         const context = files.filter(({ name }) => name.endsWith('.kicad_pro'))
         const models = files.filter(({ role }) => role === 'models')
         const requests = []
@@ -202,13 +209,13 @@ for (const id of ['altium', 'kicad']) {
             view: new DemoUrlView(),
             analytics: new NoopAnalytics(),
             startupSource: StartupSourceResolver.resolve(
-                'https://example.test/?demo=' + id + '&view=schematic'
+                `https://example.test/?demo=${id}&view=${view}`
             ),
             /** @param {string} url Requested demo file. */
             async fetcher(url) {
                 requests.push(url)
                 if (
-                    url === board.path ||
+                    url === other.path ||
                     models.some((file) => file.path === url)
                 ) {
                     await pending
@@ -237,17 +244,17 @@ for (const id of ['altium', 'kicad']) {
         })
 
         const startup = controller.init()
-        // Only the board and any archived models still have a pending response.
+        // The other view and any archived models still have a pending response.
         await new Promise((resolve) => setImmediate(resolve))
         const first = state.getSnapshot()
-        assert.equal(first.activeView, 'schematic')
-        assert.equal(first.activeFileName, sheet.name)
+        assert.equal(first.activeView, view)
+        assert.equal(first.activeFileName, requested.name)
         assert.equal(first.parseStatus, 'ready')
         assert.match(first.statusMessage, /sample project is parsed locally/i)
         assert.deepEqual(batches, [
-            [...context, sheet].map((file) => file.name)
+            [...context, requested].map((file) => file.name)
         ])
-        assert.ok(requests.includes(board.path))
+        assert.ok(requests.includes(other.path))
 
         const finished = new Promise((resolve) => {
             state.subscribe((snapshot) => {
@@ -258,15 +265,15 @@ for (const id of ['altium', 'kicad']) {
         await startup
         const last = await finished
         assert.equal(last.activeDocumentId, first.activeDocumentId)
-        assert.equal(last.activeView, 'schematic')
+        assert.equal(last.activeView, view)
         assert.equal(last.parseStatus, 'ready')
         assert.equal(last.statusMessage, first.statusMessage)
-        assert.equal(last.documents[1].documentModel.fileName, board.name)
+        assert.equal(last.documents[1].documentModel.fileName, other.name)
         assert.equal(last.documents[1].opening, first.documents[0].opening)
         assert.equal(batches.length, 2)
         assert.deepEqual(
             batches[1].sort(),
-            [...context, board, ...models].map((file) => file.name).sort()
+            [...context, other, ...models].map((file) => file.name).sort()
         )
         assert.deepEqual(requests.sort(), files.map((file) => file.path).sort())
     })

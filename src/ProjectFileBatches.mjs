@@ -1,30 +1,32 @@
 import { EcadFormatRegistry } from './core/ecad/EcadFormatRegistry.mjs'
 
-/** Downloads a project's sheets independently of its boards and models. */
+/** Downloads the requested drawings independently of the rest of the project. */
 export class ProjectFileBatches {
     /**
-     * Start both downloads together. Keep the complete set of sheets in one
-     * batch so the parser can resolve hierarchy and choose the usual first sheet.
-     * @param {{ name?: string, fileName?: string, role?: string }[]} files Hosted or bundled project files.
+     * Request the selected view first and start the remaining downloads in
+     * parallel. Keep the sheets and their layout together for hierarchy resolution.
+     * @param {{ name?: string, fileName?: string, role?: string, worksheet?: boolean }[]} files Hosted or bundled project files.
      * @param {{ preferredView?: string, preferredDocument?: string }} options Link preferences.
      * @param {(files: object[]) => Promise<object[]>} read Fetch a batch as parser entries.
      * @returns {Promise<{ entries: object[], remaining?: Promise<object[]> }>}
      */
     static async load(files, options, read) {
-        if (options.preferredView !== 'schematic') {
+        const view = options.preferredView
+        if (view !== 'schematic' && view !== 'pcb') {
             return { entries: await read(files) }
         }
 
         const first = []
         const later = []
-        let hasSheet = false
+        let hasDrawing = false
         for (const file of files) {
-            const name = file.fileName ?? file.name
-            const type = EcadFormatRegistry.resolveNativeRole(name)?.fileType
-            if (type === 'schdoc' || type === 'kicad_sch') hasSheet = true
+            const drawing = ProjectFileBatches.#drawingView(
+                file.fileName ?? file.name
+            )
+            if (drawing === view) hasDrawing = true
             if (
-                type === 'pcbdoc' ||
-                type === 'kicad_pcb' ||
+                (drawing && drawing !== view) ||
+                (view === 'pcb' && file.worksheet) ||
                 file.role === 'models'
             ) {
                 later.push(file)
@@ -32,27 +34,37 @@ export class ProjectFileBatches {
                 first.push(file)
             }
         }
-        if (!hasSheet || !later.length) return { entries: await read(files) }
+        if (!hasDrawing || !later.length) return { entries: await read(files) }
 
-        const sheets = read(first)
+        const requested = read(first)
         const remaining = read(later)
-        // A board can fail before the sheets have arrived. Its consumer will
-        // still receive the original rejection when the first view is ready.
+        // Observe an early background failure without hiding it from the caller.
         void remaining.catch(() => {})
-        const entries = await sheets
+        const entries = await requested
         if (
             entries.every((entry) =>
                 EcadFormatRegistry.isProjectContext(entry.name)
             )
         ) {
-            // All optional sheets were absent. Open the available board.
+            // The requested drawing was optional and absent. Open the other view.
             return { entries: [...entries, ...(await remaining)] }
         }
         return { entries, remaining }
     }
 
     /**
-     * Reuse the project and worksheet buffers for the board parser without
+     * @param {string} name Project file name.
+     * @returns {string} Primary drawing view, or an empty string for other files.
+     */
+    static #drawingView(name) {
+        const type = EcadFormatRegistry.resolveNativeRole(name)?.fileType
+        if (type === 'schdoc' || type === 'kicad_sch') return 'schematic'
+        if (type === 'pcbdoc' || type === 'kicad_pcb') return 'pcb'
+        return ''
+    }
+
+    /**
+     * Reuse the project and worksheet buffers for the second batch without
      * fetching them again or parsing a batch containing only project context.
      * @param {object[]} initial Entries already parsed.
      * @param {object[]} remaining Additional entries.

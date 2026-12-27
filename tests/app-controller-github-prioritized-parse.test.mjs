@@ -282,19 +282,22 @@ function createEntry(name) {
 }
 
 /**
- * Opens a schematic link without a document through the Git loader. Only the
- * board request stays in flight until the test supplies its response.
+ * Opens a Git project without a named document. Hold the other view's files
+ * until the test supplies their HTTP status.
  * @param {import('node:test').TestContext} t Test context.
- * @returns {Promise<{ state: AppState, view: FakeView, finishBoard: (status?: number) => Promise<void> }>}
+ * @param {'schematic' | 'pcb'} preferredView Initial view from the link.
+ * @returns {Promise<{ state: AppState, view: FakeView, finishDownload: (status?: number) => Promise<void> }>}
  */
-async function openSchematicWithPendingBoard(t) {
+async function openGitProject(t, preferredView) {
     const state = new AppState()
     const view = new FakeView()
-    let releaseBoard
-    const board = new Promise((resolve) => {
-        releaseBoard = resolve
+    const boardFirst = preferredView === 'pcb'
+    let releaseFiles
+    const pendingStatus = new Promise((resolve) => {
+        releaseFiles = resolve
     })
-    let boardRequests = 0
+    const requests = []
+    const expectedFiles = ['A.SchDoc', 'B.SchDoc', 'Main.PcbDoc']
     const jobs = new Set()
     const controller = new AppController({
         state,
@@ -322,7 +325,7 @@ async function openSchematicWithPendingBoard(t) {
         },
         analytics: new RecordingAnalytics(),
         startupSource: StartupSourceResolver.resolve(
-            'https://example.test/?url=https://github.com/acme/demo/tree/main&view=schematic'
+            `https://example.test/?url=https://github.com/acme/demo/tree/main&view=${preferredView}`
         ),
         /** @param {string} url Requested GitHub resource. */
         async fetcher(url) {
@@ -344,11 +347,14 @@ async function openSchematicWithPendingBoard(t) {
                     'DocumentPath=Main.PcbDoc\nDocumentPath=A.SchDoc\nDocumentPath=B.SchDoc\n'
                 )
             }
-            if (url.endsWith('/Main.PcbDoc')) {
-                boardRequests++
-                return board
+            const name = url.split('/').at(-1)
+            if (expectedFiles.includes(name)) {
+                requests.push(name)
+                const isBoard = name.endsWith('.PcbDoc')
+                const status =
+                    isBoard === boardFirst ? 200 : await pendingStatus
+                return new Response(isBoard ? 'board' : 'sheet', { status })
             }
-            if (url.endsWith('.SchDoc')) return new Response('sheet')
             return new Response(null, { status: 404 })
         }
     })
@@ -359,18 +365,18 @@ async function openSchematicWithPendingBoard(t) {
         if (original === undefined) delete globalThis.requestIdleCallback
         else globalThis.requestIdleCallback = original
         controller.dispose()
-        releaseBoard(new Response('board'))
+        releaseFiles(200)
     })
 
     const ready = controller.init()
-    // Let all in-memory responses settle without completing the board.
+    // Let all in-memory responses settle while the other view stays pending.
     await new Promise((resolve) => setImmediate(resolve))
-    assert.equal(boardRequests, 1)
+    assert.deepEqual([...requests].sort(), expectedFiles)
     assert.deepEqual(
         state
             .getSnapshot()
             .documents.map((entry) => entry.documentModel.fileName),
-        ['A.SchDoc', 'B.SchDoc']
+        boardFirst ? ['Main.PcbDoc'] : ['A.SchDoc', 'B.SchDoc']
     )
     await ready
     assert.deepEqual([...jobs], ['progress.projectFiles'])
@@ -378,25 +384,25 @@ async function openSchematicWithPendingBoard(t) {
     return {
         state,
         view,
-        /** @param {number} [status] HTTP status of the held board response. */
-        async finishBoard(status = 200) {
-            releaseBoard(new Response('board', { status }))
+        /** @param {number} [status] HTTP status of the held responses. */
+        async finishDownload(status = 200) {
+            releaseFiles(status)
             await background
-            assert.equal(boardRequests, 1)
+            assert.deepEqual([...requests].sort(), expectedFiles)
             assert.equal(jobs.size, 0)
         }
     }
 }
 
 test('a schematic link opens the sheets first and keeps the selected sheet when the board arrives', async (t) => {
-    const { state, view, finishBoard } = await openSchematicWithPendingBoard(t)
+    const { state, view, finishDownload } = await openGitProject(t, 'schematic')
     const first = state.getSnapshot()
     assert.equal(first.activeView, 'schematic')
     assert.equal(first.activeFileName, 'A.SchDoc')
     view.chooseDocument(first.documents[1].id)
     assert.equal(state.getSnapshot().activeFileName, 'B.SchDoc')
 
-    await finishBoard()
+    await finishDownload()
     const after = state.getSnapshot()
     assert.equal(after.activeView, 'schematic')
     assert.equal(after.activeDocumentId, first.documents[1].id)
@@ -410,8 +416,8 @@ test('a schematic link opens the sheets first and keeps the selected sheet when 
 })
 
 test('a failed background board download reports the error over the open sheets', async (t) => {
-    const { state, finishBoard } = await openSchematicWithPendingBoard(t)
-    await finishBoard(503)
+    const { state, finishDownload } = await openGitProject(t, 'schematic')
+    await finishDownload(503)
     const after = state.getSnapshot()
     assert.equal(after.activeFileName, 'A.SchDoc')
     assert.equal(after.documents.length, 2)
@@ -420,11 +426,43 @@ test('a failed background board download reports the error over the open sheets'
 })
 
 test('a board that finishes downloading after going home cannot reopen the project', async (t) => {
-    const { state, view, finishBoard } = await openSchematicWithPendingBoard(t)
+    const { state, view, finishDownload } = await openGitProject(t, 'schematic')
     view.goHome()
-    await finishBoard()
+    await finishDownload()
     assert.equal(state.getSnapshot().parseStatus, 'idle')
     assert.deepEqual(state.getSnapshot().documents, [])
+})
+
+test('a PCB link shows the board while sheets download and keeps it selected when they arrive', async (t) => {
+    const { state, view, finishDownload } = await openGitProject(t, 'pcb')
+    const first = state.getSnapshot()
+    assert.equal(first.activeView, 'pcb')
+    assert.equal(first.activeFileName, 'Main.PcbDoc')
+
+    await finishDownload()
+    const after = state.getSnapshot()
+    assert.equal(after.activeView, 'pcb')
+    assert.equal(after.activeDocumentId, first.activeDocumentId)
+    assert.deepEqual(
+        after.documents.map((entry) => entry.documentModel.fileName),
+        ['Main.PcbDoc', 'A.SchDoc', 'B.SchDoc']
+    )
+    for (const sheet of after.documents.slice(1)) {
+        assert.equal(sheet.opening, first.documents[0].opening)
+    }
+    view.chooseView('schematic')
+    assert.equal(state.getSnapshot().activeFileName, 'A.SchDoc')
+})
+
+test('a failed background sheet download leaves the board open', async (t) => {
+    const { state, finishDownload } = await openGitProject(t, 'pcb')
+    await finishDownload(503)
+    const after = state.getSnapshot()
+    assert.equal(after.activeView, 'pcb')
+    assert.equal(after.activeFileName, 'Main.PcbDoc')
+    assert.equal(after.documents.length, 1)
+    assert.equal(after.parseStatus, 'error')
+    assert.match(after.statusMessage, /HTTP 503/)
 })
 
 test('AppController prioritizes startup GitHub document parsing and defers background project parsing until idle', async () => {
