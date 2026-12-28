@@ -555,7 +555,8 @@ metadata. The public image URL works independently of the release directory.
 - Shapes and copper areas on inner layers are not visible in 3D or in exported boards.
 - Gold-plated contacts of parts shine like metal in 3D, in pale tones as well, also when a model
   holds all pins of a header in one shape and they stand in plated holes, or draws a contact in
-  several parts of the same color.
+  several parts of the same color. Silver contacts in neutral light grays shine the same way, dark
+  and colored housings stay dull.
 
 ## Texts in outline fonts on Altium boards
 

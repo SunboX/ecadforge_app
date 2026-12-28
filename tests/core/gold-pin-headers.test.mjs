@@ -10,6 +10,7 @@ import { FakeViewerPage } from '../helpers/FakeViewerPage.mjs'
 const PITCH = 2.54
 const PLACES = [0, 1, 2, 3].map((index) => index * PITCH)
 const PALE_GOLD = [0.859, 0.738, 0.496]
+const SILVER = [0.824, 0.82, 0.781]
 const BLACK = [0.15, 0.148, 0.145]
 
 /**
@@ -49,12 +50,13 @@ function shape(color, boxes) {
 /**
  * Writes the model of a header.
  * @param {number[][]} spans Lowest and highest z of each part of its pins in millimeters.
+ * @param {number[]} color Color of its pins.
  * @returns {{ name: string, relativePath: string, format: string, payloadText: string }}
  */
-function model(spans) {
+function model(spans, color) {
     const pins = spans.map(([low, high]) =>
         shape(
-            PALE_GOLD,
+            color,
             PLACES.map((x) => [x - 0.32, x + 0.32, -0.32, 0.32, low, high])
         )
     )
@@ -93,10 +95,13 @@ function header(reference, y, kind) {
  * Loads a board with one header and reads the finish of its parts.
  * @param {string} kind Kind of its holes in KiCad.
  * @param {number[][]} [spans] Lowest and highest z of each part of its pins in millimeters.
- * @returns {Promise<Record<'pins' | 'body', number>>} How metallic the least metallic pin and the body are.
+ * @param {number[]} [color] Color of its pins.
+ * @returns {Promise<Record<'pins' | 'body', number> & { finishes: Set<string> }>} How metallic the least metallic pin and the body are, and the different finishes of the pins.
  */
-async function finishes(kind, spans = [[-3, 8.5]]) {
-    const asset = model(spans)
+async function finishes(kind, spans = [[-3, 8.5]], color = PALE_GOLD) {
+    const asset = model(spans, color)
+    const tone = new THREE.Color(...color)
+    const linear = tone.clone().convertSRGBToLinear()
     const [{ documentModel }] = await FakeViewerPage.open({
         'made.kicad_pcb': FakePartDocuments.board([header('J1', 60, kind)])
     })
@@ -114,14 +119,17 @@ async function finishes(kind, spans = [[-3, 8.5]]) {
         modelLoaderOptions: { createVrmlLoader: () => new VRMLLoader() }
     })
     assert.deepEqual(diagnostics, [])
-    const found = {}
+    const found = { finishes: new Set() }
     group.traverse(({ material }) => {
         if (!material?.color) return
-        const { r, b } = material.color
-        // Solder around the pins is gray, the pins are much more red than blue.
-        if (r > 1.5 * b)
+        const { r, g, b } = material.color
+        const isPin = [tone, linear].some(
+            (pin) => Math.hypot(pin.r - r, pin.g - g, pin.b - b) < 0.01
+        )
+        if (isPin) {
             found.pins = Math.min(found.pins ?? 1, material.metalness ?? 0)
-        else if (r < 0.1) found.body = material.metalness ?? 0
+            found.finishes.add(`${material.roughness} ${material.metalness}`)
+        } else if (r < 0.1) found.body = material.metalness ?? 0
     })
     return found
 }
@@ -146,4 +154,19 @@ test('Pins in several parts are metal over their whole length', async () => {
     assert.ok(pins > 0.7, `pins ${pins}`)
     assert.equal(body, 0)
     assert.equal((await finishes('np_thru_hole', parts)).pins, 0)
+})
+
+test('Silver pins in several parts have one finish over their whole length', async () => {
+    const parts = [
+        [-3, 0.5],
+        [0.5, 8.5]
+    ]
+    const {
+        pins,
+        body,
+        finishes: all
+    } = await finishes('thru_hole', parts, SILVER)
+    assert.ok(pins > 0.7, `pins ${pins}`)
+    assert.equal(body, 0)
+    assert.equal(all.size, 1, [...all].join(', '))
 })

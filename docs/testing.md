@@ -579,8 +579,8 @@ npm run build:static
   copper and on the silkscreen, equal corners once in GLTF files, and the places that lines cover
   in exported GLB, GLTF, WRL, and STEP files
 - `tests/core/gold-pin-headers.test.mjs`: pins of a generated header whose model holds them in
-  one shape or in several parts are metal in plated holes, its body and pegs in holes without
-  copper are not
+  one shape or in several parts are metal in plated holes, in gold and in silver, its body and
+  pegs in holes without copper are not
 - `tests/core/kicad-own-pad-shapes.test.mjs`: clicks on the whole form of KiCad pads with
   shapes of their own, on both sides and on turned parts, and lines in the width of the file
 - `tests/core/pcb-hole-offsets.test.mjs`: place of holes beside the middle of their pad in the
