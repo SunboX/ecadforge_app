@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as THREE from 'three'
+import { VRMLLoader } from 'three/examples/jsm/loaders/VRMLLoader.js'
+import { PcbScene3dExternalModels } from 'pcb-scene3d-viewer/scene3d'
+import { EcadScene3dService } from '../../src/core/ecad/EcadScene3dService.mjs'
+import { FakePartDocuments } from '../helpers/FakePartDocuments.mjs'
+import { FakeViewerPage } from '../helpers/FakeViewerPage.mjs'
+
+const PITCH = 2.54
+const PLACES = [0, 1, 2, 3].map((index) => index * PITCH)
+const PALE_GOLD = [0.859, 0.738, 0.496]
+const BLACK = [0.15, 0.148, 0.145]
+
+/**
+ * Writes boxes of one color as a single shape, as KiCad does with the pins of a header.
+ * @param {number[]} color Red, green, and blue.
+ * @param {number[][]} boxes Lowest and highest x, y, and z of each box in millimeters.
+ * @returns {string}
+ */
+function shape(color, boxes) {
+    const points = boxes.flatMap(([x0, x1, y0, y1, z0, z1]) =>
+        [z0, z1].flatMap((z) => [
+            `${x0} ${y0} ${z}`,
+            `${x1} ${y0} ${z}`,
+            `${x1} ${y1} ${z}`,
+            `${x0} ${y1} ${z}`
+        ])
+    )
+    const faces = boxes.flatMap((_, box) =>
+        [
+            [3, 2, 1, 0],
+            [4, 5, 6, 7],
+            [0, 1, 5, 4],
+            [1, 2, 6, 5],
+            [2, 3, 7, 6],
+            [3, 0, 4, 7]
+        ].map((face) => `${face.map((corner) => box * 8 + corner)},-1`)
+    )
+    return `Shape {
+        appearance Appearance { material Material { diffuseColor ${color.join(' ')} } }
+        geometry IndexedFaceSet {
+            coord Coordinate { point [ ${points.join(', ')} ] }
+            coordIndex [ ${faces.join(', ')} ]
+        }
+    }`
+}
+
+const HEADER = {
+    name: 'header.wrl',
+    relativePath: 'header.wrl',
+    format: 'wrl',
+    payloadText: `#VRML V2.0 utf8
+Transform { scale 0.3937008 0.3937008 0.3937008 children [
+${shape(
+    PALE_GOLD,
+    PLACES.map((x) => [x - 0.32, x + 0.32, -0.32, 0.32, -3, 8.5])
+)}
+${shape(BLACK, [[-1.27, 3.5 * PITCH, -1.27, 1.27, 0, 2.54]])}
+] }
+`
+}
+
+/**
+ * Writes a header whose model has all its pins in one shape.
+ * @param {string} reference Reference.
+ * @param {number} y Place on the board.
+ * @param {string} kind Kind of its holes in KiCad.
+ * @returns {string}
+ */
+function header(reference, y, kind) {
+    const pads = PLACES.map(
+        (x, index) =>
+            `(pad "${index + 1}" ${kind} circle (at ${x} 0) (size 1.7 1.7) (drill 1) (layers "*.Cu" "*.Mask"))`
+    )
+    return `(footprint "Made:Header" (layer "F.Cu") (at 50 ${y})
+        (property "Reference" "${reference}" (at 0 5) (layer "F.SilkS"))
+        ${pads.join(' ')}
+        (model "\${KIPRJMOD}/header.wrl" (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0))))`
+}
+
+/**
+ * Loads a board with one header and reads the finish of its parts.
+ * @param {string} kind Kind of its holes in KiCad.
+ * @returns {Promise<Record<'pins' | 'body', number>>} How metallic the parts are.
+ */
+async function finishes(kind) {
+    const [{ documentModel }] = await FakeViewerPage.open({
+        'made.kicad_pcb': FakePartDocuments.board([header('J1', 60, kind)])
+    })
+    const group = new THREE.Group()
+    const diagnostics = await PcbScene3dExternalModels.loadIntoScene({
+        three: THREE,
+        sceneDescription: EcadScene3dService.build(documentModel, {
+            sessionAssets: [HEADER],
+            modelRegistry: EcadScene3dService.createModelRegistry(
+                documentModel,
+                [HEADER]
+            )
+        }),
+        externalModelsGroup: group,
+        modelLoaderOptions: { createVrmlLoader: () => new VRMLLoader() }
+    })
+    assert.deepEqual(diagnostics, [])
+    const found = {}
+    group.traverse(({ material }) => {
+        if (!material?.color) return
+        const { r, b } = material.color
+        // Solder around the pins is gray, the pins are much more red than blue.
+        if (r > 1.5 * b) found.pins = material.metalness ?? 0
+        else if (r < 0.1) found.body = material.metalness ?? 0
+    })
+    return found
+}
+
+test('Pins of a header in one shape are metal in plated holes, its body is not', async () => {
+    const { pins, body } = await finishes('thru_hole')
+    assert.ok(pins > 0.7, `pins ${pins}`)
+    assert.equal(body, 0)
+})
+
+test('Pegs in one shape stay plastic in holes without copper', async () => {
+    const { pins } = await finishes('np_thru_hole')
+    assert.equal(pins, 0)
+})
