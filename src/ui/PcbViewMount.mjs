@@ -1,3 +1,4 @@
+import { PcbNetSpotlight } from './PcbNetSpotlight.mjs'
 import { RenderedFocusKeeper } from './RenderedFocusKeeper.mjs'
 import { SvgPaintCover } from './SvgPaintCover.mjs'
 
@@ -52,6 +53,21 @@ export class PcbViewMount {
     }
 
     /**
+     * Finds the first mark that lies on top of a mounted drawing.
+     * @param {any} svgNode Mounted drawing.
+     * @returns {any} Mark, or null without any.
+     */
+    static firstMark(svgNode) {
+        let mark = null
+        let node = svgNode.lastElementChild
+        while (PcbViewMount.#isOnTop(node)) {
+            mark = node
+            node = node.previousElementSibling
+        }
+        return mark
+    }
+
+    /**
      * Returns the markup of the drawing as the page shows it, for example with
      * the lit shapes of a net. What only helps the browser to paint and to move
      * the drawing is left out.
@@ -67,7 +83,7 @@ export class PcbViewMount {
                 markup.lastIndexOf('<svg', content.start),
                 content.start
             ) +
-            SvgPaintCover.removeFrom(shown) +
+            PcbNetSpotlight.removeGlowFrom(SvgPaintCover.removeFrom(shown)) +
             '</svg>'
         )
     }
@@ -203,6 +219,17 @@ export class PcbViewMount {
     }
 
     /**
+     * Tells whether an element does not belong to the drawing but lies behind
+     * it, on top.
+     * @param {any} node Element or null.
+     * @returns {boolean}
+     */
+    static #isOnTop(node) {
+        const name = node?.getAttribute('class')
+        return name === PREVIEW_STYLE || STATE_MARKS.has(name)
+    }
+
+    /**
      * Updates the marks over the drawing.
      * @param {string} marks SVG markup.
      * @returns {void}
@@ -210,16 +237,10 @@ export class PcbViewMount {
     #updateMarks(marks) {
         const isChanged = marks !== this.#view.marks
         let node = this.#svgNode.lastElementChild
-        while (node) {
+        while (PcbViewMount.#isOnTop(node)) {
             const previous = node.previousElementSibling
-            const name = node.getAttribute('class')
-            if (name === PREVIEW_STYLE) {
-                node.remove()
-            } else if (!STATE_MARKS.has(name)) {
-                break
-            } else if (isChanged) {
-                node.remove()
-            }
+            const isPreview = node.getAttribute('class') === PREVIEW_STYLE
+            if (isPreview || isChanged) node.remove()
             node = previous
         }
         if (isChanged) this.#svgNode.insertAdjacentHTML('beforeend', marks)

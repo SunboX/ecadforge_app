@@ -238,7 +238,10 @@ test('The file of a measured area shows the net that is lit', async (t) => {
         getPropertyValue: () => ''
     })
     viewer.show({ activeDocumentId: BOARD, selectedNets: { [BOARD]: 'GND' } })
-    const lit = viewer.drawing.querySelectorAll('.pcb-net-highlight').length
+    // The glow is as wide as the screen shows it, not as copper on the board.
+    const lit = viewer.drawing
+        .querySelectorAll('.pcb-net-highlight')
+        .filter((shape) => !shape.closest('.pcb-net-spotlight__glow')).length
     const press = (selector) =>
         viewer.content.querySelector(selector).dispatch('click')
 
@@ -253,7 +256,11 @@ test('The file of a measured area shows the net that is lit', async (t) => {
     const markup = await files[0].text()
     assert.ok(lit > 0)
     assert.equal(markup.match(/class="[^"]*\bpcb-net-highlight"/g)?.length, lit)
-    assert.doesNotMatch(markup, /svg-paint-cover/)
+    assert.match(markup, /class="pcb-net-spotlight__veil"/)
+    assert.doesNotMatch(
+        markup,
+        /svg-paint-cover|class="pcb-net-spotlight__glow"/
+    )
 })
 
 test('Drawings in the page carry no data that nothing reads', async () => {

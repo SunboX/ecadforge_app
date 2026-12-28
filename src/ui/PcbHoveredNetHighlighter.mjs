@@ -1,11 +1,26 @@
+import { PcbNetSpotlight } from './PcbNetSpotlight.mjs'
+import { PcbViewMount } from './PcbViewMount.mjs'
+import { SvgPaintCover } from './SvgPaintCover.mjs'
+
 const NET_HIGHLIGHT_SELECTOR =
     '[data-pcb-net-name]:is(.pcb-track, .pcb-segment, .pcb-arc, .pcb-pad, .pcb-via, .pcb-via-group, .pcb-via-drill)'
 
 /**
- * Applies lightweight DOM updates for PCB net hover feedback.
+ * State of one mounted drawing.
+ * @typedef {object} NetHighlightState
+ * @property {string} activeNetName Net whose shapes are colored.
+ * @property {string} spotlightNetName Selected net, which also lies above the dimmed drawing.
+ * @property {{ x: number, y: number, width: number, height: number } | null} area Area of the drawing before anybody zooms.
+ * @property {Map<string, Element[]>} nodesByNetName Shapes by net.
+ */
+
+/**
+ * Applies lightweight DOM updates for PCB net hover and selection feedback. A
+ * net under the pointer only gets its color, while a selected one stands out
+ * against the rest of the board.
  */
 export class PcbHoveredNetHighlighter {
-    /** @type {WeakMap<SVGSVGElement | HTMLElement, { activeNetName: string, nodesByNetName: Map<string, Element[]> }>} */
+    /** @type {WeakMap<SVGSVGElement | HTMLElement, NetHighlightState>} */
     static #svgStates = new WeakMap()
 
     /**
@@ -23,29 +38,36 @@ export class PcbHoveredNetHighlighter {
 
         const activeNetName = selectedNetName || hoveredNetName
         const state = PcbHoveredNetHighlighter.#stateFor(svgNode)
-        if (activeNetName === state.activeNetName) {
-            return true
+        if (activeNetName !== state.activeNetName) {
+            PcbHoveredNetHighlighter.#setHighlighted(
+                state.nodesByNetName.get(state.activeNetName),
+                false
+            )
+            PcbHoveredNetHighlighter.#setHighlighted(
+                state.nodesByNetName.get(activeNetName),
+                true
+            )
+            state.activeNetName = activeNetName
+            contentNode
+                .querySelector('.pcb-view')
+                ?.setAttribute?.('data-pcb-hover-net-name', hoveredNetName)
         }
-
-        PcbHoveredNetHighlighter.#setHighlighted(
-            state.nodesByNetName.get(state.activeNetName),
-            false
-        )
-        PcbHoveredNetHighlighter.#setHighlighted(
-            state.nodesByNetName.get(activeNetName),
-            true
-        )
-        state.activeNetName = activeNetName
-        contentNode
-            .querySelector('.pcb-view')
-            ?.setAttribute?.('data-pcb-hover-net-name', hoveredNetName)
+        if (selectedNetName !== state.spotlightNetName) {
+            state.spotlightNetName = selectedNetName
+            PcbNetSpotlight.show(
+                svgNode,
+                state.nodesByNetName.get(selectedNetName) || [],
+                state.area,
+                PcbViewMount.firstMark(svgNode)
+            )
+        }
         return true
     }
 
     /**
      * Builds or returns the per-SVG primitive index and active highlight state.
      * @param {SVGSVGElement | HTMLElement} svgNode Mounted PCB SVG.
-     * @returns {{ activeNetName: string, nodesByNetName: Map<string, Element[]> }} Indexed state.
+     * @returns {NetHighlightState} Indexed state.
      */
     static #stateFor(svgNode) {
         const existing = PcbHoveredNetHighlighter.#svgStates.get(svgNode)
@@ -62,7 +84,12 @@ export class PcbHoveredNetHighlighter {
             nodes.push(node)
             nodesByNetName.set(netName, nodes)
         })
-        const state = { activeNetName: '', nodesByNetName }
+        const state = {
+            activeNetName: '',
+            spotlightNetName: '',
+            area: SvgPaintCover.areaOf(svgNode),
+            nodesByNetName
+        }
         PcbHoveredNetHighlighter.#svgStates.set(svgNode, state)
         return state
     }

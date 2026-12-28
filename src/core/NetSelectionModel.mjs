@@ -1,4 +1,5 @@
 import { EcadFormatRegistry } from './ecad/EcadFormatRegistry.mjs'
+import { EcadNetMatch } from './ecad/EcadNetMatch.mjs'
 import { EcadPcbPrimitives } from './ecad/EcadPcbPrimitives.mjs'
 import { FrozenDocumentCache } from './FrozenDocumentCache.mjs'
 import { NetNameIndex } from './NetNameIndex.mjs'
@@ -92,36 +93,39 @@ export class NetSelectionModel {
         const entries = (documents || [])
             .map((entry) => ({
                 id: String(entry?.id || '').trim(),
-                nets: NetSelectionModel.#resolveNets(entry?.documentModel)
+                documentModel: entry?.documentModel,
+                names: NetSelectionModel.#resolveNets(entry?.documentModel)
             }))
             .filter(({ id }) => id)
-        const targetNets =
-            entries.find(({ id }) => id === targetDocumentId)?.nets ||
-            new NetNameIndex([])
+        const target = entries.find(({ id }) => id === targetDocumentId) || {
+            documentModel: null,
+            names: new NetNameIndex([])
+        }
+        const documentModels = entries.map(({ documentModel }) => documentModel)
+        const matchWith = (entry) =>
+            new EcadNetMatch(target, entry, documentModels)
 
         if (!normalizedNetName) {
             const clearedKey = String(clearKey || '').trim()
             delete next[targetDocumentId]
-            for (const { id, nets } of entries) {
-                if (targetNets.isSameNet(clearedKey, nets, next[id])) {
-                    delete next[id]
+            for (const entry of entries) {
+                if (matchWith(entry).isSameNet(clearedKey, next[entry.id])) {
+                    delete next[entry.id]
                 }
             }
             return next
         }
 
-        const key = targetNets.find(normalizedNetName) || normalizedNetName
-        for (const { id, nets } of entries) {
+        const key = target.names.find(normalizedNetName) || normalizedNetName
+        for (const entry of entries) {
             const compatibleKey =
-                id === targetDocumentId
-                    ? key
-                    : targetNets.counterpart(key, nets)
+                entry === target ? key : matchWith(entry).counterpart(key)
             if (compatibleKey) {
-                next[id] = compatibleKey
+                next[entry.id] = compatibleKey
                 continue
             }
 
-            delete next[id]
+            delete next[entry.id]
         }
 
         return next

@@ -87,12 +87,8 @@ test('nets of two documents belong together by their raw names', () => {
     ]) {
         assert.equal(board.counterpart(key, sheet), partner, key)
         assert.equal(sheet.counterpart(partner, board), key, partner)
-        assert.equal(board.isSameNet(key, sheet, partner), true, key)
     }
     assert.equal(sheet.counterpart('ONLY', board), '')
-    assert.equal(board.isSameNet('A_B', sheet, 'A_B'), false)
-    assert.equal(board.isSameNet('A_B', sheet, undefined), false)
-    assert.equal(board.isSameNet('', sheet, 'A_B'), false)
 })
 
 test('equal keys join nets only if no raw name says otherwise', () => {
@@ -116,5 +112,14 @@ test('nets that differ only in case have the same counterpart', () => {
     assert.equal(board.counterpart('RESET', sheet), 'reset')
     assert.equal(board.counterpart('Reset', sheet), 'reset')
     assert.equal(sheet.counterpart('reset', board), 'RESET')
-    assert.equal(sheet.isSameNet('reset', board, 'Reset'), true)
+})
+
+test('the numbers of unnamed nets join no documents', () => {
+    const sheet = indexOf(['UnknownNet1'], ['UnknownNet2'], ['UnknownNet'])
+    const other = indexOf(['UnknownNet1'], ['UnknownNet2'], ['UnknownNet'])
+
+    // Every sheet counts from one, whatever its first net connects.
+    assert.equal(sheet.counterpart('UnknownNet1', other), '')
+    assert.equal(sheet.counterpart('UnknownNet2', other), '')
+    assert.equal(sheet.counterpart('UnknownNet', other), 'UnknownNet')
 })

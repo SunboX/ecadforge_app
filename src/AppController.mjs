@@ -863,6 +863,11 @@ export class AppController {
                     snapshot.hiddenPcbLayers,
                     appendedDocuments
                 ),
+            ...AppControllerPcbStateHandlers.selectionsWithLaterDocuments(
+                snapshot,
+                nextDocuments,
+                options.openedWith
+            ),
             activeDocumentId: AppControllerDocumentSelection.resolveDocumentId(
                 nextDocuments,
                 nextActiveView,

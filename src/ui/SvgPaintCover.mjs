@@ -25,7 +25,7 @@ export class SvgPaintCover {
      * @returns {void}
      */
     static addTo(svgNode) {
-        const area = SvgPaintCover.#area(svgNode)
+        const area = SvgPaintCover.areaOf(svgNode)
         if (!area) return
 
         let groups = SvgPaintCover.#groupsOf(svgNode)
@@ -48,24 +48,13 @@ export class SvgPaintCover {
     }
 
     /**
-     * Removes the covering shapes from the markup of a mounted drawing.
-     * @param {string} markup Markup of the drawing.
-     * @returns {string}
-     */
-    static removeFrom(markup) {
-        const attribute = 'class="' + SvgPaintCover.CLASS_NAME + '"'
-        return SvgMarkupScanner.removeElements(markup, 'rect', (tag) =>
-            tag.includes(attribute)
-        )
-    }
-
-    /**
      * Returns the area to cover: the whole drawing with a wide margin, since
-     * notes and parts may lie beside it.
+     * notes and parts may lie beside it. The view box tells it only as long as
+     * nobody has zoomed.
      * @param {any} svgNode Mounted drawing.
      * @returns {{ x: number, y: number, width: number, height: number } | null}
      */
-    static #area(svgNode) {
+    static areaOf(svgNode) {
         const box = String(svgNode?.getAttribute?.('viewBox') || '')
             .trim()
             .split(/[\s,]+/)
@@ -79,6 +68,18 @@ export class SvgPaintCover {
             width: width * 3,
             height: height * 3
         }
+    }
+
+    /**
+     * Removes the covering shapes from the markup of a mounted drawing.
+     * @param {string} markup Markup of the drawing.
+     * @returns {string}
+     */
+    static removeFrom(markup) {
+        const attribute = 'class="' + SvgPaintCover.CLASS_NAME + '"'
+        return SvgMarkupScanner.removeElements(markup, 'rect', (tag) =>
+            tag.includes(attribute)
+        )
     }
 
     /**

@@ -17,6 +17,12 @@ export class NetNameIndex {
         (name) => name.replace(/^\/+/u, '').toLowerCase()
     ])
 
+    /**
+     * Names that the readers of sheets give to nets without one. Each sheet
+     * counts its own nets, so that the number means nothing anywhere else.
+     */
+    static #NUMBERED = /^UnknownNet\d+$/u
+
     /** @type {Map<string, string>} Raw names by key. */
     #rawNames
 
@@ -81,12 +87,14 @@ export class NetNameIndex {
     /**
      * Finds the same net in another document by its raw name. A net that has
      * the same key instead counts only where neither of both raw names belongs
-     * to a net of the other document.
+     * to a net of the other document. A net without a name of its own has none.
      * @param {string} key Net key in this document.
      * @param {NetNameIndex} other Nets of the other document.
      * @returns {string} Net key in the other document, or an empty text.
      */
     counterpart(key, other) {
+        if (NetNameIndex.#NUMBERED.test(this.rawName(key))) return ''
+
         const partner = other.#findBy('byRawName', this.rawName(key))
         if (partner) return partner
 
@@ -94,24 +102,6 @@ export class NetNameIndex {
         return alike && !this.#findBy('byRawName', other.rawName(alike))
             ? alike
             : ''
-    }
-
-    /**
-     * Tells whether nets of two documents are the same. Of several nets that
-     * differ only in case just one is a counterpart, but the counterpart of
-     * each of them is the same.
-     * @param {string | undefined} key Net key in this document.
-     * @param {NetNameIndex} other Nets of the other document.
-     * @param {string | undefined} otherKey Net key in the other document.
-     * @returns {boolean}
-     */
-    isSameNet(key, other, otherKey) {
-        if (!key || !otherKey) return false
-
-        return (
-            this.counterpart(key, other) === otherKey ||
-            other.counterpart(otherKey, this) === key
-        )
     }
 
     /**

@@ -401,6 +401,13 @@ Both pictures show the local app at 1440 x 900 on 2026-12-27; the texts of the s
    hovered or selected net, and `PcbNetHighlightCssRenderer` colors them. Tracks
    take the color as stroke, pads and vias as fill, also where a renderer draws
    them as a group around a copper shape. Drill holes keep their color.
+   A net under the pointer gets only this color. A selected one is also lifted out
+   of the board by `PcbNetSpotlight`: a veil in the color of the background dims
+   the drawing, and copies of the shapes of the net lie on top of it, with a glow
+   that is as wide on the screen at any zoom. So a net shows on the far side and
+   below areas and parts too. The copies stand in copies of their groups, so that
+   hidden layers and faded objects stay so. They take no clicks, and exported
+   clippings leave out the glow.
    A net is selected by its key, the `name` of its `source_net`. The document
    keeps these names unique, and links hold them. A name of the file with
    characters that CircuitJSON does not allow, such as `/GPIO0` or `+3V3`, stands
@@ -408,6 +415,14 @@ Both pictures show the local app at 1440 x 900 on 2026-12-27; the texts of the s
    `NetNameIndex` holds both names of every net. It finds the net that a link asks
    for by either of them, the key first, and the same net in another open document
    by the names of the file: two documents may give one key to different nets.
+   A net that nobody named has a number on the sheet, such as `UnknownNet19`, and
+   a name made from one of its pins on the board, such as `NetR13_2`.
+   `EcadNetMatch` finds these, and nets with another label on the board, by the
+   pins that both documents connect (`EcadNetPins`): the net with the most common
+   pins counts, unless two have equally many or the net has its namesake already.
+   Parts that only share a reference with another design do not count.
+   Further documents of a project that arrive later take over the selected net and
+   part (`AppControllerPcbStateHandlers.selectionsWithLaterDocuments`).
    The drawing and the hit tests of a native KiCad board state the names of the
    file. `EcadPcbNetIdentity` is the one place that turns them into keys.
    `PcbViewRenderer` writes the key to every shape as `data-pcb-net-name`, and a

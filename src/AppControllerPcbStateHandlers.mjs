@@ -53,6 +53,39 @@ export class AppControllerPcbStateHandlers {
     }
 
     /**
+     * Takes the selected net and part over to further documents of a project.
+     * These may arrive when somebody has chosen something already, or after a
+     * link has done so. Documents that are opened later on their own start
+     * without a selection.
+     * @param {{ activeDocumentId: string, documents: { id: string, documentModel: object }[], selectedNets: { [documentId: string]: string }, selectedPcbComponents: { [documentId: string]: string } }} snapshot State so far.
+     * @param {{ id: string, documentModel: object }[]} documents All documents, with the further ones.
+     * @param {string} [openedWith] Document that identifies the project of the further ones.
+     * @returns {{ selectedNets?: { [documentId: string]: string }, selectedPcbComponents?: { [documentId: string]: string } }} Changes of the state.
+     */
+    static selectionsWithLaterDocuments(snapshot, documents, openedWith) {
+        if (!openedWith) return {}
+
+        return Object.fromEntries(
+            [
+                ['selectedNets', NetSelectionModel],
+                ['selectedPcbComponents', PcbComponentSelectionModel]
+            ].flatMap(([name, model]) => {
+                const documentId = snapshot.activeDocumentId
+                const key = model.resolveSelectedKey(snapshot[name], documentId)
+                if (!key) return []
+
+                const selection = model.withSessionSelection(
+                    snapshot[name],
+                    documents,
+                    documentId,
+                    key
+                )
+                return [[name, selection]]
+            })
+        )
+    }
+
+    /**
      * Applies one PCB layer visibility change from the sidebar.
      * @param {import('./core/AppState.mjs').AppState} state App state.
      * @param {{ action?: string, documentId?: string, layerKey?: string, layerKeys?: string[], visible?: boolean }} change Layer visibility event.

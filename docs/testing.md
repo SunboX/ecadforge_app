@@ -207,6 +207,12 @@ npm run build:static
 - `tests/ui/pcb-net-highlight-css-renderer.test.mjs`: pads and vias of a
   highlighted net take the color of its tracks, also as grouped shapes, and drill
   holes keep theirs
+- `tests/ui/pcb-net-spotlight.test.mjs`: a selected net lies above the dimmed board on
+  both sides and below the marks of parts and measurements, its copies keep the groups
+  that move and hide them, and the pointer alone only changes colors
+- `tests/core/net-selection-pins.test.mjs`: nets without a label, or with another one on
+  the board, are found by their pins in a generated KiCad design, are cleared in both
+  documents, stay apart where pins are unclear, and reach files that load later
 - `tests/ui/board-net-names.test.mjs`: a generated KiCad board with 27 nets, whose
   names hold slashes, signs, brackets, quotes, or letters outside of English or
   become alike in CircuitJSON. Rows light the copper of their net on both sides,

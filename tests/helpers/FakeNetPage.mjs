@@ -82,9 +82,16 @@ export class FakeNetPage {
             .map(FakeNetPage.nameIn)
     }
 
-    /** @returns {any[]} Shapes of the drawing that light up. */
+    /** @returns {any[]} Shapes of the drawing that light up, without their copies above it. */
     get lit() {
-        return this.drawing.querySelectorAll('.pcb-net-highlight')
+        return this.drawing
+            .querySelectorAll('.pcb-net-highlight')
+            .filter((shape) => !shape.closest('.pcb-net-spotlight'))
+    }
+
+    /** @returns {any} Layer above the drawing that holds the selected net, or null. */
+    get spotlight() {
+        return this.drawing.querySelector('.pcb-net-spotlight')
     }
 
     /**

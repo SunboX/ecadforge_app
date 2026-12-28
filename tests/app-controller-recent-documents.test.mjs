@@ -200,6 +200,17 @@ class Session {
     }
 
     /**
+     * Tells which part of a document is selected.
+     * @param {string} fileName File name.
+     * @returns {string | undefined} Part.
+     */
+    selectedPart(fileName) {
+        return this.#state.getSnapshot().selectedPcbComponents[
+            this.#entry(fileName).id
+        ]
+    }
+
+    /**
      * @returns {string} File name of the open document.
      */
     get shown() {
@@ -419,4 +430,26 @@ test('a board opened while a project still loads is the last one', async () => {
 
     assert.equal(session.shown, 'project/main.kicad_sch')
     assert.equal(session.tab('pcb'), 'local.kicad_pcb')
+})
+
+test('the rest of a project takes over the selected part', async () => {
+    const session = await Session.start([])
+    const release = await session.openGitProject([
+        sheet('project/main.kicad_sch', ['R1', 'R2'])
+    ])
+    session.selectPart('project/main.kicad_sch', 'R2')
+
+    await release([board('project/main.kicad_pcb', ['R1', 'R2'])])
+
+    assert.equal(session.selectedPart('project/main.kicad_pcb'), 'R2')
+})
+
+test('a file opened on its own starts without a selection', async () => {
+    const session = await Session.start([sheet('first.kicad_sch', ['R1'])])
+    session.selectPart('first.kicad_sch', 'R1')
+
+    await session.open(board('second.kicad_pcb', ['R1']))
+
+    assert.equal(session.selectedPart('second.kicad_pcb'), undefined)
+    assert.equal(session.selectedPart('first.kicad_sch'), 'R1')
 })
