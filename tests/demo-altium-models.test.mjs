@@ -50,6 +50,22 @@ async function facesByMaterial(model) {
     return counts
 }
 
+/**
+ * Collects the distinct colors of a model.
+ * @param {{ payloadText: string }} model Embedded model.
+ * @returns {Promise<Set<string>>}
+ */
+async function tones(model) {
+    const { meshes } = await ReadStepFile(
+        new TextEncoder().encode(model.payloadText)
+    )
+    return new Set(
+        meshes.flatMap((mesh) =>
+            mesh.brep_faces.map((face) => String(face.color ?? mesh.color))
+        )
+    )
+}
+
 test('the USB socket of the Altium demo has a metal shell, a black insulator, and gold contacts', async () => {
     const socket = (await demoModels()).find(({ name }) => /USB/u.test(name))
     const { gold, silver, black, other } = await facesByMaterial(socket)
@@ -75,4 +91,37 @@ test('the radio module of the Altium demo has gold pads and lettering on its shi
     )
     const tones = new Set(shield.brep_faces.map((face) => String(face.color)))
     assert.equal(tones.size, 2)
+})
+
+test('the small parts of the Altium demo carry the markings of real parts', async () => {
+    const models = await demoModels()
+    // Leads or lid, housing, and marking, each with its own tone. The chip has
+    // a dark dot at its first pin as well, the crystal a gold frame and a base.
+    const expected = [
+        [/SOP-16/u, 4],
+        [/SOT23-5/u, 3],
+        [/SOT23-3/u, 3],
+        [/DO-214/u, 3],
+        [/Tantalum/u, 4],
+        [/Crystal/u, 4]
+    ]
+
+    for (const [pattern, count] of expected) {
+        const parts = models.filter(({ name }) => pattern.test(name))
+        assert.ok(parts.length > 0, String(pattern))
+        for (const part of parts) {
+            assert.equal((await tones(part)).size, count, part.name)
+        }
+    }
+})
+
+test('chip resistors and capacitors of the Altium demo have no lettering', async () => {
+    const models = await demoModels()
+    const resistors = models.filter(({ name }) => / Res\./u.test(name))
+    const capacitors = models.filter(({ name }) => / Cap\./u.test(name))
+    assert.ok(resistors.length > 0 && capacitors.length > 0)
+
+    // Tinned ends and ceramics, resistors with a dark coat on top.
+    for (const part of resistors) assert.equal((await tones(part)).size, 3)
+    for (const part of capacitors) assert.equal((await tones(part)).size, 2)
 })
