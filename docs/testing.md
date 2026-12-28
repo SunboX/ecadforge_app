@@ -700,7 +700,8 @@ npm run build:static
   pad are lowered, and programs that do not know a condition still know a rule
 - `tests/core/kicad-board-cutouts.test.mjs`: a notch, a slot, and the slot of a turned part stay
   empty in the board view of a KiCad board, on both sides, and the overview states a round board
-  with a flat side in its full size
+  with a flat side in its full size; a slot across two boards leaves the gap between them empty, and
+  slots of a part beside the board or in a file without an edge are no boards
 - `tests/core/kicad-board-pieces.test.mjs`: a KiCad file with two boards and an island in a cutout has
   all three in 3D and in exported files, each with its own holes, and the overview states the size
   of all boards together, also for CircuitJSON

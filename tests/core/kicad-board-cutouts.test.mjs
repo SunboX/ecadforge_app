@@ -99,3 +99,88 @@ test('the overview states a round KiCad board in its full size', async () => {
 
     assert.match(overview, />48 x 60 mm</u)
 })
+
+/**
+ * Returns the corners of a rectangle.
+ * @param {number} left Smallest X coordinate.
+ * @param {number} top Smallest Y coordinate.
+ * @param {number} right Largest X coordinate.
+ * @param {number} bottom Largest Y coordinate.
+ * @returns {[number, number][]}
+ */
+const rectangle = (left, top, right, bottom) => [
+    [left, top],
+    [right, top],
+    [right, bottom],
+    [left, bottom]
+]
+
+/**
+ * Tells how large the overview states a board.
+ * @param {object} documentModel Opened document.
+ * @returns {string}
+ */
+const statedSize = (documentModel) =>
+    ViewerSidebarOverviewRenderer.render(documentModel, (key) => key).match(
+        />([\d.]+ x [\d.]+ mm)</u
+    )[1]
+
+test('a slot across two KiCad boards leaves the gap between them empty', async () => {
+    const { app } = await openBoard(
+        [
+            [100, 80, 120, 100],
+            [130, 80, 150, 100],
+            [115, 88, 135, 92]
+        ]
+            .map((corners) => edge(rectangle(...corners)))
+            .join('\n')
+    )
+
+    for (const side of ['top', 'bottom']) {
+        app.turn(side)
+        const places = [
+            [110, 90],
+            [117, 90],
+            [125, 90],
+            [125, 85],
+            [133, 90],
+            [140, 90]
+        ].map(([x, y]) => app.showsBoard(x, y))
+        assert.deepEqual(places, [true, false, false, false, false, true], side)
+    }
+})
+
+test('slots of a part are no boards, with or without an edge around them', async () => {
+    const part = `(footprint "Made:Socket" (layer "F.Cu") (at 160 90)
+        (property "Reference" "J1" (at 0 0 0) (layer "F.SilkS"))
+        ${edge(rectangle(-6, -1, -2, 1), 'fp_line')}
+        ${edge(rectangle(2, -1, 6, 1), 'fp_line')}
+        ${[
+            [-9, -9],
+            [9, 9]
+        ]
+            .map(
+                ([x, y], index) =>
+                    `(pad "${index + 1}" smd rect (at ${x} ${y}) (size 2 2) (layers "F.Cu"))`
+            )
+            .join('\n')})`
+
+    const beside = await openBoard(
+        `${edge(rectangle(100, 80, 130, 100))} ${part}`
+    )
+    assert.equal(beside.app.showsBoard(115, 90), true)
+    assert.equal(beside.app.showsBoard(156, 90), false)
+    assert.equal(statedSize(beside.documentModel), '30 x 20 mm')
+
+    const alone = await openBoard(part)
+    assert.deepEqual(
+        [
+            [160, 90],
+            [165, 97],
+            [156, 90],
+            [164, 90]
+        ].map(([x, y]) => alone.app.showsBoard(x, y)),
+        [true, true, false, false]
+    )
+    assert.equal(statedSize(alone.documentModel), '20 x 20 mm')
+})

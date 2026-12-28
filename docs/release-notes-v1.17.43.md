@@ -11,7 +11,6 @@ Shrouded headers of the KiCad library on a made-up board. Made on 2026-12-28.
   connectors, and radio modules were among them.
 - Parts of a model now count as contacts if they have exactly the color of a contact found on the
   board and are not thicker than it. Bodies in the color of their pins and locating pegs stay plastic.
-- Cut edges of a board follow the color of the solder mask beside them, also when it changes.
 - Dense copper areas are built faster when a board opens in 3D for the first time.
 - Exported files are the same as before.
 
@@ -29,5 +28,7 @@ Shrouded headers of the KiCad library on a made-up board. Made on 2026-12-28.
 ## Dependencies and scope
 
 - `pcb-scene3d-viewer` advances from 2.2.14 to 2.2.17. It holds the whole change.
+  Its cut edges follow the color of the solder mask when that changes. The app always draws the mask in
+  green, so edges look as before here.
 - The app itself has only a new test.
 - App metadata and generated structured data advance to 1.17.43.
