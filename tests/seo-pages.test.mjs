@@ -80,7 +80,62 @@ test('SEO landing pages expose canonical metadata, app CTAs, and PCB Styler link
         assert.match(html, /no upload/i, route)
         assert.match(html, /href="\/"/, route)
         assert.match(html, /href="https:\/\/pcb-styler\.app\//, route)
-        assert.match(html, /src="\/og\/ecadforge-viewer-pcb\.png"/, route)
+    }
+})
+
+test('Open Graph, Twitter and structured data share one public preview on every landing page', async () => {
+    for (const route of ['/', ...seoRoutes]) {
+        const html = await readStaticPage(route)
+        const graph = parseStructuredData(html)['@graph']
+        const image = findGraphNode(graph, 'ImageObject')
+        const app = findGraphNode(graph, 'SoftwareApplication')
+        assert.equal(image.url, siteUrl + 'og/ecad-forge-3d.png', route)
+        assert.equal(image.width, 1200, route)
+        assert.equal(image.height, 630, route)
+        assert.match(image.caption, /ECAD Forge.*3D/, route)
+        assert.equal(app.image['@id'], image['@id'], route)
+        assert.notEqual(app.screenshot?.['@id'], image['@id'], route)
+
+        const head = html.split('</head>')[0]
+        const tags = [
+            ...head.matchAll(
+                /<meta\s+(property|name)="([^"]+)"\s+content="([^"]+)"/g
+            )
+        ]
+        assert.match(head, /property="og:title"\s+content="[^"]+"/, route)
+        assert.match(head, /property="og:description"\s+content="[^"]+"/, route)
+        for (const [key, value] of Object.entries({
+            'og:url': new URL(route, siteUrl).href,
+            'og:type': 'website',
+            'og:image': image.url,
+            'og:image:type': 'image/png',
+            'og:image:width': String(image.width),
+            'og:image:height': String(image.height),
+            'og:image:alt': image.caption,
+            'twitter:card': 'summary_large_image',
+            'twitter:image': image.url,
+            'twitter:image:alt': image.caption
+        })) {
+            const matches = tags.filter(([, , name]) => name === key)
+            const label = route + ' ' + key
+            assert.equal(matches.length, 1, label)
+            assert.equal(
+                matches[0][1],
+                key.startsWith('og:') ? 'property' : 'name',
+                label
+            )
+            assert.equal(matches[0][3], value, label)
+        }
+
+        if (route !== '/') {
+            const preview = html.match(/<img\s+src="\/og\/[^"]+"[^>]*>/)?.[0]
+            assert.ok(preview, route)
+            assert.ok(
+                preview.includes('src="' + new URL(image.url).pathname + '"'),
+                route
+            )
+            assert.ok(preview.includes('alt="' + image.caption + '"'), route)
+        }
     }
 })
 

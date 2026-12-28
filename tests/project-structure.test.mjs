@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import { access, readFile, readdir } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import test from 'node:test'
@@ -280,28 +279,19 @@ test('app shell exposes indexable search metadata', async () => {
 })
 
 /**
- * Verifies the public social card uses the refreshed PCB-oriented render at
- * the dimensions expected by Open Graph consumers.
+ * Verifies that the published image is a complete PNG at the advertised size.
  */
-test('social preview image uses the refreshed PCB-oriented asset', async () => {
-    const preview = await readFile(
-        new URL('src/og/ecadforge-viewer-pcb.png', root)
-    )
-    const generatorRaw = await readFile(
-        new URL('scripts/SocialPreviewGenerator.mjs', root),
-        'utf8'
-    )
-    const staleChartPreviewDigest =
-        'd2da5449cde11f9c82034c779688bc800537f07555270c74e15cd1bf1bac92e9'
-    const digest = createHash('sha256').update(preview).digest('hex')
+test('social preview is a 1200 by 630 PNG', async () => {
+    const preview = await readFile(new URL('src/og/ecad-forge-3d.png', root))
 
-    assert.equal(preview.subarray(1, 4).toString('ascii'), 'PNG')
+    assert.equal(preview.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+    assert.equal(preview.subarray(12, 16).toString('ascii'), 'IHDR')
     assert.deepEqual(readPngDimensions(preview), {
         width: 1200,
         height: 630
     })
-    assert.notEqual(digest, staleChartPreviewDigest)
-    assert.doesNotMatch(generatorRaw, /HorizontalScaleCanvas/)
+    assert.ok(preview.includes('IDAT'))
+    assert.equal(preview.subarray(-8, -4).toString('ascii'), 'IEND')
 })
 
 /**

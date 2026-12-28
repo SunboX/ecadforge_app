@@ -1,6 +1,6 @@
 # Bundled ECAD Forge demo projects
 
-These files are included only as sample projects for local browser parsing.
+The app uses these sample projects for local browser parsing.
 
 ## Altium sample
 
@@ -13,6 +13,8 @@ These files are included only as sample projects for local browser parsing.
 - Source: https://github.com/tommy-gilligan/RP2040-minimal-design
 - Files: `kicad/RP2040_minimal.kicad_pro`, `kicad/RP2040_minimal.kicad_sch`, `kicad/RP2040_minimal.kicad_pcb`
 - License: BSD-3-Clause, preserved in `kicad/LICENSE-BSD-3-Clause.txt`
+
+The social preview in `../og/ecad-forge-3d.png` uses this board layout and a selection of the component models below.
 
 ### Component models
 

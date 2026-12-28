@@ -205,6 +205,12 @@ remains accessible when JavaScript or WebMCP is unavailable.
     when the strong ETag, byte range and total length match. A fresh full
     response replaces the previous bytes. Cancelling a preview stops retries.
 
+## Public link previews
+
+The home page and each search landing page declare the same 1200 × 630 PNG
+and description in the initial Open Graph, large Twitter card and JSON-LD
+metadata. The public image URL works independently of the release directory.
+
 ## WebMCP observability acceptance
 
 - Preserve all loaded-design tool results, thrown errors and native abort reasons.

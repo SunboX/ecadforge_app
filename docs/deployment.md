@@ -29,6 +29,18 @@ their root URL. The HTML and PHP files below `/releases/` and the stored
 `root.htaccess` answer 404 when they are requested directly, so search engines see each
 page once and server files have no public address. There is no service worker.
 
+## Link previews
+
+The home page and eight public landing pages share `/og/ecad-forge-3d.png`.
+The artwork combines a 3D render of the [KiCad demo](../src/demo/NOTICE.md)
+with a drawing of its copper layer from the same camera angle. The static
+build copies the finished PNG. It needs no rendering tools.
+
+When replacing this image, use a new filename so caches can distinguish it.
+Keep the Open Graph and Twitter tags, the landing page images and
+`SeoStructuredDataBuilder` in sync. Run `npm run sync:structured-data`
+before checking the deployment.
+
 ## Few files, kept by the browser
 
 One interrupted HTTP/2 connection can take several module requests down with it.

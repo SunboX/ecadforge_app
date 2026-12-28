@@ -6,7 +6,7 @@ const appId = siteUrl + '#app'
 const primaryImageId = siteUrl + '#primary-image'
 const repositoryUrl = 'https://github.com/SunboX/ecadforge_app'
 const mastodonUrl = 'https://mastodon.social/@sonnenkiste'
-const previewImageUrl = siteUrl + 'og/ecadforge-viewer-pcb.png'
+const previewImageUrl = siteUrl + 'og/ecad-forge-3d.png'
 const licenseUrl = 'https://www.gnu.org/licenses/agpl-3.0.html'
 const appDescription =
     'Open Altium, KiCad, Gerber and CircuitJSON designs locally in your browser. View schematics, PCB layouts, fabrication layers, 3D boards, BOMs and diagnostics without uploading your files.'
@@ -141,7 +141,7 @@ export class SeoStructuredDataBuilder {
     }
 
     /**
-     * Builds the shared Open Graph screenshot image node.
+     * Describes the shared social preview and landing page illustration.
      * @returns {object}
      */
     static #buildPrimaryImageNode() {
@@ -149,7 +149,8 @@ export class SeoStructuredDataBuilder {
             '@type': 'ImageObject',
             '@id': primaryImageId,
             url: previewImageUrl,
-            caption: 'ECAD Forge PCB, schematic, 3D and BOM viewer',
+            caption:
+                'The ECAD Forge logo beside a circuit board that blends from a 3D assembly into its copper layout.',
             width: 1200,
             height: 630
         }
@@ -192,7 +193,6 @@ export class SeoStructuredDataBuilder {
             runtimePlatform: 'Modern browser with JavaScript enabled',
             isAccessibleForFree: true,
             featureList: appFeatureList,
-            screenshot: SeoStructuredDataBuilder.#reference(primaryImageId),
             image: SeoStructuredDataBuilder.#reference(primaryImageId),
             creator: SeoStructuredDataBuilder.#reference(publisherId),
             publisher: SeoStructuredDataBuilder.#reference(publisherId),

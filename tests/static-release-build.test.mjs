@@ -454,9 +454,14 @@ test('public addresses keep their root path', async () => {
     const html = await readRelease('index.html')
     assert.match(html, /href="\/favicon\.svg/)
     assert.match(html, /href="\/privacy\.html"/)
+    assert.ok(files.includes('og/ecad-forge-3d.png'))
     assert.match(
         html,
-        /content="https:\/\/ecadforge\.app\/og\/ecadforge-viewer-pcb\.png"/
+        /property="og:image"\s+content="https:\/\/ecadforge\.app\/og\/ecad-forge-3d\.png"/
+    )
+    assert.match(
+        html,
+        /name="twitter:image"\s+content="https:\/\/ecadforge\.app\/og\/ecad-forge-3d\.png"/
     )
     assert.match(
         await readRelease('kicad-viewer-online.html'),
