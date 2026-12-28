@@ -241,6 +241,8 @@ npm run build:static
 - `tests/core/schematic-sheet-size.test.mjs`: the overview states the size of generated
   KiCad and native Altium sheets in millimeters, named and custom, lying and upright, and
   leaves the size of CircuitJSON sheets as stated
+- `tests/core/kicad-sheet-title-blocks.test.mjs`: the title block of every sheet of a
+  generated KiCad project states its own path and page, in the first and in the final drawing
 - `tests/core/kicad-schematic-part-properties.test.mjs`: generated KiCad sheets
   find their parts by hidden symbol properties, keep leading zeros, list parts
   with other manufacturer part numbers in rows of their own, and count a part of

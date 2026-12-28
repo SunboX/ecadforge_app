@@ -401,6 +401,9 @@ remains accessible when JavaScript or WebMCP is unavailable.
 - Changing the preference preserves zoom, pan, component and net selection.
   The first drawing and the final drawing agree even when other project files
   finish loading later.
+- The title block of a KiCad sheet states its page, the number of sheets, its path, and its
+  name as KiCad does. The path of a root sheet is `/`, also when the project names it. A file
+  that several sheets use shows the values of its lowest page.
 - Embedded drawing sheets come from the owning project's root schematic.
   A selected child sheet uses the same layout on its first and final drawing.
 - Project-relative paths may address another folder in the same archive or
