@@ -7,6 +7,11 @@ The app uses these sample projects for local browser parsing.
 - Source: https://github.com/nodemcu/nodemcu-devkit
 - Files: `altium/NODEMCU_ESP12.SchDoc`, `altium/NODEMCU_ESP12.PcbDoc`
 - License: MIT, preserved in `altium/LICENSE-MIT.txt`
+- Changed for ECAD Forge on 2026-12-28: three of the 3D models inside the board file
+  follow photos of the real board. The USB socket has a metal shell, a black insulator,
+  and gold contacts. The ESP-12 module has gold pads, a gold antenna, a metal shield
+  with its marking, and an LED with solder joints. The LED next to the USB socket has the same colors.
+  Outlines, positions, layout, and electrical data are unchanged.
 
 ## KiCad sample
 
