@@ -514,6 +514,9 @@ metadata. The public image URL works independently of the release directory.
   areas, at the ends of tracks, and under other pads and texts, for boards of every format.
 - Connected lines are one body in exported files, on copper and on the silkscreen, and cover the
   same places as in the board. GLTF and GLB files hold equal corners of a body once.
+- In GLB, tracks, arcs and copper lettering sit above pours on both faces.
+  Pads sit above the tracks and the plating stays visible inside drilled holes.
+  STEP, WRL and JSON glTF retain the original dimensions.
 - A slot in a turned pad points the same way in the board view, in 3D, and in exported files.
 
 ## Round corners of rectangles

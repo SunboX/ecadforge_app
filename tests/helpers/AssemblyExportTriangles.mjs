@@ -9,6 +9,29 @@ globalThis.ProgressEvent ??= class extends Event {}
 const MM_PER_METER = 1000
 
 /**
+ * Finds the outer faces of drawings on a board without pads or parts.
+ * In GLB the fills lie 6.35 µm below the strokes. Check the two planes
+ * separately so sloping walls never contribute to the drawing.
+ * @param {number[][][]} triangles Exported triangles in millimeters.
+ * @param {number} up Outward direction on the vertical axis.
+ * @param {boolean} separateCopper Whether the drawing has two copper planes.
+ * @returns {number[][][]} Triangles on the drawing planes.
+ */
+export function drawingFaces(triangles, up, separateCopper) {
+    let height = -Infinity
+    for (const corner of triangles.flat()) {
+        height = Math.max(height, corner[1] * up)
+    }
+    const heights = separateCopper ? [height, height - 0.00635] : [height]
+    const tolerance = separateCopper ? 0.00001 : 0.004
+    return heights.flatMap((plane) =>
+        triangles.filter((triangle) =>
+            triangle.every(([, y]) => Math.abs(y * up - plane) < tolerance)
+        )
+    )
+}
+
+/**
  * Lists the triangles of a loaded scene, or of a group of the 3D view.
  * @param {object} scene Scene or group.
  * @param {number} scale Millimeters per unit.

@@ -5,7 +5,8 @@ import { EcadScene3dService } from '../../src/core/ecad/EcadScene3dService.mjs'
 import { PcbAssemblyExportService } from '../../src/core/PcbAssemblyExportService.mjs'
 import {
     ASSEMBLY_READERS,
-    covers
+    covers,
+    drawingFaces
 } from '../helpers/AssemblyExportTriangles.mjs'
 
 const WIDTH = 80
@@ -149,17 +150,13 @@ for (const [format, kind, name] of CASES) {
         const triangles = await ASSEMBLY_READERS[format](new Uint8Array(bytes))
 
         for (const up of [1, -1]) {
-            let height = -Infinity
-            for (const corner of triangles.flat()) {
-                height = Math.max(height, corner[1] * up)
-            }
-            const face = triangles
-                .filter((triangle) =>
-                    triangle.every(([, y]) => Math.abs(y * up - height) < 0.004)
-                )
-                .map((triangle) =>
-                    triangle.map(([x, , z]) => [x + WIDTH / 2, z + HEIGHT / 2])
-                )
+            const face = drawingFaces(
+                triangles,
+                up,
+                format === 'glb' && kind === 'Cu'
+            ).map((triangle) =>
+                triangle.map(([x, , z]) => [x + WIDTH / 2, z + HEIGHT / 2])
+            )
             const code = finders(up)
             for (const dy of [0, PART]) {
                 const isDrawn = ([x, y]) =>

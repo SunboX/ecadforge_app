@@ -68,6 +68,7 @@ export class PcbAssemblyExportService {
                 PcbAssemblyGeometryBuilder.build(sceneDescription, {
                     modelMeshLoader: loadPlacement,
                     progress: buildProgress,
+                    separateCopperSurfaces: format === 'glb',
                     ...PcbAssemblyExportService.#geometryBuildOptions(options)
                 }),
             PcbAssemblyExportService.#networkModelOptions(options)

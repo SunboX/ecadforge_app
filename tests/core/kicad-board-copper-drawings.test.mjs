@@ -4,7 +4,8 @@ import { EcadParserService } from '../../src/core/ecad/EcadParserService.mjs'
 import { PcbAssemblyExportService } from '../../src/core/PcbAssemblyExportService.mjs'
 import {
     ASSEMBLY_READERS as READERS,
-    covers
+    covers,
+    drawingFaces
 } from '../helpers/AssemblyExportTriangles.mjs'
 
 const CELL = 10
@@ -90,21 +91,15 @@ function madeBoard() {
 }
 
 /**
- * Measures the outermost copper of one face in every cell of the board.
+ * Measures all visible copper on one face in every cell of the board.
  * @param {number[][][]} triangles Triangles of the file, with the board around the origin.
  * @param {1 | -1} up Direction the face looks to.
+ * @param {string} format Export format.
  * @returns {Map<string, { box: number[], isCovered: (point: number[]) => boolean }>} Copper by `column,row`.
  */
-function faceCopper(triangles, up) {
-    let height = -Infinity
-    for (const corner of triangles.flat()) {
-        height = Math.max(height, corner[1] * up)
-    }
+function faceCopper(triangles, up, format) {
     const cells = new Map()
-    for (const triangle of triangles) {
-        if (triangle.some(([, y]) => Math.abs(y * up - height) > 0.004)) {
-            continue
-        }
+    for (const triangle of drawingFaces(triangles, up, format === 'glb')) {
         const corners = triangle.map(([x, , z]) => [
             x + (SHAPES.length * CELL) / 2,
             z + (5 * CELL) / 2
@@ -159,7 +154,7 @@ for (const format of Object.keys(READERS)) {
             [1, [0, 3]],
             [-1, [1, 4]]
         ]) {
-            const copper = faceCopper(triangles, up)
+            const copper = faceCopper(triangles, up, format)
             // Neither the other face nor the inner layer shows here.
             assert.deepEqual(
                 [...copper.keys()].sort(),

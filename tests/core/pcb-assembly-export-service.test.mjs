@@ -3,6 +3,7 @@ import test from 'node:test'
 import { PcbAssemblyExportService } from '../../src/core/PcbAssemblyExportService.mjs'
 import { PcbAssemblyExportProgressText } from '../../src/ui/PcbAssemblyExportProgressText.mjs'
 import { UiText } from '../../src/ui/UiText.mjs'
+import { ASSEMBLY_READERS } from '../helpers/AssemblyExportTriangles.mjs'
 
 /**
  * Builds a compact scene description with board, fabrication details, and
@@ -338,6 +339,91 @@ test('PcbAssemblyExportService exports a full PCB assembly as GLB', async () => 
     assert.equal(gltf.cameras[0].type, 'perspective')
     assert.ok(findCameraNode(gltf).translation.every(Number.isFinite))
     assert.ok(result.meshCount > 0)
+})
+
+/**
+ * Measures one coordinate of an exported body in mils, including its
+ * translation when several nodes share the same mesh.
+ * @param {object} gltf Parsed scene.
+ * @param {string} name Body name.
+ * @param {'min'|'max'} bound End of the axis to measure.
+ * @param {number} axis Height is Y in glTF.
+ * @returns {number}
+ */
+function meshBound(gltf, name, bound, axis = 1) {
+    const node = gltf.nodes.find((entry) => entry.name === name)
+    assert.ok(node, name)
+    const { POSITION } = gltf.meshes[node.mesh].primitives[0].attributes
+    const local = gltf.accessors[POSITION][bound][axis]
+    return (local + (node.translation?.[axis] || 0)) / 0.0000254
+}
+
+test('only GLB separates copper surfaces on textured and plain board faces', async () => {
+    const service = new PcbAssemblyExportService({
+        boardTextureRenderer: {
+            render: () => ({ bottom: 'data:image/png;base64,YQ==' })
+        }
+    })
+    const { board, detail } = createSceneDescription()
+    const sides = ['top', 'bottom']
+    detail.tracks.push({ ...detail.tracks[0], layer: 'bottom' })
+    detail.fills.unshift({ ...detail.fills[0], layer: 'top' })
+    detail.arcs = sides.map((layer) => ({
+        layer,
+        radius: 40,
+        width: 10,
+        sweepAngle: 90
+    }))
+    const sceneDescription = { board, detail }
+    for (const format of ['gltf', 'glb']) {
+        const { bytes } = await service.export({ format, sceneDescription })
+        const gltf =
+            format === 'glb'
+                ? parseGlbJson(bytes)
+                : JSON.parse(new TextDecoder().decode(bytes))
+        assert.equal(gltf.images.length, 1)
+        const rise = format === 'glb' ? 0.25 : 0
+        // The unmodified copper ends 2.2 mil above each board face.
+        const surface = board.thicknessMil / 2 + 2.2
+        for (const [index, side] of sides.entries()) {
+            const bound = side === 'top' ? 'max' : 'min'
+            const sign = side === 'top' ? 1 : -1
+            for (const [name, offset] of [
+                [`copper-${side}-fill-${index + 1}`, 0],
+                [`copper-${side}-track-${index + 1}`, rise],
+                [`copper-${side}-arc-${index + 1}`, rise],
+                [`pad-${side}-1`, 2 * rise]
+            ]) {
+                const height = sign * meshBound(gltf, name, bound)
+                assert.ok(
+                    Math.abs(height - surface - offset) < 0.001,
+                    `${format} ${name} at ${height} mil`
+                )
+            }
+        }
+        const text = meshBound(gltf, 'copper-top-text-1-island-1', 'max')
+        assert.ok(Math.abs(text - surface - rise) < 0.001)
+        const width =
+            meshBound(gltf, 'via-1', 'max', 0) -
+            meshBound(gltf, 'via-1', 'min', 0)
+        assert.ok(
+            Math.abs(width - (detail.vias[0].diameter - 2 * rise)) < 0.001
+        )
+    }
+})
+
+test('STEP and WRL retain the physical copper thickness on both faces', async () => {
+    const service = new PcbAssemblyExportService()
+    const { board, detail } = createSceneDescription()
+    const sceneDescription = { board, detail: { pads: detail.pads } }
+    const surface = (board.thicknessMil / 2 + 2.2) * 0.0254
+    for (const format of ['step', 'wrl']) {
+        const { bytes } = await service.export({ format, sceneDescription })
+        const triangles = await ASSEMBLY_READERS[format](bytes)
+        const heights = triangles.flat().map(([, y]) => y)
+        assert.ok(Math.abs(Math.max(...heights) - surface) < 0.00001, format)
+        assert.ok(Math.abs(Math.min(...heights) + surface) < 0.00001, format)
+    }
 })
 
 test('PcbAssemblyExportService forwards GLB scene camera options', async () => {
