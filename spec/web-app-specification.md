@@ -500,6 +500,8 @@ metadata. The public image URL works independently of the release directory.
 - The board view shows a KiCad board as it is cut, on both sides: slots, holes, and other cutouts
   stay empty, also those that parts bring along, and round boards are round. A slot across several
   boards leaves nothing between them, and slots of a part are no boards, wherever the part is.
+- A KiCad file without a board edge gets a rectangle around everything as its board, with 4 mm of room.
+  It has the same size in the board view, in 3D, in exported files, and in the overview.
 - Loose lines, repeated lines, and gaps of up to 0.01 mm in the outline do not change the shape
   of the board, in the board view, in 3D, and in exported files.
 - The order and direction in which a Gerber file draws the lines of an edge do not change the shape

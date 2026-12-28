@@ -182,5 +182,5 @@ test('slots of a part are no boards, with or without an edge around them', async
         ].map(([x, y]) => alone.app.showsBoard(x, y)),
         [true, true, false, false]
     )
-    assert.equal(statedSize(alone.documentModel), '20 x 20 mm')
+    assert.equal(statedSize(alone.documentModel), '28 x 28 mm')
 })
