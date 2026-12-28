@@ -26,6 +26,8 @@ const projectRoot = fileURLToPath(new URL('../', import.meta.url))
 const STATIC_IMPORT = /(?:\bfrom|\bimport)"([\w./:@?=-]+)"/g
 const LAZY_IMPORT = /\bimport\("([\w./:@?=-]+)"\)/g
 const IMPORT_WORKER = 'node_modules/trislate/src/browser/import-worker.mjs'
+const GEOMETRY_WORKER =
+    'node_modules/pcb-scene3d-viewer/src/PcbScene3dGeometryWorker.mjs'
 const scratch = await mkdtemp(path.join(tmpdir(), 'static-release-'))
 const outputRoot = path.join(scratch, 'deploy')
 const build = await StaticDeployBuilder.build({
@@ -160,7 +162,7 @@ test('every module reachable from the app stays inside its release', async () =>
         'workers/pcb-scene3d.worker.mjs',
         'workers/spice-simulation.worker.mjs',
         'ui/PcbObjectOpacityPreviewWorker.mjs',
-        'node_modules/pcb-scene3d-viewer/src/PcbScene3dGeometryWorker.mjs',
+        GEOMETRY_WORKER,
         IMPORT_WORKER,
         ...['altium', 'circuitjson', 'gerber', 'kicad'].map(
             (name) =>
@@ -297,22 +299,24 @@ test('STEP hints point only to the large lazy chunks of the deployed reader', as
 })
 
 /**
- * Sends one request to the import worker of the release, in a thread with the
+ * Sends one request to a worker of the release, in a thread with the
  * messages of a browser worker.
+ * @param {string} entry Worker module relative to the release root.
  * @param {object} request
  * @param {string} [releaseRoot] Directory that holds the release.
  * @returns {Promise<object>} Its answer. Rejects when the worker fails.
  */
-async function askImportWorker(request, releaseRoot = build.releaseRoot) {
-    const file = path.join(releaseRoot, IMPORT_WORKER)
+async function askWorker(entry, request, releaseRoot = build.releaseRoot) {
+    const file = path.join(releaseRoot, entry)
     const script = `import { parentPort } from 'node:worker_threads'
         globalThis.location = { href: 'https://site.test/' }
-        globalThis.self = {
+        globalThis.self = globalThis
+        Object.assign(globalThis, {
             addEventListener: (type, listener) =>
                 parentPort.on(type, (data) => listener({ data })),
             postMessage: (message, transfer) =>
                 parentPort.postMessage(message, transfer)
-        }
+        })
         await import(${JSON.stringify(pathToFileURL(file).href)})`
     const worker = new Worker(
         new URL('data:text/javascript,' + encodeURIComponent(script))
@@ -327,6 +331,31 @@ async function askImportWorker(request, releaseRoot = build.releaseRoot) {
         await worker.terminate()
     }
 }
+
+test('the deployed geometry worker builds shaded board edges without an outline', async () => {
+    const answer = await askWorker(GEOMETRY_WORKER, {
+        type: 'scene3d:geometry-build',
+        requestId: 1,
+        kind: 'board',
+        threeModuleUrl: import.meta.resolve('three'),
+        sceneDescription: {
+            board: {
+                widthMil: 300,
+                heightMil: 200,
+                thicknessMil: 62,
+                viewColors: { surfaceColor: 0x103052, edgeColor: 0xefefef }
+            },
+            detail: {}
+        }
+    })
+    assert.equal(answer.type, 'scene3d:geometry-success', answer.message)
+    const objects = [answer.geometry.object]
+    for (const object of objects) objects.push(...object.children)
+    assert.ok(
+        objects.some((object) => object.userData.scene3dBoardFaceMaterial)
+    )
+    assert.ok(!objects.some((object) => object.type.startsWith('Line')))
+})
 
 test('the import worker of the release reads STEP models as the package does', async () => {
     const step = new TextEncoder().encode(
@@ -343,7 +372,7 @@ test('the import worker of the release reads STEP models as the package does', a
     )
     const params = { linearUnit: 'inch', angularDeflection: 0.35 }
     const expected = await ReadStepFile(step, params)
-    const { id, result } = await askImportWorker({
+    const { id, result } = await askWorker(IMPORT_WORKER, {
         id: 7,
         format: 'step',
         buffer: step,
@@ -395,7 +424,8 @@ test('the import worker starts small and reports a reader that does not arrive',
     }
     // Without this error the 3D view would wait for the model forever.
     await assert.rejects(
-        askImportWorker(
+        askWorker(
+            IMPORT_WORKER,
             { id: 1, format: 'step', buffer: new Uint8Array(1) },
             partialRoot
         ),

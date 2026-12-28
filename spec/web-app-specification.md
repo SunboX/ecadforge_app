@@ -567,6 +567,12 @@ remains accessible when JavaScript or WebMCP is unavailable.
   the board view, on the silkscreen and on copper of both sides, also for turned and
   mirrored texts and for several lines.
 
+## Board edges in the 3D view
+
+- The mask and laminate define the cut edge without an extra perimeter line.
+- When a board turns, only the silkscreen on the face towards the camera is
+  visible. Print near a cut stays on its own side, including at rounded corners.
+
 ## Sidebar of the 3D view
 
 - A button at the right end of the 3D toolbar hides the sidebar with the detail

@@ -921,6 +921,10 @@ After changes to the silkscreen in 3D, open a made-up package with bare round pa
 silkscreen areas: beside a gap of the area, across a corner, and wider than a narrow area. The gap,
 the pads, and both ends of the narrow area have to be seen, and no area may reach beyond its edge.
 
+Check a dark board with a pale substrate and white silkscreen reaching the edge of its back.
+View the front at an angle and zoom in on a rounded corner. Neither rim of the cut wall should
+have a bright line. Turn the board over and check that the white print reaches its original edge.
+
 After changes to the sliders of objects, move every slider to 50 % and to 0 % on a KiCad, an
 Altium, a CircuitJSON, and a Gerber board, on both sides. Its objects have to become pale and
 disappear, and nothing else may change. Point at and click on what has disappeared: the pointer
