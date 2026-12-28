@@ -4,6 +4,7 @@ import { EcadDocumentType } from './ecad/EcadDocumentType.mjs'
 import { EcadFormatRegistry } from './ecad/EcadFormatRegistry.mjs'
 import { EcadPartFacts } from './ecad/EcadPartFacts.mjs'
 import { EcadProjectPath } from './ecad/EcadProjectPath.mjs'
+import { SelectedPartUnits } from './SelectedPartUnits.mjs'
 
 /**
  * Finds the rows of one part in the open documents. A board and its sheets are
@@ -158,6 +159,7 @@ export class SelectedPartRows {
      */
     static #drawings(documents, board, key, reference) {
         const home = (board || documents[0]).documentModel
+        const value = SelectedPartRows.#text(board?.source?.display_value)
         const sheets = documents
             .filter(
                 ({ documentModel }) =>
@@ -189,7 +191,9 @@ export class SelectedPartRows {
                 ...sheet,
                 rank: [
                     ...sheet.rank,
-                    SelectedPartRows.#hasSameValue(sheet.units[0], board)
+                    sheet.units.some(
+                        (unit) => SelectedPartUnits.value(unit) === value
+                    )
                         ? 0
                         : 1
                 ]
@@ -200,7 +204,7 @@ export class SelectedPartRows {
         if (!sheets.length) return []
 
         const [nearest, ...others] = sheets
-        const drawings = SelectedPartRows.#distinctUnits(nearest.units)
+        const drawings = SelectedPartUnits.distinct(nearest.units, reference)
         const pads = SelectedPartRows.#pads(board)
         for (const { units, rank } of others) {
             // Sheets of another folder tree belong to another project.
@@ -209,7 +213,7 @@ export class SelectedPartRows {
                 .every((value, index) => value === nearest.rank[index])
             if (!isBeside) continue
             for (const unit of units) {
-                if (SelectedPartRows.#isFurtherUnit(drawings, unit, pads)) {
+                if (SelectedPartUnits.isFurther(drawings, unit, pads)) {
                     drawings.push(unit)
                 }
             }
@@ -247,72 +251,6 @@ export class SelectedPartRows {
     }
 
     /**
-     * Leaves out what one document draws twice. A unit repeats another with
-     * its number. Any other drawing repeats those that have all of its pins.
-     * Symbols of other parts can have the same reference, so the numbered units
-     * come first, and none of them is missing because of such a symbol.
-     * @param {object[]} units Units of one document.
-     * @returns {object[]} Units in the order of the document.
-     */
-    static #distinctUnits(units) {
-        const settings = ({ component }) =>
-            component.metadata?.kicad_symbol || {}
-        const isNumbered = (unit) => settings(unit).unit > 0
-        const { unitCount } = settings(units.find(isNumbered) || units[0])
-        const isOfPart = (unit) =>
-            isNumbered(unit) && settings(unit).unitCount === unitCount
-        const numbers = new Set()
-        const drawn = new Set()
-        const isNew = (unit) => {
-            const pins = SelectedPartRows.#pins(unit)
-            const { unit: number } = settings(unit)
-            const isAdded = isOfPart(unit)
-                ? !numbers.has(number)
-                : !pins.length || pins.some((pin) => !drawn.has(pin))
-            if (isOfPart(unit)) numbers.add(number)
-            pins.forEach((pin) => drawn.add(pin))
-            return isAdded
-        }
-        const kept = new Set([
-            ...units.filter(isOfPart).filter(isNew),
-            ...units.filter((unit) => !isOfPart(unit)).filter(isNew)
-        ])
-        return units.filter((unit) => kept.has(unit))
-    }
-
-    /**
-     * Tells whether a unit on another sheet belongs to the part. It then has
-     * the same symbol and brings pins of its own, for which the footprint has
-     * pads. Another part or an older copy of the sheet has another symbol,
-     * repeats the pins, or numbers them differently.
-     * @param {object[]} drawings Units found so far.
-     * @param {object} unit Unit of another sheet.
-     * @param {Set<string>} pads Numbers of the pads.
-     * @returns {boolean}
-     */
-    static #isFurtherUnit(drawings, unit, pads) {
-        const [first] = drawings
-        const names = [unit, first].map(({ source }) =>
-            SelectedPartRows.#text(
-                source.library_reference || source.manufacturer_part_number
-            )
-        )
-        if (names[0] !== names[1]) return false
-
-        const drawn = new Set(
-            drawings.flatMap((drawing) => SelectedPartRows.#pins(drawing))
-        )
-        const pins = SelectedPartRows.#pins(unit)
-        const added = pins.filter((pin) => !drawn.has(pin))
-        const isPadNamed = [...drawn].some((pin) => pads.has(pin))
-        return (
-            added.some((pin) => !isPadNamed || pads.has(pin)) &&
-            (added.length === pins.length ||
-                SelectedPartRows.#hasSameValue(unit, first))
-        )
-    }
-
-    /**
      * Returns the numbers of the pads that the footprint has.
      * @param {{ elements: object[], component: object } | null} board Footprint of the part.
      * @returns {Set<string>}
@@ -341,45 +279,13 @@ export class SelectedPartRows {
     }
 
     /**
-     * Returns the numbers of the pins that a unit draws, or their names where
-     * they have no number.
-     * @param {{ elements: object[], component: object }} unit Drawn unit.
-     * @returns {string[]}
-     */
-    static #pins({ elements, component }) {
-        const ports = new Map()
-        const drawn = []
-        for (const element of elements) {
-            if (element?.type === 'source_port') {
-                ports.set(element.source_port_id, element)
-            } else if (
-                element?.type === 'schematic_port' &&
-                SelectedPartRows.isOwned(element, component)
-            ) {
-                drawn.push(element)
-            }
-        }
-        return drawn
-            .map((port) => ports.get(port.source_port_id) || port)
-            .map(
-                (port) =>
-                    SelectedPartRows.pinNumber(port) ||
-                    'name:' + SelectedPartRows.#text(port.name)
-            )
-    }
-
-    /**
      * Tells whether a row draws a part of a schematic component or symbol.
      * @param {object} element Candidate row.
      * @param {object} component Schematic component or symbol.
      * @returns {boolean}
      */
     static isOwned(element, component) {
-        return ['schematic_component_id', 'schematic_symbol_id'].some(
-            (field) =>
-                Boolean(component[field]) &&
-                element?.[field] === component[field]
-        )
+        return SelectedPartUnits.isOwned(element, component)
     }
 
     /**
@@ -400,19 +306,6 @@ export class SelectedPartRows {
                 EcadDocumentType.fileName(documentModel)
             )
         ]
-    }
-
-    /**
-     * Tells whether two finds of a part state the same value.
-     * @param {{ source: object | null }} left First find.
-     * @param {{ source: object | null } | null} right Second find.
-     * @returns {boolean}
-     */
-    static #hasSameValue(left, right) {
-        return (
-            SelectedPartRows.#text(left.source?.display_value) ===
-            SelectedPartRows.#text(right?.source?.display_value)
-        )
     }
 
     /**

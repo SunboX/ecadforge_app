@@ -14,6 +14,7 @@ import { SelectedPartModelAssets } from './SelectedPartModelAssets.mjs'
 import { SelectedPartModelMaterials } from './SelectedPartModelMaterials.mjs'
 import { SelectedPartResolver } from './SelectedPartResolver.mjs'
 import { SelectedPartStitchedModelExporter } from './SelectedPartStitchedModelExporter.mjs'
+import { SelectedPartUnits } from './SelectedPartUnits.mjs'
 import { EcadDocumentType } from './ecad/EcadDocumentType.mjs'
 import { EcadEmbeddedModelAssets } from './ecad/EcadEmbeddedModelAssets.mjs'
 import { EcadFormatRegistry } from './ecad/EcadFormatRegistry.mjs'
@@ -165,7 +166,17 @@ export class SelectedPartExportService {
      * @returns {{ entries: { path: string, bytes: Uint8Array, contentType: string }[], diagnostics: object[], symbolStatus: string }}
      */
     static #buildRowsTarget(format, selectedPart, models, partName) {
-        const { rows } = selectedPart
+        // An Altium library holds the part as one symbol. KiCad and CircuitJSON
+        // keep other symbols with its reference apart.
+        const rows =
+            format === 'altium'
+                ? {
+                      ...selectedPart.rows,
+                      drawings: SelectedPartUnits.ofOneSymbol(
+                          selectedPart.rows.drawings
+                      )
+                  }
+                : selectedPart.rows
         const model = SelectedPartCircuitJson.build(rows, partName)
         const exporter = {
             kicad: SelectedPartKicadRowsExporter,

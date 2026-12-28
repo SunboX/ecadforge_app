@@ -611,9 +611,14 @@ metadata. The public image URL works independently of the release directory.
   lines, fills, and texts. Its origin is the one it has on the sheet. Units on
   other open sheets of the project belong to it.
 - Other symbols of the sheet can have the reference of the part. Units of the part
-  are never missing because of them. Such a symbol comes with the part if it has
-  pins of its own, and in KiCad it is a symbol without a letter behind the
-  reference.
+  are never missing because of them, also on further sheets. Such a symbol comes with
+  the part to KiCad and CircuitJSON, also if it has the same pins. With one unit it has
+  no letter behind the reference in KiCad. What the sheet draws twice comes once: a unit,
+  or a symbol with one unit whose fields are all the same.
+- An Altium library holds one symbol, in which every pin stands once. Another symbol
+  with the reference adds to it only if it brings further pins.
+- While the reference still waits for its number, such as `R?`, only one of the symbols
+  comes with the part.
 - A sheet of another design lends the part nothing, although it has a part with the
   same reference: no symbol, no name, and no value. The export is then the same as
   without this sheet, in every format. A part that is selected on a sheet likewise gets
