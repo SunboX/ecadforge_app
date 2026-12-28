@@ -496,7 +496,10 @@ remains accessible when JavaScript or WebMCP is unavailable.
   of the board, in the board view, in 3D, and in exported files.
 - The order and direction in which a Gerber file draws the lines of an edge do not change the shape
   of the board either. Round corners are round, and cutouts and windows are open.
-- The overview states the board in its full size, with long arcs and curves as far as they reach.
+- A file can hold several boards, beside each other or one within a cutout of another. All of them
+  are shown in the board view, in 3D, and in exported files, each with its own cutouts.
+- The overview states the board in its full size, with long arcs and curves as far as they reach, and
+  several boards by the room that they take up together.
 - Every hole and cutout is open in exported STEP, WRL, GLTF, and GLB files, also under copper
   areas, at the ends of tracks, and under other pads and texts, for boards of every format.
 - Connected lines are one body in exported files, on copper and on the silkscreen, and cover the

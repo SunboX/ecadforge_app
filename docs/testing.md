@@ -698,6 +698,9 @@ npm run build:static
 - `tests/core/kicad-board-cutouts.test.mjs`: a notch, a slot, and the slot of a turned part stay
   empty in the board view of a KiCad board, on both sides, and the overview states a round board
   with a flat side in its full size
+- `tests/core/kicad-board-pieces.test.mjs`: a KiCad file with two boards and an island in a cutout has
+  all three in 3D and in exported files, each with its own holes, and the overview states the size
+  of all boards together, also for CircuitJSON
 - `tests/core/kicad-round-rectangles.test.mjs`: the edge, a cutout, and a pad of a KiCad 10 board and
   the body of a symbol have round corners in the board view, for clicks, in schematics, in symbol
   libraries, and in an exported part

@@ -1,4 +1,5 @@
 import { PcbInteractionPrimitiveModel } from 'circuitjson-toolkit/extensions'
+import { EcadBoardRows } from './EcadBoardRows.mjs'
 import { EcadCircuitJsonContext } from './EcadCircuitJsonContext.mjs'
 import { EcadDocumentComponents } from './EcadDocumentComponents.mjs'
 import { EcadDocumentConnectivity } from './EcadDocumentConnectivity.mjs'
@@ -83,11 +84,13 @@ export class EcadPcbInspectionModel {
                 pads
             )
         )
-        const board = elements.find((element) => element?.type === 'pcb_board')
+        const boards = elements.filter(
+            (element) => element?.type === 'pcb_board'
+        )
 
         return {
             boardOutline: EcadPcbInspectionModel.#boardOutline(
-                board,
+                boards,
                 interaction
             ),
             layers: interaction.layers.map((layer) => ({
@@ -112,7 +115,7 @@ export class EcadPcbInspectionModel {
             zones,
             fills: [],
             texts: EcadPcbInspectionModel.#texts(elements),
-            rules: EcadPcbInspectionModel.#rules(board)
+            rules: EcadPcbInspectionModel.#rules(boards[0])
         }
     }
 
@@ -293,21 +296,22 @@ export class EcadPcbInspectionModel {
 
     /**
      * Builds a native-compatible board outline in mil units.
-     * @param {object | undefined} board Canonical board element.
+     * @param {object[]} boards Canonical board elements.
      * @param {object} interaction Prepared interaction model.
      * @returns {object}
      */
-    static #boardOutline(board, interaction) {
-        const points = Array.isArray(board?.outline) ? board.outline : []
-        const segmentCount = points.length || (board ? 4 : 0)
+    static #boardOutline(boards, interaction) {
+        const { width, height } = EcadBoardRows.size(boards)
+        const segmentCount =
+            EcadBoardRows.outlineSegmentCount(boards) || (boards.length ? 4 : 0)
         return {
             minX: EcadPcbInspectionModel.#mil(interaction.bounds?.minX),
             minY: EcadPcbInspectionModel.#mil(interaction.bounds?.minY),
             widthMil: EcadPcbInspectionModel.#mil(
-                board?.width ?? interaction.bounds?.width
+                width ?? interaction.bounds?.width
             ),
             heightMil: EcadPcbInspectionModel.#mil(
-                board?.height ?? interaction.bounds?.height
+                height ?? interaction.bounds?.height
             ),
             segments: Array.from({ length: segmentCount }, () => ({})),
             cutouts: interaction.primitives.filter(

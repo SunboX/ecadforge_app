@@ -1,6 +1,7 @@
 import { CircuitJsonUnits } from 'circuitjson-toolkit'
 import { PcbPadLayers } from '../PcbPadLayers.mjs'
 import { SelectedPartRowConventions } from '../SelectedPartRowConventions.mjs'
+import { EcadBoardRows } from './EcadBoardRows.mjs'
 import { EcadCircuitJsonContext } from './EcadCircuitJsonContext.mjs'
 import { EcadDocumentBom } from './EcadDocumentBom.mjs'
 import { EcadDocumentComponents } from './EcadDocumentComponents.mjs'
@@ -27,7 +28,8 @@ export class EcadDocumentSummary {
         return context.getOrCreateDerived('document', 'summary-v1', () => {
             const index = context.getIndex('elements')
             const byType = index.elementsByType
-            const board = (byType.get('pcb_board') || [])[0] || null
+            const boards = byType.get('pcb_board') || []
+            const size = EcadBoardRows.size(boards)
             const kind = EcadDocumentType.kind(documentModel)
             const componentCount =
                 EcadDocumentComponents.resolve(documentModel).length
@@ -40,7 +42,7 @@ export class EcadDocumentSummary {
                 bomGroupCount: EcadDocumentBom.resolve(documentModel).length,
                 layerCount: EcadDocumentSummary.#layerCount(
                     context.model,
-                    board
+                    boards[0] || null
                 ),
                 trackCount: (byType.get('pcb_trace') || []).length,
                 viaCount: (byType.get('pcb_via') || []).length,
@@ -51,15 +53,15 @@ export class EcadDocumentSummary {
                     ]).length + (byType.get('pcb_plated_hole') || []).length,
                 outlineSegmentCount: EcadDocumentSummary.#outlineSegmentCount(
                     documentModel,
-                    board
+                    boards
                 ),
                 lineSegmentCount:
                     (byType.get('schematic_line') || []).length +
                     (byType.get('schematic_trace') || []).length,
                 pinCount: (byType.get('schematic_port') || []).length,
                 textCount: EcadDocumentSummary.#textCount(byType),
-                boardWidthMil: CircuitJsonUnits.mmToMil(board?.width),
-                boardHeightMil: CircuitJsonUnits.mmToMil(board?.height),
+                boardWidthMil: CircuitJsonUnits.mmToMil(size.width),
+                boardHeightMil: CircuitJsonUnits.mmToMil(size.height),
                 sheetSize: EcadDocumentSummary.#sheetSize(
                     documentModel,
                     context.model,
@@ -167,22 +169,22 @@ export class EcadDocumentSummary {
      * Counts explicit or rectangular board outline segments. The outline of a
      * row holds many points for one arc, so the native outline goes first.
      * @param {any} documentModel Loaded document.
-     * @param {object | null} board Board element.
+     * @param {object[]} boards Board elements.
      * @returns {number} Segment count.
      */
-    static #outlineSegmentCount(documentModel, board) {
+    static #outlineSegmentCount(documentModel, boards) {
         for (const extension of Object.values(
             documentModel?.extensions || {}
         )) {
-            const segments = extension?.native?.pcb?.boardOutline?.segments
-            if (Array.isArray(segments) && segments.length) {
-                return segments.length
-            }
+            const pcb = extension?.native?.pcb
+            const outlines = pcb?.boardPieces || [pcb?.boardOutline]
+            const count = outlines.reduce(
+                (sum, outline) => sum + (outline?.segments?.length || 0),
+                0
+            )
+            if (count) return count
         }
-        if (Array.isArray(board?.outline) && board.outline.length > 1) {
-            return board.outline.length
-        }
-        return board?.width && board?.height ? 4 : 0
+        return EcadBoardRows.outlineSegmentCount(boards)
     }
 
     /**
