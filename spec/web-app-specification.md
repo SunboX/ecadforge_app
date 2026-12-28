@@ -541,7 +541,8 @@ remains accessible when JavaScript or WebMCP is unavailable.
   show all copper in one color.
 - Shapes and copper areas on inner layers are not visible in 3D or in exported boards.
 - Gold-plated contacts of parts shine like metal in 3D, in pale tones as well, also when a model
-  holds all pins of a header in one shape and they stand in plated holes.
+  holds all pins of a header in one shape and they stand in plated holes, or draws a contact in
+  several parts of the same color.
 
 ## Texts in outline fonts on Altium boards
 

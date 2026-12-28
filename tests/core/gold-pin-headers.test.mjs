@@ -46,19 +46,29 @@ function shape(color, boxes) {
     }`
 }
 
-const HEADER = {
-    name: 'header.wrl',
-    relativePath: 'header.wrl',
-    format: 'wrl',
-    payloadText: `#VRML V2.0 utf8
+/**
+ * Writes the model of a header.
+ * @param {number[][]} spans Lowest and highest z of each part of its pins in millimeters.
+ * @returns {{ name: string, relativePath: string, format: string, payloadText: string }}
+ */
+function model(spans) {
+    const pins = spans.map(([low, high]) =>
+        shape(
+            PALE_GOLD,
+            PLACES.map((x) => [x - 0.32, x + 0.32, -0.32, 0.32, low, high])
+        )
+    )
+    return {
+        name: 'header.wrl',
+        relativePath: 'header.wrl',
+        format: 'wrl',
+        payloadText: `#VRML V2.0 utf8
 Transform { scale 0.3937008 0.3937008 0.3937008 children [
-${shape(
-    PALE_GOLD,
-    PLACES.map((x) => [x - 0.32, x + 0.32, -0.32, 0.32, -3, 8.5])
-)}
+${pins.join('\n')}
 ${shape(BLACK, [[-1.27, 3.5 * PITCH, -1.27, 1.27, 0, 2.54]])}
 ] }
 `
+    }
 }
 
 /**
@@ -82,9 +92,11 @@ function header(reference, y, kind) {
 /**
  * Loads a board with one header and reads the finish of its parts.
  * @param {string} kind Kind of its holes in KiCad.
- * @returns {Promise<Record<'pins' | 'body', number>>} How metallic the parts are.
+ * @param {number[][]} [spans] Lowest and highest z of each part of its pins in millimeters.
+ * @returns {Promise<Record<'pins' | 'body', number>>} How metallic the least metallic pin and the body are.
  */
-async function finishes(kind) {
+async function finishes(kind, spans = [[-3, 8.5]]) {
+    const asset = model(spans)
     const [{ documentModel }] = await FakeViewerPage.open({
         'made.kicad_pcb': FakePartDocuments.board([header('J1', 60, kind)])
     })
@@ -92,10 +104,10 @@ async function finishes(kind) {
     const diagnostics = await PcbScene3dExternalModels.loadIntoScene({
         three: THREE,
         sceneDescription: EcadScene3dService.build(documentModel, {
-            sessionAssets: [HEADER],
+            sessionAssets: [asset],
             modelRegistry: EcadScene3dService.createModelRegistry(
                 documentModel,
-                [HEADER]
+                [asset]
             )
         }),
         externalModelsGroup: group,
@@ -107,7 +119,8 @@ async function finishes(kind) {
         if (!material?.color) return
         const { r, b } = material.color
         // Solder around the pins is gray, the pins are much more red than blue.
-        if (r > 1.5 * b) found.pins = material.metalness ?? 0
+        if (r > 1.5 * b)
+            found.pins = Math.min(found.pins ?? 1, material.metalness ?? 0)
         else if (r < 0.1) found.body = material.metalness ?? 0
     })
     return found
@@ -122,4 +135,15 @@ test('Pins of a header in one shape are metal in plated holes, its body is not',
 test('Pegs in one shape stay plastic in holes without copper', async () => {
     const { pins } = await finishes('np_thru_hole')
     assert.equal(pins, 0)
+})
+
+test('Pins in several parts are metal over their whole length', async () => {
+    const parts = [
+        [-3, 0.5],
+        [0.5, 8.5]
+    ]
+    const { pins, body } = await finishes('thru_hole', parts)
+    assert.ok(pins > 0.7, `pins ${pins}`)
+    assert.equal(body, 0)
+    assert.equal((await finishes('np_thru_hole', parts)).pins, 0)
 })
