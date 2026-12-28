@@ -445,6 +445,7 @@ remains accessible when JavaScript or WebMCP is unavailable.
 
 ## Clicked objects of boards
 
+- Straight tracks and the arcs of tracks can be clicked in their full width, on boards of every format.
 - The sidebar lists what lies under a click, under the pointer, or in a measured area. Every row
   says in the language of the app what the object is: a component, a pad, a via, a track, a drill
   hole, or a slot, and in a measured area also a zone, a text, a note, a keepout, or the board.

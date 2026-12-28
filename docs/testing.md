@@ -678,6 +678,8 @@ npm run build:static
 - `tests/ui/gerber-clicks.test.mjs`: clicks go through hidden files and objects of a Gerber
   package, hit bends, slots, milled arcs, and repeated holes where they are drawn, and find
   nothing beside flat, round, and turned pads and in the opening of a ring
+- `tests/ui/clicked-bent-tracks.test.mjs`: a click on the arc of a KiCad track lists the track and its
+  net, on both sides, and one beside the arc or beyond its ends lists nothing
 - `tests/ui/clicked-object-names.test.mjs`: what the sidebar calls the clicked objects of opened
   KiCad, Altium, CircuitJSON, and Gerber boards, also in another language, the one marked row, the
   view that follows the pointer from a pad without a net to its part, and lines of Altium boards,
