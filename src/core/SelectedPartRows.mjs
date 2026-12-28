@@ -247,18 +247,37 @@ export class SelectedPartRows {
     }
 
     /**
-     * Leaves out units that repeat the pins of an earlier one.
+     * Leaves out what one document draws twice. A unit repeats another with
+     * its number. Any other drawing repeats those that have all of its pins.
+     * Symbols of other parts can have the same reference, so the numbered units
+     * come first, and none of them is missing because of such a symbol.
      * @param {object[]} units Units of one document.
-     * @returns {object[]}
+     * @returns {object[]} Units in the order of the document.
      */
     static #distinctUnits(units) {
+        const settings = ({ component }) =>
+            component.metadata?.kicad_symbol || {}
+        const isNumbered = (unit) => settings(unit).unit > 0
+        const { unitCount } = settings(units.find(isNumbered) || units[0])
+        const isOfPart = (unit) =>
+            isNumbered(unit) && settings(unit).unitCount === unitCount
+        const numbers = new Set()
         const drawn = new Set()
-        return units.filter((unit) => {
+        const isNew = (unit) => {
             const pins = SelectedPartRows.#pins(unit)
-            const isNew = !pins.length || pins.some((pin) => !drawn.has(pin))
+            const { unit: number } = settings(unit)
+            const isAdded = isOfPart(unit)
+                ? !numbers.has(number)
+                : !pins.length || pins.some((pin) => !drawn.has(pin))
+            if (isOfPart(unit)) numbers.add(number)
             pins.forEach((pin) => drawn.add(pin))
-            return isNew
-        })
+            return isAdded
+        }
+        const kept = new Set([
+            ...units.filter(isOfPart).filter(isNew),
+            ...units.filter((unit) => !isOfPart(unit)).filter(isNew)
+        ])
+        return units.filter((unit) => kept.has(unit))
     }
 
     /**
