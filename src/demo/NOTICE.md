@@ -10,7 +10,8 @@ The app uses these sample projects for local browser parsing.
 - Changed for ECAD Forge on 2026-12-28: the 3D models inside the board file follow photos
   of the real board. The USB socket has a metal shell, a black insulator, and gold contacts.
   The ESP-12 module has gold pads, a gold antenna, a metal shield with its marking, and an LED
-  with solder joints. Resistors, capacitors, the diode, the transistors, the voltage regulator,
+  with solder joints. Parts beneath its closed shield, which nobody can see, were removed so
+  that the board opens faster. Resistors, capacitors, the diode, the transistors, the voltage regulator,
   the crystal, the USB chip, and the push buttons have the colors and markings of real parts.
   Only the pin headers are as in the source. Positions, layout, and electrical data are unchanged.
 

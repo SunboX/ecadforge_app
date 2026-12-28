@@ -51,6 +51,23 @@ async function facesByMaterial(model) {
 }
 
 /**
+ * Measures the extent of one body.
+ * @param {{ attributes: { position: { array: ArrayLike<number> } } }} mesh Body of a model.
+ * @returns {{ min: number[], max: number[] }}
+ */
+function bounds(mesh) {
+    const points = mesh.attributes.position.array
+    const min = [Infinity, Infinity, Infinity]
+    const max = [-Infinity, -Infinity, -Infinity]
+    for (let index = 0; index < points.length; index += 1) {
+        const axis = index % 3
+        min[axis] = Math.min(min[axis], points[index])
+        max[axis] = Math.max(max[axis], points[index])
+    }
+    return { min, max }
+}
+
+/**
  * Collects the distinct colors of a model.
  * @param {{ payloadText: string }} model Embedded model.
  * @returns {Promise<Set<string>>}
@@ -91,6 +108,26 @@ test('the radio module of the Altium demo has gold pads and lettering on its shi
     )
     const tones = new Set(shield.brep_faces.map((face) => String(face.color)))
     assert.equal(tones.size, 2)
+})
+
+test('the radio module of the Altium demo has no hidden parts beneath its shield', async () => {
+    const module = (await demoModels()).find(({ name }) => /ESP/u.test(name))
+    const { meshes } = await ReadStepFile(
+        new TextEncoder().encode(module.payloadText)
+    )
+    const boxes = meshes.map((mesh) => bounds(mesh))
+    // The shield is the highest body, everything else lies on the module board.
+    const shield = boxes.reduce((a, b) => (b.max[2] > a.max[2] ? b : a))
+
+    assert.ok(boxes.length > 1)
+    for (const box of boxes.filter((entry) => entry !== shield)) {
+        const isInside = [0, 1].every(
+            (axis) =>
+                box.min[axis] > shield.min[axis] &&
+                box.max[axis] < shield.max[axis]
+        )
+        assert.ok(!isInside, JSON.stringify(box))
+    }
 })
 
 test('the small parts of the Altium demo carry the markings of real parts', async () => {
