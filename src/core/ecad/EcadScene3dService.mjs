@@ -22,7 +22,6 @@ import { EcadCircuitJsonContext } from './EcadCircuitJsonContext.mjs'
 import { EcadDocumentComponents } from './EcadDocumentComponents.mjs'
 import { EcadFormatRegistry } from './EcadFormatRegistry.mjs'
 import { EcadGerberFabrication } from './EcadGerberFabrication.mjs'
-import { EcadScene3dComponentKeys } from './EcadScene3dComponentKeys.mjs'
 
 /**
  * Chooses format-specific 3D scene builders.
@@ -63,13 +62,8 @@ export class EcadScene3dService {
      * @returns {object}
      */
     static #build(documentModel, options) {
-        const altiumDocument =
-            AltiumExtensionResolver.nativeModel(documentModel)
-        if (altiumDocument) {
-            return EcadScene3dComponentKeys.apply(
-                AltiumScene3dBuilder.build(altiumDocument, options),
-                documentModel
-            )
+        if (AltiumExtensionResolver.hasNativeModel(documentModel)) {
+            return AltiumScene3dBuilder.build(documentModel, options)
         }
         const gerberDocument =
             EcadGerberFabrication.nativeDocument(documentModel)
@@ -98,10 +92,7 @@ export class EcadScene3dService {
             )
         }
 
-        return EcadScene3dComponentKeys.apply(
-            AltiumScene3dBuilder.build(documentModel, options),
-            documentModel
-        )
+        return AltiumScene3dBuilder.build(documentModel, options)
     }
 
     /**
@@ -187,16 +178,8 @@ export class EcadScene3dService {
      * @returns {Promise<object>}
      */
     static async #prepare(documentModel, options) {
-        const altiumDocument =
-            AltiumExtensionResolver.nativeModel(documentModel)
-        if (altiumDocument) {
-            return EcadScene3dComponentKeys.apply(
-                await AltiumScene3dScenePreparator.prepare(
-                    altiumDocument,
-                    options
-                ),
-                documentModel
-            )
+        if (AltiumExtensionResolver.hasNativeModel(documentModel)) {
+            return AltiumScene3dScenePreparator.prepare(documentModel, options)
         }
         const gerberDocument =
             EcadGerberFabrication.nativeDocument(documentModel)
@@ -231,10 +214,7 @@ export class EcadScene3dService {
             )
         }
 
-        return EcadScene3dComponentKeys.apply(
-            await AltiumScene3dScenePreparator.prepare(documentModel, options),
-            documentModel
-        )
+        return AltiumScene3dScenePreparator.prepare(documentModel, options)
     }
 
     /**

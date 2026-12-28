@@ -133,6 +133,45 @@ test('a reference that lies on another part does not take its click', async () =
     assert.equal(hits.find((hit) => hit.componentKey)?.componentKey, 'C5')
 })
 
+test('a solid with an offset origin keeps its owning row across a worker handoff', async () => {
+    const native = FakeSharedReferenceBoards.altium()
+    const [first, second] = native.pcb.components
+    // Its origin is on the other part of the same name and side.
+    native.pcb.componentBodies = [
+        {
+            componentIndex: second.componentIndex,
+            projectionSide: 'top',
+            positionMil: { x: first.x, y: first.y },
+            staticGeometry: {
+                status: 'complete',
+                kind: 'cylinder',
+                radiusMil: 10,
+                heightMil: 20,
+                standoffHeightMil: 0
+            }
+        }
+    ]
+    const document = {
+        schema: 'ecad-toolkit.document.v1',
+        source: { format: 'altium' },
+        extensions: { altium: { native } },
+        model: FakeSharedReferenceBoards.circuitJson()
+    }
+    const keys = keysOf(document)
+    assert.equal(keys[1], 'part_1')
+    const message = structuredClone(EcadScene3dService.workerDocument(document))
+    for (const scene of [
+        EcadScene3dService.build(document),
+        await EcadScene3dService.prepare(message)
+    ]) {
+        const [solid] = scene.staticBodyPlacements
+        assert.equal(solid.designator, SHARED)
+        assert.equal(solid.componentKey, keys[1])
+        assert.equal(solid.selectionKey, keys[1])
+        assert.equal(scene.components[1].componentKey, keys[1])
+    }
+})
+
 test('the 3D scene knows its parts by the same keys', async () => {
     for (const { form, documentModel } of await openBoards()) {
         const scene = await EcadScene3dService.prepare(documentModel)

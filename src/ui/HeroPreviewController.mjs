@@ -210,6 +210,7 @@ export class HeroPreviewController {
             viewportNode,
             documentModel,
             {
+                fitToView: false,
                 boardColors: HeroPreviewController.#BOARD_COLORS,
                 sessionAssets: this.#sessionAssets ?? [],
                 setLoadingVisible,

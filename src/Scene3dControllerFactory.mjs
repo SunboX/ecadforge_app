@@ -138,6 +138,7 @@ export class Scene3dControllerFactory {
             options = {}
         ) => {
             return new PcbScene3dController(viewportNode, documentModel, {
+                fitToView: true,
                 ...options,
                 buildScene: (nextDocumentModel, buildOptions) =>
                     EcadScene3dService.build(nextDocumentModel, {
