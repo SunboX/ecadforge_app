@@ -7,6 +7,12 @@ Files: *
 Copyright: 2026 André Fiedler
 License: AGPL-3.0-or-later
 
+Files: src/demo/kicad/models.zip
+Copyright: 2025 KiCad, 2026 André Fiedler
+License: CC-BY-SA-4.0
+Comment: Changed models of the KiCad packages3D library. The USB socket comes
+ from the NodeMCU DevKit under the MIT license. See src/demo/NOTICE.md.
+
 Files:
  README.md
  NOTICE

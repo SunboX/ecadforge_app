@@ -20,14 +20,28 @@ The app uses these sample projects for local browser parsing.
 - Files: `kicad/RP2040_minimal.kicad_pro`, `kicad/RP2040_minimal.kicad_sch`, `kicad/RP2040_minimal.kicad_pcb`
 - License: BSD-3-Clause, preserved in `kicad/LICENSE-BSD-3-Clause.txt`
 
-The social preview in `../og/ecad-forge-3d.png` uses this board layout and a selection of the component models below.
+- Changed for ECAD Forge: the paths of the 3D models. Layout and electrical data are unchanged.
 
 ### Component models
 
-The sample board now references project-local VRML models in `kicad/models.zip`.
-These ten original, simplified models were drawn for ECAD Forge from the package
-dimensions and pad positions. They illustrate the assembly and are unsuitable
-for mechanical clearance checks. The board layout and electrical data are
-unchanged. R1 is marked DNF in the design and has no body. Mounting holes are
-left clear. The archive is part of the demo and can be unpacked to a directory
-named `models` next to the board.
+The board reads its 3D models from `kicad/models.zip`. They have the colors and
+markings of real parts, drawn after photos of the assembled design. The archive
+is part of the demo and can be unpacked to a directory named `models` next to
+the board. R1 is marked DNF in the design and has no body. Mounting holes are
+left clear.
+
+- `USB_Micro-B.step` comes from the board file of the Altium sample above, under the
+  same MIT license. Its front flange was removed, and two legs without a slot in this
+  board end at its surface.
+- All other models come from the KiCad packages3D library:
+  https://gitlab.com/kicad/libraries/kicad-packages3D. Copyright (C) KiCad. License:
+  Creative Commons CC-BY-SA 4.0 with the design exception of the KiCad libraries. The
+  terms are stated at the top of every model file. Changed on 2026-12-28: colors,
+  and markings on the RP2040, the flash memory, the voltage regulator, and the crystal.
+  The changed models are available under the same license.
+
+Names and logos on the parts belong to their owners and show what the real parts look like.
+The models are unsuitable for mechanical clearance checks.
+
+The social preview in `../og/ecad-forge-3d.png` uses this board layout and earlier,
+simplified models that were drawn for ECAD Forge.
