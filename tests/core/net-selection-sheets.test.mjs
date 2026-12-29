@@ -256,6 +256,79 @@ test('a sheet used twice shows the nets of both uses, but speaks for the first o
     })
 })
 
+test('a board finds the nets of every use on a sheet that is shown several times', async () => {
+    const channel = 'made/channel.kicad_sch'
+    const [first, second] = parts('R1', 'R2')
+    const documents = await FakeNetDesign.open({
+        [channel]: FakeNetDesign.sheet(
+            [
+                {
+                    ...first,
+                    uses: [
+                        ['made', 'R1'],
+                        ['made', 'R3'],
+                        ['other', 'R5']
+                    ]
+                },
+                {
+                    ...second,
+                    uses: [
+                        ['made', 'R2'],
+                        ['made', 'R4'],
+                        ['other', 'R6']
+                    ]
+                }
+            ],
+            [
+                { pin: '1', parts: [0, 1], name: 'IN' },
+                { pin: '2', parts: [0, 1] },
+                { pin: '3', parts: [0, 1] }
+            ]
+        ),
+        [BOARD]: FakeNetDesign.board(
+            parts('R1', 'R2', 'R3', 'R4', 'R5', 'R6'),
+            {
+                '/one/IN': ['R1.1', 'R2.1'],
+                '/two/IN': ['R3.1', 'R4.1'],
+                'Net-(R1-Pad2)': ['R1.2', 'R2.2'],
+                'Net-(R3-Pad2)': ['R3.2', 'R4.2'],
+                // Joins two nets of the sheet, which the first use tells apart.
+                MIXED: ['R1.3', 'R2.3', 'R3.2'],
+                'Net-(R5-Pad1)': ['R5.1', 'R6.1']
+            }
+        )
+    })
+    const unnamed = select(documents, BOARD, 'Net_R1_Pad2')[channel]
+    const other = select(documents, BOARD, 'MIXED')[channel]
+
+    assert.match(unnamed, /^UnknownNet/u)
+    assert.match(other, /^UnknownNet/u)
+    assert.notEqual(unnamed, other)
+    for (const [key, onSheet] of [
+        ['one_IN', 'IN'],
+        ['two_IN', 'IN'],
+        ['Net_R1_Pad2', unnamed],
+        ['Net_R3_Pad2', unnamed],
+        // Another project uses the sheet as well.
+        ['Net_R5_Pad1', undefined]
+    ]) {
+        assert.equal(select(documents, BOARD, key)[channel], onSheet, key)
+    }
+    // The sheet itself names the parts of the first use.
+    assert.equal(select(documents, channel, 'IN')[BOARD], 'one_IN')
+    assert.equal(select(documents, channel, unnamed)[BOARD], 'Net_R1_Pad2')
+    assert.deepEqual(
+        NetSelectionModel.withSessionSelection(
+            select(documents, BOARD, 'two_IN'),
+            documents,
+            BOARD,
+            '',
+            'two_IN'
+        ),
+        {}
+    )
+})
+
 test('sheets that contain each other come to an end', async () => {
     const loop = (file) =>
         FakeNetDesign.sheet(

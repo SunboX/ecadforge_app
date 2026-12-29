@@ -1,4 +1,6 @@
+import { KicadExtensionResolver } from 'kicad-toolkit/extensions'
 import { FrozenDocumentCache } from '../FrozenDocumentCache.mjs'
+import { NetNameIndex } from '../NetNameIndex.mjs'
 import { EcadFormatRegistry } from './EcadFormatRegistry.mjs'
 import { EcadPartFacts } from './EcadPartFacts.mjs'
 
@@ -22,6 +24,9 @@ export class EcadNetPins {
 
     /** @type {Map<string, Set<string>>} Net keys by pin. */
     #keys = new Map()
+
+    /** @type {Map<string, Set<string>>} Net keys by pin in the further uses of the sheet. */
+    #furtherKeys = new Map()
 
     /**
      * Returns the pins of the nets of a document.
@@ -58,10 +63,11 @@ export class EcadNetPins {
                 if (key) this.#add(key, { reference, number })
             }
         }
+        this.#addFurtherUses(documentModel, rows)
     }
 
     /**
-     * Returns the pins of a net.
+     * Returns the pins of a net that the document shows.
      * @param {string} key Net key.
      * @returns {NetPin[]}
      */
@@ -80,19 +86,93 @@ export class EcadNetPins {
     }
 
     /**
+     * Returns the nets that connect a pin where a design shows the sheet again.
+     * There, the symbols stand for parts that the sheet does not name.
+     * @param {NetPin} pin Pin of another document.
+     * @returns {Iterable<string>} Net keys.
+     */
+    keysOfFurtherUsesAt(pin) {
+        return this.#furtherKeys.get(EcadNetPins.#pinKey(pin)) || []
+    }
+
+    /**
      * Adds a pin to a net.
      * @param {string} key Net key.
      * @param {NetPin} pin Pin.
      * @returns {void}
      */
     #add(key, pin) {
-        const pinKey = EcadNetPins.#pinKey(pin)
-        const keys = this.#keys.get(pinKey) || new Set()
-        if (keys.has(key)) return
+        if (!EcadNetPins.#connect(this.#keys, key, pin)) return
 
-        this.#keys.set(pinKey, keys.add(key))
         if (!this.#pins.has(key)) this.#pins.set(key, [])
         this.#pins.get(key).push(pin)
+    }
+
+    /**
+     * Adds the pins of the parts that the symbols of a KiCad sheet stand for in
+     * further uses of the sheet. The file may also hold uses of other projects,
+     * which do not count.
+     * @param {object} documentModel Document.
+     * @param {object[]} rows CircuitJSON rows.
+     * @returns {void}
+     */
+    #addFurtherUses(documentModel, rows) {
+        const schematic =
+            KicadExtensionResolver.nativeModel(documentModel)?.schematic
+        const references = new Map()
+        for (const { ownerIndex, designator, uses } of schematic?.components ||
+            []) {
+            if (!uses) continue
+            const shown = uses.find(({ reference }) => reference === designator)
+            references.set(
+                ownerIndex,
+                uses
+                    .filter(
+                        ({ project, reference }) =>
+                            project === shown?.project &&
+                            reference !== designator
+                    )
+                    .map(({ reference }) => reference)
+            )
+        }
+        if (!references.size) return
+
+        const names = new NetNameIndex(
+            rows
+                .filter((row) => row?.type === 'source_net')
+                .map((row) => ({
+                    key: String(row.name ?? '').trim(),
+                    rawName: String(row.raw_name ?? '').trim()
+                }))
+        )
+        for (const net of schematic.nets || []) {
+            const key = names.keyOfRawName(net.name) || names.find(net.name)
+            if (!key) continue
+            for (const { ownerIndex, designator: number } of net.pins || []) {
+                for (const reference of references.get(ownerIndex) || []) {
+                    EcadNetPins.#connect(this.#furtherKeys, key, {
+                        reference,
+                        number
+                    })
+                }
+            }
+        }
+    }
+
+    /**
+     * Notes that a net connects a pin.
+     * @param {Map<string, Set<string>>} keysByPin Net keys by pin.
+     * @param {string} key Net key.
+     * @param {NetPin} pin Pin.
+     * @returns {boolean} False when that was known.
+     */
+    static #connect(keysByPin, key, pin) {
+        const pinKey = EcadNetPins.#pinKey(pin)
+        const keys = keysByPin.get(pinKey) || new Set()
+        if (keys.has(key)) return false
+
+        keysByPin.set(pinKey, keys.add(key))
+        return true
     }
 
     /**

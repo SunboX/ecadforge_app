@@ -12,6 +12,7 @@ const HIDDEN = '(effects (font (size 1.27 1.27)) (hide yes))'
  * @property {string} [value] Value of the part.
  * @property {string} [footprint] Name of the footprint.
  * @property {string[]} [pins] Numbers of the pins.
+ * @property {[string, string][]} [uses] Project and reference of every use, for a sheet that is shown several times.
  * @property {string[]} [pads] Numbers of the pads, by default those of the pins.
  */
 export class FakeDesign {
@@ -90,16 +91,35 @@ export class FakeDesign {
         return FakePartDocuments.sheet(
             parts.map(
                 (
-                    { reference, symbol = 'PART', value = '', footprint },
+                    {
+                        reference,
+                        symbol = 'PART',
+                        value = '',
+                        footprint,
+                        uses = []
+                    },
                     index
                 ) => ({
                     reference,
                     symbol,
                     value,
                     place: `(at ${25.4 * (index + 1)} 63.5 0)`,
-                    more: footprint
-                        ? `(property "Footprint" "Made:${footprint}" (at 0 0 0) ${HIDDEN})`
-                        : ''
+                    more: [
+                        footprint &&
+                            `(property "Footprint" "Made:${footprint}" (at 0 0 0) ${HIDDEN})`,
+                        ...(uses.length
+                            ? [
+                                  '(instances',
+                                  ...uses.map(
+                                      ([project, name], use) =>
+                                          `(project "${project}" (path "/${use}" (reference "${name}") (unit 1)))`
+                                  ),
+                                  ')'
+                              ]
+                            : [])
+                    ]
+                        .filter(Boolean)
+                        .join(' ')
                 })
             ),
             [...symbols.values()]

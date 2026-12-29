@@ -139,25 +139,39 @@ export class EcadNetMatch {
     }
 
     /**
-     * Counts the pins that a net shares with the nets of the other document.
+     * Counts the pins that a net shares with the nets of the other document. A
+     * sheet that a design shows several times names the parts of its first use.
+     * Those of the others only count for nets that the first use does not have.
      * @param {string} key Net key.
      * @param {NamedNets} from Document of the net.
      * @param {NamedNets} to Other document.
      * @returns {Map<string, number>} Numbers of pins by the key of the other net.
      */
     #sharedPins(key, from, to) {
-        const sharedPins = new Map()
-        if (!this.#designs) return sharedPins
+        if (!this.#designs) return new Map()
 
+        const pins = EcadNetPins.of(from.documentModel).pinsOf(key)
         const nets = EcadNetPins.of(to.documentModel)
-        for (const pin of EcadNetPins.of(from.documentModel).pinsOf(key)) {
-            const candidates = [...nets.keysAt(pin)]
-            if (!candidates.length || this.#designs.isOtherPart(pin.reference))
+        const shared = this.#countPins(pins, (pin) => nets.keysAt(pin))
+        return shared.size
+            ? shared
+            : this.#countPins(pins, (pin) => nets.keysOfFurtherUsesAt(pin))
+    }
+
+    /**
+     * Counts pins by the nets that they belong to.
+     * @param {import('./EcadNetPins.mjs').NetPin[]} pins Pins.
+     * @param {(pin: import('./EcadNetPins.mjs').NetPin) => Iterable<string>} keysAt Returns the nets of a pin.
+     * @returns {Map<string, number>} Numbers of pins by net key.
+     */
+    #countPins(pins, keysAt) {
+        const counts = new Map()
+        for (const pin of pins) {
+            const keys = [...keysAt(pin)]
+            if (!keys.length || this.#designs.isOtherPart(pin.reference))
                 continue
-            for (const candidate of candidates) {
-                sharedPins.set(candidate, (sharedPins.get(candidate) || 0) + 1)
-            }
+            for (const key of keys) counts.set(key, (counts.get(key) || 0) + 1)
         }
-        return sharedPins
+        return counts
     }
 }

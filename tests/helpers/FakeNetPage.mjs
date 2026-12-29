@@ -110,6 +110,10 @@ export class FakeNetPage {
      * @returns {number}
      */
     static rowOf(shape) {
+        // A grouped via carries the connection on the group and the
+        // coordinates on the ring inside it.
+        const ring = shape.querySelector('.pcb-via')
+        if (ring) return FakeNetPage.rowOf(ring)
         const read = (name) => shape.getAttribute(name)
         const corners = (read('d') || read('points'))?.match(/-?[\d.]+/gu)
         // An area begins at its upper edge.

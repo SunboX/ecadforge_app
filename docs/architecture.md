@@ -442,7 +442,9 @@ Both pictures show the local app at 1440 x 900 on 2026-12-27; the texts of the s
    A sheet that a design uses several times is open once and shows the parts of
    its first use. A net that comes from above is marked there for every use, but
    the pins then say nothing about it, and the way up counts only where all uses
-   lead to one net.
+   lead to one net. KiCad files state the references of the further uses, so that
+   the board finds its nets there too (`EcadNetPins.keysOfFurtherUsesAt`). They
+   count only where the parts of the first use tell nothing.
    Further documents of a project that arrive later take over the selected net and
    part (`AppControllerPcbStateHandlers.selectionsWithLaterDocuments`).
    The drawing and the hit tests of a native KiCad board state the names of the
