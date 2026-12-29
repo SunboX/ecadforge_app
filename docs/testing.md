@@ -752,6 +752,8 @@ npm run build:static
   slots of a part beside the board or in a file without an edge are no boards
 - `tests/core/kicad-round-stand-in-bodies.test.mjs`: round KiCad parts without a 3D model have a
   stand-in body of their full size on both faces, in 3D and in all exported files
+- `tests/core/kicad-bare-teardrop-settings.test.mjs`: boards of KiCad 9.0.0-rc2 and 9.0.0-rc3 open
+  although their teardrop settings lack a parenthesis
 - `tests/core/kicad-stand-in-board.test.mjs`: a KiCad file without a board edge has the same board in
   2D on both sides, in 3D, and in exported files, with open slots at its border and the size stated
 - `tests/core/kicad-board-pieces.test.mjs`: a KiCad file with two boards and an island in a cutout has
