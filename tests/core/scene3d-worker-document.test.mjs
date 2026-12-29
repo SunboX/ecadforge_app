@@ -132,9 +132,9 @@ for (const [format, files] of Object.entries(FILES)) {
 test('Rows and layers that no scene shows stay on the page', async () => {
     const [{ documentModel: board }] = await FakePartDocuments.open(FILES.KiCad)
     const { model } = EcadScene3dService.workerDocument(board)
-    const sent = new Set(model)
+    const sent = new Set(model.map(({ type }) => type))
     const kept = new Set(
-        board.model.filter((row) => !sent.has(row)).map(({ type }) => type)
+        board.model.map(({ type }) => type).filter((type) => !sent.has(type))
     )
     assert.deepEqual([...kept].sort(), [
         'pcb_fabrication_note_text',
@@ -143,10 +143,31 @@ test('Rows and layers that no scene shows stay on the page', async () => {
         'source_port',
         'source_trace'
     ])
-    // The others keep their order.
+    // Only the name needed for selection travels with the copper.
     assert.deepEqual(
-        model,
+        model.map(({ selectionNetName, ...row }) => row),
         board.model.filter(({ type }) => !kept.has(type))
+    )
+    const { scene } = await prepareInWorker(board)
+    assert.deepEqual(
+        scene.detail.tracks.map((track) => track.selectionNetName).sort(),
+        ['A&B <1>', 'N$1']
+    )
+    assert.equal(scene.detail.vias[0].selectionNetName, 'GND')
+    assert.deepEqual(
+        scene.detail.pads.map((pad) => pad.selectionNetName).sort(),
+        // The three unplated mounting holes have no electrical connection.
+        [
+            'A&B <1>',
+            'A&B <1>',
+            'GND',
+            'GND',
+            'N$1',
+            'N$1',
+            undefined,
+            undefined,
+            undefined
+        ]
     )
 
     const flash = layer('X010000Y010000D03*')

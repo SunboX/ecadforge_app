@@ -831,7 +831,7 @@ export class AppView {
 
     /**
      * Updates the main tab panel content.
-     * @param {{ activeView: string, activeDocumentId?: string, hiddenPcbLayers?: { [documentId: string]: string[] }, parseStatus: string, sessionAssets?: any[], documentModel: any, earlyDrawing?: import('./EarlyDrawing.mjs').EarlyDrawing | null }} snapshot
+     * @param {{ activeView: string, activeDocumentId?: string, selectedNets?: Record<string, string>, hiddenPcbLayers?: { [documentId: string]: string[] }, parseStatus: string, sessionAssets?: any[], documentModel: any, earlyDrawing?: import('./EarlyDrawing.mjs').EarlyDrawing | null }} snapshot
      */
     #renderContent(snapshot) {
         if (!this.#contentNode) return
@@ -944,9 +944,6 @@ export class AppView {
 
         if (snapshot.activeView === '3d') {
             const documentId = String(snapshot?.activeDocumentId || '')
-            const selectedKey = String(
-                snapshot?.selectedPcbComponents?.[documentId] || ''
-            )
             this.#scene3dPanelController.render({
                 contentNode: this.#contentNode,
                 documentId,
@@ -958,7 +955,9 @@ export class AppView {
                 autoSearchMissingModels:
                     snapshot.autoSearchMissingModels === true,
                 renderAdjustmentControlsInSelection: false,
-                selectedComponentKey: selectedKey,
+                selectedComponentKey:
+                    snapshot.selectedPcbComponents?.[documentId] || '',
+                selectedNetKey: snapshot.selectedNets?.[documentId],
                 onComponentSelectionChange,
                 onSessionAssetsResolved: (change) =>
                     this.#sessionAssetsResolvedCallback?.(change),

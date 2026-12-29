@@ -1,5 +1,6 @@
 import { AppViewScene3dControllerBinder } from './AppViewScene3dControllerBinder.mjs'
 import { AppViewScene3dShellRenderer } from './AppViewScene3dShellRenderer.mjs'
+import { NetSelectionModel } from '../core/NetSelectionModel.mjs'
 import { SessionAssetSignature } from '../core/SessionAssetSignature.mjs'
 import { ViewportInteractionGateController } from './ViewportInteractionGateController.mjs'
 
@@ -80,7 +81,7 @@ export class AppViewScene3dPanelController {
 
     /**
      * Renders or reattaches the 3D scene for the active board.
-     * @param {{ contentNode: HTMLElement | null, documentId?: string, documentModel: any, sessionAssets?: any[], autoSearchMissingModels?: boolean, renderAdjustmentControlsInSelection?: boolean, selectedComponentKey?: string, onComponentSelectionChange?: ((change: { documentId: string, componentKey: string, source?: string }) => void) | null, onSessionAssetsResolved?: ((change: { documentModel?: object, sessionAssets?: object[] }) => void) | null, translate: (key: string) => string, createScene3dController: (viewportNode: HTMLElement, documentModel: any, options?: { documentId?: string, onComponentSelectionChange?: ((change: { documentId: string, componentKey: string, source?: string }) => void) | null, onSessionAssetsResolved?: ((change: { documentModel?: object, sessionAssets?: object[] }) => void) | null, sessionAssets?: any[], autoSearchMissingModels?: boolean, renderAdjustmentControlsInSelection?: boolean, setLoadingVisible?: (visible: boolean) => void, translate?: ((key: string) => string) | null }) => any }} options
+     * @param {{ contentNode: HTMLElement | null, documentId?: string, documentModel: any, sessionAssets?: any[], autoSearchMissingModels?: boolean, renderAdjustmentControlsInSelection?: boolean, selectedComponentKey?: string, selectedNetKey?: string, onComponentSelectionChange?: ((change: { documentId: string, componentKey: string, source?: string }) => void) | null, onSessionAssetsResolved?: ((change: { documentModel?: object, sessionAssets?: object[] }) => void) | null, translate: (key: string) => string, createScene3dController: (viewportNode: HTMLElement, documentModel: any, options?: { documentId?: string, onComponentSelectionChange?: ((change: { documentId: string, componentKey: string, source?: string }) => void) | null, onSessionAssetsResolved?: ((change: { documentModel?: object, sessionAssets?: object[] }) => void) | null, sessionAssets?: any[], autoSearchMissingModels?: boolean, renderAdjustmentControlsInSelection?: boolean, setLoadingVisible?: (visible: boolean) => void, translate?: ((key: string) => string) | null }) => any }} options
      * @returns {void}
      */
     render(options) {
@@ -100,13 +101,23 @@ export class AppViewScene3dPanelController {
                 { center: true }
             )
             this.#controller?.setAdjustmentHost?.(this.#adjustmentHostNode)
-            return
+        } else {
+            this.dispose()
+            this.#language =
+                AppViewScene3dPanelController.#readLanguage(contentNode)
+            this.#mountNewScene(options)
         }
 
-        this.dispose()
-        this.#language =
-            AppViewScene3dPanelController.#readLanguage(contentNode)
-        this.#mountNewScene(options)
+        // The sidebar and links use the document key. Scene copper uses the
+        // name from the file, which may contain a sheet path or punctuation.
+        const key = options.selectedNetKey
+        this.#controller?.setSelectedNet?.(
+            key
+                ? NetSelectionModel.resolveDeclaredNets(
+                      options.documentModel
+                  ).rawName(key)
+                : ''
+        )
     }
 
     /**

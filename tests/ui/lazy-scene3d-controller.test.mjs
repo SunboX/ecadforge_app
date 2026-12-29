@@ -68,6 +68,29 @@ test('LazyScene3dController replays the latest selection after runtime loading',
     assert.deepEqual(createdControllers[0].selectedComponents, ['U2'])
 })
 
+test('LazyScene3dController forwards only the final net during loading and every later change', async () => {
+    for (const finalNet of ['/A-B', '']) {
+        const deferred = createDeferred()
+        const shown = []
+        const controller = new LazyScene3dController(
+            {},
+            { pcb: {} },
+            {},
+            () => deferred.promise
+        )
+        controller.setSelectedNet('GND')
+        controller.setSelectedNet(finalNet)
+        deferred.resolve(() => ({
+            setSelectedNet: (name) => shown.push(name)
+        }))
+        await flushPromises()
+        assert.deepEqual(shown, [finalNet])
+        controller.setSelectedNet('VCC')
+        controller.setSelectedNet('')
+        assert.deepEqual(shown, [finalNet, 'VCC', ''])
+    }
+})
+
 /**
  * Verifies disposal before the runtime import resolves prevents scene creation.
  */

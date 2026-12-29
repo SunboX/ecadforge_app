@@ -46,6 +46,12 @@ Build a browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design f
    does not move the view, and a newly opened scene shows the whole board.
    Switching between `Top` and `Bottom` keeps the zoom and the place of the board
    in the middle of the view.
+   The 3D view follows a net selected in the sidebar, the board, the schematic
+   or a shared link. Copper on either face is bright cyan with a blue outline
+   beneath visible packages and pins. Only the rest of the scene fades.
+   The highlight follows the board through zoom and rotation. Hiding copper
+   hides the highlight. Clearing the selection restores the ordinary colors
+   without moving the camera.
    A part without a model gets a simple body, which covers its pads when the file
    states no size. Test points, fiducials, and mounting holes get none. The
    inspector says whether a part is shown with a model or with a simple body, and

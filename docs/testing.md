@@ -94,6 +94,16 @@
 
 ## Commands
 
+For local development of 3D net selection, install the matching sibling
+checkouts after `npm ci`. Packing them keeps the app and viewer on one copy
+of CircuitJSON Toolkit and leaves the registry pins intact.
+
+```bash
+packages=$(mktemp -d)
+npm pack ../pcb-scene3d-viewer ../kicad-toolkit --pack-destination "$packages"
+npm install --no-save "$packages"/*.tgz
+```
+
 ```bash
 npm test
 npm run check:structured-data
@@ -102,6 +112,11 @@ npm run build:static
 
 ## Current Coverage
 
+- `tests/ui/app-view-scene3d-net-selection.test.mjs` follows a net from a
+  deep link, the schematic and the board into a reused 3D view. In a browser,
+  rotate the board and hide the models. The cyan line and blue rim should
+  appear where a pin or package previously covered them. Hide copper, restore
+  it and clear the selection. The camera should remain in place.
 - `tests/app-state.test.mjs`: state defaults, patching, subscriptions
 - `tests/ui/renderers.test.mjs`: ECAD Forge 3D shell renderer coverage
 - `tests/app-meta-loader.test.mjs`: browser metadata endpoint fallback behavior
