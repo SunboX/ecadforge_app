@@ -859,6 +859,10 @@ footprint and the sheets hold the symbol.
   the size of the letters from it, for the drawing as well as for the 3D scene. The field of the
   name can hold the rest of a longer name, so since 1.4.105 the name ends at the first zero
   character.
+- Browsers move pairs of letters such as `AV` closer together, Altium Designer does not. The
+  drawing turns this off in the style of the text. In 3D, `pcb-scene3d-viewer` does so on its
+  canvas since 2.2.25 and adds up the widths of the single letters, so both views show a text in
+  the same width.
 - An object can follow several sliders: a line of the silkscreen that belongs to a part follows
   the one of the silkscreen and the one of the parts. `PcbObjectSelectors` knows by which marks
   and classes the drawings of all formats tell the objects of a slider apart, and

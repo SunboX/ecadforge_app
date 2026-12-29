@@ -583,8 +583,8 @@ metadata. The public image URL works independently of the release directory.
 - A text in a TrueType font has the font, the weight, and the size that the file states, on
   every layer and both sides of the board view and in 3D. This goes for boards with a font of
   their own too, whatever else the field of its name holds.
-- In the board view, letters stand apart by their widths alone, as in Altium Designer, and every
-  space counts.
+- In the board view and in 3D, letters stand apart by their widths alone, as in Altium Designer,
+  and every space counts.
 - Texts in stroke fonts and the captions of barcodes are bold.
 
 ## Inverted texts of Altium boards

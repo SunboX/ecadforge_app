@@ -14,6 +14,9 @@ export class FakeLetterCanvas {
     /** @type {Record<string, { advance: number, box: number[] }>} */
     #letters
 
+    /** @type {Record<string, number>} */
+    #pairs
+
     /** @type {number[][]} Left, upper, right, and lower edge of all cut letters in pixels. */
     #cut = []
 
@@ -22,9 +25,11 @@ export class FakeLetterCanvas {
 
     /**
      * @param {Record<string, { advance: number, box: number[] }>} letters Width and left, lower, right, and upper edge of the letters in thousandths of the font size.
+     * @param {Record<string, number>} [pairs] How far the browser moves the second letter of a pair to the right, in the same unit. It does so until `fontKerning` turns it off.
      */
-    constructor(letters) {
+    constructor(letters, pairs = {}) {
         this.#letters = letters
+        this.#pairs = pairs
         this.#context = this.#createContext()
     }
 
@@ -32,12 +37,13 @@ export class FakeLetterCanvas {
      * Gives the page such canvases until a test ends.
      * @param {import('node:test').TestContext} t Test.
      * @param {Record<string, { advance: number, box: number[] }>} letters Letters.
+     * @param {Record<string, number>} [pairs] Pairs of letters that the browser moves.
      * @returns {void}
      */
-    static install(t, letters) {
+    static install(t, letters, pairs) {
         const { document } = globalThis
         globalThis.document = {
-            createElement: () => new FakeLetterCanvas(letters)
+            createElement: () => new FakeLetterCanvas(letters, pairs)
         }
         t.after(() => {
             globalThis.document = document
@@ -49,16 +55,17 @@ export class FakeLetterCanvas {
      * @param {Record<string, { advance: number, box: number[] }>} letters Letters.
      * @param {string} text Line.
      * @param {number} size Font size.
+     * @param {Record<string, number>} [pairs] Moved pairs of letters.
      * @returns {number[][]} Left, upper, right, and lower edge, from the start of the line on the baseline, to the right and down.
      */
-    static boxes(letters, text, size) {
+    static boxes(letters, text, size, pairs = {}) {
         let start = 0
 
-        return [...text].map((letter) => {
+        return [...text].map((letter, index, line) => {
             const { advance, box } = letters[letter]
             const [left, low, right, high] = box
             const edges = [start + left, -high, start + right, -low]
-            start += advance
+            start += advance + (pairs[letter + line[index + 1]] ?? 0)
             return edges.map((edge) => (edge * size) / 1000)
         })
     }
@@ -68,6 +75,13 @@ export class FakeLetterCanvas {
      */
     getContext() {
         return this.#context
+    }
+
+    /**
+     * @returns {number[][]} Left, upper, right, and lower edge of all written letters in pixels.
+     */
+    get letterEdges() {
+        return this.#cut.map((edges) => [...edges])
     }
 
     /**
@@ -92,14 +106,19 @@ export class FakeLetterCanvas {
         const kept = []
         let place = [1, 1, 0, 0]
         const fontSize = () => Number(PIXEL_SIZE.exec(context.font)[1])
+        const pairs = () => (context.fontKerning === 'none' ? {} : this.#pairs)
         const lineBoxes = (text) =>
-            FakeLetterCanvas.boxes(this.#letters, text, fontSize())
+            FakeLetterCanvas.boxes(this.#letters, text, fontSize(), pairs())
         const context = {
             font: '',
+            fontKerning: 'auto',
             measureText: (text) => {
                 const boxes = lineBoxes(text)
                 const advance = [...text].reduce(
-                    (sum, letter) => sum + this.#letters[letter].advance,
+                    (sum, letter, index, line) =>
+                        sum +
+                        this.#letters[letter].advance +
+                        (pairs()[letter + line[index + 1]] ?? 0),
                     0
                 )
                 return {
@@ -108,9 +127,9 @@ export class FakeLetterCanvas {
                     actualBoundingBoxRight: boxes.at(-1)[2]
                 }
             },
-            save: () => kept.push(place),
+            save: () => kept.push([place, context.fontKerning]),
             restore: () => {
-                place = kept.pop()
+                ;[place, context.fontKerning] = kept.pop()
             },
             setTransform: (scaleX, _b, _c, scaleY, x, y) => {
                 place = [scaleX, scaleY, x, y]
