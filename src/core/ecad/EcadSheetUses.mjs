@@ -31,6 +31,20 @@ export class EcadSheetUses {
     }
 
     /**
+     * Lists the drawings that the open designs show no more.
+     * @param {Entry[]} documents Open documents.
+     * @returns {Set<object>} Their document models.
+     */
+    static droppedModels(documents) {
+        const uses = new EcadSheetUses(documents)
+        return new Set(
+            documents
+                .filter((document) => uses.isDropped(document))
+                .map(({ documentModel }) => documentModel)
+        )
+    }
+
+    /**
      * Tells whether the open designs show a drawing no more. A place in another
      * design tells nothing, since its root sheet is not open.
      * @param {Entry} document Drawing.
@@ -38,7 +52,9 @@ export class EcadSheetUses {
      */
     isDropped(document) {
         if (!this.#dropped.has(document)) {
-            const known = (EcadSheetUses.#schematic(document)?.sheet.uses || [])
+            const known = (
+                EcadSheetUses.#schematic(document)?.sheet?.uses || []
+            )
                 .map(({ path }) => this.#leadsTo(document, path))
                 .filter((leads) => leads !== null)
             this.#dropped.set(
@@ -73,7 +89,7 @@ export class EcadSheetUses {
             (entry) =>
                 rootId &&
                 entry.opening === document.opening &&
-                EcadSheetUses.#schematic(entry)?.sheet.id === rootId
+                EcadSheetUses.#schematic(entry)?.sheet?.id === rootId
         )
         return roots.length
             ? roots.some((root) => this.#reaches(root, symbolIds, document))

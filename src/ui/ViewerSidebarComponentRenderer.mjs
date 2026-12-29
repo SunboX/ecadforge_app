@@ -4,6 +4,7 @@ import { NaturalTextOrder } from '../core/NaturalTextOrder.mjs'
 import { OpenedFiles } from '../core/OpenedFiles.mjs'
 import { PcbComponentSelectionModel } from '../core/PcbComponentSelectionModel.mjs'
 import { EcadDesignMatch } from '../core/ecad/EcadDesignMatch.mjs'
+import { EcadSheetUses } from '../core/ecad/EcadSheetUses.mjs'
 import { EcadDocumentBom } from '../core/ecad/EcadDocumentBom.mjs'
 import { EcadDocumentComponents } from '../core/ecad/EcadDocumentComponents.mjs'
 import { EcadDocumentType } from '../core/ecad/EcadDocumentType.mjs'
@@ -79,9 +80,7 @@ export class ViewerSidebarComponentRenderer {
         const rows = ViewerSidebarComponentRenderer.#componentRows(
             components,
             documentModel,
-            OpenedFiles.documentsOf(snapshot, documentModel).map(
-                (entry) => entry.documentModel
-            )
+            OpenedFiles.documentsOf(snapshot, documentModel)
         ).map((row) => ({
             ...row,
             documentId,
@@ -108,10 +107,11 @@ export class ViewerSidebarComponentRenderer {
      * the same as long as the opened documents do.
      * @param {any[]} components Component metadata.
      * @param {any} documentModel Active document model.
-     * @param {any[]} sources Loaded documents of its design.
+     * @param {{ id: string, documentModel: any, opening?: number }[]} documents Loaded documents of its design.
      * @returns {{ component: any, detail: string, group: string, key: string, label: string, search: string, value: string }[]}
      */
-    static #componentRows(components, documentModel, sources) {
+    static #componentRows(components, documentModel, documents) {
+        const sources = documents.map((entry) => entry.documentModel)
         const kept = ViewerSidebarComponentRenderer.#rows.resolve(
             documentModel,
             () => ({ sources: [], rows: null })
@@ -128,7 +128,7 @@ export class ViewerSidebarComponentRenderer {
                 ViewerSidebarComponentRenderer.#repeatedReferences(components)
             const valueSources = ViewerSidebarComponentRenderer.#valueSources(
                 documentModel,
-                sources
+                documents
             )
             kept.sources = sources
             kept.rows = components.map((component, index) =>
@@ -422,12 +422,15 @@ export class ViewerSidebarComponentRenderer {
     /**
      * Lists the documents that may state the values of a board: its sheets and
      * parts lists before the board itself. Another board states the values of
-     * its own parts, and a library those of none.
+     * its own parts, and a library those of none. Sheets that the design shows
+     * no more follow after all others, as their values may be out of date.
      * @param {any} board Active document model.
-     * @param {any[]} documentModels Loaded documents of the design.
+     * @param {{ id: string, documentModel: any, opening?: number }[]} documents Loaded documents of the design.
      * @returns {{ documentModel: any, match: EcadDesignMatch }[]}
      */
-    static #valueSources(board, documentModels) {
+    static #valueSources(board, documents) {
+        const documentModels = documents.map((entry) => entry.documentModel)
+        const dropped = EcadSheetUses.droppedModels(documents)
         const others = documentModels.filter(
             (documentModel) =>
                 documentModel &&
@@ -435,9 +438,18 @@ export class ViewerSidebarComponentRenderer {
                 !EcadDocumentType.isPcb(documentModel) &&
                 !EcadDocumentType.isLibrary(documentModel)
         )
-        return [...others, board].map((documentModel) => ({
+        return [
+            ...others.filter((documentModel) => !dropped.has(documentModel)),
+            board,
+            ...others.filter((documentModel) => dropped.has(documentModel))
+        ].map((documentModel) => ({
             documentModel,
-            match: new EcadDesignMatch(board, documentModel, documentModels)
+            match: new EcadDesignMatch(
+                board,
+                documentModel,
+                documentModels,
+                dropped.has(documentModel)
+            )
         }))
     }
 

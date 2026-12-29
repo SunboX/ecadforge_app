@@ -16,9 +16,10 @@ export class SelectedPartRows {
      * Finds the footprint of a part and every drawing of its symbol.
      * @param {object[]} documentModels Open documents, the active one first.
      * @param {string} key Selected component key.
+     * @param {Set<object>} [dropped] Sheets that their design shows no more.
      * @returns {{ reference: string, source: object | null, board: { documentModel: object, elements: object[], source: object | null, component: object } | null, drawings: { documentModel: object, elements: object[], source: object, component: object }[] } | null} Rows of the part, or null when no document holds CircuitJSON.
      */
-    static find(documentModels, key) {
+    static find(documentModels, key, dropped = new Set()) {
         const documents = documentModels
             .filter((documentModel) =>
                 EcadFormatRegistry.isCircuitJsonDocument(documentModel)
@@ -28,7 +29,8 @@ export class SelectedPartRows {
                 elements:
                     EcadFormatRegistry.circuitJsonElementsForDocument(
                         documentModel
-                    )
+                    ),
+                isDropped: dropped.has(documentModel)
             }))
         if (!documents.length) return null
 
@@ -77,7 +79,7 @@ export class SelectedPartRows {
      * Finds the footprint of the part, in the active document first. The key
      * tells parts with one reference apart, a mere reference names the first.
      * A board on which another part has the reference is passed over.
-     * @param {{ documentModel: object, elements: object[] }[]} documents Open documents.
+     * @param {{ documentModel: object, elements: object[], isDropped: boolean }[]} documents Open documents.
      * @param {string} key Selected component key.
      * @returns {{ documentModel: object, elements: object[], source: object | null, component: object, reference: string } | null}
      */
@@ -111,7 +113,7 @@ export class SelectedPartRows {
                 SelectedPartRows.#isOtherPart(
                     documents,
                     documentModel,
-                    documents[0].documentModel,
+                    documents[0],
                     reference
                 )
             ) {
@@ -134,73 +136,36 @@ export class SelectedPartRows {
      * a second document.
      * @param {{ documentModel: object }[]} documents Open documents.
      * @param {object} board Board document.
-     * @param {object} sheet Second document.
+     * @param {{ documentModel: object, isDropped: boolean }} sheet Second document.
      * @param {string} reference Reference of the part.
      * @returns {boolean}
      */
     static #isOtherPart(documents, board, sheet, reference) {
         return new EcadDesignMatch(
             board,
-            sheet,
-            documents.map(({ documentModel }) => documentModel)
+            sheet.documentModel,
+            documents.map(({ documentModel }) => documentModel),
+            sheet.isDropped
         ).isOtherPart(reference)
     }
 
     /**
      * Finds the drawings of the symbol. A part may have several units, also on
      * several sheets, while other projects and backups use the same reference.
-     * Sheets that clearly show another part are left out. Among the others, the
-     * one nearest to the board decides which symbol it is.
-     * @param {{ documentModel: object, elements: object[] }[]} documents Open documents.
+     * The sheet nearest to the board decides which symbol it is.
+     * @param {{ documentModel: object, elements: object[], isDropped: boolean }[]} documents Open documents.
      * @param {{ documentModel: object, source: object | null } | null} board Footprint of the part.
      * @param {string} key Selected component key.
      * @param {string} reference Reference of the part.
      * @returns {{ documentModel: object, elements: object[], source: object, component: object }[]}
      */
     static #drawings(documents, board, key, reference) {
-        const home = (board || documents[0]).documentModel
-        const value = SelectedPartRows.#text(board?.source?.display_value)
-        const sheets = documents
-            .filter(
-                ({ documentModel }) =>
-                    documentModel === home ||
-                    !EcadDocumentType.isLibrary(documentModel)
-            )
-            .filter(
-                ({ documentModel }) =>
-                    !board ||
-                    !SelectedPartRows.#isOtherPart(
-                        documents,
-                        home,
-                        documentModel,
-                        reference
-                    )
-            )
-            .map((document) => ({
-                units: SelectedPartRows.#units(
-                    document,
-                    document.documentModel === board?.documentModel
-                        ? board.source?.source_component_id
-                        : '',
-                    board ? reference : key
-                ),
-                rank: SelectedPartRows.#rank(home, document.documentModel)
-            }))
-            .filter(({ units }) => units.length)
-            .map((sheet) => ({
-                ...sheet,
-                rank: [
-                    ...sheet.rank,
-                    sheet.units.some(
-                        (unit) => SelectedPartUnits.value(unit) === value
-                    )
-                        ? 0
-                        : 1
-                ]
-            }))
-            .sort((left, right) =>
-                EcadProjectPath.compareDistances(left.rank, right.rank)
-            )
+        const sheets = SelectedPartRows.#sheets(
+            documents,
+            board,
+            key,
+            reference
+        )
         if (!sheets.length) return []
 
         const [nearest, ...others] = sheets
@@ -219,6 +184,66 @@ export class SelectedPartRows {
             }
         }
         return drawings
+    }
+
+    /**
+     * Finds the sheets that draw the part, the nearest to the board first.
+     * Those that clearly show another part are left out.
+     * @param {{ documentModel: object, elements: object[], isDropped: boolean }[]} documents Open documents.
+     * @param {{ documentModel: object, source: object | null } | null} board Footprint of the part.
+     * @param {string} key Selected component key.
+     * @param {string} reference Reference of the part.
+     * @returns {{ units: { documentModel: object, elements: object[], source: object, component: object }[], rank: number[], isLeftover: boolean }[]}
+     */
+    static #sheets(documents, board, key, reference) {
+        const home = (board || documents[0]).documentModel
+        const value = SelectedPartRows.#text(board?.source?.display_value)
+        const sheets = documents
+            .filter(
+                ({ documentModel }) =>
+                    documentModel === home ||
+                    !EcadDocumentType.isLibrary(documentModel)
+            )
+            .filter(
+                (document) =>
+                    !board ||
+                    !SelectedPartRows.#isOtherPart(
+                        documents,
+                        home,
+                        document,
+                        reference
+                    )
+            )
+            .map((document) => ({
+                units: SelectedPartRows.#units(
+                    document,
+                    document.documentModel === board?.documentModel
+                        ? board.source?.source_component_id
+                        : '',
+                    board ? reference : key
+                ),
+                rank: SelectedPartRows.#rank(home, document.documentModel),
+                isLeftover: document.isDropped && document !== documents[0]
+            }))
+            .filter(({ units }) => units.length)
+            .map((sheet) => ({
+                ...sheet,
+                rank: [
+                    ...sheet.rank,
+                    sheet.units.some(
+                        (unit) => SelectedPartUnits.value(unit) === value
+                    )
+                        ? 0
+                        : 1
+                ]
+            }))
+            .sort((left, right) =>
+                EcadProjectPath.compareDistances(left.rank, right.rank)
+            )
+
+        // What was left behind may hold an old version of the same symbol.
+        const current = sheets.filter(({ isLeftover }) => !isLeftover)
+        return current.length ? current : sheets
     }
 
     /**

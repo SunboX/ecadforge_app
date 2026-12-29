@@ -635,6 +635,8 @@ metadata. The public image URL works independently of the release directory.
   their place, direction, length, name, and number, and its drawing keeps its
   lines, fills, and texts. Its origin is the one it has on the sheet. Units on
   other open sheets of the project belong to it.
+- Sheet files that a KiCad design no longer shows lend its parts neither symbol nor
+  value. Their references may belong to other parts by now.
 - Other symbols of the sheet can have the reference of the part. Units of the part
   are never missing because of them, also on further sheets. Such a symbol comes with
   the part to KiCad and CircuitJSON, also if it has the same pins. With one unit it has

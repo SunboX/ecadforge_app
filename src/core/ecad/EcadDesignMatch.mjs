@@ -43,6 +43,9 @@ export class EcadDesignMatch {
     /** @type {{ board: object, sheet: object, documentModels: object[] }} */
     #documents
 
+    /** @type {boolean} Whether the design has dropped the sheet. */
+    #isDropped
+
     /** @type {Map<string, SharedPart> | null} Shared parts by their reference. */
     #sharedParts = null
 
@@ -53,9 +56,11 @@ export class EcadDesignMatch {
      * @param {object} board Board document.
      * @param {object} sheet Document that may draw the parts of the board.
      * @param {object[]} [documentModels] Open documents, whose boards may lie nearer to the sheet.
+     * @param {boolean} [isDropped] Whether the design shows the sheet no more, as `EcadSheetUses` tells.
      */
-    constructor(board, sheet, documentModels = []) {
+    constructor(board, sheet, documentModels = [], isDropped = false) {
         this.#documents = { board, sheet, documentModels }
+        this.#isDropped = isDropped
     }
 
     /**
@@ -69,6 +74,10 @@ export class EcadDesignMatch {
         if (board === sheet) return false
         const part = this.#parts().get(reference)
         if (!part || part.ids) return false
+
+        // A sheet that was left behind keeps its references, while the design
+        // gives them to other parts. Likeness proves nothing there.
+        if (this.#isDropped) return true
 
         // The sheet of a design may be newer than its board, or drawn for
         // another version of it, so that single parts differ in everything.

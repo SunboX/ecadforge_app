@@ -9,6 +9,7 @@ const HIDDEN = '(effects (font (size 1.27 1.27)) (hide yes))'
  * @typedef {object} FakePart
  * @property {string} reference Reference on the board and on the sheet.
  * @property {string} [symbol] Name of the symbol.
+ * @property {string} [id] Identifier of the symbol, which the board names as well.
  * @property {string} [value] Value of the part.
  * @property {string} [footprint] Name of the footprint.
  * @property {string[]} [pins] Numbers of the pins.
@@ -37,6 +38,7 @@ export class FakeDesign {
                 (
                     {
                         reference,
+                        id,
                         value = '',
                         footprint = 'LAND',
                         pins = ['1', '2'],
@@ -49,6 +51,7 @@ export class FakeDesign {
                         value,
                         name: footprint,
                         x: 45 + 8 * index,
+                        more: id ? `(path "/${id}")` : '',
                         pads: pads.map((number, place) => [
                             number,
                             0,
@@ -94,6 +97,7 @@ export class FakeDesign {
                     {
                         reference,
                         symbol = 'PART',
+                        id,
                         value = '',
                         footprint,
                         uses = []
@@ -102,6 +106,7 @@ export class FakeDesign {
                 ) => ({
                     reference,
                     symbol,
+                    id,
                     value,
                     place: `(at ${25.4 * (index + 1)} 63.5 0)`,
                     more: [

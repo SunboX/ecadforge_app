@@ -710,11 +710,16 @@ footprint and the sheets hold the symbol.
 - `EcadDesignMatch` tells whether a reference clearly names different parts on a board
   and on a sheet. Every design has a `U1`, and a sheet that was opened on its own serves
   every board, so the reference alone proves nothing. `EcadPartFacts` reads from both
-  what they state about their parts: the unique ids of Altium symbols, values, names of
-  footprints, and the numbers of pins and pads. `EcadPartValue` compares values that are
+  what they state about their parts: the unique ids of the symbols, which boards of
+  Altium and KiCad name for each part, values, names of footprints, and the numbers of
+  pins and pads. `EcadPartValue` compares values that are
   written differently, such as `100n` and `0.1uF 50V`. What a document does not state
   counts neither for nor against the sheet.
     - A part whose unique id is the same on both is always the same part.
+    - On a KiCad sheet that its design shows no more, as `EcadSheetUses` tells, all other
+      parts are other ones, however alike they look: the design has given their references
+      away. Such a sheet draws a part of the board only while no other sheet does. Its own
+      parts can still be selected and exported.
     - A part is another one when fewer than half of its pins have a pad and neither id,
       value, nor footprint agree, but at least one of them differs. This holds within one
       design, too, because a sheet can be newer than the board.

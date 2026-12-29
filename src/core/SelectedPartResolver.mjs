@@ -1,6 +1,7 @@
 import { PcbComponentSelectionModel } from './PcbComponentSelectionModel.mjs'
 import { SelectedPartCanonicalResolver } from './SelectedPartCanonicalResolver.mjs'
 import { SelectedPartRows } from './SelectedPartRows.mjs'
+import { EcadSheetUses } from './ecad/EcadSheetUses.mjs'
 
 /**
  * Resolves one selected component into symbol, footprint, and diagnostics data.
@@ -18,7 +19,15 @@ export class SelectedPartResolver {
             options.documents
         )
         const componentKey = String(options.selectedComponentKey || '').trim()
-        const rows = SelectedPartRows.find(documentModels, componentKey)
+        const rows = SelectedPartRows.find(
+            documentModels,
+            componentKey,
+            EcadSheetUses.droppedModels(
+                SelectedPartResolver.#array(options.documents).filter(
+                    (entry) => entry?.documentModel
+                )
+            )
+        )
         if (rows) {
             return {
                 ...SelectedPartCanonicalResolver.resolve(rows, rows.reference),

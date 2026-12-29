@@ -212,6 +212,10 @@ npm run build:static
 - `tests/ui/viewer-sidebar-component-canonical.test.mjs`: footprints of canonical
   documents in the sidebar and their selection, own values for parts that share a
   reference, and symbols instead of kinds on sheets
+- `tests/core/selected-part-dropped-sheets.test.mjs`: files of sheets that a KiCad design
+  shows no more lend its parts no symbol and get no footprint, unless the board still
+  names the same symbol. A sheet in use goes first, and files whose place nothing
+  disproves stay as they are
 - `tests/ui/viewer-sidebar-foreign-values.test.mjs`: the sidebar shows the values of a
   board and of its own sheets, never those of another design that is open
 - `tests/ui/pcb-net-highlight-css-renderer.test.mjs`: pads and vias of a

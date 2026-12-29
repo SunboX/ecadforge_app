@@ -1,4 +1,5 @@
 import { AltiumExtensionResolver } from 'altium-toolkit/extensions'
+import { KicadExtensionResolver } from 'kicad-toolkit/extensions'
 import { FrozenDocumentCache } from '../FrozenDocumentCache.mjs'
 import { EcadFormatRegistry } from './EcadFormatRegistry.mjs'
 import { EcadPartValue } from './EcadPartValue.mjs'
@@ -103,21 +104,28 @@ export class EcadPartFacts {
     }
 
     /**
-     * Lists the unique ids of the symbols. An Altium board names the symbol
-     * that each of its footprints was made from.
+     * Lists the unique ids of the symbols. A board names the symbol that each
+     * of its footprints was made from. For a part with several units, KiCad
+     * names one of them.
      * @param {object} documentModel Document.
      * @returns {[string, string][]} References with an id.
      */
     static #ids(documentModel) {
-        const native = AltiumExtensionResolver.nativeModel(documentModel)
-        const drawn = native?.schematic?.components || []
-        const placed = native?.pcb?.components || []
+        const altium = AltiumExtensionResolver.nativeModel(documentModel)
+        const kicad = KicadExtensionResolver.nativeModel(documentModel)
+        const read = (components, idOf) =>
+            (components || []).map((component) => [component, idOf(component)])
         return [
-            ...drawn.map((component) => [component, component.uniqueId]),
-            ...placed.map((component) => [
-                component,
-                component.provenance?.sourceUniqueIdSegments?.at(-1)
-            ])
+            ...read(altium?.schematic?.components, (part) => part.uniqueId),
+            ...read(altium?.pcb?.components, (part) =>
+                part.provenance?.sourceUniqueIdSegments?.at(-1)
+            ),
+            ...read(kicad?.schematic?.components, (part) =>
+                part.ownerIndex?.toLowerCase()
+            ),
+            ...read(kicad?.pcb?.components, (part) =>
+                part.symbolPath?.split('/').at(-1)
+            )
         ].map(([component, id]) => [
             EcadPartFacts.#text(component.designator),
             EcadPartFacts.#text(id)
