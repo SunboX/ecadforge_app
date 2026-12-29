@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { AltiumLibraryProbe } from '../helpers/AltiumLibraryProbe.mjs'
 import { FakeBoardApp } from '../helpers/FakeBoardApp.mjs'
 import { FakePartDocuments } from '../helpers/FakePartDocuments.mjs'
 import { FakeViewerPage } from '../helpers/FakeViewerPage.mjs'
@@ -102,4 +103,89 @@ test('symbols of KiCad 10 have round corners on sheets, in libraries, and in exp
             .map((row) => row.corner_radius),
         [2.54]
     )
+})
+
+/**
+ * Exports the part of a sheet for Altium Designer and reads the drawings of its symbol.
+ * @param {object} sheet Opened sheet.
+ * @param {string[]} kinds Numbers of the records to return.
+ * @returns {Promise<Record<string, string>[]>}
+ */
+async function altiumRecords(sheet, kinds) {
+    const { bytes } = await FakePartDocuments.export('altium', [sheet])
+    const { records } = AltiumLibraryProbe.symbol(bytes('altium/UNEVEN.SchLib'))
+
+    return records.filter(({ RECORD }) => kinds.includes(RECORD))
+}
+
+test('symbols of KiCad 10 keep their round corners in Altium Designer', async () => {
+    // A symbol is exported the way it lies on its sheet.
+    for (const [turn, size] of [
+        [0, [60, 40]],
+        [90, [40, 60]]
+    ]) {
+        const [sheet] = await FakeViewerPage.open({
+            'made/sheet.kicad_sch': FakePartDocuments.sheet(
+                [{ place: `(at 101.6 63.5 ${turn})` }],
+                [SYMBOL]
+            )
+        })
+
+        assert.deepEqual(
+            (await altiumRecords(sheet, ['10', '14'])).map((body) => ({
+                kind: body.RECORD,
+                size: ['X', 'Y'].map(
+                    (axis) => body[`Corner.${axis}`] - body[`Location.${axis}`]
+                ),
+                corners: [body.CornerXRadius, body.CornerYRadius],
+                isFilled: body.IsSolid
+            })),
+            [{ kind: '10', size, corners: ['10', '10'], isFilled: 'T' }]
+        )
+    }
+})
+
+test('slanted rectangles keep their round corners in Altium Designer', async () => {
+    const [sheet] = await FakeViewerPage.open({
+        'made/sheet.kicad_sch': FakePartDocuments.sheet([{}], [SYMBOL])
+    })
+    const { text } = await FakePartDocuments.export('circuitjson', [sheet])
+    const rows = JSON.parse(text('circuitjson/UNEVEN.circuit.json'))
+    const areas = {}
+    for (const radius of [0, 2.54]) {
+        const [slanted] = await FakeViewerPage.open({
+            'made/slanted.circuit.json': JSON.stringify(
+                rows.map((row) =>
+                    row.type === 'schematic_rect'
+                        ? { ...row, rotation: 45, corner_radius: radius }
+                        : row
+                )
+            )
+        })
+        const [area, ...others] = await altiumRecords(slanted, [
+            '7',
+            '10',
+            '14'
+        ])
+        assert.deepEqual([area.RECORD, others.length], ['7', 0])
+        areas[radius] = Array.from(
+            { length: Number(area.LocationCount) },
+            (_, index) =>
+                ['X', 'Y'].map(
+                    (axis) =>
+                        Number(area[axis + (index + 1)] ?? 0) +
+                        Number(area[`${axis}${index + 1}_Frac`] ?? 0) / 100000
+                )
+        )
+    }
+    // How far the shape reaches from its middle, in steps of 10 mil. The body
+    // measures 60 x 40 steps, its corners have a radius of 10.
+    const reach = (points) => {
+        const xs = points.map(([x]) => x)
+        return (Math.max(...xs) - Math.min(...xs)) / 2
+    }
+
+    assert.equal(areas[0].length, 4)
+    assert.ok(Math.abs(reach(areas[0]) - 50 * Math.SQRT1_2) < 0.01)
+    assert.ok(Math.abs(reach(areas[2.54]) - (30 * Math.SQRT1_2 + 10)) < 0.01)
 })

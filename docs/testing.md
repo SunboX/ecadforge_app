@@ -759,7 +759,7 @@ npm run build:static
   of all boards together, also for CircuitJSON
 - `tests/core/kicad-round-rectangles.test.mjs`: the edge, a cutout, and a pad of a KiCad 10 board and
   the body of a symbol have round corners in the board view, for clicks, in schematics, in symbol
-  libraries, and in an exported part
+  libraries, and in an exported part, also in the symbol library for Altium Designer
 - `tests/core/ecad-model-view-sides.test.mjs`: models of a KiCad board, on both sides and turned, stand
   on their pads in the top, isometric, and bottom view, whichever is open while they load
 - `tests/ui/kicad-zone-layers.test.mjs`: areas that KiCad fills on the silkscreen and the

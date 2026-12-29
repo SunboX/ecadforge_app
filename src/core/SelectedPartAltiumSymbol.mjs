@@ -1,6 +1,7 @@
 import { SelectedPartAltiumTextAnchor } from './SelectedPartAltiumTextAnchor.mjs'
 import { SelectedPartAltiumSymbolStyle } from './SelectedPartAltiumSymbolStyle.mjs'
 import { SelectedPartCircuitJson } from './SelectedPartCircuitJson.mjs'
+import { SelectedPartRoundedRect } from './SelectedPartRoundedRect.mjs'
 import { SelectedPartRowConventions } from './SelectedPartRowConventions.mjs'
 import { SelectedPartRows } from './SelectedPartRows.mjs'
 
@@ -293,7 +294,7 @@ export class SelectedPartAltiumSymbol {
      * Builds a rectangle that stands upright or lies on its side.
      * @param {object} row Rectangle row.
      * @param {SymbolFrame} frame Frame of the symbol.
-     * @returns {{ x: number, y: number, width: number, height: number, filled: boolean }}
+     * @returns {{ x: number, y: number, width: number, height: number, filled: boolean, cornerRadius?: number }}
      */
     static #rectangle(row, frame) {
         const isTurned =
@@ -301,11 +302,13 @@ export class SelectedPartAltiumSymbol {
         const center = frame.place(row.center.x, row.center.y)
         const width = frame.length(isTurned ? row.height : row.width)
         const height = frame.length(isTurned ? row.width : row.height)
+        const cornerRadius = frame.length(row.corner_radius)
         return {
             x: SelectedPartAltiumSymbol.#round(center.x - width / 2),
             y: SelectedPartAltiumSymbol.#round(center.y - height / 2),
             width,
             height,
+            ...(cornerRadius > 0 ? { cornerRadius } : {}),
             ...SelectedPartAltiumSymbolStyle.of(row, {
                 isFilled: row.is_filled !== false
             })
@@ -314,10 +317,19 @@ export class SelectedPartAltiumSymbol {
 
     /**
      * Collects the corners of a rectangle at any angle, the first one twice.
+     * Altium Designer has no slanted rectangles, so round corners become short
+     * lines.
      * @param {object} row Rectangle row.
      * @returns {{ x: number, y: number }[]}
      */
     static #turnedBox(row) {
+        const rounded = SelectedPartRoundedRect.of({
+            ...row,
+            type: 'schematic_rect',
+            ccw_rotation: row.rotation
+        })
+        if (rounded) return [...rounded.corners, rounded.corners[0]]
+
         const radians = (Number(row.rotation) * Math.PI) / 180
         const cos = Math.cos(radians)
         const sin = Math.sin(radians)

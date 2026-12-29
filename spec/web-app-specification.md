@@ -552,7 +552,8 @@ metadata. The public image URL works independently of the release directory.
 - The radius reaches at most to the middle of the shorter side, and dashes and dots follow the
   round corners.
 - Exported KiCad files state lines and arcs instead of the radius, so that KiCad 8 and 9 can open
-  them. Symbols that are exported for Altium Designer have sharp corners.
+  them. Symbols that are exported for Altium Designer use its round rectangles, and slanted
+  ones become areas whose corners consist of short lines.
 
 ## Areas beside the copper
 
