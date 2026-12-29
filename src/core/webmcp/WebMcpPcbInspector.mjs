@@ -1,5 +1,6 @@
 import { ComponentGrouping } from 'altium-toolkit/extensions'
 import { EcadDocumentConnectivity } from '../ecad/EcadDocumentConnectivity.mjs'
+import { EcadDocumentType } from '../ecad/EcadDocumentType.mjs'
 import { EcadPcbInspectionModel } from '../ecad/EcadPcbInspectionModel.mjs'
 import { WebMcpDesignAnalyzer } from './WebMcpDesignAnalyzer.mjs'
 import { WebMcpPcbFabricationInspector } from './WebMcpPcbFabricationInspector.mjs'
@@ -14,6 +15,10 @@ export class WebMcpPcbInspector {
      * @returns {boolean}
      */
     static hasPcbData(documentModel) {
+        // A schematic's canonical projection also contains nets and bounds.
+        // Only a PCB document can supply physical board measurements.
+        if (!EcadDocumentType.isPcb(documentModel)) return false
+
         const pcb = EcadPcbInspectionModel.resolve(documentModel)
         return Boolean(
             pcb &&

@@ -408,6 +408,17 @@ Both pictures show the local app at 1440 x 900 on 2026-12-27; the texts of the s
    below areas and parts too. The copies stand in copies of their groups, so that
    hidden layers and faded objects stay so. They take no clicks, and exported
    clippings leave out the glow.
+   The 3D panel passes the board's original net name to
+   `PcbScene3dController.setSelectedNet` when mounting or reusing the scene.
+   The lazy controller keeps the latest selection until the viewer is ready.
+   The viewer resolves net names before sending copper to the scene worker.
+   Like the board drawing, it marks tracks, arcs, pads and vias. Copper pours
+   stay in the background so that a ground plane leaves the routes visible.
+   Its depth test keeps visible components and pins in front of the selected
+   copper and the screen-width outline. The canvas color and veil opacity
+   follow the drawing theme. Picking, framing and exported meshes stay unchanged.
+   The same connection appears in [light mode](images/net-3d-light-v1.17.63.png)
+   and [dark mode](images/net-3d-dark-v1.17.63.png).
    A net is selected by its key, the `name` of its `source_net`. The document
    keeps these names unique, and links hold them. A name of the file with
    characters that CircuitJSON does not allow, such as `/GPIO0` or `+3V3`, stands

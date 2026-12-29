@@ -5,6 +5,7 @@ import { EcadRendererService } from '../../src/core/ecad/EcadRendererService.mjs
 import { PcbMeasurementActionHandler } from '../../src/ui/PcbMeasurementActionHandler.mjs'
 import { PcbMeasurementInteractionController } from '../../src/ui/PcbMeasurementInteractionController.mjs'
 import { PcbMeasurementRenderer } from '../../src/ui/PcbMeasurementRenderer.mjs'
+import { PcbMeasurementSnapshotExporter } from '../../src/ui/PcbMeasurementSnapshotExporter.mjs'
 import { FakePcbDrawing } from '../helpers/FakePcbDrawing.mjs'
 import { createNativePcbBuffer } from '../helpers/FakeNativePcbBuffers.mjs'
 
@@ -181,4 +182,40 @@ test('a saved area shows no message', async () => {
         files.map((name) => name.split('.').at(-1)),
         ['svg', 'png']
     )
+})
+
+test('only the PNG source takes its pixel size from the measured area', async (t) => {
+    const urls = t.mock.method(URL, 'createObjectURL')
+    const detail = '<rect width="2" height="1" stroke-width="0.5"/>'
+    for (const dimensions of ['', ' width="100%" height="900"']) {
+        const markup = `<svg class="pcb-svg" viewBox="0 0 9 9"${dimensions}>${detail}</svg>`
+        const options = {
+            documentRef: createPage(true),
+            markup,
+            bounds: { minX: 1, minY: 2, maxX: 4, maxY: 8 },
+            fileBase: 'drawing',
+            downloadBytes: () => {}
+        }
+        assert.equal(
+            await PcbMeasurementSnapshotExporter.exportPng(options),
+            true
+        )
+        const image = await urls.mock.calls.at(-1).arguments[0].text()
+        const root = image.slice(0, image.indexOf('>'))
+        assert.deepEqual(root.match(/\s(?:width|height)="[^"]*"/gu), [
+            ' width="800"',
+            ' height="1600"'
+        ])
+        assert.ok(root.includes('viewBox="1 2 3 6"'))
+        assert.ok(image.includes(detail))
+
+        let vector = ''
+        PcbMeasurementSnapshotExporter.exportSvg({
+            ...options,
+            downloadBytes: (_name, bytes) => {
+                vector = new TextDecoder().decode(bytes)
+            }
+        })
+        assert.ok(vector.includes(`viewBox="1 2 3 6"${dimensions}>${detail}`))
+    }
 })

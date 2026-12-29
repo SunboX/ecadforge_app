@@ -311,6 +311,14 @@ test('compact landing view hides the supported views preview card', async () => 
 })
 
 /**
+ * Prevents offscreen labels from increasing the document height in short windows.
+ */
+test('sidebar tabs contain their absolutely positioned screen reader labels', async () => {
+    const css = await readSidebarStylesheet()
+    assert.match(css, /\.viewer-sidebar__tab\s*\{[^}]*position:\s*relative;/)
+})
+
+/**
  * Verifies the viewer sidebar switches to a compact stacked layout on mobile.
  */
 test('mobile viewer sidebar switches to compact stacked navigation', async () => {

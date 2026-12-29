@@ -50,13 +50,15 @@ export class EcadPcbInspectionModel {
         const refdesByPcbId = new Map(
             componentRows.map((row) => [row.pcbComponentId, row.refdes])
         )
+        const { elementsById } = context.getIndex('elements')
         const pads = interaction.primitives
             .filter((primitive) => primitive.kind === 'pad')
             .map((primitive) =>
                 EcadPcbInspectionModel.#pad(
                     primitive,
                     pinNetNameByKey,
-                    refdesByPcbId
+                    refdesByPcbId,
+                    elementsById
                 )
             )
         const tracks = interaction.primitives
@@ -178,11 +180,25 @@ export class EcadPcbInspectionModel {
      * @param {object} primitive Prepared primitive.
      * @param {Map<string, string>} pinNetNameByKey Net names by component pin.
      * @param {Map<string, string>} refdesByPcbId References by PCB component id.
+     * @param {Map<string, object>} elementsById CircuitJSON rows by id.
      * @returns {object}
      */
-    static #pad(primitive, pinNetNameByKey, refdesByPcbId) {
+    static #pad(primitive, pinNetNameByKey, refdesByPcbId, elementsById) {
+        // A pad's first hint can be an alias. Use the same terminal number
+        // as the netlist when the pad is linked to a source port.
+        const pad = primitive.source
+        const port = pad?.pcb_port_id
+            ? elementsById.get('pcb_port:' + pad.pcb_port_id)
+            : null
+        const source = port?.source_port_id
+            ? elementsById.get('source_port:' + port.source_port_id)
+            : null
         const pin = String(
-            primitive.source?.port_hints?.[0] || primitive.source?.name || ''
+            source?.pin_number ??
+                (source?.name?.trim() ||
+                    pad?.port_hints?.[0] ||
+                    pad?.name ||
+                    '')
         )
         const refdes = String(
             refdesByPcbId.get(primitive.componentId) ||

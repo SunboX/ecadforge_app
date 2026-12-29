@@ -344,7 +344,18 @@ test('Scene3dControllerFactory sends only what the scene needs to the worker', a
     const posted = FakeSceneWorker.postedDocument
     const rows = new Set(documentModel.model)
     assert.ok(posted.model.length > 0)
-    assert.ok(posted.model.every((row) => rows.has(row)))
+    for (const row of posted.model) {
+        if (rows.has(row)) continue
+        // Net labels are added to shallow copies of the original copper.
+        const { selectionNetName, ...copper } = row
+        assert.ok(selectionNetName)
+        const id = copper.type + '_id'
+        const source = documentModel.model.find(
+            (item) => item.type === copper.type && item[id] === copper[id]
+        )
+        assert.deepEqual(copper, source)
+        if (source.route) assert.equal(copper.route, source.route)
+    }
     assert.ok(posted.model.length < rows.size)
     assert.deepEqual(posted.extensions, {})
     // All others keep the complete document.

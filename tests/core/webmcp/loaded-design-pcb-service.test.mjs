@@ -354,6 +354,77 @@ test('LoadedDesignNetlistService aborts PCB inspection before work', () => {
     )
 })
 
+test('PCB tools skip canonical schematic nets and inspect the matching board', () => {
+    const sheet = Parser.parse({
+        fileName: 'logic.json',
+        data: JSON.stringify([
+            {
+                type: 'schematic_sheet',
+                schematic_sheet_id: 'sheet_1',
+                width: 30,
+                height: 20
+            },
+            {
+                type: 'source_net',
+                source_net_id: 'net_1',
+                name: 'I2C_SDA',
+                member_source_group_ids: []
+            }
+        ])
+    })
+    const active = { id: 'doc-1', documentModel: sheet }
+    assert.deepEqual(createService([active]).summarizePcb(), {
+        error: 'No loaded PCB data is available for summarize_pcb.'
+    })
+
+    const service = createService([
+        active,
+        { id: 'doc-2', documentModel: createCanonicalPcbDocument() },
+        { id: 'doc-3', documentModel: createPcbDocument() }
+    ])
+    assert.equal(service.summarizePcb().fileName, 'logic.PcbDoc')
+    assert.equal(service.queryPcbComponent({ refdes: 'R1' }).refdes, 'R1')
+    assert.equal(service.queryPcbNet({ net_name: 'I2C_SDA' }).pad_count, 2)
+    assert.equal(service.listDesignRules().summary.rule_count, 2)
+    assert.equal(service.reviewFabricationReadiness().design, 'Logic Board')
+    assert.equal(
+        service.summarizePcb({ design: 'doc-2' }).fileName,
+        'canonical-board.json'
+    )
+})
+
+test('PCB inspection joins pad aliases to net terminals and retains every physical pad', () => {
+    const rows = structuredClone(createCanonicalPcbDocument().model)
+    const pad = rows.find((row) => row.type === 'pcb_smtpad')
+    pad.pcb_port_id = 'port_1'
+    pad.port_hints = ['pin1', '1']
+    pad.source_net_id = 'source_net_signal'
+    rows.push(
+        {
+            type: 'pcb_port',
+            pcb_port_id: pad.pcb_port_id,
+            pcb_component_id: pad.pcb_component_id,
+            source_port_id: 'source_u1_pin_1',
+            x: pad.x,
+            y: pad.y,
+            layers: ['top']
+        },
+        { ...pad, pcb_smtpad_id: 'other_pad', x: pad.x + 1.5 }
+    )
+    const documentModel = Parser.parse({
+        fileName: 'terminals.json',
+        data: JSON.stringify(rows)
+    })
+    const service = createService([{ id: 'doc-1', documentModel }])
+    assert.equal(service.summarizePcb().counts.pads, 2)
+    assert.deepEqual(service.queryPcbNet({ net_name: 'SIGNAL' }).pads, [
+        { refdes: 'U1', pad: '1', layer: 'top' }
+    ])
+    assert.deepEqual(service.queryPcbComponent({ refdes: 'U1' }).pads, [
+        { pad: '1', net: 'SIGNAL' }
+    ])
+})
+
 test('LoadedDesignNetlistService inspects canonical CircuitJSON PCB data', () => {
     const service = createService([
         { id: 'doc-1', documentModel: createCanonicalPcbDocument() }

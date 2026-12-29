@@ -29,6 +29,9 @@ export class LazyScene3dController {
     /** @type {string} */
     #selectedComponentKey
 
+    /** @type {string | undefined} */
+    #selectedNetName
+
     /** @type {boolean} */
     #hasAdjustmentHost
 
@@ -147,6 +150,16 @@ export class LazyScene3dController {
     }
 
     /**
+     * Keeps the latest net while the viewer loads, including a cleared selection.
+     * @param {string} netName Name from the board file or an empty string.
+     * @returns {void}
+     */
+    setSelectedNet(netName) {
+        this.#selectedNetName = String(netName || '')
+        this.#controller?.setSelectedNet?.(this.#selectedNetName)
+    }
+
+    /**
      * Queues or forwards the app-owned transform control host.
      * @param {HTMLElement | null} hostNode 3D adjustment controls host.
      * @returns {void}
@@ -215,6 +228,9 @@ export class LazyScene3dController {
                 this.#controller?.setSelectedComponent?.(
                     this.#selectedComponentKey
                 )
+            }
+            if (this.#selectedNetName !== undefined) {
+                this.#controller?.setSelectedNet?.(this.#selectedNetName)
             }
             if (this.#hasAdjustmentHost) {
                 this.#controller?.setAdjustmentHost?.(this.#adjustmentHostNode)

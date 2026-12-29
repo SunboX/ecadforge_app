@@ -84,6 +84,8 @@ body.is-viewer-mode.is-viewer-report
 }
 
 .viewer-sidebar__tab {
+    /* Keep the absolute screen reader label inside the scrolling tab strip. */
+    position: relative;
     width: 3.25rem;
     height: 3.25rem;
     display: inline-flex;

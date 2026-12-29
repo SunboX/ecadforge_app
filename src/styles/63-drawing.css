@@ -38,9 +38,16 @@
 }
 
 /* Give the selected net a brighter edge on a dark canvas. */
-[data-theme='dark'] .viewer-main :is(.pcb-svg, .schematic-svg) {
+[data-theme='dark'] .viewer-main :is(.pcb-svg, .schematic-svg, .scene-3d) {
     --net-highlight-edge: #0088c5;
     --net-veil-opacity: 0.58;
+}
+
+.viewer-main .scene-3d {
+    --scene-3d-net-core: #00dcff;
+    --scene-3d-net-edge: var(--net-highlight-edge, #0059ad);
+    --scene-3d-net-veil: var(--canvas);
+    --scene-3d-net-opacity: var(--net-veil-opacity, 0.4);
 }
 
 /* Retain the renderer's warm front and cool rear copper identities. */

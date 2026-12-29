@@ -95,6 +95,7 @@
 ## Commands
 
 ```bash
+npm ci
 npm test
 npm run check:structured-data
 npm run build:static
@@ -102,6 +103,15 @@ npm run build:static
 
 ## Current Coverage
 
+- In a 1280 × 500 Safari viewport, open the sidebar and enter the viewer's
+  fullscreen layout. Scroll the tab strip down to Help. The button must be
+  reachable without moving the top toolbar. Repeat with the PCB, schematic,
+  BOM, diagnostics and 3D views. Check that Escape restores the normal layout.
+- `tests/ui/app-view-scene3d-net-selection.test.mjs` follows a net from a
+  deep link, the schematic and the board into a reused 3D view. In a browser,
+  rotate the board and hide the models. The cyan line and blue rim should
+  appear where a pin or package previously covered them. Hide copper, restore
+  it and clear the selection. The camera should remain in place.
 - `tests/app-state.test.mjs`: state defaults, patching, subscriptions
 - `tests/ui/renderers.test.mjs`: ECAD Forge 3D shell renderer coverage
 - `tests/app-meta-loader.test.mjs`: browser metadata endpoint fallback behavior

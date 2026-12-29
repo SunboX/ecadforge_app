@@ -60,14 +60,15 @@ export class PcbMeasurementSnapshotExporter {
             return false
         }
 
+        const size = PcbMeasurementSnapshotExporter.#pngSize(options.bounds)
+        const source = PcbMeasurementSnapshotExporter.#pngSource(svg, size)
         const image = new windowRef.Image()
         const url = URL.createObjectURL(
-            new Blob([svg], { type: 'image/svg+xml' })
+            new Blob([source], { type: 'image/svg+xml' })
         )
         try {
             await PcbMeasurementSnapshotExporter.#loadImage(image, url)
             const canvas = documentRef.createElement('canvas')
-            const size = PcbMeasurementSnapshotExporter.#pngSize(options.bounds)
             canvas.width = size.width
             canvas.height = size.height
             const context = canvas.getContext?.('2d')
@@ -210,6 +211,22 @@ export class PcbMeasurementSnapshotExporter {
             width: Math.max(right - left, 0.001),
             height: Math.max(bottom - top, 0.001)
         }
+    }
+
+    /**
+     * Gives the image the same viewport as the canvas. With only a viewBox,
+     * Firefox can fit the drawing into a different rectangle before scaling
+     * it onto the canvas. The standalone vector file keeps its own sizing.
+     * @param {string} svg Serialized drawing.
+     * @param {{ width: number, height: number }} size Canvas size in pixels.
+     * @returns {string} Drawing for the rasterizer.
+     */
+    static #pngSource(svg, { width, height }) {
+        const root = SvgMarkupScanner.startTag(svg, 'svg')
+        const tag = root.text
+            .replace(/\s(?:width|height)="[^"]*"/gu, '')
+            .replace('<svg', `<svg width="${width}" height="${height}"`)
+        return tag + svg.slice(root.end)
     }
 
     /**

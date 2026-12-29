@@ -122,6 +122,16 @@ test('both views fade only the background and draw a solid cyan net with a contr
     )
     assert.match(
         css,
-        /\[data-theme='dark'\][^{]*\.pcb-svg, \.schematic-svg[^}]*--net-veil-opacity: 0\.58;/
+        /\[data-theme='dark'\][^{]*\.pcb-svg, \.schematic-svg, \.scene-3d[^}]*--net-veil-opacity: 0\.58;/
+    )
+    assert.match(css, /--scene-3d-net-core: #00dcff;/)
+    assert.match(css, /--scene-3d-net-veil: var\(--canvas\);/)
+    assert.match(
+        css,
+        /--scene-3d-net-edge: var\(--net-highlight-edge, #0059ad\);/
+    )
+    assert.match(
+        css,
+        /--scene-3d-net-opacity: var\(--net-veil-opacity, 0\.4\);/
     )
 })
