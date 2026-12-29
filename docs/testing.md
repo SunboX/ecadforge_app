@@ -94,17 +94,8 @@
 
 ## Commands
 
-For local development of 3D net selection, install the matching sibling
-checkouts after `npm ci`. Packing them keeps the app and viewer on one copy
-of CircuitJSON Toolkit and leaves the registry pins intact.
-
 ```bash
-packages=$(mktemp -d)
-npm pack ../pcb-scene3d-viewer ../kicad-toolkit --pack-destination "$packages"
-npm install --no-save "$packages"/*.tgz
-```
-
-```bash
+npm ci
 npm test
 npm run check:structured-data
 npm run build:static
