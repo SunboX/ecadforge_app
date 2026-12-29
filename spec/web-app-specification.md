@@ -33,6 +33,11 @@ Build a browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design f
    GLTF/GLB files. The pictures lie on the pads and the outline of the board, and
    both read the right way round. Opt-in missing-model
    search retains fetched STEP/WRL assets as session data for view/export reuse.
+   In both view and export, supplied originals take precedence even when opened
+   after a search. A loose file must identify a single model path. Standard
+   KiCad references use the official GitLab API and try the authored filename
+   before another format, a similar package or a generic component search.
+   A footprint with only unplated holes and no assigned model needs no lookup.
    If the STEP worker fails before its first message, the viewer retries the
    waiting model with a fresh worker up to twice, keeping the other models in
    order. Closing the view cancels any pending restart. A failed import result

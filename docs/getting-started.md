@@ -84,7 +84,7 @@ npm test
    to its companion folder when prompted.
 5. In the `PCB` view, use the view settings menu to toggle trace lengths, connectivity guides, manufacturing overlays, grouping overlays, and top/bottom components. Hidden component sides are also excluded from hover and bounds candidate previews. Click a file of a Gerber package in the project sidebar to see it alone, from its side of the board. Hold Ctrl or Cmd to add further files, and click `Composite` for the whole board.
 6. Use `Diagnostics` to inspect parser recovery details when a document is only partially understood. PCB diagnostic focus remains visible while you inspect related primitives and moves the viewport to the focused issue.
-7. In the `3D` view, Gerber/Excellon packages render as bare-board fabrication scenes. Enable missing-model search only when you want the app to fetch unresolved STEP or WRL models from known KiCad library paths, close same-folder KiCad package matches, or the configured component source.
+7. In the `3D` view, Gerber/Excellon packages render as bare-board fabrication scenes. Enable missing-model search to look up missing files online. For KiCad library references, the app requests the original file from KiCad’s GitLab project before trying alternatives. You can also open the referenced file or its library folder yourself, even after a search. A single loose file must identify one unambiguous model path. When different libraries share a filename, open the matching library folders.
 8. The `3D` view accepts local STEP/STP, WRL/VRML, GLB/GLTF, STL, OBJ, and
    3MF models. GLTF BIN, OBJ MTL, and WRL texture companions resolve from safe
    project-relative document/session assets. Open the `.mtl` file together with

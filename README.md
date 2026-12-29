@@ -26,7 +26,9 @@ LIVE: [https://ecadforge.app/](https://ecadforge.app/)
   canonical plated-slot geometry, embedded STEP extraction, and companion-model lookup for
   STEP/STP, WRL/VRML, GLB/GLTF, STL, OBJ, and 3MF assets. Safe local GLTF BIN,
   OBJ MTL, and WRL texture companions resolve directly; remote model loading
-  remains opt-in. Single-file PCB assembly export supports STEP, WRL, GLTF, or
+  remains opt-in. Supplied models take precedence over search results. The
+  search looks up the referenced file in KiCad’s official GitLab library first.
+  Single-file PCB assembly export supports STEP, WRL, GLTF, or
   GLB with board, copper, silkscreen, pads, vias, resolved or fallback 3D
   components, material alpha/colors, and pictures of both board faces.
 - WebMCP runtime and read-only tools for querying designs already loaded in the current session

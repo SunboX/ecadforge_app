@@ -1,3 +1,4 @@
+import { EcadModelAssetIndex } from './EcadModelAssetIndex.mjs'
 import { EcadDocumentComponents } from './EcadDocumentComponents.mjs'
 import { EcadEmbeddedModelAssets } from './EcadEmbeddedModelAssets.mjs'
 import { EcadFormatRegistry } from './EcadFormatRegistry.mjs'
@@ -38,20 +39,20 @@ export class EcadMissingModelSearchService {
             ? options.sessionAssets
             : []
         const documentScope = this.#scopeForDocument(documentModel)
-        const availableSessionAssets =
-            EcadMissingModelSearchService.#sessionAssetsForDocument(
-                sessionAssets,
-                documentScope
-            )
-        if (!options.enabled || !this.#client) {
-            return availableSessionAssets
-        }
+        const scoped = EcadMissingModelSearchService.#sessionAssetsForDocument(
+            sessionAssets,
+            documentScope
+        )
+        const search = options.enabled && this.#client
+        if (!search && !scoped.some(EcadModelAssetIndex.isDownload))
+            return scoped
+
+        const { availableSessionAssets, missing } =
+            EcadMissingModelSearchService.#selectAssets(documentModel, scoped)
+        if (!search) return availableSessionAssets
 
         const downloadedAssets = await this.#resolveComponentAssets(
-            this.#findUnresolvedComponents(
-                documentModel,
-                availableSessionAssets
-            ),
+            missing,
             this.#cacheForDocument(documentModel),
             documentScope,
             options.onProgress
@@ -152,13 +153,13 @@ export class EcadMissingModelSearchService {
     }
 
     /**
-     * Finds components whose model is neither present in session assets nor in
-     * the document itself.
+     * Reserves supplied files before considering cached or fresh search
+     * results. The same choice applies to the scene and both export paths.
      * @param {object} documentModel PCB document model.
-     * @param {object[]} sessionAssets Existing session assets.
-     * @returns {object[]}
+     * @param {object[]} sessionAssets Assets scoped to this document.
+     * @returns {{availableSessionAssets: object[], missing: object[]}}
      */
-    #findUnresolvedComponents(documentModel, sessionAssets) {
+    static #selectAssets(documentModel, sessionAssets) {
         const components = EcadFormatRegistry.isCircuitJsonDocument(
             documentModel
         )
@@ -166,32 +167,83 @@ export class EcadMissingModelSearchService {
             : Array.isArray(documentModel?.pcb?.components)
               ? documentModel.pcb.components
               : []
-        const embeddedPaths = new Set(
-            EcadEmbeddedModelAssets.forDocument(documentModel).map((asset) =>
-                EcadMissingModelSearchService.#normalizeAssetPath(
-                    asset.relativePath
+        const paths = new Set(
+            components
+                .map((component) =>
+                    EcadModelAssetIndex.path(component?.modelPath)
                 )
-            )
+                .filter(Boolean)
         )
+        const originals = sessionAssets.filter(
+            (asset) => !EcadModelAssetIndex.isDownload(asset)
+        )
+        const supplied = new EcadModelAssetIndex(originals).suppliedPaths(paths)
+        const documentAssets =
+            documentModel?.document?.assets ?? documentModel?.assets
+        const embedded = [
+            ...EcadEmbeddedModelAssets.forDocument(documentModel),
+            ...(Array.isArray(documentAssets)
+                ? documentAssets.filter(
+                      (asset) =>
+                          EcadModelAssetIndex.ownData(asset, 'data') != null
+                  )
+                : [])
+        ]
+        if (embedded.length) {
+            const embeddedIndex = new EcadModelAssetIndex(embedded)
+            for (const path of embeddedIndex.suppliedPaths(paths)) {
+                supplied.add(path)
+            }
+        }
 
-        return components.filter(
-            (component) =>
+        // A single download can represent many placements of the same model.
+        const replaced = new Set()
+        const unresolved = components.filter((component) => {
+            const path = EcadModelAssetIndex.path(component?.modelPath)
+            const present = path
+                ? supplied.has(path)
+                : EcadMissingModelSearchService.#hasLegacyMatchingAsset(
+                      component,
+                      originals
+                  )
+            if (present) replaced.add(component?.designator)
+            return (
+                !present &&
                 !EcadMissingModelSearchService.#isExcludedFromModelSearch(
                     component
                 ) &&
-                EcadMissingModelSearchService.#searchTermForComponent(
-                    component
-                ) &&
-                !EcadMissingModelSearchService.#hasMatchingAsset(
-                    component,
-                    sessionAssets
-                ) &&
-                !embeddedPaths.has(
-                    EcadMissingModelSearchService.#normalizeAssetPath(
-                        component?.modelPath
-                    )
-                )
+                EcadMissingModelSearchService.#searchTermForComponent(component)
+            )
+        })
+        const available = sessionAssets.filter((asset) => {
+            if (!EcadModelAssetIndex.isDownload(asset)) return true
+            const aliases = EcadModelAssetIndex.aliases(asset)
+            return aliases.length
+                ? !aliases.some((alias) =>
+                      supplied.has(EcadModelAssetIndex.path(alias))
+                  )
+                : !replaced.has(
+                      EcadModelAssetIndex.ownData(asset, 'componentKey')
+                  )
+        })
+        const downloaded = new EcadModelAssetIndex(
+            available.filter(EcadModelAssetIndex.isDownload)
         )
+        return {
+            availableSessionAssets:
+                available.length === sessionAssets.length
+                    ? sessionAssets
+                    : available,
+            missing: unresolved.filter((component) => {
+                const path = EcadModelAssetIndex.path(component.modelPath)
+                return path
+                    ? !downloaded.has(path)
+                    : !EcadMissingModelSearchService.#hasLegacyMatchingAsset(
+                          component,
+                          available
+                      )
+            })
+        }
     }
 
     /**
@@ -213,26 +265,40 @@ export class EcadMissingModelSearchService {
                 .filter((element) => element?.type === 'pcb_component')
                 .map((pcb) => [pcb.source_component_id, pcb])
         )
-        const cadByPcbId = new Map()
-        for (const cad of elements.filter(
-            (element) => element?.type === 'cad_component'
-        )) {
-            const pcbComponentId = String(cad.pcb_component_id || '')
-            if (pcbComponentId && !cadByPcbId.has(pcbComponentId)) {
-                cadByPcbId.set(pcbComponentId, cad)
+        const models = new Map()
+        const holes = new Set()
+        const contacts = new Set()
+        for (const element of elements) {
+            const id = element?.pcb_component_id
+            if (!id) continue
+            if (element.type === 'pcb_hole') holes.add(id)
+            if (
+                element.type === 'pcb_smtpad' ||
+                element.type === 'pcb_plated_hole'
+            ) {
+                contacts.add(id)
             }
+            if (element.type !== 'cad_component') continue
+            const path =
+                EcadMissingModelSearchService.#canonicalModelPath(element)
+            if (!path) continue
+            if (!models.has(id)) models.set(id, new Set())
+            models.get(id).add(path)
         }
 
-        return EcadDocumentComponents.resolve(documentModel).map((row) => {
+        return EcadDocumentComponents.resolve(documentModel).flatMap((row) => {
+            const id = row.pcbComponentId
+            const paths = models.get(id)
+            // An unplated drill without contacts has no component to guess.
+            // Keep any model explicitly assigned to the mechanical footprint.
+            if (!paths && holes.has(id) && !contacts.has(id)) return []
+
             const source = sourceById.get(row.sourceComponentId) || {}
             const pcb = pcbBySourceId.get(row.sourceComponentId) || {}
-            const cad = cadByPcbId.get(row.pcbComponentId) || {}
-            const modelPath =
-                EcadMissingModelSearchService.#canonicalModelPath(cad)
             const excludeFromBom = Boolean(
                 pcb?.metadata?.kicad_footprint?.attributes?.exclude_from_bom
             )
-            return {
+            return Array.from(paths || [''], (modelPath) => ({
                 ...row,
                 modelName: modelPath.split('/').at(-1) || '',
                 modelPath,
@@ -240,7 +306,7 @@ export class EcadMissingModelSearchService {
                 includeInBom: !excludeFromBom,
                 componentKind: source.ftype || '',
                 description: source.description || row.description || ''
-            }
+            }))
         })
     }
 
@@ -479,9 +545,7 @@ export class EcadMissingModelSearchService {
      * @returns {string}
      */
     static #lookupKeyForComponent(component) {
-        const authoredPath = EcadMissingModelSearchService.#normalizeAssetPath(
-            component?.modelPath
-        )
+        const authoredPath = EcadModelAssetIndex.path(component?.modelPath)
         if (authoredPath) {
             return 'path:' + authoredPath
         }
@@ -586,29 +650,6 @@ export class EcadMissingModelSearchService {
     }
 
     /**
-     * Returns true when session assets already match one component.
-     * @param {object} component PCB component.
-     * @param {object[]} sessionAssets Existing assets.
-     * @returns {boolean}
-     */
-    static #hasMatchingAsset(component, sessionAssets) {
-        const authoredPath = EcadMissingModelSearchService.#normalizeAssetPath(
-            component?.modelPath
-        )
-        if (authoredPath) {
-            return EcadMissingModelSearchService.#hasExactAssetPath(
-                authoredPath,
-                sessionAssets
-            )
-        }
-
-        return EcadMissingModelSearchService.#hasLegacyMatchingAsset(
-            component,
-            sessionAssets
-        )
-    }
-
-    /**
      * Removes assets owned by other parsed documents while keeping unscoped
      * project and local assets available to every document.
      * @param {object[]} sessionAssets Existing session assets.
@@ -617,7 +658,7 @@ export class EcadMissingModelSearchService {
      */
     static #sessionAssetsForDocument(sessionAssets, documentScope) {
         const availableAssets = sessionAssets.filter((asset) => {
-            const assetScope = EcadMissingModelSearchService.#ownData(
+            const assetScope = EcadModelAssetIndex.ownData(
                 asset,
                 'documentScope'
             )
@@ -627,135 +668,6 @@ export class EcadMissingModelSearchService {
         return availableAssets.length === sessionAssets.length
             ? sessionAssets
             : availableAssets
-    }
-
-    /**
-     * Returns true when one asset path or explicit alias matches an authored
-     * model path exactly, with an unambiguous case-folded fallback.
-     * @param {string} authoredPath Normalized authored model path.
-     * @param {object[]} sessionAssets Existing assets.
-     * @returns {boolean}
-     */
-    static #hasExactAssetPath(authoredPath, sessionAssets) {
-        const foldedAuthoredPath = authoredPath.toLowerCase()
-        const allowCaseFold =
-            EcadMissingModelSearchService.#isFilesystemLikeAssetPath(
-                authoredPath
-            )
-        let exactMatches = 0
-        let foldedMatches = 0
-
-        for (const asset of Array.isArray(sessionAssets) ? sessionAssets : []) {
-            const paths = EcadMissingModelSearchService.#assetPaths(asset)
-            if (paths.has(authoredPath)) {
-                exactMatches += 1
-                continue
-            }
-
-            if (
-                allowCaseFold &&
-                [...paths].some(
-                    (path) => path.toLowerCase() === foldedAuthoredPath
-                )
-            ) {
-                foldedMatches += 1
-            }
-        }
-
-        // Exact case wins over folded candidates, but either must be unique.
-        return exactMatches
-            ? exactMatches === 1
-            : allowCaseFold && foldedMatches === 1
-    }
-
-    /**
-     * Returns normalized exact-path candidates for one session asset.
-     * @param {object} asset Session asset.
-     * @returns {Set<string>}
-     */
-    static #assetPaths(asset) {
-        const aliases = EcadMissingModelSearchService.#denseStringArray(
-            EcadMissingModelSearchService.#ownData(asset, 'aliases')
-        )
-
-        return new Set(
-            [
-                EcadMissingModelSearchService.#ownData(asset, 'relativePath'),
-                EcadMissingModelSearchService.#ownData(asset, 'name'),
-                EcadMissingModelSearchService.#ownData(asset, 'sourceUrl'),
-                ...aliases
-            ]
-                .map((value) =>
-                    EcadMissingModelSearchService.#normalizeAssetPath(value)
-                )
-                .filter(Boolean)
-        )
-    }
-
-    /**
-     * Returns string entries from a dense ordinary array without invoking
-     * accessors.
-     * @param {unknown} value Alias array candidate.
-     * @returns {string[]}
-     */
-    static #denseStringArray(value) {
-        let descriptors
-        let prototype
-        try {
-            if (!Array.isArray(value)) {
-                return []
-            }
-            descriptors = Object.getOwnPropertyDescriptors(value)
-            prototype = Object.getPrototypeOf(value)
-        } catch {
-            return []
-        }
-
-        const length = descriptors.length?.value
-        if (
-            prototype !== Array.prototype ||
-            !Number.isSafeInteger(length) ||
-            length < 0
-        ) {
-            return []
-        }
-
-        const strings = []
-        for (let index = 0; index < length; index += 1) {
-            const descriptor = descriptors[String(index)]
-            if (
-                !descriptor ||
-                descriptor.enumerable !== true ||
-                !Object.hasOwn(descriptor, 'value')
-            ) {
-                return []
-            }
-            if (typeof descriptor.value === 'string') {
-                strings.push(descriptor.value)
-            }
-        }
-        return strings
-    }
-
-    /**
-     * Reads one own data property without invoking accessors.
-     * @param {unknown} value Record candidate.
-     * @param {PropertyKey} key Property key.
-     * @returns {unknown}
-     */
-    static #ownData(value, key) {
-        if (!value || typeof value !== 'object') {
-            return undefined
-        }
-
-        try {
-            const descriptor = Object.getOwnPropertyDescriptor(value, key)
-            return descriptor && Object.hasOwn(descriptor, 'value')
-                ? descriptor.value
-                : undefined
-        } catch {
-            return undefined
-        }
     }
 
     /**
@@ -776,11 +688,8 @@ export class EcadMissingModelSearchService {
         return (Array.isArray(sessionAssets) ? sessionAssets : []).some(
             (asset) => {
                 const path = String(
-                    EcadMissingModelSearchService.#ownData(
-                        asset,
-                        'relativePath'
-                    ) ||
-                        EcadMissingModelSearchService.#ownData(asset, 'name') ||
+                    EcadModelAssetIndex.ownData(asset, 'relativePath') ||
+                        EcadModelAssetIndex.ownData(asset, 'name') ||
                         ''
                 )
                 // Materials and libraries share names with models, but show
@@ -803,30 +712,6 @@ export class EcadMissingModelSearchService {
                 )
             }
         )
-    }
-
-    /**
-     * Normalizes path separators without discarding variables, URL origins,
-     * or other authored identity.
-     * @param {unknown} value Raw path candidate.
-     * @returns {string}
-     */
-    static #normalizeAssetPath(value) {
-        return typeof value === 'string'
-            ? value.trim().replaceAll('\\', '/')
-            : ''
-    }
-
-    /**
-     * Returns true when a path can use the conservative filesystem case-folded
-     * fallback. URI schemes and protocol-relative URLs remain case-sensitive.
-     * @param {string} value Normalized authored path.
-     * @returns {boolean}
-     */
-    static #isFilesystemLikeAssetPath(value) {
-        if (/^[a-z]:\//iu.test(value)) return true
-        if (/^[a-z][a-z0-9+.-]*:/iu.test(value)) return false
-        return !value.startsWith('/')
     }
 
     /**

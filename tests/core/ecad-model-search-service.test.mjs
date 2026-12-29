@@ -3,7 +3,6 @@ import test from 'node:test'
 import { Parser } from 'circuitjson-toolkit/parser'
 import { EcadMissingModelSearchService } from '../../src/core/ecad/EcadMissingModelSearchService.mjs'
 import { EcadModelSearchPreference } from '../../src/core/ecad/EcadModelSearchPreference.mjs'
-import { EcadKicadModelLibraryClient } from '../../src/core/ecad/EcadKicadModelLibraryClient.mjs'
 import { EcadEasyEdaModelSourceClient } from '../../src/core/ecad/EcadEasyEdaModelSourceClient.mjs'
 
 /**
@@ -785,125 +784,6 @@ test('EcadMissingModelSearchService resolves missing models in bounded parallel 
     assert.deepEqual(requested, ['U1', 'U2', 'U3'])
     assert.equal(maxActiveCalls, 2)
     assert.equal(result.length, 3)
-})
-
-test('EcadKicadModelLibraryClient prefers STEP for known KiCad library model paths', async () => {
-    const requestedUrls = []
-    const requestedSignals = []
-    const client = new EcadKicadModelLibraryClient({
-        fetcher: async (url, options) => {
-            requestedUrls.push(String(url))
-            requestedSignals.push(options.signal instanceof AbortSignal)
-            return new Response('ISO-10303-21;')
-        },
-        baseUrl: 'https://models.example.invalid/',
-        requestTimeoutMs: 25
-    })
-
-    const model = await client.fetchComponentModel({
-        modelPath:
-            '${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0805_2012Metric.wrl'
-    })
-
-    assert.equal(model.name, 'C_0805_2012Metric.step')
-    assert.equal(
-        model.relativePath,
-        '${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0805_2012Metric.step'
-    )
-    assert.equal(model.format, 'step')
-    assert.equal(new TextDecoder().decode(model.bytes), 'ISO-10303-21;')
-    assert.deepEqual(requestedUrls, [
-        'https://models.example.invalid/Capacitor_SMD.3dshapes/C_0805_2012Metric.step'
-    ])
-    assert.deepEqual(requestedSignals, [true])
-})
-
-test('EcadKicadModelLibraryClient falls back to WRL when STEP is unavailable', async () => {
-    const requestedUrls = []
-    const client = new EcadKicadModelLibraryClient({
-        fetcher: async (url) => {
-            requestedUrls.push(String(url))
-            return String(url).endsWith('.step')
-                ? new Response('missing', { status: 404 })
-                : new Response('#VRML V2.0 utf8')
-        },
-        baseUrl: 'https://models.example.invalid/'
-    })
-
-    const model = await client.fetchComponentModel({
-        modelPath:
-            '${KICAD6_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0805_2012Metric.wrl'
-    })
-
-    assert.equal(model.name, 'C_0805_2012Metric.wrl')
-    assert.equal(model.format, 'wrl')
-    assert.deepEqual(requestedUrls, [
-        'https://models.example.invalid/Capacitor_SMD.3dshapes/C_0805_2012Metric.step',
-        'https://models.example.invalid/Capacitor_SMD.3dshapes/C_0805_2012Metric.wrl'
-    ])
-})
-
-test('EcadKicadModelLibraryClient finds closest same-folder KiCad package model after exact misses', async () => {
-    const requestedUrls = []
-    const client = new EcadKicadModelLibraryClient({
-        fetcher: async (url) => {
-            requestedUrls.push(String(url))
-            if (String(url).includes('index.example.invalid')) {
-                return Response.json([
-                    {
-                        name: 'SOIC-8_3.9x4.9mm_P1.27mm.step'
-                    },
-                    {
-                        name: 'SOIC-8_5.275x5.275mm_P1.27mm.step'
-                    },
-                    {
-                        name: 'SOIC-8_5.275x5.275mm_P1.27mm.wrl'
-                    }
-                ])
-            }
-            return String(url).endsWith('5.275mm_P1.27mm.step')
-                ? new Response('ISO-10303-21;')
-                : new Response('missing', { status: 404 })
-        },
-        baseUrl: 'https://models.example.invalid/',
-        packageIndexBaseUrl: 'https://index.example.invalid/'
-    })
-
-    const model = await client.fetchComponentModel({
-        modelPath:
-            '${KICAD6_3DMODEL_DIR}/Package_SO.3dshapes/SOIC-8_5.23x5.23mm_P1.27mm.wrl'
-    })
-
-    assert.equal(model.name, 'SOIC-8_5.275x5.275mm_P1.27mm.step')
-    assert.equal(model.format, 'step')
-    assert.equal(
-        model.relativePath,
-        '${KICAD6_3DMODEL_DIR}/Package_SO.3dshapes/SOIC-8_5.275x5.275mm_P1.27mm.step'
-    )
-    assert.equal(new TextDecoder().decode(model.bytes), 'ISO-10303-21;')
-    assert.deepEqual(requestedUrls, [
-        'https://models.example.invalid/Package_SO.3dshapes/SOIC-8_5.23x5.23mm_P1.27mm.step',
-        'https://models.example.invalid/Package_SO.3dshapes/SOIC-8_5.23x5.23mm_P1.27mm.wrl',
-        'https://index.example.invalid/Package_SO.3dshapes?ref=master',
-        'https://models.example.invalid/Package_SO.3dshapes/SOIC-8_5.275x5.275mm_P1.27mm.step'
-    ])
-})
-
-test('EcadKicadModelLibraryClient skips project-relative model paths', async () => {
-    let calls = 0
-    const client = new EcadKicadModelLibraryClient({
-        fetcher: async () => {
-            calls += 1
-            return new Response('')
-        }
-    })
-
-    const model = await client.fetchComponentModel({
-        modelPath: '10103594.stp'
-    })
-
-    assert.equal(model, null)
-    assert.equal(calls, 0)
 })
 
 test('EcadEasyEdaModelSourceClient resolves search results to STEP bytes', async () => {

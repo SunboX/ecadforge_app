@@ -483,6 +483,11 @@ npm run build:static
   `tests/ui/simulation-result-panel-renderer.test.mjs`: simulations stored in an opened
   CircuitJSON document are listed with the names of their parts, pins, and nets, and
   graphs keep their real range and their peaks
+- `tests/core/ecad-kicad-model-library-client.test.mjs` checks official GitLab
+  file, tag and tree requests, revision selection, retries and fallback order.
+- `tests/core/ecad-model-original-priority.test.mjs` verifies the model files
+  that reach 3D placements before and after a search, including ambiguous
+  filenames, footprints with several models and bare mounting holes.
 - `tests/core/ecad-model-search-progress.test.mjs`: the search for missing models counts
   the parts it has looked up
 - `tests/core/ecad-localized-bom-renderer.test.mjs`: the parts list in other languages

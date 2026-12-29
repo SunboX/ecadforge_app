@@ -561,11 +561,18 @@ Both pictures show the local app at 1440 x 900 on 2026-12-27; the texts of the s
    with conflicting source or payload provenance remain separate. Failed or
    empty lookups are evicted for a later retry. No URL-backed model is loaded
    unless missing-model search or an export caller supplies an explicit fetch
-   policy. KiCad library paths are fetched
-   directly from the public KiCad 3D package library, with a same-folder
-   package-index fallback for close package filename matches when exact model
-   names are absent; generic component-source searches use the same-origin
-   `/api/component-source/*` proxy. Whole-board assembly export reuses the same
+   policy. Before each lookup the app checks embedded, project and user files.
+   An unambiguous library folder or loose file also takes precedence over a
+   previous download. This prevents a search alias from hiding an original
+   supplied later. Each distinct model on a footprint is checked separately.
+   Unplated drill footprints without contacts or models are skipped.
+   For standard KiCad paths the app queries the official GitLab repository
+   for the latest stable tag matching the referenced major version. It tries
+   the authored filename at that revision and on master before another
+   format or a close match from the paginated directory. Legacy VRML paths
+   can also use the last library series with WRL files. A transport failure
+   does not establish that the original file is absent. Generic component
+   searches use the same-origin `/api/component-source/*` proxy. Whole-board assembly export reuses the same
    scene-description and model-resolution path, then writes mesh-derived STEP
    B-rep, WRL, GLTF, or GLB geometry for the board substrate, copper,
    silkscreen, pads, vias, resolved component models, bodies that the board file
