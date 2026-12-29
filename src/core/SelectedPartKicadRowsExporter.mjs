@@ -42,6 +42,14 @@ export class SelectedPartKicadRowsExporter {
         const shown = placed.rows.filter(
             (row) => hasPins || row.type !== 'source_port'
         )
+        const drawn = shown.filter((row) => row.type === 'schematic_component')
+        // Every drawn symbol states its name. Only a part without any leaves
+        // that to the source, whose name would count for all of its symbols.
+        const nameRows = new Set(
+            drawn.length
+                ? drawn
+                : shown.filter((row) => row.type === 'source_component')
+        )
         const rows = shown.map((row) => {
             // The part names its footprint too: without a board there is no
             // other row, and the exporter would take the reference as it is.
@@ -52,9 +60,13 @@ export class SelectedPartKicadRowsExporter {
                       footprintName: partName
                   })
                 : row
-            if (row.type !== 'source_component') return named
+            if (!nameRows.has(row)) return named
             return SelectedPartKicadRowsExporter.#named(named, 'kicad_symbol', {
-                symbolName: SelectedPartCircuitJson.symbolName(part, partName)
+                symbolName: SelectedPartCircuitJson.symbolName(
+                    part,
+                    partName,
+                    drawn.length ? row : undefined
+                )
             })
         })
         const options = {
@@ -98,7 +110,7 @@ export class SelectedPartKicadRowsExporter {
 
     /**
      * Names the library entry that the exporter makes of a row.
-     * @param {object} row Source or board component.
+     * @param {object} row Source, schematic, or board component.
      * @param {'kicad_symbol' | 'kicad_footprint'} kind Kind of the entry.
      * @param {{ symbolName?: string, footprintName?: string }} name Name of the entry.
      * @returns {object}

@@ -140,14 +140,19 @@ export class SelectedPartCircuitJson {
 
     /**
      * Names the symbol of the part after its library entry, as far as the
-     * sheet states one, or else after the value of the part.
-     * @param {{ drawings: { source: object }[] }} part Rows found in the open documents.
+     * sheet states one, or else after the value of the part. Symbols with the
+     * same reference share one source, so each component names its own entry.
+     * @param {{ drawings: { source: object, component: object }[] }} part Rows found in the open documents.
      * @param {string} partName Export artifact name.
+     * @param {object} [component] Schematic component of the symbol, or else the first one.
      * @returns {string}
      */
-    static symbolName(part, partName) {
+    static symbolName(part, partName, component = part.drawings[0]?.component) {
         const source = part.drawings[0]?.source || {}
         return (
+            SelectedPartCircuitJson.localName(
+                component?.metadata?.kicad_symbol?.libraryReference
+            ) ||
             SelectedPartCircuitJson.localName(source.library_reference) ||
             SelectedPartCircuitJson.localName(
                 source.manufacturer_part_number

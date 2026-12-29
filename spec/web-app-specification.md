@@ -634,6 +634,9 @@ metadata. The public image URL works independently of the release directory.
   the part to KiCad and CircuitJSON, also if it has the same pins. With one unit it has
   no letter behind the reference in KiCad. What the sheet draws twice comes once: a unit,
   or a symbol with one unit whose fields are all the same.
+- Every exported symbol has the name of its own library symbol, also if others share the
+  reference. Different drawings with the same name get a number behind it. Units that
+  together form one symbol have one name.
 - An Altium library holds one symbol, in which every pin stands once. Another symbol
   with the reference adds to it only if it brings further pins.
 - While the reference still waits for its number, such as `R?`, only one of the symbols
