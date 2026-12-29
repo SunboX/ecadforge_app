@@ -1,7 +1,8 @@
-import { EcadSheetFiles } from './EcadSheetFiles.mjs'
 import { EcadSheetNets } from './EcadSheetNets.mjs'
 
 /** @typedef {import('./EcadSessionNets.mjs').SessionDocument} SessionDocument */
+/** @typedef {import('./EcadSheetFiles.mjs').EcadSheetFiles} EcadSheetFiles */
+/** @typedef {import('./EcadSheetUses.mjs').EcadSheetUses} EcadSheetUses */
 
 /**
  * A sheet symbol that shows another open drawing.
@@ -32,14 +33,20 @@ export class EcadSheetLinks {
 
     /**
      * @param {SessionDocument[]} documents Open documents.
+     * @param {EcadSheetFiles} files Files of these documents.
+     * @param {EcadSheetUses} uses Drawings that the designs show.
      */
-    constructor(documents) {
-        const files = new EcadSheetFiles(documents)
+    constructor(documents, files, uses) {
         for (const parent of documents) {
             const symbols = EcadSheetNets.of(parent.documentModel).symbols
             for (const { fileName, isRepeated, nets } of symbols) {
                 const child = files.resolve(parent, fileName)
-                if (!child) continue
+                // A dropped drawing leads into the design no more.
+                if (
+                    !child ||
+                    (uses.isDropped(parent) && !uses.isDropped(child))
+                )
+                    continue
 
                 const { ports } = EcadSheetNets.of(child.documentModel)
                 const crossings = [...nets]

@@ -12,7 +12,7 @@ const HIDDEN = '(effects (font (size 1.27 1.27)) (hide yes))'
  * @property {string} [value] Value of the part.
  * @property {string} [footprint] Name of the footprint.
  * @property {string[]} [pins] Numbers of the pins.
- * @property {[string, string][]} [uses] Project and reference of every use, for a sheet that is shown several times.
+ * @property {[string, string, string?][]} [uses] Project, reference, and path of every use. Without a path, no open sheet leads there.
  * @property {string[]} [pads] Numbers of the pads, by default those of the pins.
  */
 export class FakeDesign {
@@ -111,8 +111,8 @@ export class FakeDesign {
                             ? [
                                   '(instances',
                                   ...uses.map(
-                                      ([project, name], use) =>
-                                          `(project "${project}" (path "/${use}" (reference "${name}") (unit 1)))`
+                                      ([project, name, path], use) =>
+                                          `(project "${project}" (path "${path || '/' + use}" (reference "${name}") (unit 1)))`
                                   ),
                                   ')'
                               ]

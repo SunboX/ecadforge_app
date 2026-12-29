@@ -85,6 +85,7 @@ export class FakeNetDesign {
         const sheets = symbols.map(({ place, name, file, entries }, index) => {
             const x = PIN.left + PIN.part * place
             const id = String(index).padStart(2, '0')
+            const symbolId = FakeNetDesign.symbolId(index)
             const pins = Object.entries(entries).map(
                 ([
                     pin,
@@ -93,7 +94,7 @@ export class FakeNetDesign {
                     (effects (font (size 1.27 1.27))) (uuid "00000000-0000-4000-8000-0000005${id}00${pin}"))`
             )
             return `(sheet (at ${x} ${PIN.top - PIN.row}) (size 12.7 25.4) (stroke (width 0.1524) (type solid))
-                (fill (color 0 0 0 0)) (uuid "00000000-0000-4000-8000-0000000040${id}")
+                (fill (color 0 0 0 0)) (uuid "${symbolId}")
                 (property "Sheetname" "${name}" (at ${x} 50 0) (effects (font (size 1.27 1.27))))
                 (property "Sheetfile" "${file}" (at ${x} 90 0) (effects (font (size 1.27 1.27))))
                 ${pins.join('\n')})`
@@ -102,6 +103,25 @@ export class FakeNetDesign {
             /\)\s*$/u,
             () => `${[...nodes, ...sheets].join('\n')})`
         )
+    }
+
+    /**
+     * Gives a sheet an identifier of its own, which the paths of its uses name.
+     * @param {string} sheet Sheet.
+     * @param {string} id Identifier.
+     * @returns {string}
+     */
+    static withId(sheet, id) {
+        return sheet.replace(/\(uuid "[^"]*"\)/u, `(uuid "${id}")`)
+    }
+
+    /**
+     * Returns the identifier of a symbol for another sheet.
+     * @param {number} index Number of the symbol on its sheet, from 0 on.
+     * @returns {string}
+     */
+    static symbolId(index) {
+        return `00000000-0000-4000-8000-0000000040${String(index).padStart(2, '0')}`
     }
 
     /**

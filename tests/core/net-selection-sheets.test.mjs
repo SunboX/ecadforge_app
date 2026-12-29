@@ -329,6 +329,48 @@ test('a board finds the nets of every use on a sheet that is shown several times
     )
 })
 
+test('nets of the further uses of a sheet are found beside those of the first use', async () => {
+    const channel = 'made/channel.kicad_sch'
+    const documents = await FakeNetDesign.open({
+        [channel]: FakeNetDesign.sheet(
+            [
+                {
+                    ...parts('R1')[0],
+                    uses: [
+                        ['made', 'R1'],
+                        ['made', 'R2']
+                    ]
+                }
+            ],
+            [
+                { pin: '1', parts: [0, 1], name: 'OUT0' },
+                { pin: '2', parts: [0, 1], name: 'SHIFT_IN' },
+                { pin: '3', parts: [0, 1], name: 'SHIFT_OUT' }
+            ]
+        ),
+        [BOARD]: FakeNetDesign.board(parts('R1', 'R2'), {
+            // The name on the sheet is also that of the first use.
+            '/OUT0': ['R1.1'],
+            '/OUT4': ['R2.1'],
+            // Both ends of the second use hang together.
+            '/one/SHIFT_IN': ['R1.2'],
+            '/one/SHIFT_OUT': ['R1.3'],
+            '/two/SHIFT_OUT': ['R2.2', 'R2.3']
+        })
+    })
+
+    for (const [key, onSheet] of [
+        ['OUT0', 'OUT0'],
+        ['OUT4', 'OUT0'],
+        ['one_SHIFT_IN', 'SHIFT_IN'],
+        ['one_SHIFT_OUT', 'SHIFT_OUT'],
+        ['two_SHIFT_OUT', 'SHIFT_OUT']
+    ]) {
+        assert.equal(select(documents, BOARD, key)[channel], onSheet, key)
+    }
+    assert.equal(select(documents, channel, 'OUT0')[BOARD], 'OUT0')
+})
+
 test('sheets that contain each other come to an end', async () => {
     const loop = (file) =>
         FakeNetDesign.sheet(

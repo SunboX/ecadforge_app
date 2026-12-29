@@ -12,6 +12,13 @@ import { EcadPartFacts } from './EcadPartFacts.mjs'
  */
 
 /**
+ * A net of a pin where a design shows a sheet again.
+ * @typedef {object} FurtherUse
+ * @property {string} key Net key.
+ * @property {string} path Place where the design shows the sheet.
+ */
+
+/**
  * Lists the pins that the nets of a document connect. Boards and sheets number
  * the pins of a part in the same way, whatever they call the net.
  */
@@ -25,8 +32,8 @@ export class EcadNetPins {
     /** @type {Map<string, Set<string>>} Net keys by pin. */
     #keys = new Map()
 
-    /** @type {Map<string, Set<string>>} Net keys by pin in the further uses of the sheet. */
-    #furtherKeys = new Map()
+    /** @type {Map<string, FurtherUse[]>} Nets by pin in the further uses of the sheet. */
+    #furtherUses = new Map()
 
     /**
      * Returns the pins of the nets of a document.
@@ -89,10 +96,10 @@ export class EcadNetPins {
      * Returns the nets that connect a pin where a design shows the sheet again.
      * There, the symbols stand for parts that the sheet does not name.
      * @param {NetPin} pin Pin of another document.
-     * @returns {Iterable<string>} Net keys.
+     * @returns {FurtherUse[]}
      */
-    keysOfFurtherUsesAt(pin) {
-        return this.#furtherKeys.get(EcadNetPins.#pinKey(pin)) || []
+    furtherUsesOf(pin) {
+        return this.#furtherUses.get(EcadNetPins.#pinKey(pin)) || []
     }
 
     /**
@@ -102,8 +109,11 @@ export class EcadNetPins {
      * @returns {void}
      */
     #add(key, pin) {
-        if (!EcadNetPins.#connect(this.#keys, key, pin)) return
+        const pinKey = EcadNetPins.#pinKey(pin)
+        const keys = this.#keys.get(pinKey) || new Set()
+        if (keys.has(key)) return
 
+        this.#keys.set(pinKey, keys.add(key))
         if (!this.#pins.has(key)) this.#pins.set(key, [])
         this.#pins.get(key).push(pin)
     }
@@ -132,7 +142,7 @@ export class EcadNetPins {
                             project === shown?.project &&
                             reference !== designator
                     )
-                    .map(({ reference }) => reference)
+                    .map(({ reference, path }) => ({ reference, path }))
             )
         }
         if (!references.size) return
@@ -149,30 +159,15 @@ export class EcadNetPins {
             const key = names.keyOfRawName(net.name) || names.find(net.name)
             if (!key) continue
             for (const { ownerIndex, designator: number } of net.pins || []) {
-                for (const reference of references.get(ownerIndex) || []) {
-                    EcadNetPins.#connect(this.#furtherKeys, key, {
-                        reference,
-                        number
-                    })
+                for (const { reference, path } of references.get(ownerIndex) ||
+                    []) {
+                    const pinKey = EcadNetPins.#pinKey({ reference, number })
+                    if (!this.#furtherUses.has(pinKey))
+                        this.#furtherUses.set(pinKey, [])
+                    this.#furtherUses.get(pinKey).push({ key, path })
                 }
             }
         }
-    }
-
-    /**
-     * Notes that a net connects a pin.
-     * @param {Map<string, Set<string>>} keysByPin Net keys by pin.
-     * @param {string} key Net key.
-     * @param {NetPin} pin Pin.
-     * @returns {boolean} False when that was known.
-     */
-    static #connect(keysByPin, key, pin) {
-        const pinKey = EcadNetPins.#pinKey(pin)
-        const keys = keysByPin.get(pinKey) || new Set()
-        if (keys.has(key)) return false
-
-        keysByPin.set(pinKey, keys.add(key))
-        return true
     }
 
     /**

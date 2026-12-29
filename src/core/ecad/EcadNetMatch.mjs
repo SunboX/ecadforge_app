@@ -1,12 +1,20 @@
 import { EcadDesignMatch } from './EcadDesignMatch.mjs'
 import { EcadDocumentType } from './EcadDocumentType.mjs'
 import { EcadNetPins } from './EcadNetPins.mjs'
+import { EcadSheetUses } from './EcadSheetUses.mjs'
 
 /**
  * An open document and the names of its nets.
  * @typedef {object} NamedNets
  * @property {object} documentModel Document.
  * @property {import('../NetNameIndex.mjs').NetNameIndex} names Nets by name.
+ */
+
+/**
+ * The nets that share pins with a net of another document.
+ * @typedef {object} SharedPins
+ * @property {Map<string, number>} counts Numbers of pins by net key.
+ * @property {boolean} isOfFurtherUse Whether they are pins of a further use of the sheet.
  */
 
 /**
@@ -28,22 +36,38 @@ export class EcadNetMatch {
     /** @type {EcadDesignMatch | null} Comparison of the parts. Null where the documents do not show the same pins. */
     #designs
 
+    /** @type {EcadSheetUses} */
+    #uses
+
     /**
      * @param {NamedNets} from Document whose nets are known.
      * @param {NamedNets} to Document in which they are looked for.
-     * @param {object[]} [documentModels] All open documents.
+     * @param {NamedNets[]} [documents] All open documents.
+     * @param {EcadSheetUses} [uses] Drawings that the designs show.
      */
-    constructor(from, to, documentModels = []) {
+    constructor(
+        from,
+        to,
+        documents = [from, to],
+        uses = new EcadSheetUses(documents)
+    ) {
         this.#from = from
         this.#to = to
-        const models = [from.documentModel, to.documentModel]
-        const board = models.find((model) => EcadDocumentType.isPcb(model))
-        const sheet = models.find((model) =>
-            EcadDocumentType.isSchematic(model)
+        this.#uses = uses
+        const board = [from, to].find(({ documentModel }) =>
+            EcadDocumentType.isPcb(documentModel)
         )
+        const sheet = [from, to].find(({ documentModel }) =>
+            EcadDocumentType.isSchematic(documentModel)
+        )
+        // The parts of a dropped sheet keep references that are free again.
         this.#designs =
-            board && sheet
-                ? new EcadDesignMatch(board, sheet, documentModels)
+            board && sheet && !uses.isDropped(sheet)
+                ? new EcadDesignMatch(
+                      board.documentModel,
+                      sheet.documentModel,
+                      documents.map(({ documentModel }) => documentModel)
+                  )
                 : null
     }
 
@@ -79,7 +103,7 @@ export class EcadNetMatch {
      * @returns {boolean}
      */
     hasSharedPin(key, otherKey) {
-        return this.#sharedPins(key, this.#from, this.#to).has(otherKey)
+        return this.#sharedPins(key, this.#from, this.#to).counts.has(otherKey)
     }
 
     /**
@@ -93,11 +117,38 @@ export class EcadNetMatch {
         const namesake = this.#namesake(key, from, to)
         if (namesake || !this.#designs) return namesake
 
-        // A net whose name leads back to another one is taken already.
-        const [best, second] = [...this.#sharedPins(key, from, to)]
-            .filter(([other]) => !this.#namesake(other, to, from))
-            .sort(([, left], [, right]) => right - left)
-        return best && best[1] !== second?.[1] ? best[0] : ''
+        // A net whose name leads back to another one is taken already, unless
+        // it stands for a net of the board in every use of its sheet.
+        const { counts, isOfFurtherUse } = this.#sharedPins(key, from, to)
+        const [best, second] = [...counts]
+            .filter(
+                ([other]) => isOfFurtherUse || !this.#namesake(other, to, from)
+            )
+            .map(([other, count]) => ({
+                other,
+                // The label on the sheet only decides between equal numbers.
+                rank:
+                    count + (this.#hasSameLabel(key, other, from, to) ? 0.5 : 0)
+            }))
+            .sort((left, right) => right.rank - left.rank)
+        return best && best.rank !== second?.rank ? best.other : ''
+    }
+
+    /**
+     * Tells whether nets have the same name apart from the sheet. A board that
+     * KiCad made states the path of the sheet before the label.
+     * @param {string} key Net key.
+     * @param {string} other Net key in the other document.
+     * @param {NamedNets} from Document of the net.
+     * @param {NamedNets} to Other document.
+     * @returns {boolean}
+     */
+    #hasSameLabel(key, other, from, to) {
+        const [label, otherLabel] = [
+            from.names.rawName(key),
+            to.names.rawName(other)
+        ].map((name) => name.split('/').at(-1))
+        return label === otherLabel
     }
 
     /**
@@ -129,10 +180,10 @@ export class EcadNetMatch {
      * @returns {boolean}
      */
     #leadsElsewhere(key, namesake, from, to) {
-        const shared = this.#sharedPins(key, from, to)
-        if (shared.size !== 1 || shared.has(namesake)) return false
+        const { counts } = this.#sharedPins(key, from, to)
+        if (counts.size !== 1 || counts.has(namesake)) return false
 
-        const [count] = shared.values()
+        const [count] = counts.values()
         return (
             count > 1 || from.names.rawName(key) !== to.names.rawName(namesake)
         )
@@ -145,17 +196,27 @@ export class EcadNetMatch {
      * @param {string} key Net key.
      * @param {NamedNets} from Document of the net.
      * @param {NamedNets} to Other document.
-     * @returns {Map<string, number>} Numbers of pins by the key of the other net.
+     * @returns {SharedPins}
      */
     #sharedPins(key, from, to) {
-        if (!this.#designs) return new Map()
+        if (!this.#designs) return { counts: new Map(), isOfFurtherUse: false }
 
         const pins = EcadNetPins.of(from.documentModel).pinsOf(key)
         const nets = EcadNetPins.of(to.documentModel)
-        const shared = this.#countPins(pins, (pin) => nets.keysAt(pin))
-        return shared.size
-            ? shared
-            : this.#countPins(pins, (pin) => nets.keysOfFurtherUsesAt(pin))
+        const counts = this.#countPins(pins, (pin) => nets.keysAt(pin))
+        if (counts.size) return { counts, isOfFurtherUse: false }
+
+        const keysOfFurtherUses = (pin) =>
+            new Set(
+                nets
+                    .furtherUsesOf(pin)
+                    .filter(({ path }) => !this.#uses.isDroppedPlace(to, path))
+                    .map((use) => use.key)
+            )
+        return {
+            counts: this.#countPins(pins, keysOfFurtherUses),
+            isOfFurtherUse: true
+        }
     }
 
     /**

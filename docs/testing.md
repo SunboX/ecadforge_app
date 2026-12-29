@@ -229,7 +229,12 @@ npm run build:static
 - `tests/core/net-selection-sheets.test.mjs`: nets of generated KiCad designs with several
   sheets. Sheets that swap their names between them, wires between two sheet symbols, a
   missing upper sheet or board, a name that belongs to another net of the board, a sheet
-  used twice, also with parts of other projects, and sheets that contain each other
+  used twice, also with parts of other projects, the same names in both of its uses, and
+  sheets that contain each other
+- `tests/core/net-selection-dropped-sheets.test.mjs`: files of sheets that a KiCad design
+  shows no more, because their symbol is deleted or names another file. Their parts and
+  symbols do not count, their names do. Files whose place nothing disproves stay as they
+  are, also in copies of a design
 - `tests/core/net-selection-altium-sheets.test.mjs`: the same for sheet entries and ports of
   Altium, whose names may differ in capitals and in the bar above them, and for a symbol
   that repeats a sheet

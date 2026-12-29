@@ -430,7 +430,9 @@ Both pictures show the local app at 1440 x 900 on 2026-12-27; the texts of the s
    a name made from one of its pins on the board, such as `NetR13_2`.
    `EcadNetMatch` finds these, and nets with another label on the board, by the
    pins that both documents connect (`EcadNetPins`): the net with the most common
-   pins counts, unless two have equally many or the net has its namesake already.
+   pins counts, unless the net has its namesake already. Among equally many, only
+   the label tells which one it is, since KiCad puts the path of the sheet before
+   it.
    Parts that only share a reference with another design do not count.
    Every sheet may use a name for a net of its own. If all pins of a net lead to
    one other net than its namesake, the pins count. A single pin does so only
@@ -454,8 +456,19 @@ Both pictures show the local app at 1440 x 900 on 2026-12-27; the texts of the s
    its first use. A net that comes from above is marked there for every use, but
    the pins then say nothing about it, and the way up counts only where all uses
    lead to one net. KiCad files state the references of the further uses, so that
-   the board finds its nets there too (`EcadNetPins.keysOfFurtherUsesAt`). They
-   count only where the parts of the first use tell nothing.
+   the board finds its nets there too (`EcadNetPins.furtherUsesOf`). They
+   count only where the parts of the first use tell nothing. A net of such a sheet
+   stands for one net of the board in every use, so that its namesake may belong
+   to another use.
+
+   KiCad deletes only the symbol of a sheet and leaves its file in the folder,
+   where the parts keep references that other parts may have by now.
+   `EcadSheetUses` follows the paths that a KiCad file states for itself from the
+   open root sheet through the sheet symbols. Where none of them leads to the file
+   any more, its parts prove nothing and its symbols lead nowhere, so that only
+   names count. Paths that the open files cannot disprove count as before, and so
+   do files older than KiCad 7, which state none.
+
    Further documents of a project that arrive later take over the selected net and
    part (`AppControllerPcbStateHandlers.selectionsWithLaterDocuments`).
    The drawing and the hit tests of a native KiCad board state the names of the

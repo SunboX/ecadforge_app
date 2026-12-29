@@ -1,7 +1,9 @@
 import { EcadDocumentType } from './EcadDocumentType.mjs'
 import { EcadNetMatch } from './EcadNetMatch.mjs'
 import { EcadProjectPath } from './EcadProjectPath.mjs'
+import { EcadSheetFiles } from './EcadSheetFiles.mjs'
 import { EcadSheetLinks } from './EcadSheetLinks.mjs'
+import { EcadSheetUses } from './EcadSheetUses.mjs'
 
 /**
  * An open document and the names of its nets.
@@ -26,6 +28,12 @@ export class EcadSessionNets {
     /** @type {SessionDocument[]} */
     #documents
 
+    /** @type {EcadSheetFiles} */
+    #files
+
+    /** @type {EcadSheetUses} */
+    #uses
+
     /** @type {EcadSheetLinks | null} */
     #links = null
 
@@ -37,6 +45,8 @@ export class EcadSessionNets {
      */
     constructor(documents) {
         this.#documents = documents
+        this.#files = new EcadSheetFiles(documents)
+        this.#uses = new EcadSheetUses(documents, this.#files)
     }
 
     /**
@@ -249,11 +259,7 @@ export class EcadSessionNets {
         if (!matches.has(to)) {
             matches.set(
                 to,
-                new EcadNetMatch(
-                    from,
-                    to,
-                    this.#documents.map(({ documentModel }) => documentModel)
-                )
+                new EcadNetMatch(from, to, this.#documents, this.#uses)
             )
         }
         return matches.get(to)
@@ -264,7 +270,11 @@ export class EcadSessionNets {
      * @returns {EcadSheetLinks}
      */
     #linksOfSheets() {
-        this.#links ||= new EcadSheetLinks(this.#documents)
+        this.#links ||= new EcadSheetLinks(
+            this.#documents,
+            this.#files,
+            this.#uses
+        )
         return this.#links
     }
 
