@@ -216,6 +216,13 @@ npm run build:static
 - `tests/core/net-selection-pins.test.mjs`: nets without a label, or with another one on
   the board, are found by their pins in a generated KiCad design, are cleared in both
   documents, stay apart where pins are unclear, and reach files that load later
+- `tests/core/net-selection-sheets.test.mjs`: nets of generated KiCad designs with several
+  sheets. Sheets that swap their names between them, wires between two sheet symbols, a
+  missing upper sheet or board, a name that belongs to another net of the board, a sheet
+  used twice, and sheets that contain each other
+- `tests/core/net-selection-altium-sheets.test.mjs`: the same for sheet entries and ports of
+  Altium, whose names may differ in capitals and in the bar above them, and for a symbol
+  that repeats a sheet
 - `tests/ui/board-net-names.test.mjs`: a generated KiCad board with 27 nets, whose
   names hold slashes, signs, brackets, quotes, or letters outside of English or
   become alike in CircuitJSON. Rows light the copper of their net on both sides,

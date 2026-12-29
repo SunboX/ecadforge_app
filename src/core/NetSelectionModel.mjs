@@ -1,6 +1,6 @@
 import { EcadFormatRegistry } from './ecad/EcadFormatRegistry.mjs'
-import { EcadNetMatch } from './ecad/EcadNetMatch.mjs'
 import { EcadPcbPrimitives } from './ecad/EcadPcbPrimitives.mjs'
+import { EcadSessionNets } from './ecad/EcadSessionNets.mjs'
 import { FrozenDocumentCache } from './FrozenDocumentCache.mjs'
 import { NetNameIndex } from './NetNameIndex.mjs'
 
@@ -94,6 +94,7 @@ export class NetSelectionModel {
             .map((entry) => ({
                 id: String(entry?.id || '').trim(),
                 documentModel: entry?.documentModel,
+                opening: entry?.opening,
                 names: NetSelectionModel.#resolveNets(entry?.documentModel)
             }))
             .filter(({ id }) => id)
@@ -101,15 +102,24 @@ export class NetSelectionModel {
             documentModel: null,
             names: new NetNameIndex([])
         }
-        const documentModels = entries.map(({ documentModel }) => documentModel)
-        const matchWith = (entry) =>
-            new EcadNetMatch(target, entry, documentModels)
+        const nets = new EcadSessionNets(entries)
 
         if (!normalizedNetName) {
             const clearedKey = String(clearKey || '').trim()
             delete next[targetDocumentId]
+            if (!clearedKey) return next
+
+            const counterparts = nets.counterparts(target, clearedKey)
             for (const entry of entries) {
-                if (matchWith(entry).isSameNet(clearedKey, next[entry.id])) {
+                const key = next[entry.id]
+                // Several nets may have one counterpart, so that both
+                // directions count.
+                if (
+                    key &&
+                    (counterparts.get(entry) === key ||
+                        nets.counterparts(entry, key).get(target) ===
+                            clearedKey)
+                ) {
                     delete next[entry.id]
                 }
             }
@@ -117,17 +127,12 @@ export class NetSelectionModel {
         }
 
         const key = target.names.find(normalizedNetName) || normalizedNetName
+        const counterparts = nets.counterparts(target, key).set(target, key)
         for (const entry of entries) {
-            const compatibleKey =
-                entry === target ? key : matchWith(entry).counterpart(key)
-            if (compatibleKey) {
-                next[entry.id] = compatibleKey
-                continue
-            }
-
-            delete next[entry.id]
+            const compatibleKey = counterparts.get(entry)
+            if (compatibleKey) next[entry.id] = compatibleKey
+            else delete next[entry.id]
         }
-
         return next
     }
 

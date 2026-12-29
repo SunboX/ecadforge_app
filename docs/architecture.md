@@ -421,6 +421,28 @@ Both pictures show the local app at 1440 x 900 on 2026-12-27; the texts of the s
    pins that both documents connect (`EcadNetPins`): the net with the most common
    pins counts, unless two have equally many or the net has its namesake already.
    Parts that only share a reference with another design do not count.
+   Every sheet may use a name for a net of its own. If all pins of a net lead to
+   one other net than its namesake, the pins count. A single pin does so only
+   against a name that is spelled differently, such as `CC` and `/CC`.
+   `EcadSessionNets` finds a net in all open documents. The connections decide,
+   and names only help where these tell nothing:
+   1. `EcadSheetLinks` follows the sheet symbols from sheet to sheet. An entry of
+      a symbol and the port or hierarchical label with its name belong together,
+      whatever the nets are called (`EcadSheetNets`). `EcadSheetFiles` finds the
+      open file that a symbol names, within one opening. The project list of
+      KiCad sheets uses it too.
+   2. The nearest boards are asked for the net by the pins on any of these
+      sheets. So a wire between two sheet symbols, which touches no pin, has its
+      place on the board as well.
+   3. Sheets that show pins of the net on the board join in, with all sheets that
+      their symbols reach.
+   4. For the rest, a net with the same name counts, unless its own connections
+      prove that it is another one.
+
+   A sheet that a design uses several times is open once and shows the parts of
+   its first use. A net that comes from above is marked there for every use, but
+   the pins then say nothing about it, and the way up counts only where all uses
+   lead to one net.
    Further documents of a project that arrive later take over the selected net and
    part (`AppControllerPcbStateHandlers.selectionsWithLaterDocuments`).
    The drawing and the hit tests of a native KiCad board state the names of the

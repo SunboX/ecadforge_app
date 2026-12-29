@@ -10,8 +10,19 @@ const PIN = Object.freeze({ left: 17.78, top: 63.5, part: 25.4, row: 2.54 })
  *
  * @typedef {object} FakeWire
  * @property {string} pin Number of the joined pins, from 1 on.
- * @property {number[]} parts Places of the first and the last joined part.
+ * @property {number[]} parts Places of the first and the last joined part or sheet symbol.
  * @property {string} [name] Text of the label.
+ * @property {string} [port] Text of the hierarchical label, which leads to the sheet above.
+ */
+
+/**
+ * A symbol for another sheet, which takes the place of a part. Its entries lie
+ * where a part has its pins.
+ * @typedef {object} FakeSheetSymbol
+ * @property {number} place Place in the row of parts.
+ * @property {string} name Name of the sheet.
+ * @property {string} file File of the sheet.
+ * @property {Record<string, string>} entries Names of the entries by the number of the pin.
  */
 export class FakeNetDesign {
     /**
@@ -47,12 +58,14 @@ export class FakeNetDesign {
      * Writes the sheet.
      * @param {import('./FakeDesign.mjs').FakePart[]} parts Parts of the design.
      * @param {FakeWire[]} wires Wires.
+     * @param {FakeSheetSymbol[]} [symbols] Symbols for other sheets.
      * @returns {string}
      */
-    static sheet(parts, wires) {
+    static sheet(parts, wires, symbols = []) {
+        const rowOf = (pin) => PIN.top + PIN.row * (Number(pin) - 1)
         const nodes = wires.map(
-            ({ pin, parts: [first, last], name }, index) => {
-                const y = PIN.top + PIN.row * (Number(pin) - 1)
+            ({ pin, parts: [first, last], name, port }, index) => {
+                const y = rowOf(pin)
                 const [start, end] = [first, last].map(
                     (place) => PIN.left + PIN.part * place
                 )
@@ -61,19 +74,39 @@ export class FakeNetDesign {
                     ? `(label "${name}" (at ${start} ${y} 0) (effects (font (size 1.27 1.27)))
                     (uuid "00000000-0000-4000-8000-0000000020${id}"))`
                     : ''
+                const exit = port
+                    ? `(hierarchical_label "${port}" (shape input) (at ${end} ${y} 0) (effects (font (size 1.27 1.27)))
+                    (uuid "00000000-0000-4000-8000-0000000030${id}"))`
+                    : ''
                 return `(wire (pts (xy ${start} ${y}) (xy ${end} ${y})) (stroke (width 0) (type default))
-                (uuid "00000000-0000-4000-8000-0000000010${id}")) ${label}`
+                (uuid "00000000-0000-4000-8000-0000000010${id}")) ${label} ${exit}`
             }
         )
+        const sheets = symbols.map(({ place, name, file, entries }, index) => {
+            const x = PIN.left + PIN.part * place
+            const id = String(index).padStart(2, '0')
+            const pins = Object.entries(entries).map(
+                ([
+                    pin,
+                    text
+                ]) => `(pin "${text}" input (at ${x} ${rowOf(pin)} 180)
+                    (effects (font (size 1.27 1.27))) (uuid "00000000-0000-4000-8000-0000005${id}00${pin}"))`
+            )
+            return `(sheet (at ${x} ${PIN.top - PIN.row}) (size 12.7 25.4) (stroke (width 0.1524) (type solid))
+                (fill (color 0 0 0 0)) (uuid "00000000-0000-4000-8000-0000000040${id}")
+                (property "Sheetname" "${name}" (at ${x} 50 0) (effects (font (size 1.27 1.27))))
+                (property "Sheetfile" "${file}" (at ${x} 90 0) (effects (font (size 1.27 1.27))))
+                ${pins.join('\n')})`
+        })
         return FakeDesign.sheet(parts).replace(
             /\)\s*$/u,
-            () => `${nodes.join('\n')})`
+            () => `${[...nodes, ...sheets].join('\n')})`
         )
     }
 
     /**
-     * Opens files the way the app does.
-     * @param {Record<string, string>} files Contents by their path.
+     * Opens files the way the app does, all at once.
+     * @param {Record<string, string | Uint8Array>} files Contents by their path.
      * @returns {Promise<{ id: string, documentModel: object }[]>} Documents, with the path as the id.
      */
     static async open(files) {

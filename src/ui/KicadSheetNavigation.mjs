@@ -1,6 +1,5 @@
 import { KicadExtensionResolver } from 'kicad-toolkit/extensions'
-import { KicadSheetPath } from '../KicadSheetPath.mjs'
-import { EcadDocumentType } from '../core/ecad/EcadDocumentType.mjs'
+import { EcadSheetFiles } from '../core/ecad/EcadSheetFiles.mjs'
 
 /** @typedef {{id: string, documentModel: object, opening?: number}} Entry */
 /** @typedef {{entry: Entry, children: SheetNode[], path: string[], selected: boolean}} SheetNode */
@@ -19,52 +18,8 @@ export class KicadSheetNavigation {
         )
         if (!parent || snapshot.activeView !== 'schematic') return ''
         return (
-            this.#resolve(this.#index(documents), parent, sheetFile)?.id || ''
+            new EcadSheetFiles(documents).resolve(parent, sheetFile)?.id || ''
         )
-    }
-
-    /**
-     * @param {Entry[]} documents Available documents.
-     * @returns {Map} Files grouped by opening and case-folded full path.
-     */
-    static #index(documents) {
-        const openings = new Map()
-        for (const entry of documents) {
-            if (!openings.has(entry.opening))
-                openings.set(entry.opening, new Map())
-            const files = openings.get(entry.opening)
-            const name = EcadDocumentType.fileName(
-                entry.documentModel
-            ).replaceAll('\\', '/')
-            const key = name.toLowerCase()
-            if (!files.has(key)) files.set(key, [])
-            files.get(key).push({ name, entry })
-        }
-        return openings
-    }
-
-    /**
-     * Prefer an exact spelling. Ambiguous names must never open the wrong drawing.
-     * @param {Map} index Files by opening.
-     * @param {Entry} parent Drawing containing the symbol.
-     * @param {string} sheetFile Referenced file.
-     * @returns {Entry | null} Unambiguous target other than the drawing itself.
-     */
-    static #resolve(index, parent, sheetFile) {
-        const native = KicadExtensionResolver.nativeModel(parent.documentModel)
-        const path = KicadSheetPath.resolve(
-            EcadDocumentType.fileName(parent.documentModel),
-            sheetFile,
-            native?.schematic?.sheet?.projectFileName
-        )
-        if (!path) return null
-        const candidates =
-            index.get(parent.opening).get(path.toLowerCase()) || []
-        const exact = candidates.filter(({ name }) => name === path)
-        const matches = exact.length ? exact : candidates
-        return matches.length === 1 && matches[0].entry.id !== parent.id
-            ? matches[0].entry
-            : null
     }
 
     /**
@@ -77,7 +32,7 @@ export class KicadSheetNavigation {
      * @returns {SheetNode[]} Project roots with their linked sheets.
      */
     static tree(snapshot, documents, preferred = []) {
-        const index = this.#index(documents)
+        const files = new EcadSheetFiles(documents)
         const children = new Map()
         const linked = new Set()
         for (const entry of documents) {
@@ -86,7 +41,7 @@ export class KicadSheetNavigation {
                 entry.documentModel
             )
             for (const symbol of native?.schematic?.sheetSymbols || []) {
-                const child = this.#resolve(index, entry, symbol.fileName)
+                const child = files.resolve(entry, symbol.fileName)
                 if (child) {
                     targets.set(child.id, child)
                     linked.add(child.id)
