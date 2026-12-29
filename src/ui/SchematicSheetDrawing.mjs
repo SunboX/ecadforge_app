@@ -86,8 +86,9 @@ export class SchematicSheetDrawing {
      */
     get sceneTag() {
         this.#sceneTag ??=
-            /<g\b(?=[^>]*\bclass="[^"]*\bschematic-scene\b)[^>]*>/i.exec(
-                this.#markup
+            SchematicMarkupTools.findGroup(
+                this.#markup,
+                'schematic-scene'
             )?.[0] || ''
         return this.#sceneTag
     }

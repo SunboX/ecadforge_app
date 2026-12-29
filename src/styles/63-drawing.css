@@ -37,6 +37,12 @@
     box-shadow: 0 0 0 0.6rem var(--accent-soft);
 }
 
+/* Give the selected net a brighter edge on a dark canvas. */
+[data-theme='dark'] .viewer-main :is(.pcb-svg, .schematic-svg) {
+    --net-highlight-edge: #0088c5;
+    --net-veil-opacity: 0.58;
+}
+
 /* Retain the renderer's warm front and cool rear copper identities. */
 [data-theme='dark'] .viewer-main .pcb-svg {
     --pcb-board-fill: #101c2a;

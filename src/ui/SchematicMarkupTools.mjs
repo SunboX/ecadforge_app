@@ -3,18 +3,27 @@
  */
 export class SchematicMarkupTools {
     /**
+     * Finds the opening tag of the first SVG group with a class.
+     * @param {string} markup SVG markup.
+     * @param {string} className Group class to locate.
+     * @returns {RegExpExecArray | null}
+     */
+    static findGroup(markup, className) {
+        return new RegExp(
+            '<g\\b(?=[^>]*\\bclass="[^"]*\\b' + className + '\\b)[^>]*>',
+            'i'
+        ).exec(markup)
+    }
+
+    /**
      * Finds the closing tag index for the first SVG group with a class.
      * @param {string} markup SVG markup.
      * @param {string} className Group class to locate.
      * @returns {number | null}
      */
     static findGroupEndIndex(markup, className) {
-        const groupPattern = new RegExp(
-            '<g\\b(?=[^>]*\\bclass="[^"]*\\b' + className + '\\b)[^>]*>',
-            'i'
-        )
-        const groupMatch = String(markup).match(groupPattern)
-        if (!groupMatch || groupMatch.index === undefined) return null
+        const groupMatch = this.findGroup(markup, className)
+        if (!groupMatch) return null
 
         const tagPattern = /<\/?g\b[^>]*\/?>/gi
         tagPattern.lastIndex = groupMatch.index + groupMatch[0].length

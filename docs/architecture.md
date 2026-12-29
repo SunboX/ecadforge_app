@@ -401,10 +401,10 @@ Both pictures show the local app at 1440 x 900 on 2026-12-27; the texts of the s
    hovered or selected net, and `PcbNetHighlightCssRenderer` colors them. Tracks
    take the color as stroke, pads and vias as fill, also where a renderer draws
    them as a group around a copper shape. Drill holes keep their color.
-   A net under the pointer gets only this color. A selected one is also lifted out
-   of the board by `PcbNetSpotlight`: a veil in the color of the background dims
-   the drawing, and copies of the shapes of the net lie on top of it, with a glow
-   that is as wide on the screen at any zoom. So a net shows on the far side and
+   A net under the pointer only changes color. For a selected net,
+   `PcbNetSpotlight` lays a veil over the drawing and copies the copper above
+   it in opaque cyan. An eight-pixel blue stroke behind the copper makes thin
+   tracks stand out at any zoom. So a net shows on the far side and
    below areas and parts too. The copies stand in copies of their groups, so that
    hidden layers and faded objects stay so. They take no clicks, and exported
    clippings leave out the glow.
@@ -469,6 +469,12 @@ Both pictures show the local app at 1440 x 900 on 2026-12-27; the texts of the s
    each with the smaller symbol on top, and finally the nets. The selection
    frame lies behind the lines of its symbol where the picture draws a
    rectangle for it.
+   `SchematicNetHighlightRenderer` places one veil behind all the wires of
+   the selected net, in the coordinates of the original sheet. The veil
+   leaves clicks to the drawing and disappears with the selection. A
+   three-pixel cyan line runs down the center of a six-pixel blue stroke.
+   `NetHighlightStyle` supplies both views with the same colors. The veil
+   uses the canvas color at 40% opacity in light mode and 58% in dark mode.
 8. The app reuses one `CircuitJsonDocumentContext` for canonical or
    source-neutral documents across 2D rendering, interaction, and 3D scene
    preparation. `EcadScene3dService` routes canonical envelopes directly

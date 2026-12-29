@@ -210,6 +210,9 @@ npm run build:static
 - `tests/ui/pcb-net-spotlight.test.mjs`: a selected net lies above the dimmed board on
   both sides and below the marks of parts and measurements, its copies keep the groups
   that move and hide them, and the pointer alone only changes colors
+- `tests/ui/net-highlight.test.mjs` checks the contrast of selected nets on both
+  drawings and the order, extent and removal of the veil on a schematic when
+  switching nets, zooming and clearing the selection.
 - `tests/core/net-selection-pins.test.mjs`: nets without a label, or with another one on
   the board, are found by their pins in a generated KiCad design, are cleared in both
   documents, stay apart where pins are unclear, and reach files that load later

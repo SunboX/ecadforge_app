@@ -2,8 +2,9 @@ import { PcbNetSpotlight } from './PcbNetSpotlight.mjs'
 import { PcbViewMount } from './PcbViewMount.mjs'
 import { SvgPaintCover } from './SvgPaintCover.mjs'
 
+// Separate drills must follow their copper into the spotlight in drawing order.
 const NET_HIGHLIGHT_SELECTOR =
-    '[data-pcb-net-name]:is(.pcb-track, .pcb-segment, .pcb-arc, .pcb-pad, .pcb-via, .pcb-via-group, .pcb-via-drill)'
+    '[data-pcb-net-name]:is(.pcb-track, .pcb-segment, .pcb-arc, .pcb-pad, .pcb-via, .pcb-via-group, .pcb-via-drill, .pcb-pad-drill)'
 
 /**
  * State of one mounted drawing.

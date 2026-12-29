@@ -1,8 +1,13 @@
 import { SchematicDrawingFrame } from '../core/SchematicDrawingFrame.mjs'
+import { SvgMarkupScanner } from '../core/SvgMarkupScanner.mjs'
 import { EcadDocumentConnectivity } from '../core/ecad/EcadDocumentConnectivity.mjs'
 import { EcadFormatRegistry } from '../core/ecad/EcadFormatRegistry.mjs'
+import { NetHighlightStyle } from './NetHighlightStyle.mjs'
 import { SchematicMarkupTools } from './SchematicMarkupTools.mjs'
 import { SchematicSheetDrawing } from './SchematicSheetDrawing.mjs'
+import { SvgAffineMatrix } from './SvgAffineMatrix.mjs'
+import { SvgTagAttributes } from './SvgTagAttributes.mjs'
+import { SvgViewBoxParser } from './SvgViewBoxParser.mjs'
 
 /**
  * Renders the hit targets of schematic nets and the marks of selected ones.
@@ -43,16 +48,18 @@ export class SchematicNetHighlightRenderer {
             : this.#resolveNetOverlays(schematic, nets, directCoordinates)
         if (!overlays.length) return null
 
+        const veil = this.#renderVeil(markup)
         return {
             style: this.#renderNetHighlightStyle(),
             targets: this.#renderNetHitTargets(overlays, directCoordinates),
             marks: (name) =>
                 overlays
                     .filter((overlay) => overlay.name === name)
-                    .map((overlay) => ({
+                    .map((overlay, index) => ({
                         markup: this.#renderNetHighlight(
                             overlay,
-                            directCoordinates
+                            // Disconnected pieces of the same net share one veil.
+                            index === 0 ? veil : ''
                         )
                     }))
         }
@@ -223,25 +230,58 @@ export class SchematicNetHighlightRenderer {
     }
 
     /**
-     * Renders the selected net highlight.
-     * @param {{ name: string, paths: string[] }} overlay Net overlay.
-     * @param {boolean} isKicad Whether the document uses direct coordinates.
+     * Covers the sheet in drawing coordinates. Percentages would follow the
+     * current viewport and leave parts uncovered after zooming or panning.
+     * @param {string} markup Original drawing before any viewport changes.
      * @returns {string}
      */
-    static #renderNetHighlight(overlay, isKicad) {
+    static #renderVeil(markup) {
+        const svg = SvgMarkupScanner.startTag(markup, 'svg')?.text
+        const box = SvgViewBoxParser.parse(
+            SvgTagAttributes.text(svg, 'viewBox')
+        )
+        if (!box) return ''
+
+        // The wires lie inside the renderer's scaled and translated group.
+        // Express the original view box in the same coordinates as the wires.
+        const group =
+            SchematicMarkupTools.findGroup(markup, 'schematic-scene') ??
+            SchematicMarkupTools.findGroup(markup, 'schematic-content')
+        const matrix = SvgAffineMatrix.parse(
+            SvgTagAttributes.text(group?.[0], 'transform')
+        )
+        if (!matrix?.a || !matrix.d) return ''
+
+        const x = (box.minX - matrix.e) / matrix.a
+        const y = (box.minY - matrix.f) / matrix.d
+        return (
+            '<rect class="schematic-net-highlight__veil" aria-hidden="true"' +
+            ` x="${x}" y="${y}" width="${box.width / matrix.a}" height="${box.height / matrix.d}"/>`
+        )
+    }
+
+    /**
+     * The stroke widths are screen pixels in every format. Keep a solid
+     * center even when a wire falls between two rows of pixels.
+     * @param {{ name: string, paths: string[] }} overlay Net overlay.
+     * @param {string} veil Background below the selected wires.
+     * @returns {string}
+     */
+    static #renderNetHighlight(overlay, veil) {
         return (
             '<g class="schematic-net-highlight" data-schematic-net-name="' +
             SchematicMarkupTools.escapeHtml(overlay.name) +
             '">' +
+            veil +
             this.#renderNetPathElements(
                 overlay.paths,
                 'schematic-net-highlight__glow',
-                isKicad ? 2.2 : 8
+                6
             ) +
             this.#renderNetPathElements(
                 overlay.paths,
                 'schematic-net-highlight__trace',
-                isKicad ? 1.1 : 4
+                3
             ) +
             '</g>'
         )
@@ -306,13 +346,14 @@ export class SchematicNetHighlightRenderer {
             'vector-effect: non-scaling-stroke;}' +
             '.schematic-svg .schematic-net-highlight {' +
             'pointer-events: stroke;cursor: pointer;}' +
+            `.schematic-svg .schematic-net-highlight__veil { ${NetHighlightStyle.VEIL} }` +
             '.schematic-svg .schematic-net-highlight__glow {' +
-            'fill: none;stroke: rgba(27, 191, 227, 0.38);' +
+            `fill: none;stroke: ${NetHighlightStyle.EDGE};pointer-events: none;` +
             'stroke-linecap: round;stroke-linejoin: round;' +
             'vector-effect: non-scaling-stroke;' +
             'filter: drop-shadow(0 0 1.4px rgba(27, 191, 227, 0.68)) drop-shadow(0 0 3px rgba(27, 191, 227, 0.32));}' +
             '.schematic-svg .schematic-net-highlight__trace {' +
-            'fill: none;stroke: rgba(27, 191, 227, 0.94);' +
+            `fill: none;stroke: ${NetHighlightStyle.COLOR};` +
             'stroke-linecap: round;stroke-linejoin: round;' +
             'vector-effect: non-scaling-stroke;}'
 

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { PcbHoveredNetHighlighter } from '../../src/ui/PcbHoveredNetHighlighter.mjs'
 import { PcbNetHighlightCssRenderer } from '../../src/ui/PcbNetHighlightCssRenderer.mjs'
 import { PcbNetSpotlight } from '../../src/ui/PcbNetSpotlight.mjs'
 import { PcbViewMount } from '../../src/ui/PcbViewMount.mjs'
@@ -53,6 +54,24 @@ test('a selected net lies above the dimmed board on both sides', async () => {
         page.press('X')
         assert.equal(page.spotlight, null, side)
     }
+})
+
+test('separate drills stay above the selected copper of pads and vias', () => {
+    const svg = mountDrawing(
+        '<rect class="pcb-pad" data-pcb-net-name="A"/>' +
+            '<circle class="pcb-pad-drill" data-pcb-net-name="A"/>' +
+            '<circle class="pcb-via" data-pcb-net-name="A"/>' +
+            '<circle class="pcb-via-drill" data-pcb-net-name="A"/>' +
+            '<circle class="pcb-pad-drill" data-pcb-net-name="B"/>'
+    )
+    PcbHoveredNetHighlighter.update(svg.parentNode, 'A', '')
+    const copper = svg.querySelector('.pcb-net-spotlight__copper')
+    assert.deepEqual(classesOf(copper.children), [
+        'pcb-pad pcb-net-highlight',
+        'pcb-pad-drill pcb-net-highlight',
+        'pcb-via pcb-net-highlight',
+        'pcb-via-drill pcb-net-highlight'
+    ])
 })
 
 test('a net under the pointer only takes its color', async () => {
