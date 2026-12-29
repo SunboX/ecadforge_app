@@ -211,6 +211,18 @@ The home page and each search landing page declare the same 1200 × 630 PNG
 and description in the initial Open Graph, large Twitter card and JSON-LD
 metadata. The public image URL works independently of the release directory.
 
+## WebMCP registration acceptance
+
+- An explicit denial of the supported `tools` policy skips native registration
+  and the fallback. An unknown policy feature leaves registration available.
+- A document-wide denial produces one unavailable event. A rejected tool name
+  or descriptor produces a registration failure and leaves other tools usable.
+- Concurrent or repeated starts in the same model context share the app's
+  object-form registrations and use the current session. A later start can
+  retry failed names. Another provider's names remain under its control.
+- Reinitializing the fallback preserves its MCP result envelopes. A new model
+  context receives its own registrations.
+
 ## WebMCP observability acceptance
 
 - Preserve all loaded-design tool results, thrown errors and native abort reasons.

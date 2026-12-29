@@ -1,3 +1,5 @@
+import { WebMcpRegistrations } from './WebMcpRegistrations.mjs'
+
 const runtimeSpecifier = '@mcp-b/global/iife'
 // Members of submit events in browsers that turn forms into tools themselves.
 const FORM_TOOL_MEMBERS = ['agentInvoked', 'respondWith']
@@ -21,14 +23,18 @@ export class WebMcpRuntimeLoader {
      */
     static async initialize(environment = globalThis, options = {}) {
         const browser = WebMcpRuntimeLoader.#resolveBrowser(environment)
-        if (!browser) {
+        if (!browser || WebMcpRuntimeLoader.#deniesTools(browser.document)) {
             return { available: false, imported: false }
         }
 
         // The bundled bridge replaces native contexts and can lag behind Chrome's
         // descriptor and execution contracts. Native browsers own those contracts.
-        if (typeof browser.document.modelContext?.registerTool === 'function') {
-            return { available: true, imported: false }
+        const context = browser.document.modelContext
+        if (typeof context?.registerTool === 'function') {
+            return {
+                available: true,
+                imported: WebMcpRegistrations.forContext(context).bridge
+            }
         }
 
         WebMcpRuntimeLoader.configureOptions(browser.window)
@@ -46,11 +52,29 @@ export class WebMcpRuntimeLoader {
             return { available: false, imported: false }
         }
 
-        return {
-            available:
-                typeof browser.document.modelContext?.registerTool ===
-                'function',
-            imported: true
+        const bridge = browser.document.modelContext
+        const available = typeof bridge?.registerTool === 'function'
+        if (available) WebMcpRegistrations.forContext(bridge).markBridge()
+        return { available, imported: true }
+    }
+
+    /**
+     * Only a recognized registration policy can veto startup. Some browsers
+     * return false for every unknown feature, even where registration works.
+     * @param {object} documentRef Browser document.
+     * @returns {boolean} Whether the document explicitly denies registration.
+     */
+    static #deniesTools(documentRef) {
+        try {
+            const policy =
+                documentRef.permissionsPolicy ?? documentRef.featurePolicy
+            return (
+                policy?.features?.()?.includes('tools') === true &&
+                policy.allowsFeature?.('tools') === false
+            )
+        } catch {
+            // Policy introspection is optional. The runtime can still deny access.
+            return false
         }
     }
 

@@ -1,19 +1,27 @@
 # WebMCP
 
-ECAD Forge registers loaded-design inspection tools and an explicit feedback tool directly through a working
-`document.modelContext`. When that registration API is available, the app does
-not import or configure `@mcp-b/global`, so native descriptors, tool discovery,
-execution arguments, and cancellation context stay under browser control.
-When it is unavailable, the app loads the packaged runtime as a fallback. Only
-that fallback installs MCP-B tab and iframe transports, configured for the
-current page origin. The tools query only designs already loaded in the session.
+ECAD Forge checks the document's permissions policy before starting WebMCP.
+When the browser lists `tools` as a supported feature and explicitly denies it,
+the app skips both registration and the fallback. Browsers that cannot report
+the policy still get a chance to register. If the object API rejects access with
+`NotAllowedError` before any tool succeeds, the app stops and reports one
+`webmcp_unavailable` event. Other registration errors affect only the rejected
+tool and remain visible as `webmcp_tool_registration_failed`.
+
+ECAD Forge registers loaded-design inspection tools and an explicit feedback
+tool directly through a working `document.modelContext`. The browser controls
+native descriptors, tool discovery, execution arguments and cancellation.
+When the native API is absent, ECAD Forge loads `@mcp-b/global` as a fallback.
+Only that fallback installs MCP-B tab and iframe transports, configured for
+the current page origin. The tools query only designs loaded in the session.
 
 The production app shell includes the Chrome WebMCP origin-trial token for
 `https://ecadforge.app/`, valid through March 30, 2027, subject to Chrome's
 trial milestone limit. The local Express server and generated Apache deploy
-artifact set `Origin-Agent-Cluster: ?1` and `Permissions-Policy: tools=(self)`
-so same-origin documents can register tools while cross-origin iframes remain
-blocked unless a trusted host explicitly delegates `allow="tools"`.
+artifact set `Origin-Agent-Cluster: ?1` and `Permissions-Policy: tools=(self)`.
+Browsers that enforce this registration policy allow same-origin documents
+and require delegation for cross-origin frames. A policy for tool composition
+alone does not determine whether a document can register its own tools.
 The package runtime is configured before import with same-origin tab and iframe
 transport allowlists, avoiding the package default wildcard origin policy.
 
@@ -41,9 +49,14 @@ Inspection tool descriptors use the current object-form WebMCP API with an
 `execute` function. They include `readOnlyHint: true`,
 `consequentialHint: false`, and `untrustedContentHint: true` annotations because
 the tools only inspect loaded ECAD data and do not perform consequential actions.
-Runtime selection completes before tool registration, and registration awaits
-browser/package promises so failures
-from cross-document tool publication are counted before startup continues.
+Runtime selection completes before registration. The app awaits each browser
+or package promise before counting a registration as successful.
+Repeated starts in the same model context share pending and successful
+object-form registrations, even across module URLs. The existing handles call
+the current session's handlers. Only names published by this app are reused.
+A later start retries rejected names and leaves other providers' tools alone.
+The loader remembers which contexts use MCP-B so a repeated start preserves
+the bridge's result format. Each new context gets its own catalog.
 Older positional browser APIs remain supported when exposed through
 `document.modelContext` and receive MCP-style JSON text content.
 

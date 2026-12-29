@@ -1,5 +1,6 @@
 import { WebMcpToolRegistry } from './WebMcpToolRegistry.mjs'
 import { WebMcpTelemetry } from './WebMcpTelemetry.mjs'
+import { WebMcpRegistrations } from './WebMcpRegistrations.mjs'
 
 /**
  * Registers loaded-session WebMCP tools with the native browser API.
@@ -8,11 +9,11 @@ export class WebMcpAdapter {
     /** @type {WebMcpTelemetry} */
     #telemetry
 
-    /** @type {object | null} */
+    /** @type {object | null | undefined} Explicit override, if supplied. */
     #modelContext
 
-    /** @type {boolean} */
-    #resolveModelContextOnInitialize
+    /** @type {WeakMap<object, WebMcpRegistrations> | undefined} */
+    #customRegistrations
 
     /** @type {WebMcpToolRegistry} */
     #registry
@@ -20,21 +21,15 @@ export class WebMcpAdapter {
     /** @type {object | undefined} Optional explicit feedback tool provider. */
     #feedback
 
-    /** @type {boolean} Whether callbacks serve the MCP-B transport. */
-    #fallbackRuntime = false
-
     /**
      * @param {{ getSnapshot: () => object, modelContext?: object | null, registry?: WebMcpToolRegistry, analytics?: { track?: (eventName: string, properties?: object) => void } | null, feedback?: import('./WebMcpFeedback.mjs').WebMcpFeedback, appVersion?: string, now?: () => number, pageSessionId?: string }} dependencies Dependencies.
      */
     constructor(dependencies = {}) {
         this.#telemetry = new WebMcpTelemetry(dependencies)
         this.#feedback = dependencies?.feedback
-        this.#resolveModelContextOnInitialize =
-            dependencies?.modelContext === undefined
-        this.#modelContext =
-            dependencies?.modelContext === undefined
-                ? null
-                : dependencies.modelContext
+        this.#modelContext = dependencies?.modelContext
+        // An injected catalog cannot claim names registered by the app.
+        if (dependencies?.registry) this.#customRegistrations = new WeakMap()
         this.#registry =
             dependencies?.registry ||
             new WebMcpToolRegistry({
@@ -49,25 +44,20 @@ export class WebMcpAdapter {
      * @returns {Promise<{ available: boolean, registered: number, failed: number }>}
      */
     async initialize(runtime = {}) {
-        this.#fallbackRuntime = runtime.imported === true
         this.#telemetry.setRuntime(runtime)
-        this.#modelContext = this.#resolveModelContext()
-
-        if (
-            !this.#modelContext ||
-            typeof this.#modelContext.registerTool !== 'function'
-        ) {
-            this.#track('webmcp_unavailable', {
-                resultStatus: 'unavailable',
-                errorBucket: 'runtime_unavailable'
-            })
-            return { available: false, registered: 0, failed: 0 }
-        }
+        if (runtime.available === false) return this.#unavailable()
+        const context =
+            this.#modelContext === undefined
+                ? globalThis.document?.modelContext
+                : this.#modelContext
+        if (typeof context?.registerTool !== 'function')
+            return this.#unavailable()
 
         let registered = 0
         let failed = 0
-        const apiForm = this.#apiForm()
-        const tools = this.#registry.getTools()
+        const apiForm = WebMcpAdapter.#apiForm(context)
+        const fallback = runtime.imported === true
+        const tools = [...this.#registry.getTools()]
         // The oldest positional API cannot carry consequential-action annotations.
         if (this.#feedback && apiForm !== 'legacy_positional') {
             tools.push(
@@ -76,10 +66,20 @@ export class WebMcpAdapter {
         }
         for (const tool of tools) {
             try {
-                await this.#registerTool(tool, apiForm)
+                await this.#registerTool(context, tool, apiForm, fallback)
                 registered += 1
-            } catch (_error) {
+            } catch (error) {
                 failed += 1
+                // Browsers without policy introspection can reject the API on
+                // first use. Duplicate names and schema errors remain per-tool.
+                if (
+                    registered === 0 &&
+                    apiForm === 'object' &&
+                    error instanceof DOMException &&
+                    error.name === 'NotAllowedError'
+                ) {
+                    return this.#unavailable(apiForm, failed)
+                }
                 this.#track('webmcp_tool_registration_failed', {
                     methodName: tool.name,
                     apiForm,
@@ -100,38 +100,45 @@ export class WebMcpAdapter {
     }
 
     /**
-     * Resolves the browser model context at startup time unless one was
-     * injected for tests or alternate runtimes.
-     * @returns {object | null}
+     * Reports one unavailable runtime even when registerTool was exposed.
+     * @param {string} [apiForm] API that rejected registration, if attempted.
+     * @param {number} [failed] Actual rejected attempts.
+     * @returns {{ available: false, registered: number, failed: number }}
      */
-    #resolveModelContext() {
-        if (this.#resolveModelContextOnInitialize) {
-            return WebMcpAdapter.#getNativeModelContext()
-        }
-
-        return this.#modelContext
+    #unavailable(apiForm, failed = 0) {
+        this.#track('webmcp_unavailable', {
+            ...(apiForm ? { apiForm } : {}),
+            resultStatus: 'unavailable',
+            errorBucket: 'runtime_unavailable',
+            registeredCount: 0,
+            failedCount: failed
+        })
+        return { available: false, registered: 0, failed }
     }
 
     /**
      * Registers one tool using the available browser signature.
+     * @param {object} context Browser model context.
      * @param {{ name: string, description: string, inputSchema: object, annotations?: object, handler: (args: object, executionOptions?: object) => unknown }} tool Tool definition.
      * @param {string} apiForm Browser API form.
+     * @param {boolean} fallback Whether the bridge expects MCP envelopes.
      * @returns {Promise<void>}
      */
-    async #registerTool(tool, apiForm) {
-        const registerTool = this.#modelContext.registerTool
-        if (registerTool.length <= 2) {
-            await registerTool.call(
-                this.#modelContext,
-                this.#toNativeTool(tool, apiForm)
+    async #registerTool(context, tool, apiForm, fallback) {
+        if (apiForm === 'object') {
+            const registrations = WebMcpRegistrations.forContext(
+                context,
+                this.#customRegistrations
+            )
+            await registrations.publish(
+                this.#toNativeTool(tool, apiForm, fallback)
             )
             return
         }
 
         const handler = this.#toLegacyHandler(tool, apiForm)
-        if (this.#modelContext.registerTool.length >= 4) {
-            await registerTool.call(
-                this.#modelContext,
+        if (apiForm === 'legacy_positional') {
+            await context.registerTool(
                 tool.name,
                 tool.description,
                 tool.inputSchema,
@@ -140,8 +147,7 @@ export class WebMcpAdapter {
             return
         }
 
-        await registerTool.call(
-            this.#modelContext,
+        await context.registerTool(
             tool.name,
             {
                 description: tool.description,
@@ -154,14 +160,15 @@ export class WebMcpAdapter {
 
     /**
      * Returns a stable label for the native WebMCP registration signature.
+     * @param {object} context Browser model context.
      * @returns {string}
      */
-    #apiForm() {
-        if (this.#modelContext.registerTool.length <= 2) {
+    static #apiForm(context) {
+        if (context.registerTool.length <= 2) {
             return 'object'
         }
 
-        if (this.#modelContext.registerTool.length >= 4) {
+        if (context.registerTool.length >= 4) {
             return 'legacy_positional'
         }
 
@@ -169,20 +176,13 @@ export class WebMcpAdapter {
     }
 
     /**
-     * Returns the current document-scoped browser WebMCP model context.
-     * @returns {object | null}
-     */
-    static #getNativeModelContext() {
-        return globalThis.document?.modelContext || null
-    }
-
-    /**
      * Converts one registry tool to the current object-form WebMCP API.
      * @param {{ name: string, description: string, inputSchema: object, outputSchema?: object, annotations?: object, handler: (args: object) => unknown }} tool Tool definition.
      * @param {string} apiForm Browser API form.
+     * @param {boolean} fallback Whether the bridge expects MCP envelopes.
      * @returns {{ name: string, description: string, inputSchema: object, outputSchema?: object, annotations?: object, execute: (args?: object, callbackOptions?: object) => Promise<unknown> }}
      */
-    #toNativeTool(tool, apiForm) {
+    #toNativeTool(tool, apiForm, fallback) {
         return {
             name: tool.name,
             description: tool.description,
@@ -190,7 +190,7 @@ export class WebMcpAdapter {
             // MCP structured content requires an object root. A bare array
             // continues to travel as JSON text on that transport.
             ...(tool.outputSchema &&
-            (!this.#fallbackRuntime || tool.outputSchema.type === 'object')
+            (!fallback || tool.outputSchema.type === 'object')
                 ? { outputSchema: tool.outputSchema }
                 : {}),
             annotations: tool.annotations,
@@ -203,7 +203,7 @@ export class WebMcpAdapter {
                 )
                 // MCP-B wraps plain objects as successful MCP results. Supply an
                 // explicit envelope so application failures stay failures on the wire.
-                return this.#fallbackRuntime
+                return fallback
                     ? WebMcpAdapter.#formatResult(result, true)
                     : result
             }
