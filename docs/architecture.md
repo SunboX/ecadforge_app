@@ -707,6 +707,17 @@ footprint and the sheets hold the symbol.
   gets no footprint from a board on which the reference names another part.
   A key can also be the id of a row. Of several footprints with one reference, the
   reference names the first and the id any of them.
+- A design may show a sheet several times. Its file names only one of the uses, or none
+  of them, so the parts of the others have references that no sheet draws. For these,
+  `SelectedPartRows` asks for the symbol that the board names. `EcadSymbolIds` reads the
+  ids: KiCad boards state them in the `path` of a footprint and Altium boards as its
+  source unique id, and sheets state one for each symbol. The reference under which the
+  sheet draws this symbol leads to its other units. `SelectedPartReferenceRows` then
+  writes the reference of the part into the rows of the symbol. The reference always goes
+  first: a copied footprint keeps the id of the part that it was copied from.
+- `EcadDocumentDistance` rates how near a document is to the board: the format, the
+  folders between them, and the bare name of the file. Copies of a design hold the same
+  symbols, so only their place and name tell them apart.
 - `EcadDesignMatch` tells whether a reference clearly names different parts on a board
   and on a sheet. Every design has a `U1`, and a sheet that was opened on its own serves
   every board, so the reference alone proves nothing. `EcadPartFacts` reads from both
@@ -735,7 +746,10 @@ footprint and the sheets hold the symbol.
       A sheet in the folder of the board has one doubt less. The doubt about the pins is
       enough on its own for a part of which fewer than half of the pins have a pad.
     - The sidebar asks the same class before it shows the value that a sheet states for a
-      part of a board.
+      part of a board. `EcadValueSources` puts the documents in order, the nearest one
+      first, and leaves out sheets that lie farther away than one that draws the part. So
+      two versions of a design in one folder keep their own values, whichever was opened
+      first.
 - `SelectedPartCanonicalResolver` names the part. The files are called after the
   footprint, or else after the symbol: its entry in a library, its reference on a
   sheet. `ftype` states a kind that many parts share, so it names no file.

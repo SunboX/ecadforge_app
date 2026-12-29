@@ -217,3 +217,64 @@ test('sheets that the design shows no more state no values of its parts', async 
         { R1: '12k', R2: '4k7', C1: '220n' }
     )
 })
+
+test('two versions of a design in one folder keep their values', async () => {
+    // Copies of a design have the same symbols, so only the names of the
+    // files tell which sheet belongs to which board.
+    const ids = [1, 2, 3].map(
+        (number) => '00000000-0000-4000-8000-00000000b00' + number
+    )
+    const version = (parts) =>
+        parts.map((part, index) => ({ ...part, id: ids[index] }))
+    const first = version(FIRST)
+    const [second, ...rest] = version(FIRST).map((part) => ({
+        ...part,
+        value: part.value + '9'
+    }))
+    const files = (name, sheet, board) => ({
+        [`made/${name}.kicad_sch`]: FakeDesign.sheet(sheet),
+        [`made/${name}.kicad_pcb`]: FakeDesign.board(board)
+    })
+    const values = { R1: '10k9', R2: '4k79', C1: '100n9' }
+    const old = files('one', first, first)
+    const now = files('two', [second, ...rest], [second, ...rest])
+
+    for (const steps of [
+        [{ ...old, ...now }],
+        [{ ...now, ...old }],
+        [old, now],
+        [now, old]
+    ]) {
+        assert.deepEqual(
+            await valuesOf('one.kicad_pcb', ...steps),
+            FIRST_VALUES
+        )
+        assert.deepEqual(await valuesOf('two.kicad_pcb', ...steps), values)
+    }
+
+    // A value that is missing does not come from the other version either.
+    assert.deepEqual(
+        await valuesOf('two.kicad_pcb', {
+            ...old,
+            ...files(
+                'two',
+                [{ ...second, value: '' }, ...rest],
+                [{ ...second, value: '' }, ...rest]
+            )
+        }),
+        { ...values, R1: '' }
+    )
+})
+
+test('the sheets of a design state values wherever they lie in its folders', async () => {
+    const [first, second, third] = FIRST
+    assert.deepEqual(
+        await valuesOf('main.kicad_pcb', {
+            'made/parts/deep.kicad_sch': FakeDesign.sheet([third]),
+            'made/next.kicad_sch': FakeDesign.sheet([second]),
+            'made/main.kicad_sch': FakeDesign.sheet([first]),
+            'made/main.kicad_pcb': FakeDesign.board(bare(FIRST))
+        }),
+        FIRST_VALUES
+    )
+})

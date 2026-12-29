@@ -637,6 +637,11 @@ metadata. The public image URL works independently of the release directory.
   other open sheets of the project belong to it.
 - Sheet files that a KiCad design no longer shows lend its parts neither symbol nor
   value. Their references may belong to other parts by now.
+- A part of a sheet that a design uses several times gets the symbol of this sheet in
+  every use, also if the file names only the reference of one of them or none. The
+  exported symbol shows the reference of the part. This holds for KiCad and Altium.
+- Two designs may be open together, also two versions in one folder. A board takes
+  symbols and values from its own sheets, whichever file was opened first.
 - Other symbols of the sheet can have the reference of the part. Units of the part
   are never missing because of them, also on further sheets. Such a symbol comes with
   the part to KiCad and CircuitJSON, also if it has the same pins. With one unit it has

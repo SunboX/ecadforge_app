@@ -3,13 +3,12 @@ import { FrozenDocumentCache } from '../core/FrozenDocumentCache.mjs'
 import { NaturalTextOrder } from '../core/NaturalTextOrder.mjs'
 import { OpenedFiles } from '../core/OpenedFiles.mjs'
 import { PcbComponentSelectionModel } from '../core/PcbComponentSelectionModel.mjs'
-import { EcadDesignMatch } from '../core/ecad/EcadDesignMatch.mjs'
-import { EcadSheetUses } from '../core/ecad/EcadSheetUses.mjs'
 import { EcadDocumentBom } from '../core/ecad/EcadDocumentBom.mjs'
 import { EcadDocumentComponents } from '../core/ecad/EcadDocumentComponents.mjs'
 import { EcadDocumentType } from '../core/ecad/EcadDocumentType.mjs'
 import { EcadPartSearchIndex } from '../core/ecad/EcadPartSearchIndex.mjs'
 import { EcadPartSearchMatcher } from '../core/ecad/EcadPartSearchMatcher.mjs'
+import { EcadValueSources } from '../core/ecad/EcadValueSources.mjs'
 
 /**
  * Renders the sidebar component and footprint browser.
@@ -126,10 +125,7 @@ export class ViewerSidebarComponentRenderer {
         if (!isKept) {
             const repeatedReferences =
                 ViewerSidebarComponentRenderer.#repeatedReferences(components)
-            const valueSources = ViewerSidebarComponentRenderer.#valueSources(
-                documentModel,
-                documents
-            )
+            const valueSources = new EcadValueSources(documentModel, documents)
             kept.sources = sources
             kept.rows = components.map((component, index) =>
                 ViewerSidebarComponentRenderer.#buildComponentRow(
@@ -171,7 +167,7 @@ export class ViewerSidebarComponentRenderer {
      * @param {any} component Component metadata.
      * @param {number} index Component index.
      * @param {any} documentModel Active document model.
-     * @param {{ documentModel: any, match: EcadDesignMatch }[]} valueSources Documents that may state its value.
+     * @param {EcadValueSources} valueSources Documents that may state its value.
      * @param {Set<string>} repeatedReferences References that several components share.
      * @returns {{ component: any, detail: string, group: string, key: string, label: string, search: string, value: string }}
      */
@@ -278,7 +274,7 @@ export class ViewerSidebarComponentRenderer {
      * Resolves the electrical value shown at the row end for PCB components.
      * @param {any} component Component metadata.
      * @param {any} documentModel Active document model.
-     * @param {{ documentModel: any, match: EcadDesignMatch }[]} valueSources Documents that may state its value.
+     * @param {EcadValueSources} valueSources Documents that may state its value.
      * @param {string} componentKey Row component key.
      * @param {string} detail Row package/source detail.
      * @param {boolean} isRepeated Whether several rows share the key.
@@ -395,62 +391,25 @@ export class ViewerSidebarComponentRenderer {
     }
 
     /**
-     * Resolves a value from the BOMs of the design. A document that shows
-     * another part under the designator is passed over.
-     * @param {{ documentModel: any, match: EcadDesignMatch }[]} valueSources Documents that may state the value.
+     * Resolves a value from the BOMs of the design.
+     * @param {EcadValueSources} valueSources Documents that may state the value.
      * @param {string} componentKey Component designator.
      * @param {Set<string>} rejectedTexts Text values that are package/source metadata.
      * @returns {string}
      */
     static #resolveSessionBomValue(valueSources, componentKey, rejectedTexts) {
-        for (const { documentModel, match } of valueSources) {
-            const value = match.isOtherPart(componentKey)
-                ? ''
-                : ViewerSidebarComponentRenderer.#resolveBomValue(
-                      documentModel,
-                      componentKey,
-                      rejectedTexts
-                  )
+        for (const documentModel of valueSources.of(componentKey)) {
+            const value = ViewerSidebarComponentRenderer.#resolveBomValue(
+                documentModel,
+                componentKey,
+                rejectedTexts
+            )
             if (value) {
                 return value
             }
         }
 
         return ''
-    }
-
-    /**
-     * Lists the documents that may state the values of a board: its sheets and
-     * parts lists before the board itself. Another board states the values of
-     * its own parts, and a library those of none. Sheets that the design shows
-     * no more follow after all others, as their values may be out of date.
-     * @param {any} board Active document model.
-     * @param {{ id: string, documentModel: any, opening?: number }[]} documents Loaded documents of the design.
-     * @returns {{ documentModel: any, match: EcadDesignMatch }[]}
-     */
-    static #valueSources(board, documents) {
-        const documentModels = documents.map((entry) => entry.documentModel)
-        const dropped = EcadSheetUses.droppedModels(documents)
-        const others = documentModels.filter(
-            (documentModel) =>
-                documentModel &&
-                documentModel !== board &&
-                !EcadDocumentType.isPcb(documentModel) &&
-                !EcadDocumentType.isLibrary(documentModel)
-        )
-        return [
-            ...others.filter((documentModel) => !dropped.has(documentModel)),
-            board,
-            ...others.filter((documentModel) => dropped.has(documentModel))
-        ].map((documentModel) => ({
-            documentModel,
-            match: new EcadDesignMatch(
-                board,
-                documentModel,
-                documentModels,
-                dropped.has(documentModel)
-            )
-        }))
     }
 
     /**

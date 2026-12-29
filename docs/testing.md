@@ -216,8 +216,13 @@ npm run build:static
   shows no more lend its parts no symbol and get no footprint, unless the board still
   names the same symbol. A sheet in use goes first, and files whose place nothing
   disproves stay as they are
+- `tests/core/selected-part-repeated-sheets.test.mjs`: parts of every use of a repeated
+  sheet are exported with the symbol that the board names and with their own reference, in
+  all formats, from KiCad and Altium, with several units, and from sheets that state no
+  numbers. The reference goes before the id, and a sheet in use before one left behind
 - `tests/ui/viewer-sidebar-foreign-values.test.mjs`: the sidebar shows the values of a
-  board and of its own sheets, never those of another design that is open
+  board and of its own sheets, never those of another design that is open, also of two
+  versions in one folder and in any order of opening
 - `tests/ui/pcb-net-highlight-css-renderer.test.mjs`: pads and vias of a
   highlighted net take the color of its tracks, also as grouped shapes, and drill
   holes keep theirs

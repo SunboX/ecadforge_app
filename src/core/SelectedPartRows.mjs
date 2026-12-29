@@ -1,15 +1,34 @@
 import { CircuitJsonPcbPrimitiveBuilder } from 'circuitjson-toolkit/extensions'
 import { EcadDesignMatch } from './ecad/EcadDesignMatch.mjs'
+import { EcadDocumentDistance } from './ecad/EcadDocumentDistance.mjs'
 import { EcadDocumentType } from './ecad/EcadDocumentType.mjs'
 import { EcadFormatRegistry } from './ecad/EcadFormatRegistry.mjs'
 import { EcadPartFacts } from './ecad/EcadPartFacts.mjs'
-import { EcadProjectPath } from './ecad/EcadProjectPath.mjs'
+import { EcadSymbolIds } from './ecad/EcadSymbolIds.mjs'
 import { SelectedPartUnits } from './SelectedPartUnits.mjs'
+
+/** @typedef {import('./SelectedPartUnits.mjs').DrawnUnit} DrawnUnit */
+
+/**
+ * An open document that holds CircuitJSON.
+ * @typedef {{ documentModel: object, elements: object[], isDropped: boolean }} OpenDocument
+ */
+
+/**
+ * A footprint on a board, with the id of the symbol that it was placed for.
+ * @typedef {{ documentModel: object, elements: object[], source: object | null, component: object, reference: string, symbolId: string }} PlacedPart
+ */
+
+/**
+ * A sheet that draws a part.
+ * @typedef {{ units: DrawnUnit[], rank: number[], isLeftover: boolean }} PartSheet
+ */
 
 /**
  * Finds the rows of one part in the open documents. A board and its sheets are
  * documents of their own whose ids never match, so the reference connects them,
- * unless it clearly names another part in one of them.
+ * unless it clearly names another part in one of them. Where no sheet has the
+ * reference, the board still names the symbol that the part was placed for.
  */
 export class SelectedPartRows {
     /**
@@ -79,9 +98,9 @@ export class SelectedPartRows {
      * Finds the footprint of the part, in the active document first. The key
      * tells parts with one reference apart, a mere reference names the first.
      * A board on which another part has the reference is passed over.
-     * @param {{ documentModel: object, elements: object[], isDropped: boolean }[]} documents Open documents.
+     * @param {OpenDocument[]} documents Open documents.
      * @param {string} key Selected component key.
-     * @returns {{ documentModel: object, elements: object[], source: object | null, component: object, reference: string } | null}
+     * @returns {PlacedPart | null}
      */
     static #board(documents, key) {
         if (!key) return null
@@ -120,12 +139,14 @@ export class SelectedPartRows {
                 continue
             }
             const component = components[position]
+            const placed = EcadSymbolIds.placed(documentModel)[position]
             return {
                 documentModel,
                 elements,
                 source: sources.get(component.source_component_id) || null,
                 component,
-                reference
+                reference,
+                symbolId: placed?.reference === reference ? placed.id : ''
             }
         }
         return null
@@ -153,19 +174,24 @@ export class SelectedPartRows {
      * Finds the drawings of the symbol. A part may have several units, also on
      * several sheets, while other projects and backups use the same reference.
      * The sheet nearest to the board decides which symbol it is.
-     * @param {{ documentModel: object, elements: object[], isDropped: boolean }[]} documents Open documents.
-     * @param {{ documentModel: object, source: object | null } | null} board Footprint of the part.
+     * @param {OpenDocument[]} documents Open documents.
+     * @param {PlacedPart | null} board Footprint of the part.
      * @param {string} key Selected component key.
      * @param {string} reference Reference of the part.
-     * @returns {{ documentModel: object, elements: object[], source: object, component: object }[]}
+     * @returns {DrawnUnit[]}
      */
     static #drawings(documents, board, key, reference) {
-        const sheets = SelectedPartRows.#sheets(
+        const named = SelectedPartRows.#sheets(
             documents,
             board,
-            key,
-            reference
+            board ? reference : key
         )
+        const isShown = named.some(({ isLeftover }) => !isLeftover)
+        const placed =
+            isShown || !board?.symbolId
+                ? []
+                : SelectedPartRows.#sheetsOfSymbol(documents, board)
+        const sheets = placed.length ? placed : named
         if (!sheets.length) return []
 
         const [nearest, ...others] = sheets
@@ -187,23 +213,17 @@ export class SelectedPartRows {
     }
 
     /**
-     * Finds the sheets that draw the part, the nearest to the board first.
-     * Those that clearly show another part are left out.
-     * @param {{ documentModel: object, elements: object[], isDropped: boolean }[]} documents Open documents.
-     * @param {{ documentModel: object, source: object | null } | null} board Footprint of the part.
-     * @param {string} key Selected component key.
-     * @param {string} reference Reference of the part.
-     * @returns {{ units: { documentModel: object, elements: object[], source: object, component: object }[], rank: number[], isLeftover: boolean }[]}
+     * Finds the sheets that draw a part under a reference, the nearest to the
+     * board first. Those that clearly show another part are left out.
+     * @param {OpenDocument[]} documents Open documents.
+     * @param {PlacedPart | null} board Footprint of the part.
+     * @param {string} name Reference or, without a board, the selected key.
+     * @returns {PartSheet[]}
      */
-    static #sheets(documents, board, key, reference) {
+    static #sheets(documents, board, name) {
         const home = (board || documents[0]).documentModel
         const value = SelectedPartRows.#text(board?.source?.display_value)
-        const sheets = documents
-            .filter(
-                ({ documentModel }) =>
-                    documentModel === home ||
-                    !EcadDocumentType.isLibrary(documentModel)
-            )
+        const sheets = SelectedPartRows.#candidates(documents, home)
             .filter(
                 (document) =>
                     !board ||
@@ -211,7 +231,7 @@ export class SelectedPartRows {
                         documents,
                         home,
                         document,
-                        reference
+                        name
                     )
             )
             .map((document) => ({
@@ -220,9 +240,12 @@ export class SelectedPartRows {
                     document.documentModel === board?.documentModel
                         ? board.source?.source_component_id
                         : '',
-                    board ? reference : key
+                    name
                 ),
-                rank: SelectedPartRows.#rank(home, document.documentModel),
+                rank: EcadDocumentDistance.between(
+                    home,
+                    document.documentModel
+                ),
                 isLeftover: document.isDropped && document !== documents[0]
             }))
             .filter(({ units }) => units.length)
@@ -238,12 +261,98 @@ export class SelectedPartRows {
                 ]
             }))
             .sort((left, right) =>
-                EcadProjectPath.compareDistances(left.rank, right.rank)
+                EcadDocumentDistance.compare(left.rank, right.rank)
             )
 
         // What was left behind may hold an old version of the same symbol.
         const current = sheets.filter(({ isLeftover }) => !isLeftover)
         return current.length ? current : sheets
+    }
+
+    /**
+     * Finds the sheets that draw the symbol that the board names. They may
+     * know the part under another reference: a sheet that a design shows several
+     * times has that of a single use, or none that is numbered. That reference
+     * then leads to the other units of the symbol.
+     *
+     * A copied footprint keeps the id of the part that it was copied from, so
+     * the reference goes first where a sheet has it.
+     * @param {OpenDocument[]} documents Open documents.
+     * @param {PlacedPart} board Footprint of the part.
+     * @returns {PartSheet[]} The sheet with this symbol first.
+     */
+    static #sheetsOfSymbol(documents, board) {
+        const home = board.documentModel
+        const [found] = SelectedPartRows.#candidates(documents, home)
+            .map((document) => ({
+                unit: SelectedPartRows.#symbol(document, board.symbolId),
+                rank: [
+                    document.isDropped ? 1 : 0,
+                    ...EcadDocumentDistance.between(
+                        home,
+                        document.documentModel
+                    )
+                ]
+            }))
+            .filter(({ unit }) => unit)
+            .sort((left, right) =>
+                EcadDocumentDistance.compare(left.rank, right.rank)
+            )
+        if (!found) return []
+
+        const { unit, rank } = found
+        const [isDropped, ...distance] = rank
+        const name = SelectedPartRows.#text(unit.source.name)
+        const isNamed = SelectedPartUnits.isNumbered(name)
+        return [
+            {
+                units: isNamed
+                    ? SelectedPartRows.#units(unit, '', name)
+                    : [unit],
+                rank: distance,
+                isLeftover: Boolean(isDropped)
+            },
+            // What this sheet draws comes again here, but adds nothing.
+            ...(isNamed && !isDropped
+                ? SelectedPartRows.#sheets(documents, board, name)
+                : [])
+        ]
+    }
+
+    /**
+     * Finds the drawing of a symbol on a sheet.
+     * @param {OpenDocument} document Open document.
+     * @param {string} id Id of the symbol.
+     * @returns {DrawnUnit | null}
+     */
+    static #symbol({ documentModel, elements }, id) {
+        const symbols = EcadSymbolIds.drawn(documentModel)
+        const position = symbols.findIndex((symbol) => symbol.id === id)
+        const component = elements.filter(
+            (element) => element?.type === 'schematic_component'
+        )[position]
+        const source = SelectedPartRows.#sources(elements).get(
+            component?.source_component_id
+        )
+        return source &&
+            SelectedPartRows.#text(source.name) === symbols[position].reference
+            ? { documentModel, elements, source, component }
+            : null
+    }
+
+    /**
+     * Lists the documents that may draw a part. A library shows no part of a
+     * design, unless it is the shown document itself.
+     * @param {OpenDocument[]} documents Open documents.
+     * @param {object} home Document of the board or, without one, the shown document.
+     * @returns {OpenDocument[]}
+     */
+    static #candidates(documents, home) {
+        return documents.filter(
+            ({ documentModel }) =>
+                documentModel === home ||
+                !EcadDocumentType.isLibrary(documentModel)
+        )
     }
 
     /**
@@ -311,26 +420,6 @@ export class SelectedPartRows {
      */
     static isOwned(element, component) {
         return SelectedPartUnits.isOwned(element, component)
-    }
-
-    /**
-     * Ranks a document by its nearness to the board: the document of the
-     * board itself, its format, and its place in the folders.
-     * @param {object} home Document of the board.
-     * @param {object} documentModel Candidate document.
-     * @returns {number[]}
-     */
-    static #rank(home, documentModel) {
-        const format = (candidate) =>
-            EcadFormatRegistry.sourceFormatForDocument(candidate)
-        return [
-            home === documentModel ? 0 : 1,
-            format(home) === format(documentModel) ? 0 : 1,
-            ...EcadProjectPath.distance(
-                EcadDocumentType.fileName(home),
-                EcadDocumentType.fileName(documentModel)
-            )
-        ]
     }
 
     /**

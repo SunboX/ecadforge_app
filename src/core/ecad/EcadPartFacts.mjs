@@ -1,8 +1,7 @@
-import { AltiumExtensionResolver } from 'altium-toolkit/extensions'
-import { KicadExtensionResolver } from 'kicad-toolkit/extensions'
 import { FrozenDocumentCache } from '../FrozenDocumentCache.mjs'
 import { EcadFormatRegistry } from './EcadFormatRegistry.mjs'
 import { EcadPartValue } from './EcadPartValue.mjs'
+import { EcadSymbolIds } from './EcadSymbolIds.mjs'
 
 /**
  * Lists what a document states about its parts, by their reference. Boards and
@@ -74,7 +73,10 @@ export class EcadPartFacts {
                 partsById.get(row.source_component_id)?.pins.add(number)
             }
         }
-        for (const [reference, id] of EcadPartFacts.#ids(documentModel)) {
+        for (const { reference, id } of [
+            ...EcadSymbolIds.drawn(documentModel),
+            ...EcadSymbolIds.placed(documentModel)
+        ]) {
             if (id) parts.get(reference)?.ids.add(id)
         }
         return parts
@@ -101,35 +103,6 @@ export class EcadPartFacts {
             // Every program names the library in front in a way of its own.
             part.footprints.add(footprint.split(':').at(-1).toLowerCase())
         }
-    }
-
-    /**
-     * Lists the unique ids of the symbols. A board names the symbol that each
-     * of its footprints was made from. For a part with several units, KiCad
-     * names one of them.
-     * @param {object} documentModel Document.
-     * @returns {[string, string][]} References with an id.
-     */
-    static #ids(documentModel) {
-        const altium = AltiumExtensionResolver.nativeModel(documentModel)
-        const kicad = KicadExtensionResolver.nativeModel(documentModel)
-        const read = (components, idOf) =>
-            (components || []).map((component) => [component, idOf(component)])
-        return [
-            ...read(altium?.schematic?.components, (part) => part.uniqueId),
-            ...read(altium?.pcb?.components, (part) =>
-                part.provenance?.sourceUniqueIdSegments?.at(-1)
-            ),
-            ...read(kicad?.schematic?.components, (part) =>
-                part.ownerIndex?.toLowerCase()
-            ),
-            ...read(kicad?.pcb?.components, (part) =>
-                part.symbolPath?.split('/').at(-1)
-            )
-        ].map(([component, id]) => [
-            EcadPartFacts.#text(component.designator),
-            EcadPartFacts.#text(id)
-        ])
     }
 
     /**

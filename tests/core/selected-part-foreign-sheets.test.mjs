@@ -1,12 +1,8 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import test from 'node:test'
+import { FakeAltiumParts } from '../helpers/FakeAltiumParts.mjs'
 import { FakeDesign } from '../helpers/FakeDesign.mjs'
-import {
-    createNativeSchematicBuffer,
-    createNativeSheetRecords
-} from '../helpers/FakeNativeSchematicBuffers.mjs'
-import { createNativePcbBuffer } from '../helpers/FakeNativePcbBuffers.mjs'
 import { FakePartDocuments } from '../helpers/FakePartDocuments.mjs'
 
 const FORMATS = ['kicad', 'altium', 'circuitjson']
@@ -50,66 +46,6 @@ const OTHER = [
  */
 const change = (parts, changes) =>
     parts.map((part) => ({ ...part, ...changes[part.reference] }))
-
-/**
- * Writes an Altium sheet with one part that has two pins.
- * @param {{ symbol: string, value: string, id: string }} part Name of the symbol, value, and unique id.
- * @returns {Uint8Array}
- */
-function altiumSheet({ symbol, value, id }) {
-    const pin = (number, x, side) =>
-        `|RECORD=2|OwnerIndex=1|OwnerPartId=1|PinConglomerate=${side}` +
-        `|PinLength=20|Location.X=${x}|Location.Y=100` +
-        `|Name=N${number}|Designator=${number}`
-    const text = (record, name, content) =>
-        `|RECORD=${record}|OwnerIndex=1|IndexInSheet=-1|OwnerPartId=-1` +
-        `|Location.X=180|Location.Y=125|FontID=1|Text=${content}|Name=${name}`
-    return new Uint8Array(
-        createNativeSchematicBuffer([
-            ...createNativeSheetRecords(400, 300),
-            `|RECORD=1|LibReference=${symbol}|DesignItemId=${symbol}` +
-                '|PartCount=2|DisplayModeCount=1|OwnerPartId=-1' +
-                `|CurrentPartId=1|Location.X=200|Location.Y=100|UniqueID=${id}`,
-            pin(1, 180, 58),
-            pin(2, 230, 56),
-            text(34, 'Designator', 'U1'),
-            text(41, 'Comment', value)
-        ])
-    )
-}
-
-/**
- * Writes an Altium board with one part.
- * @param {{ value?: string, id?: string, pads: string[] }} part Value, unique id of its symbol, and names of the pads.
- * @returns {Uint8Array}
- */
-function altiumBoard({ value, id, pads }) {
-    return new Uint8Array(
-        createNativePcbBuffer(
-            [
-                {
-                    designator: 'U1',
-                    footprint: 'BLOCK',
-                    comment: value,
-                    uniqueId: id,
-                    pads: pads.map((name, index) => ({
-                        name,
-                        x: 100 + 100 * index,
-                        y: 100
-                    }))
-                }
-            ],
-            {
-                outline: [
-                    { x: 0, y: 0 },
-                    { x: 1000, y: 0 },
-                    { x: 1000, y: 800 },
-                    { x: 0, y: 800 }
-                ]
-            }
-        )
-    )
-}
 
 /**
  * Exports a part of opened files in every format.
@@ -175,15 +111,17 @@ test('the sheet of another design lends a part nothing in any format', async () 
             'other.kicad_sch': FakeDesign.sheet(OTHER)
         },
         {
-            'own.PcbDoc': altiumBoard(outline),
-            'other.SchDoc': altiumSheet({
-                symbol: 'FOREIGN',
-                value: 'ZV99',
-                id: 'MADE0001'
-            })
+            'own.PcbDoc': FakeAltiumParts.board([outline]),
+            'other.SchDoc': FakeAltiumParts.sheet([
+                {
+                    symbol: 'FOREIGN',
+                    value: 'ZV99',
+                    id: 'MADE0001'
+                }
+            ])
         },
         {
-            'own.PcbDoc': altiumBoard(outline),
+            'own.PcbDoc': FakeAltiumParts.board([outline]),
             'other.kicad_sch': FakeDesign.sheet(OTHER)
         }
     ]
@@ -383,12 +321,14 @@ test('an Altium board knows its symbols by their unique ids', async () => {
         (
             await sourcesOf(
                 {
-                    'sheet.SchDoc': altiumSheet({
-                        symbol: 'OWN',
-                        value: 'QX4711',
-                        id: 'MADE0001'
-                    }),
-                    'board.PcbDoc': altiumBoard(part)
+                    'sheet.SchDoc': FakeAltiumParts.sheet([
+                        {
+                            symbol: 'OWN',
+                            value: 'QX4711',
+                            id: 'MADE0001'
+                        }
+                    ]),
+                    'board.PcbDoc': FakeAltiumParts.board([part])
                 },
                 { active: 'board.PcbDoc' }
             )

@@ -1,6 +1,7 @@
 import { CircuitJsonDocument } from 'circuitjson-toolkit'
 import { SelectedPartBoard } from './SelectedPartBoard.mjs'
 import { SelectedPartBoardRows } from './SelectedPartBoardRows.mjs'
+import { SelectedPartReferenceRows } from './SelectedPartReferenceRows.mjs'
 import { SelectedPartRowConventions } from './SelectedPartRowConventions.mjs'
 import { SelectedPartRows } from './SelectedPartRows.mjs'
 
@@ -214,8 +215,9 @@ export class SelectedPartCircuitJson {
 
     /**
      * Collects the drawn rows sheet by sheet. Units of further sheets move
-     * beside the first ones, so that they do not cover each other.
-     * @param {{ board: object | null, drawings: object[] }} part Rows found in the open documents.
+     * beside the first ones, so that they do not cover each other. The board
+     * decides on the reference that all of them show.
+     * @param {{ reference: string, board: object | null, drawings: object[] }} part Rows found in the open documents.
      * @param {object[]} board Rows of the footprint.
      * @returns {{ rows: object[] }[]}
      */
@@ -243,6 +245,13 @@ export class SelectedPartCircuitJson {
                 components,
                 isShared(elements)
             )
+            if (part.board) {
+                rows = SelectedPartReferenceRows.renamed(
+                    rows,
+                    part.drawings,
+                    part.reference
+                )
+            }
             if (!isShared(elements)) {
                 rows = SelectedPartCircuitJson.#withFreeIds(rows, used)
             }

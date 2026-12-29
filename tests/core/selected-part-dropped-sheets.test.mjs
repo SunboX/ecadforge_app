@@ -13,8 +13,8 @@ const ROOT_ID = '00000000-0000-4000-8000-00000000a001'
 const PLACE = `/${ROOT_ID}/${FakeNetDesign.symbolId(0)}`
 const GONE = `/${ROOT_ID}/00000000-0000-4000-8000-00000000dead`
 
-/** Identifiers of two symbols. */
-const [NOW, BEFORE] = ['b001', 'b002'].map(
+/** Identifiers of two symbols, and one that no sheet draws. */
+const [NOW, BEFORE, NOWHERE] = ['b001', 'b002', 'b003'].map(
     (end) => '00000000-0000-4000-8000-00000000' + end
 )
 
@@ -98,8 +98,9 @@ test('a part gets no symbol of a sheet that the design shows no more', async () 
         [MAIN]: main(),
         [USED]: sheet(PLACE, part('NOW', NOW, 'U2'))
     }
-    // A board that names no symbol does not prove that it is the same one.
-    for (const id of [NOW, undefined]) {
+    // A board that names no symbol does not prove that it is the same one, and
+    // no sheet draws the other one.
+    for (const id of [undefined, NOWHERE]) {
         const { symbol, footprint } = await sourcesOf({
             ...files,
             [BOARD]: FakeDesign.board([part('NOW', id)])
@@ -107,6 +108,14 @@ test('a part gets no symbol of a sheet that the design shows no more', async () 
         assert.equal(symbol, 'generated')
         assert.equal(footprint, 'exported')
     }
+    // The sheet in use draws the symbol of the board under a new reference.
+    assert.deepEqual(
+        await sourcesOf({
+            ...files,
+            [BOARD]: FakeDesign.board([part('NOW', NOW)])
+        }),
+        { symbol: 'exported', footprint: 'exported', name: 'NOW' }
+    )
 })
 
 test('a sheet that was left behind serves a board that still has its symbols', async () => {

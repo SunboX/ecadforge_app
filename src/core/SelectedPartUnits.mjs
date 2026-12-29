@@ -24,7 +24,7 @@ export class SelectedPartUnits {
      * @returns {DrawnUnit[]} Drawings in the order of the sheet.
      */
     static distinct(units, reference) {
-        const isNumbered = NUMBERED_REFERENCE.test(reference)
+        const isNumbered = SelectedPartUnits.isNumbered(reference)
         const shown = new Set()
         return SelectedPartUnits.#withNewPins(units, (unit, isOfPart) => {
             const key =
@@ -34,6 +34,15 @@ export class SelectedPartUnits {
             shown.add(key)
             return isNew
         })
+    }
+
+    /**
+     * Tells whether a reference has its number, so that it names one part.
+     * @param {string} reference Reference.
+     * @returns {boolean}
+     */
+    static isNumbered(reference) {
+        return NUMBERED_REFERENCE.test(reference)
     }
 
     /**
