@@ -910,6 +910,11 @@ component visibility, while selection or hidden-component changes can reuse
 render-group visibility. Parser toolkits retain format-owned one-shot parsing
 and expose the canonical runtime by identity for future editable input models.
 
+The viewer distinguishes metal connector shells from their contacts using
+connected faces around an insulating insert. It can assign the satin finish
+of a shield to just part of a draw group. The app passes model colors and
+placement data through unchanged for both Altium and KiCad.
+
 The same runtime finds the component under the mouse, at most once per frame,
 and marks the canvas with `is-over-component` while a click would select one.
 The app only owns the matching cursor rule in `src/styles/30-scene3d.css`.

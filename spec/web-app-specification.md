@@ -582,6 +582,13 @@ metadata. The public image URL works independently of the release directory.
   the board view, on the silkscreen and on copper of both sides, also for turned and
   mirrored texts and for several lines.
 
+## Metal connector shells in the 3D view
+
+- A silver shell around an insulating insert keeps the satin finish of a shield
+  even when its mounting tabs are soldered to the board.
+- Silver and gold contacts keep their shine, including pins in the same model
+  material group as the shell. Model colors and solder joints stay the same.
+
 ## Board edges in the 3D view
 
 - The mask and laminate define the cut edge without an extra perimeter line.
