@@ -546,6 +546,13 @@ falling back to another loaded PCB. `query_pcb_component`, `query_pcb_net`,
 compact normalized PCB facts only; they do not expose raw native rule streams,
 primitive records, or source file contents.
 
+Board queries tell drilled objects apart by what they are. Plated holes of parts
+count as pads, together with pads that have no hole. A via counts once, also
+when both a row of its own and the route of a trace state it. Holes without
+copper are neither pads nor vias. `drills` in `summarize_pcb` and the
+`drill_data` check list them as `unplated_holes`, and `total_holes` is the sum
+of all three kinds.
+
 ## Local comparison artifact
 
 Call `export_schematic_pcb_comparison` with explicit loaded-document selectors:

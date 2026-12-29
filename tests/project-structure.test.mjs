@@ -90,6 +90,7 @@ test('required project files exist', async () => {
         'src/core/ecad/EcadDocumentSummary.mjs',
         'src/core/ecad/EcadDocumentType.mjs',
         'src/core/ecad/EcadLocalizedBomRenderer.mjs',
+        'src/core/ecad/EcadPcbDrilledObjects.mjs',
         'src/core/ecad/EcadPcbInspectionModel.mjs',
         'src/core/ecad/EcadParserService.mjs',
         'src/core/ecad/EcadRendererService.mjs',

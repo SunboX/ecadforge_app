@@ -59,13 +59,15 @@ export class WebMcpPcbInspector {
 
         const position = WebMcpPcbInspector.#position(component)
         const model = WebMcpPcbInspector.#componentModel(component)
-        const pads = WebMcpPcbInspector.#componentPads(pcb, component).map(
-            (pad) =>
+        // Mounting pads often have neither a number nor a net.
+        const pads = WebMcpPcbInspector.#componentPads(pcb, component)
+            .map((pad) =>
                 WebMcpPcbInspector.#withoutUndefined({
                     pad: WebMcpPcbInspector.#pinNumber(pad),
                     net: WebMcpPcbInspector.#netName(pad)
                 })
-        )
+            )
+            .filter((pad) => Object.keys(pad).length)
 
         return WebMcpPcbInspector.#withoutUndefined({
             refdes: WebMcpPcbInspector.#refdes(component),
@@ -162,19 +164,7 @@ export class WebMcpPcbInspector {
                 layers: layers.length
             },
             components: sideCounts,
-            drills: {
-                pad_holes: pads.filter((pad) =>
-                    WebMcpPcbInspector.#hasHole(pad)
-                ).length,
-                via_holes: vias.filter((via) =>
-                    WebMcpPcbInspector.#hasHole(via)
-                ).length,
-                total_holes:
-                    pads.filter((pad) => WebMcpPcbInspector.#hasHole(pad))
-                        .length +
-                    vias.filter((via) => WebMcpPcbInspector.#hasHole(via))
-                        .length
-            },
+            drills: WebMcpPcbInspector.#drillCounts(pads, vias, pcb.holes),
             stackup: {
                 layer_count: layers.length,
                 copper_layers: WebMcpPcbInspector.#copperLayerCount(pcb),
@@ -797,6 +787,26 @@ export class WebMcpPcbInspector {
         return WebMcpPcbInspector.#trim(
             layer?.displayName || layer?.userName || layer?.name
         )
+    }
+
+    /**
+     * Counts the drill holes of a board by what they belong to.
+     * @param {object[]} pads Pad rows.
+     * @param {object[]} vias Via rows.
+     * @param {object[] | undefined} holes Rows of holes without copper, if the board lists them.
+     * @returns {{ pad_holes: number, via_holes: number, unplated_holes?: number, total_holes: number }}
+     */
+    static #drillCounts(pads, vias, holes) {
+        const [padHoles, viaHoles, unplatedHoles] = [pads, vias, holes].map(
+            (rows) =>
+                rows?.filter((row) => WebMcpPcbInspector.#hasHole(row)).length
+        )
+        return WebMcpPcbInspector.#withoutUndefined({
+            pad_holes: padHoles,
+            via_holes: viaHoles,
+            unplated_holes: unplatedHoles,
+            total_holes: padHoles + viaHoles + (unplatedHoles ?? 0)
+        })
     }
 
     /**

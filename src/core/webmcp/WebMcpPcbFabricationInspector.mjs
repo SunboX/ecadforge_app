@@ -114,7 +114,11 @@ export class WebMcpPcbFabricationInspector {
         const viaHoles = vias.filter((via) =>
             WebMcpPcbFabricationInspector.#hasHole(via)
         ).length
-        const total = padHoles + viaHoles
+        // Only some boards list the holes that have no copper.
+        const unplatedHoles = pcb.holes?.filter((hole) =>
+            WebMcpPcbFabricationInspector.#hasHole(hole)
+        ).length
+        const total = padHoles + viaHoles + (unplatedHoles ?? 0)
 
         return {
             code: 'drill_data',
@@ -122,7 +126,13 @@ export class WebMcpPcbFabricationInspector {
             message: total
                 ? String(total) + ' drill features are present.'
                 : 'No drill features were found in PCB pad or via data.',
-            evidence: { pad_holes: padHoles, via_holes: viaHoles }
+            evidence: {
+                pad_holes: padHoles,
+                via_holes: viaHoles,
+                ...(unplatedHoles === undefined
+                    ? {}
+                    : { unplated_holes: unplatedHoles })
+            }
         }
     }
 

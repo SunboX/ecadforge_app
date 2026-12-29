@@ -4,6 +4,7 @@ import { EcadCircuitJsonContext } from './EcadCircuitJsonContext.mjs'
 import { EcadDocumentComponents } from './EcadDocumentComponents.mjs'
 import { EcadDocumentConnectivity } from './EcadDocumentConnectivity.mjs'
 import { EcadFormatRegistry } from './EcadFormatRegistry.mjs'
+import { EcadPcbDrilledObjects } from './EcadPcbDrilledObjects.mjs'
 
 const MIL_PER_MM = 1000 / 25.4
 
@@ -51,8 +52,10 @@ export class EcadPcbInspectionModel {
             componentRows.map((row) => [row.pcbComponentId, row.refdes])
         )
         const { elementsById } = context.getIndex('elements')
+        const drilled = EcadPcbDrilledObjects.sort(interaction.primitives)
         const pads = interaction.primitives
             .filter((primitive) => primitive.kind === 'pad')
+            .concat(drilled.pads)
             .map((primitive) =>
                 EcadPcbInspectionModel.#pad(
                     primitive,
@@ -66,11 +69,12 @@ export class EcadPcbInspectionModel {
             .map((primitive) =>
                 EcadPcbInspectionModel.#track(primitive, traceNetNameById)
             )
-        const vias = interaction.primitives
-            .filter((primitive) => primitive.kind === 'via')
-            .map((primitive) =>
-                EcadPcbInspectionModel.#via(primitive, traceNetNameById)
-            )
+        const vias = drilled.vias.map((primitive) =>
+            EcadPcbInspectionModel.#via(primitive, traceNetNameById)
+        )
+        const holes = drilled.holes.map((primitive) =>
+            EcadPcbInspectionModel.#hole(primitive)
+        )
         const zones = interaction.primitives
             .filter((primitive) =>
                 ['zone', 'copper-pour', 'copper'].includes(primitive.kind)
@@ -114,6 +118,7 @@ export class EcadPcbInspectionModel {
             })),
             tracks,
             vias,
+            holes,
             zones,
             fills: [],
             texts: EcadPcbInspectionModel.#texts(elements),
@@ -211,6 +216,7 @@ export class EcadPcbInspectionModel {
             ''
         return {
             ...primitive,
+            kind: 'pad',
             refdes,
             designator: pin,
             pinNumber: pin,
@@ -258,6 +264,21 @@ export class EcadPcbInspectionModel {
             diameter: EcadPcbInspectionModel.#mil(
                 primitive.diameter ?? primitive.width
             ),
+            holeDiameter: EcadPcbInspectionModel.#mil(primitive.holeDiameter)
+        }
+    }
+
+    /**
+     * Projects one prepared hole without copper.
+     * @param {object} primitive Prepared primitive.
+     * @returns {object}
+     */
+    static #hole(primitive) {
+        return {
+            ...primitive,
+            kind: 'hole',
+            x: EcadPcbInspectionModel.#mil(primitive.x),
+            y: EcadPcbInspectionModel.#mil(primitive.y),
             holeDiameter: EcadPcbInspectionModel.#mil(primitive.holeDiameter)
         }
     }
