@@ -34,13 +34,18 @@ export class AppControllerParserData {
     }
 
     /**
-     * Normalizes one parser asset record for session state.
+     * Normalizes one parser asset record for session state. Archives name their
+     * files with folders. As for files of a folder or a repository, the name
+     * holds the file name only, so that models are found by it as well.
      * @param {{ name?: string, data?: Uint8Array | ArrayBuffer | ArrayBufferView, relativePath?: string, format?: string, source?: string | { uri?: string }, sourceUrl?: string, componentKey?: string, aliases?: string[], documentScope?: object }} asset Parser asset.
      * @returns {{ name: string, relativePath: string, file: Uint8Array, format: string, source?: string, sourceUrl?: string, componentKey?: string, aliases?: string[], documentScope?: object }}
      */
     static buildParsedAsset(asset) {
         const relativePath = String(asset?.relativePath || asset?.name || '')
-        const name = String(asset?.name || relativePath.split('/').pop() || '')
+        const name =
+            String(asset?.name || relativePath)
+                .split(/[\\/]/u)
+                .pop() || ''
         const bytes = new Uint8Array(
             AppControllerParserData.#byteView(asset?.data) || 0
         )

@@ -336,6 +336,7 @@ test('AppControllerParserData consumes canonical ToolkitAsset data bytes', async
     assert.ok(asset.file instanceof Uint8Array)
     assert.deepEqual([...asset.file], [1, 2, 3, 4])
     assert.deepEqual([...clonedFile], [1, 2, 3, 4])
+    assert.equal(asset.name, 'body.step')
     assert.equal(asset.relativePath, 'parts/body.step')
     assert.equal(asset.sourceUrl, 'https://models.invalid/parts/body.step')
 })

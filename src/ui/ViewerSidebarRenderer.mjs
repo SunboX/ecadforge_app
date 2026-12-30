@@ -399,7 +399,12 @@ export class ViewerSidebarRenderer {
             assets
                 .map(
                     (asset) =>
-                        '<span class="viewer-sidebar__row"><strong>' +
+                        // Files of different folders may share a name.
+                        '<span class="viewer-sidebar__row" title="' +
+                        ViewerSidebarRenderer.#escapeHtml(
+                            asset?.relativePath || asset?.name || ''
+                        ) +
+                        '"><strong>' +
                         ViewerSidebarRenderer.#escapeHtml(
                             asset?.name || asset?.relativePath || ''
                         ) +
