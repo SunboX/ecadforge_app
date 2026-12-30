@@ -125,26 +125,42 @@ test('outline texts of Altium boards have the size and the weight of their file'
     })
 })
 
-test('stroke texts and barcodes of Altium boards stay bold', () => {
-    const texts = shownTexts(
-        madeBoard([
-            { layer: 33 },
-            { layer: 33, isBold: true },
-            { layer: 1 },
-            { layer: 57 }
-        ]),
-        'top'
+test('stroke texts of Altium boards are lines without a filling', () => {
+    const drawing = FakePage.mount(
+        EcadRendererService.renderPcb(
+            madeBoard([
+                { layer: 33 },
+                { layer: 33, isBold: true },
+                { layer: 1 },
+                { layer: 57 }
+            ]),
+            { side: 'top' }
+        )
     )
+    const paint = new SvgPaint(SHEET, drawing)
+    const strokes = drawing.querySelectorAll('path.pcb-text')
+
+    assert.equal(drawing.querySelectorAll('text.pcb-text').length, 0)
+    assert.equal(strokes.length, 4)
+    for (const text of strokes) {
+        const isCopper = text.getAttribute('data-element-key') === 'pcb-text-2'
+        assert.equal(paint.value(text, 'fill'), 'none')
+        assert.equal(
+            paint.value(text, 'stroke'),
+            isCopper
+                ? 'var(--pcb-surface-track-color)'
+                : 'var(--pcb-footprint-track-color)'
+        )
+    }
+})
+
+test('captions of barcodes on Altium boards stay bold', () => {
     const barcode = FakePage.mount(
         '<svg><g class="pcb-text pcb-text--barcode">' +
             '<text class="pcb-barcode__caption" font-size="4">12</text></g></svg>'
     )
     const [caption] = barcode.querySelectorAll('text')
 
-    assert.equal(Object.keys(texts).length, 4)
-    for (const [, size, weight] of Object.values(texts)) {
-        assert.deepEqual([size, weight], ['115', '700'])
-    }
     assert.equal(
         new SvgPaint(SHEET, barcode).value(caption, 'font-weight'),
         '700'

@@ -315,6 +315,8 @@ npm run build:static
 - `tests/core/altium-text-places.test.mjs`: plain texts in the outline font of a generated native
   Altium board start with the visible edge of their first letter in the board view and in 3D,
   turned and turned over too, on the silkscreen and on copper of both sides
+- `tests/core/altium-stroke-text-drawing.test.mjs`: the board view draws the letters of a generated
+  Altium board with the strokes, the pen, and the place of Altium Designer on both sides
 - `tests/core/altium-stroke-text-places.test.mjs`: silkscreen texts in the stroke font of a generated
   Altium board stand on their place and have the width of Altium Designer as bodies of an exported
   board, turned and on the bottom too

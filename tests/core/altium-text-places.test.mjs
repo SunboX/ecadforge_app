@@ -69,10 +69,11 @@ function starts(text) {
     const documentModel = madeBoard(text)
     const side = [1, 33].includes(text.layer) ? 'top' : 'bottom'
     const markup = EcadRendererService.renderPcb(documentModel, { side })
-    const drawn = /<text class="pcb-text [^>]*translate\(([-\d.]+) ([-\d.]+)\)/u
-        .exec(markup)
-        .slice(1)
-        .map(Number)
+    const drawn =
+        /<(?:text|path) class="pcb-text [^>]*translate\(([-\d.]+) ([-\d.]+)\)/u
+            .exec(markup)
+            .slice(1)
+            .map(Number)
     const { silkscreen, copperTexts } =
         EcadScene3dService.build(documentModel).detail
     const [{ x, y }] = [...silkscreen[side].texts, ...copperTexts]

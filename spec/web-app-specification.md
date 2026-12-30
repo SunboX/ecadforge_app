@@ -594,7 +594,17 @@ metadata. The public image URL works independently of the release directory.
 - Such a text starts with the visible edge of its first letter at the place that the file states, in
   every direction, on both sides, in the board view and in 3D. The room beside the letter does not
   count. Exported boards have letters of their own and start them at the same place.
-- Texts in stroke fonts and the captions of barcodes are bold.
+- Captions of barcodes are bold.
+
+## Texts in stroke fonts on Altium boards
+
+- The board view draws these texts with the lines of Altium Designer: the letters of its fonts
+  Default and Sans Serif, as high as the file states and as wide as its pen, on the silkscreen,
+  on copper, and on mechanical layers of both sides.
+- The first stroke and the feet of the letters lie on the place of the text, as in 3D. Text frames
+  hold them at their nine points and break lines that are too wide.
+- A text with a letter whose shape is not known, such as an umlaut, is written in a font of the
+  system in the same size.
 
 ## Inverted texts of Altium boards
 

@@ -197,7 +197,7 @@ test('Altium PCB renderer keeps unowned overlay text visible', () => {
     const markup = EcadRendererService.renderPcb(documentModel)
 
     assert.equal(documentModel.pcb.texts[0].visible, true)
-    assert.match(markup, />BOARD-SILK<\/text>/)
+    assert.match(markup, />BOARD-SILK<\/title>/)
 })
 
 /**
@@ -324,11 +324,11 @@ test('Altium PCB renderer switches overlay text for bottom-side views', () => {
     })
 
     assert.match(topMarkup, /Top-facing composite view/)
-    assert.match(topMarkup, />TOP_SIDE_MARK<\/text>/)
-    assert.doesNotMatch(topMarkup, />BOTTOM_SIDE_MARK<\/text>/)
+    assert.match(topMarkup, />TOP_SIDE_MARK<\/title>/)
+    assert.doesNotMatch(topMarkup, />BOTTOM_SIDE_MARK<\/title>/)
     assert.match(bottomMarkup, /Bottom-facing composite view/)
-    assert.match(bottomMarkup, />BOTTOM_SIDE_MARK<\/text>/)
-    assert.doesNotMatch(bottomMarkup, />TOP_SIDE_MARK<\/text>/)
+    assert.match(bottomMarkup, />BOTTOM_SIDE_MARK<\/title>/)
+    assert.doesNotMatch(bottomMarkup, />TOP_SIDE_MARK<\/title>/)
 })
 
 /**

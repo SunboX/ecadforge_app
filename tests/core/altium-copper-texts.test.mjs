@@ -72,7 +72,7 @@ function drawnTexts(side) {
         [
             ...(
                 markup.split(`<g class="${group}"`)[1]?.split('</g>')[0] || ''
-            ).matchAll(/<text [^>]*>([^<]*)<\/text>/gu)
+            ).matchAll(/<path [^>]*><title>([^<]*)<\/title><\/path>/gu)
         ].map(([, text]) => text)
 
     return { copper: texts('pcb-copper-texts'), silkscreen: texts('pcb-texts') }

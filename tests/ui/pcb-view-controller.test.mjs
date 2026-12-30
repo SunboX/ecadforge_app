@@ -549,8 +549,8 @@ test('PcbViewController switches PCB sides from the toolbar', () => {
     assert.equal(bottomButton?.getAttribute('aria-pressed'), 'false')
     assert.match(content.innerHTML, /data-pcb-view-active-side="top"/)
     assert.match(content.innerHTML, /pcb-svg--top/)
-    assert.match(content.innerHTML, />TOP_SIDE_MARK<\/text>/)
-    assert.doesNotMatch(content.innerHTML, />BOTTOM_SIDE_MARK<\/text>/)
+    assert.match(content.innerHTML, />TOP_SIDE_MARK<\/title>/)
+    assert.doesNotMatch(content.innerHTML, />BOTTOM_SIDE_MARK<\/title>/)
     assert.equal(topSvg?.getListenerCount('wheel'), 1)
 
     content.clickPcbSide('bottom')
@@ -566,8 +566,8 @@ test('PcbViewController switches PCB sides from the toolbar', () => {
     assert.equal(pressedBottomButton?.getAttribute('aria-pressed'), 'true')
     assert.match(content.innerHTML, /data-pcb-view-active-side="bottom"/)
     assert.match(content.innerHTML, /pcb-svg--bottom/)
-    assert.match(content.innerHTML, />BOTTOM_SIDE_MARK<\/text>/)
-    assert.doesNotMatch(content.innerHTML, />TOP_SIDE_MARK<\/text>/)
+    assert.match(content.innerHTML, />BOTTOM_SIDE_MARK<\/title>/)
+    assert.doesNotMatch(content.innerHTML, />TOP_SIDE_MARK<\/title>/)
     assert.equal(bottomSvg?.getListenerCount('wheel'), 1)
 
     controller.dispose()
@@ -637,8 +637,8 @@ test('PcbViewController opens the side containing the selected component', () =>
 
     assert.match(content.innerHTML, /data-pcb-view-active-side="bottom"/)
     assert.match(content.innerHTML, /pcb-svg--bottom/)
-    assert.match(content.innerHTML, />BOTTOM_SIDE_MARK<\/text>/)
-    assert.doesNotMatch(content.innerHTML, />TOP_SIDE_MARK<\/text>/)
+    assert.match(content.innerHTML, />BOTTOM_SIDE_MARK<\/title>/)
+    assert.doesNotMatch(content.innerHTML, />TOP_SIDE_MARK<\/title>/)
 
     controller.dispose()
 })

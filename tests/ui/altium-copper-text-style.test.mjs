@@ -28,7 +28,11 @@ test('texts on the copper of Altium boards have the color of copper', async () =
             /([^{}]*)\{\s*fill: var\(--pcb-surface-track-color\);\s*\}/u
         ) || []
 
-    assert.match(markup, /<g class="pcb-copper-texts"[^>]*>\s*<text [^>]*>H</u)
+    // The strokes state their color themselves, and the rule is for letters.
+    assert.match(
+        markup,
+        /<g class="pcb-copper-texts"[^>]*>\s*<path [^>]*stroke="var\(--pcb-surface-track-color\)"[^>]*><title>H</u
+    )
     assert.deepEqual(
         selectors.split(',').map((selector) => selector.trim()),
         [
