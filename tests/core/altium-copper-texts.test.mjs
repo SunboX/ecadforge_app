@@ -132,12 +132,14 @@ test('exported Altium boards hold the texts on copper', async () => {
     assert.equal(top.isAbove, true)
     assert.ok(Math.abs(top.low - 195) < 1, String(top.low))
     assert.ok(Math.abs(top.high - 305) < 1, String(top.high))
-    assert.ok(top.left > 290 && top.right < 400, JSON.stringify(top))
+    assert.ok(Math.abs(top.left - 295) < 1, String(top.left))
+    assert.ok(top.right < 400, String(top.right))
     // Mirrored and at 90 degrees it leads downwards with its head on the left.
     assert.equal(bottom.isAbove, false)
     assert.ok(Math.abs(bottom.left - 1395) < 1, String(bottom.left))
     assert.ok(Math.abs(bottom.right - 1505) < 1, String(bottom.right))
-    assert.ok(bottom.low > 600 && bottom.high < 700, JSON.stringify(bottom))
+    assert.ok(bottom.low > 600, String(bottom.low))
+    assert.ok(Math.abs(bottom.high - 705) < 1, String(bottom.high))
 })
 
 test('outline texts on copper have no color in transparent pixels', (t) => {

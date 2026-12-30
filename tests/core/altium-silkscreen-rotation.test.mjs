@@ -36,8 +36,6 @@ test('rotated underside lettering keeps two mirrored rows along their authored b
                 strokeWidth: 2,
                 fontType: 0,
                 isFrame: false,
-                textboxRectWidth: 54,
-                textBorderMil: 0,
                 text: 'II'
             }))
         }
@@ -51,8 +49,9 @@ test('rotated underside lettering keeps two mirrored rows along their authored b
         const dy = second.y - first.y
         // Mirrored text advances towards decreasing X along this board edge.
         assert.ok(dx < 0)
-        // The two single-stroke glyphs span the centerlines in the native box.
-        assert.ok(Math.abs(Math.hypot(dx, dy) - 50) < 1e-6)
+        // The first I advances by five steps of a sixth of the height, the
+        // last one is two of them wide.
+        assert.ok(Math.abs(Math.hypot(dx, dy) - (7 / 6) * 12) < 1e-6)
         assert.ok(Math.abs(dy / dx - Math.tan(angle)) < 1e-6)
     }
     assert.ok(
