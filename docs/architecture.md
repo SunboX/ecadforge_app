@@ -550,7 +550,10 @@ Both pictures show the local app at 1440 x 900 on 2026-12-27; the texts of the s
    finds the `.mtl` file of an OBJ model by its `mtllib` line for boards of every
    format,
    and keys model/group/request caches by exact source identity, so equal
-   basenames in different folders cannot collide. Downloaded format substitutes
+   basenames in different folders cannot collide. If several model entries of a
+   part lead to one file, the one that agrees best with its place counts, and an
+   entry found by its file name only does not count beside one found in its
+   folder. Downloaded format substitutes
    keep the exact authored model path as an explicit asset alias, and
    missing-model lookup caches are scoped to one parsed document so equal model
    names cannot leak across projects. Downloaded assets carry an opaque
