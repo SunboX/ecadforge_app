@@ -312,6 +312,9 @@ npm run build:static
   of a generated native Altium board, whose font comes with it, fit their letters from the
   first drawing on, on both sides, whatever widths the browser measures before it has
   loaded the font
+- `tests/core/altium-text-places.test.mjs`: plain texts in the outline font of a generated native
+  Altium board start with the visible edge of their first letter in the board view and in 3D,
+  turned and turned over too, on the silkscreen and on copper of both sides
 - `tests/core/altium-scene3d-text-widths.test.mjs`: letters in the outline font of a generated
   native Altium board keep their distances in 3D when the browser moves pairs of letters closer
   together, on the silkscreen and on copper of both sides

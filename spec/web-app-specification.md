@@ -591,6 +591,9 @@ metadata. The public image URL works independently of the release directory.
   their own too, whatever else the field of its name holds.
 - In the board view and in 3D, letters stand apart by their widths alone, as in Altium Designer,
   and every space counts.
+- Such a text starts with the visible edge of its first letter at the place that the file states, in
+  every direction, on both sides, in the board view and in 3D. The room beside the letter does not
+  count. Exported boards have letters of their own and start them at the same place.
 - Texts in stroke fonts and the captions of barcodes are bold.
 
 ## Inverted texts of Altium boards
