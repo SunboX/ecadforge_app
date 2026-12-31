@@ -38,6 +38,14 @@ Build a browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design f
    KiCad references use the official GitLab API and try the authored filename
    before another format, a similar package or a generic component search.
    A footprint with only unplated holes and no assigned model needs no lookup.
+   KiCad boards use their physical stackup's solder mask color in 3D.
+   Named colors and custom RGB values, including black, survive scene
+   preparation. Boards without a recognized color retain the default.
+   An explicit display color takes priority over the board's color.
+   For a component with multiple loaded models, users can hide and show
+   individual models in the 3D inspector. The selection survives hiding
+   and showing the component in the current scene. Reloading the board
+   restores the original assembly. Source files and CAD exports are unchanged.
    When a STEP compound has a shared color and individual body colors, the
    3D view keeps the individual colors and any face overrides. A presentation
    container may appear before or after its style definitions.

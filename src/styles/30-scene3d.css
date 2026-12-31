@@ -206,11 +206,24 @@ body.is-viewer-mode.is-viewer-3d .viewer-stage.is-sidebar-visible .viewer-main {
     border: 1px solid rgba(95, 112, 124, 0.12);
 }
 
-.scene-3d__selection-header {
+.scene-3d__selection-header,
+.scene-3d__selection-model {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 2.1rem;
     align-items: center;
     gap: 0.5rem;
+}
+
+.scene-3d__selection-models {
+    display: grid;
+    gap: 0.3rem;
+    min-width: 0;
+}
+
+.scene-3d__selection-model-name {
+    font-size: 0.8rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
 }
 
 .scene-3d__selection-title {
@@ -274,6 +287,7 @@ body.is-viewer-mode.is-viewer-3d .viewer-stage.is-sidebar-visible .viewer-main {
     gap: 0.14rem;
 }
 
+.scene-3d__selection-models > span,
 .scene-3d__selection-field dt {
     color: var(--muted);
     font-size: 0.72rem;

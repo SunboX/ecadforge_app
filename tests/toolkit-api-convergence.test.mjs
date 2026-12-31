@@ -8,8 +8,8 @@ const TARGET_DEPENDENCIES = {
     'altium-toolkit': '^1.4.111',
     'circuitjson-toolkit': '1.4.34',
     'gerber-toolkit': '^0.4.23',
-    'kicad-toolkit': '^1.3.90',
-    'pcb-scene3d-viewer': '^2.2.26',
+    'kicad-toolkit': '^1.3.91',
+    'pcb-scene3d-viewer': '^2.2.28',
     three: '0.188.0'
 }
 

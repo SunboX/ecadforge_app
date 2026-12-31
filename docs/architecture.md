@@ -311,7 +311,16 @@ Both pictures show the local app at 1440 x 900 on 2026-12-27; the texts of the s
    success and error continuations from publishing state afterward.
    Direct service calls, main-thread fallback results, and retained native
    compatibility documents continue through the exact defensive context
-   preparation path. KiCad `${KIPRJMOD}`
+   preparation path. For a KiCad board the parser reads the mask color
+   from the physical stackup. CircuitJSON carries it in the board's
+   `solder_mask_color` field. The viewer applies that color to the board
+   and its contours before generating the surface and covered copper.
+   The scene uses one color for both sides, preferring the front mask and
+   falling back to the back mask if needed. For components with several loaded
+   models, the 3D inspector exposes each placement independently. The
+   viewer keeps visibility in the current scene by component and placement
+   index so repeated filenames remain independent. Hiding the component
+   preserves each model's setting. KiCad `${KIPRJMOD}`
    model references resolve from
    the owning `.kicad_pro` directory (or board directory when project metadata
    is absent) and link canonical `cad_component` rows to the exact project

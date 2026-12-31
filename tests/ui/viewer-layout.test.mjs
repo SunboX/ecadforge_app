@@ -435,15 +435,19 @@ test('3D toggle checkboxes keep a fixed flex size', async () => {
 })
 
 /**
- * Verifies the selected-component inspector reserves space for the hide/show
- * action and draws its icon through the app-owned 3D stylesheet.
+ * Verifies the selected-component inspector wraps model names while keeping the
+ * visibility controls for the component and its models aligned.
  */
-test('3D component inspector styles the selected component eye toggle', async () => {
+test('3D inspector aligns component and model visibility toggles', async () => {
     const sceneCss = await readStylesheet('30-scene3d.css')
 
     assert.match(
         sceneCss,
-        /\.scene-3d__selection-header\s*\{[\s\S]*grid-template-columns:\s*minmax\(0,\s*1fr\) 2\.1rem;/
+        /\.scene-3d__selection-header,\s*\.scene-3d__selection-model\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\) 2\.1rem;/
+    )
+    assert.match(
+        sceneCss,
+        /\.scene-3d__selection-model-name\s*\{[^}]*overflow-wrap:\s*anywhere;/
     )
     assert.match(
         sceneCss,
