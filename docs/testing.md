@@ -147,6 +147,9 @@ npm run build:static
 - `tests/server-startup.test.mjs` and `tests/static-deploy-builder.test.mjs`:
   the local server delivers the STEP importer as the plain modules of its package, and
   the website holds its worker, which reads a STEP file, and its license files
+- `tests/static-release-build.test.mjs` also sends a two-color STEP compound
+  to the deployed worker. A forward reference sets a common surface color.
+  Both bodies must retain their individual colors.
 - `tests/deploy-ftp-workflow.test.mjs`: FTP workflow publishes complete releases only and offers a rollback
 - `tests/seo-pages.test.mjs`: canonical SEO page metadata, JSON-LD graph shape, and structured-data drift tooling
 - `tests/project-structure.test.mjs`: required file presence

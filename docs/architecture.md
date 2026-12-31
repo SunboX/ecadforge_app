@@ -555,6 +555,9 @@ Both pictures show the local app at 1440 x 900 on 2026-12-27; the texts of the s
    entry found by its file name only does not count beside one found in its
    folder. Session assets hold their file name and their path apart, also for
    files of archives, so models are found alike however a project was opened.
+   Trislate resolves surface colors during STEP import. Each body in a compound
+   keeps its own color even if a later record sets a shared color. The viewer
+   applies face colors over that base color.
    Downloaded format substitutes
    keep the exact authored model path as an explicit asset alias, and
    missing-model lookup caches are scoped to one parsed document so equal model

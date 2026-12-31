@@ -396,6 +396,47 @@ test('the import worker of the release reads STEP models as the package does', a
     )
 })
 
+test('the deployed STEP worker keeps individual colors under a shared surface style', async () => {
+    const size = { width: 40, depth: 30, height: 10 }
+    const model = PcbAssemblyStepWriter.write({
+        meshes: [
+            PcbAssemblyMeshUtils.box('left', { ...size, color: [1, 0, 0] }),
+            PcbAssemblyMeshUtils.box('right', {
+                ...size,
+                x: 60,
+                color: [0, 1, 0]
+            })
+        ]
+    })
+    // Give the compound the first body's color. Its container references
+    // the style before its definition, as allowed in a STEP exchange file.
+    const [, shape, context] = model.match(
+        /^(#\d+)=ADVANCED_BREP_SHAPE_REPRESENTATION\(.*,(#\d+)\);/m
+    )
+    const [, paint] = model.match(/^(#\d+)=PRESENTATION_STYLE_ASSIGNMENT/m)
+    const next = Number([...model.matchAll(/^#(\d+)=/gm)].at(-1)[1]) + 1
+    const style =
+        `#${next}=MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION('',(#${next + 1}),${context});\n` +
+        `#${next + 1}=STYLED_ITEM('',(${paint}),${shape});\n`
+    const end = model.lastIndexOf('ENDSEC;')
+    assert.ok(end > model.indexOf('DATA;'))
+    const compound = model.slice(0, end) + style + model.slice(end)
+    const { result } = await askWorker(IMPORT_WORKER, {
+        id: 8,
+        format: 'step',
+        buffer: new TextEncoder().encode(compound),
+        params: { linearUnit: 'inch' }
+    })
+
+    assert.deepEqual(
+        result.meshes.map((mesh) => mesh.color),
+        [
+            [1, 0, 0],
+            [0, 1, 0]
+        ]
+    )
+})
+
 test('the import worker starts small and reports a reader that does not arrive', async () => {
     const start = await collectModules(IMPORT_WORKER, [STATIC_IMPORT])
     const all = await collectModules(IMPORT_WORKER, [
