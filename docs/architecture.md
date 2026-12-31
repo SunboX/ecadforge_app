@@ -316,7 +316,9 @@ Both pictures show the local app at 1440 x 900 on 2026-12-27; the texts of the s
    `solder_mask_color` field. The viewer applies that color to the board
    and its contours before generating the surface and covered copper.
    The scene uses one color for both sides, preferring the front mask and
-   falling back to the back mask if needed. For components with several loaded
+   falling back to the back mask if needed. Exported assemblies take the same
+   color for the board body in every format and for the pictures of its faces
+   in GLTF and GLB files. For components with several loaded
    models, the 3D inspector exposes each placement independently. The
    viewer keeps visibility in the current scene by component and placement
    index so repeated filenames remain independent. Hiding the component

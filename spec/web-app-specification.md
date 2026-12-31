@@ -45,7 +45,9 @@ Build a browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design f
    For a component with multiple loaded models, users can hide and show
    individual models in the 3D inspector. The selection survives hiding
    and showing the component in the current scene. Reloading the board
-   restores the original assembly. Source files and CAD exports are unchanged.
+   restores the original assembly. Source files and CAD exports keep every model.
+   Exported GLB, GLTF, STEP, and WRL boards have the solder mask color that
+   the 3D view reads from the file, or the default green without one.
    When a STEP compound has a shared color and individual body colors, the
    3D view keeps the individual colors and any face overrides. A presentation
    container may appear before or after its style definitions.

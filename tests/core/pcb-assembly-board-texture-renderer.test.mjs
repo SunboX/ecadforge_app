@@ -314,6 +314,28 @@ test('pictures are drawn in the colors of a board, without helper marks', async 
     assert.doesNotMatch(drawn.top.markup, /<metadata/u)
 })
 
+test('pictures have the solder mask color of the board file', async () => {
+    for (const [mask, color] of [
+        ['#17396b', '#17396b'],
+        ['black', '#000000'],
+        ['unknown', '#3f9a76']
+    ]) {
+        const board = circuitJsonBoard()
+        board.find((row) => row.type === 'pcb_board').solder_mask_color = mask
+        const { drawn } = await renderPictures(board)
+
+        for (const { markup, options } of Object.values(drawn)) {
+            assert.equal(options.background, color)
+            for (const part of ['canvas', 'pcb-board-fill', 'pcb-board-stroke'])
+                assert.ok(markup.includes(`--${part}:${color};`), part)
+            assert.match(
+                markup,
+                new RegExp(`\\.pcb-cutout\\{fill:${color}!`, 'u')
+            )
+        }
+    }
+})
+
 test('markup that is wrapped in HTML or not well-formed is still a picture', async () => {
     const { drawn } = await renderPictures(circuitJsonBoard(), {
         renderer: {

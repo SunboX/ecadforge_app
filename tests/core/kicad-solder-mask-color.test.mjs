@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { PcbAssemblyExportService } from '../../src/core/PcbAssemblyExportService.mjs'
+import { PcbAssemblyBoardTextureRenderer } from '../../src/core/PcbAssemblyBoardTextureRenderer.mjs'
 import { EcadParserService } from '../../src/core/ecad/EcadParserService.mjs'
 import { EcadScene3dService } from '../../src/core/ecad/EcadScene3dService.mjs'
 
@@ -52,4 +54,42 @@ test('a named black KiCad mask supplies a dark 3D surface', () => {
     for (const shift of [16, 8, 0]) {
         assert.ok(((rgb >> shift) & 255) < 80)
     }
+})
+
+/** The exported file must show the same mask as the view, on body and picture. */
+test('exported KiCad boards keep the color of their solder mask', async () => {
+    const backgrounds = []
+    const service = new PcbAssemblyExportService({
+        boardTextureRenderer: {
+            render: (documentModel, options) =>
+                PcbAssemblyBoardTextureRenderer.render(documentModel, {
+                    ...options,
+                    svgToPng(_markup, { background }) {
+                        backgrounds.push(background)
+                        return new Uint8Array([1, 2, 3])
+                    }
+                })
+        }
+    })
+    const { bytes } = await service.export({
+        format: 'gltf',
+        documentModel: await boardWithMask('#254872')
+    })
+    const gltf = JSON.parse(new TextDecoder().decode(bytes))
+    const linear = [0x25, 0x48, 0x72].map(
+        (value) => ((value / 255 + 0.055) / 1.055) ** 2.4
+    )
+
+    assert.deepEqual(backgrounds, ['#254872', '#254872'])
+    assert.ok(
+        gltf.materials.some(({ pbrMetallicRoughness }) =>
+            linear.every(
+                (value, index) =>
+                    Math.abs(
+                        pbrMetallicRoughness.baseColorFactor[index] - value
+                    ) < 1e-3
+            )
+        ),
+        JSON.stringify(gltf.materials)
+    )
 })

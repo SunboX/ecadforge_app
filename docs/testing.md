@@ -188,7 +188,8 @@ npm run build:static
   own, or with the words of the other side, with and without a list of its stack.
   Clicks reach only the copper that is shown
 - `tests/core/kicad-solder-mask-color.test.mjs` covers the named and custom
-  KiCad mask colors in direct and asynchronous 3D builds. To check model
+  KiCad mask colors in direct and asynchronous 3D builds, and the board body
+  and pictures of exported files. To check model
   visibility, select a footprint with two loaded models, hide one, then
   hide and restore the whole component. Only the other model should be
   visible until the first is shown again. Test long filenames in a narrow

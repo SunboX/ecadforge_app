@@ -66,10 +66,14 @@ export class PcbAssemblyBoardTextureRenderer {
                 frame,
                 options.resolution
             )
+            const boardColor = PcbBoardArtworkStyles.boardColor(
+                options.sceneDescription
+            )
             const picture = PcbBoardArtworkMarkup.compose(markup, frame, {
                 ...size,
                 css: PcbBoardArtworkStyles.render(globalThis.document, {
-                    showNotes
+                    showNotes,
+                    boardColor
                 })
             })
             if (!picture) return ''
@@ -78,7 +82,7 @@ export class PcbAssemblyBoardTextureRenderer {
                 await draw(picture, {
                     side,
                     ...size,
-                    background: PcbBoardArtworkStyles.boardColor
+                    background: boardColor
                 })
             )
         } catch {

@@ -12,22 +12,30 @@ const HOLE_COLOR = '#1d2622'
  * cannot use the stylesheet of the page.
  */
 export class PcbBoardArtworkStyles {
-    /** Color of the bare board. */
-    static get boardColor() {
-        return BOARD_COLOR
+    /**
+     * Resolves the color of the bare board: the solder mask that the board
+     * file states, as the 3D view and the exported body show it, or green.
+     * @param {{ board?: { surfaceColor?: number | null } } | null | undefined} [sceneDescription] Prepared scene.
+     * @returns {string} CSS color.
+     */
+    static boardColor(sceneDescription) {
+        const color = sceneDescription?.board?.surfaceColor
+        return Number.isInteger(color) && color >= 0 && color <= 0xffffff
+            ? '#' + color.toString(16).padStart(6, '0')
+            : BOARD_COLOR
     }
 
     /**
      * Builds the stylesheet of a picture: the drawing rules of the page and
      * the colors of a real board.
      * @param {{ styleSheets?: Iterable<CSSStyleSheet> } | null | undefined} page Document with the stylesheets of the app.
-     * @param {{ showNotes?: boolean }} [options] Whether notes stay visible.
+     * @param {{ showNotes?: boolean, boardColor?: string }} [options] Whether notes stay visible, and the color of the bare board.
      * @returns {string}
      */
     static render(page, options = {}) {
         return [
             ...PcbDrawingPageStyles.rules(page),
-            PcbBoardArtworkStyles.#palette(),
+            PcbBoardArtworkStyles.#palette(options.boardColor || BOARD_COLOR),
             ...(options.showNotes === true
                 ? []
                 : ['.pcb-svg .pcb-note{display:none!important;}'])
@@ -37,13 +45,14 @@ export class PcbBoardArtworkStyles {
     /**
      * Builds the colors of a real board. Marks that only help while working
      * with a view are hidden.
+     * @param {string} boardColor Color of the bare board.
      * @returns {string}
      */
-    static #palette() {
+    static #palette(boardColor) {
         const variables = {
-            '--canvas': BOARD_COLOR,
-            '--pcb-board-fill': BOARD_COLOR,
-            '--pcb-board-stroke': BOARD_COLOR,
+            '--canvas': boardColor,
+            '--pcb-board-fill': boardColor,
+            '--pcb-board-stroke': boardColor,
             '--pcb-surface-copper-fill': COPPER_COLOR,
             '--pcb-surface-fill': COPPER_COLOR,
             '--pcb-surface-track-color': COPPER_COLOR,
@@ -116,7 +125,7 @@ export class PcbBoardArtworkStyles {
             '.pcb-svg--circuitjson .pcb-copper-text{' +
                 `fill:${COPPER_COLOR}!important;stroke:none!important;}`,
             '.pcb-svg--circuitjson .pcb-cutout{' +
-                `fill:${BOARD_COLOR}!important;stroke:none!important;}`
+                `fill:${boardColor}!important;stroke:none!important;}`
         ].join('\n')
     }
 
