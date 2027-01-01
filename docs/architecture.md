@@ -817,6 +817,9 @@ footprint and the sheets hold the symbol.
 - `SelectedPartModelAssets` finds the file of a 3D model by the path that agrees furthest
   from its end, since files in several folders can share a name. Files that the document
   carries come first.
+- `SelectedPartLeftoverModels` leaves out model rows that remained from an earlier version
+  of a footprint, before any format is written. `CircuitJsonLeftoverModelRows` of
+  `pcb-scene3d-viewer` holds the rule, so a part shows the same models as in 3D.
 - `SelectedPartModelMaterials` puts the `.mtl` files of an OBJ model beside every copy of it
   in the archive. The `mtllib` line only changes when it states another folder, or when two
   different files would get the same name. All other bytes of the model stay as they are.

@@ -10,6 +10,7 @@ import { SelectedPartCircuitJson } from './SelectedPartCircuitJson.mjs'
 import { SelectedPartDiagnostics } from './SelectedPartDiagnostics.mjs'
 import { SelectedPartKicadExportAdapter } from './SelectedPartKicadExportAdapter.mjs'
 import { SelectedPartKicadRowsExporter } from './SelectedPartKicadRowsExporter.mjs'
+import { SelectedPartLeftoverModels } from './SelectedPartLeftoverModels.mjs'
 import { SelectedPartModelAssets } from './SelectedPartModelAssets.mjs'
 import { SelectedPartModelMaterials } from './SelectedPartModelMaterials.mjs'
 import { SelectedPartResolver } from './SelectedPartResolver.mjs'
@@ -44,10 +45,18 @@ export class SelectedPartExportService {
         const format = SelectedPartExportService.#normalizeFormat(
             options.format
         )
-        const selectedPart = SelectedPartResolver.resolve(options)
+        const embeddedAssets = EcadEmbeddedModelAssets.forDocument(
+            options.documentModel
+        )
+        const selectedPart = SelectedPartLeftoverModels.omit(
+            SelectedPartResolver.resolve(options),
+            embeddedAssets,
+            SelectedPartExportService.#array(options.sessionAssets)
+        )
         const partName = SelectedPartExportService.#partExportName(selectedPart)
         const modelBundle = await this.#buildModelBundle(
             selectedPart,
+            embeddedAssets,
             options,
             partName
         )
@@ -282,15 +291,16 @@ export class SelectedPartExportService {
     /**
      * Builds matched and generated 3D model assets for the selected part.
      * @param {object} selectedPart Selected part data.
+     * @param {object[]} embeddedAssets Model files that the document carries.
      * @param {{ documentModel?: object, sceneDescription?: object, sessionAssets?: object[] }} options Export options.
      * @param {string} partName Export artifact name.
      * @returns {Promise<{ models: object[], entries: { path: string, bytes: Uint8Array, contentType: string }[], diagnostics: object[] }>}
      */
-    async #buildModelBundle(selectedPart, options, partName) {
+    async #buildModelBundle(selectedPart, embeddedAssets, options, partName) {
         const modelBundle =
             await SelectedPartExportService.#buildReferencedModelBundle(
                 selectedPart,
-                EcadEmbeddedModelAssets.forDocument(options.documentModel),
+                embeddedAssets,
                 SelectedPartExportService.#array(options.sessionAssets),
                 partName
             )

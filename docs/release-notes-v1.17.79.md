@@ -13,7 +13,7 @@ KiCad parts whose footprint still names an old model file are no longer drawn tw
 
 ## Checked
 
-- An open-source KiCad board showed 25 models for 14 parts. It now shows 14, and the pin header that stood out has the
+- An open-source KiCad board showed 26 models for 15 parts. It now shows 15, and the pin header that stood out has the
   place and the turn that KiCad 10 gives it.
 - On 13 further boards with their model files, no part lost its model. One of them had the same fault, with 34 models
   instead of 17.

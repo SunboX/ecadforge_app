@@ -733,6 +733,8 @@ metadata. The public image URL works independently of the release directory.
   become `_`.
 - A part that shares its reference with others is exported with its own pads and 3D
   models only. The files carry its reference.
+- An exported part has the same 3D models as in the 3D view. A model entry that remained from an
+  earlier version of its footprint is left out when another entry of the part replaces it.
 - A part of an Altium board is exported with the 3D model that the board file
   carries. No online source is asked for a model that is in the file.
 - An OBJ model comes with the material files it names, so it keeps its colors. The manifest

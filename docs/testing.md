@@ -775,6 +775,8 @@ npm run build:static
 - `tests/core/kicad-leftover-model-entries.test.mjs`: a KiCad part whose footprint still names an old
   model file is drawn once in 3D and in exported boards, a part with only such an entry keeps its
   model, and parts that show one model several times keep all of them
+- `tests/core/selected-part-leftover-models.test.mjs`: the same holds for exported parts in the
+  KiCad, Altium, and CircuitJSON format, and different models of a part all stay
 - `tests/core/kicad-models-from-archives.test.mjs`: KiCad parts have the same 3D models from an
   archive as from a folder, also where only the file name of their entry is still right
 - `tests/ui/viewer-sidebar-asset-paths.test.mjs`: the project panel states the folder of files that
