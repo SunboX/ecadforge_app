@@ -318,7 +318,13 @@ Both pictures show the local app at 1440 x 900 on 2026-12-27; the texts of the s
    The scene uses one color for both sides, preferring the front mask and
    falling back to the back mask if needed. Exported assemblies take the same
    color for the board body in every format and for the pictures of its faces
-   in GLTF and GLB files. For components with several loaded
+   in GLTF and GLB files. Copper under the mask has the tint of the 3D view, as
+   bodies and in the pictures, while pads and everything in an opening of the
+   mask stay metal. The library splits the copper at these openings, so bodies
+   of two colors never share a place. Without a color in the file the pictures
+   and the plain board have different greens, and the copper follows the one
+   that the export shows. Outlines of Altium pours are no copper, so the pictures
+   leave them out. For components with several loaded
    models, the 3D inspector exposes each placement independently. The
    viewer keeps visibility in the current scene by component and placement
    index so repeated filenames remain independent. Hiding the component

@@ -48,6 +48,8 @@ Build a browser-based viewer for Altium, KiCad, Gerber, and CircuitJSON design f
    restores the original assembly. Source files and CAD exports keep every model.
    Exported GLB, GLTF, STEP, and WRL boards have the solder mask color that
    the 3D view reads from the file, or the default green without one.
+   Copper under the solder mask has the tint of the mask in all of them, and
+   bare copper keeps its metal color.
    When a STEP compound has a shared color and individual body colors, the
    3D view keeps the individual colors and any face overrides. A presentation
    container may appear before or after its style definitions.

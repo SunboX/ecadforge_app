@@ -1,6 +1,7 @@
 import { EcadScene3dService } from './ecad/EcadScene3dService.mjs'
 import { ExportModelMeshLoader } from './ExportModelMeshLoader.mjs'
 import { PcbAssemblyBoardTextureRenderer } from './PcbAssemblyBoardTextureRenderer.mjs'
+import { PcbBoardArtworkStyles } from './PcbBoardArtworkStyles.mjs'
 import { EcadDocumentSummary } from './ecad/EcadDocumentSummary.mjs'
 import {
     PcbAssemblyBoardArtwork,
@@ -21,11 +22,11 @@ export class PcbAssemblyExportService {
     /** @type {ExportModelMeshLoader} */
     #modelMeshLoader
 
-    /** @type {{ render?: (documentModel: object | object[], options?: object) => ({ top?: string, bottom?: string } | null) | Promise<{ top?: string, bottom?: string } | null> } | null} */
+    /** @type {{ isAvailable?: () => boolean, render?: (documentModel: object | object[], options?: object) => ({ top?: string, bottom?: string } | null) | Promise<{ top?: string, bottom?: string } | null> } | null} */
     #boardTextureRenderer
 
     /**
-     * @param {{ sceneService?: { prepare?: (documentModel: object, options?: object) => Promise<object> }, modelMeshLoader?: ((placement: object) => Promise<object | object[]>) | import('pcb-scene3d-viewer/scene3d').PcbAssemblyModelMeshLoader, boardTextureRenderer?: { render?: (documentModel: object | object[], options?: object) => ({ top?: string, bottom?: string } | null) | Promise<{ top?: string, bottom?: string } | null> } | null }} [options] Service options.
+     * @param {{ sceneService?: { prepare?: (documentModel: object, options?: object) => Promise<object> }, modelMeshLoader?: ((placement: object) => Promise<object | object[]>) | import('pcb-scene3d-viewer/scene3d').PcbAssemblyModelMeshLoader, boardTextureRenderer?: { isAvailable?: () => boolean, render?: (documentModel: object | object[], options?: object) => ({ top?: string, bottom?: string } | null) | Promise<{ top?: string, bottom?: string } | null> } | null }} [options] Service options.
      */
     constructor(options = {}) {
         this.#sceneService = options.sceneService || EcadScene3dService
@@ -69,6 +70,7 @@ export class PcbAssemblyExportService {
                     modelMeshLoader: loadPlacement,
                     progress: buildProgress,
                     separateCopperSurfaces: format === 'glb',
+                    ...this.#pictureColors(format, sceneDescription),
                     ...PcbAssemblyExportService.#geometryBuildOptions(options)
                 }),
             PcbAssemblyExportService.#networkModelOptions(options)
@@ -160,12 +162,7 @@ export class PcbAssemblyExportService {
      * @returns {Promise<{ pictures: { top?: string, bottom?: string }, diagnostics: object[] } | null>}
      */
     async #renderBoardTextures(format, sceneDescription, options) {
-        if (
-            !this.#boardTextureRenderer ||
-            (format !== 'gltf' && format !== 'glb')
-        ) {
-            return null
-        }
+        if (!this.#hasPictures(format)) return null
 
         const pictures =
             (await this.#boardTextureRenderer.render?.(
@@ -192,6 +189,41 @@ export class PcbAssemblyExportService {
                   ]
                 : []
         }
+    }
+
+    /**
+     * Tells whether the board faces of a format get pictures.
+     * @param {'step' | 'wrl' | 'gltf' | 'glb'} format Export format.
+     * @returns {boolean}
+     */
+    #hasPictures(format) {
+        return (
+            Boolean(this.#boardTextureRenderer) &&
+            (format === 'gltf' || format === 'glb')
+        )
+    }
+
+    /**
+     * Gives copper under the solder mask the color that it has in the pictures
+     * of the board. Without them the color follows from the plain board.
+     * @param {'step' | 'wrl' | 'gltf' | 'glb'} format Export format.
+     * @param {object} sceneDescription Prepared scene.
+     * @returns {{ boardColors?: { coveredTrackColor: number, coveredFillColor: number } }}
+     */
+    #pictureColors(format, sceneDescription) {
+        const copper =
+            this.#hasPictures(format) &&
+            this.#boardTextureRenderer.isAvailable?.() !== false
+                ? PcbBoardArtworkStyles.coveredCopper(sceneDescription)
+                : null
+        return copper
+            ? {
+                  boardColors: {
+                      coveredTrackColor: copper.color,
+                      coveredFillColor: copper.color
+                  }
+              }
+            : {}
     }
 
     /**

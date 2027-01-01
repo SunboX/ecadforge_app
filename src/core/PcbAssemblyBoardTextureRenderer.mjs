@@ -15,6 +15,14 @@ const MAX_RESOLUTION = 4096
  */
 export class PcbAssemblyBoardTextureRenderer {
     /**
+     * Tells whether the runtime can draw pictures.
+     * @returns {boolean}
+     */
+    static isAvailable() {
+        return PcbBoardArtworkRasterizer.isAvailable()
+    }
+
+    /**
      * Renders the pictures of both board faces.
      * @param {object | object[]} documentModel Document model.
      * @param {{ sceneDescription?: object, renderer?: { renderPcb?: (documentModel: object | object[], options?: object) => string }, resolution?: number, showNotes?: boolean, svgToPng?: (markup: string, options: { side: string, width: number, height: number, background: string }) => string | Uint8Array | Promise<string | Uint8Array> }} [options] Render options. `resolution` is the longer edge in pixels.
@@ -73,7 +81,10 @@ export class PcbAssemblyBoardTextureRenderer {
                 ...size,
                 css: PcbBoardArtworkStyles.render(globalThis.document, {
                     showNotes,
-                    boardColor
+                    boardColor,
+                    coveredCopper: PcbBoardArtworkStyles.coveredCopper(
+                        options.sceneDescription
+                    )
                 })
             })
             if (!picture) return ''
