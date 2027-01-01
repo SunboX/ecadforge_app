@@ -25,6 +25,22 @@ limits it to the computer itself. It prints its address once it answers. If it
 cannot start, for instance on a port in use, it says why and ends with exit
 code 1.
 
+## Sound
+
+Open the speaker next to the theme switch on the start page or above a
+drawing. Use **All sounds** to mute everything without losing your settings.
+
+- **Interface sounds** starts at 35%. Press the play button to preview the
+  project opening sound. Set the slider to zero to silence controls and
+  notifications while leaving the background audible.
+- **Spacecraft ambience** starts off. Switch it on for a soft stereo hum.
+  Its volume starts at 30% and changes independently of interface sounds.
+
+The browser remembers your choices across projects and tabs. If it blocks
+storage, the settings last for the current page. Playback requires an
+interaction with the page. A hidden tab goes quiet. Press Escape to close
+the sound settings and return focus to the speaker.
+
 ## Search Indexing
 
 The production origin is [https://ecadforge.app/](https://ecadforge.app/).

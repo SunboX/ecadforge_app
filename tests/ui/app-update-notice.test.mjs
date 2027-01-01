@@ -87,3 +87,16 @@ test('the hidden notice takes no place although its style sets a display', async
         /@import '\.\/styles\/21-app-update\.css';/u
     )
 })
+
+test('version polling announces the same update only once', () => {
+    let count = 0
+    const node = new FakeNode()
+    const notice = new AppUpdateNoticeController(
+        { querySelector: () => node },
+        () => count++
+    )
+    for (const available of [false, true, true, true, false, false, true]) {
+        notice.setAvailable(available)
+    }
+    assert.equal(count, 2)
+})

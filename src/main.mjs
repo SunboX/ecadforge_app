@@ -1,3 +1,6 @@
+import { InterfaceSoundEvents } from './ui/InterfaceSoundEvents.mjs'
+import { SoundControl } from './ui/SoundControl.mjs'
+import { SoundPlayer } from './ui/SoundPlayer.mjs'
 import { DrawingSheetPreference } from './core/DrawingSheetPreference.mjs'
 import { LoadActivityIndicator } from './ui/LoadActivityIndicator.mjs'
 import { AppController } from './AppController.mjs'
@@ -62,7 +65,14 @@ async function bootstrap() {
             snapshot.parseStatus === 'loading' ? snapshot.statusMessage : ''
         )
     )
+    const player = new SoundPlayer(document)
+    new SoundControl(document, { storage: resolveBrowserStorage(), player })
+    const soundEvents = new InterfaceSoundEvents(document, state, {
+        activate: () => player.activate(),
+        play: (cue) => player.play(cue)
+    })
     const view = new AppView(document, {
+        onStatus: (notice) => soundEvents.notify(notice),
         createScene3dController: Scene3dControllerFactory.create(
             import.meta.url,
             () => Date.now(),
@@ -150,7 +160,9 @@ async function bootstrap() {
     const webMcpRuntime = await WebMcpRuntimeLoader.initialize()
     await webMcpAdapter.initialize(webMcpRuntime)
 
-    const updateNotice = new AppUpdateNoticeController(document)
+    const updateNotice = new AppUpdateNoticeController(document, () =>
+        player.play('notice')
+    )
     const versionWatcher = new AppVersionWatcher(loadedVersion, {
         loadServerVersion: () => AppMetaLoader.loadVersion(),
         getSnapshot: () => state.getSnapshot(),

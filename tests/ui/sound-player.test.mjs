@@ -1,0 +1,248 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { setImmediate as settle } from 'node:timers/promises'
+import { SoundPlayer } from '../../src/ui/SoundPlayer.mjs'
+import { FakePage } from '../helpers/FakePage.mjs'
+
+const defaults = { enabled: true, effects: 35, ambient: false, level: 30 }
+
+/** Observe source starts, stops and gains at the browser audio boundary. */
+function setup(
+    settings = defaults,
+    fetchFile = async () => ({ ok: true, arrayBuffer: async () => ({}) })
+) {
+    const page = new FakePage()
+    const requests = []
+    const sources = []
+    const contexts = []
+    page.defaultView = Object.assign(new EventTarget(), {
+        fetch: async (url) => {
+            requests.push(url)
+            return fetchFile(url)
+        },
+        AudioContext: class {
+            currentTime = 10
+            state = 'running'
+            /** Register each device allocation. */
+            constructor() {
+                contexts.push(this)
+            }
+            /** Stand in for a browser decoder. */
+            async decodeAudioData(bytes) {
+                return bytes
+            }
+            /** Release the audio device. */
+            async suspend() {
+                this.state = 'suspended'
+            }
+            /** Resume the same context. */
+            async resume() {
+                this.state = 'running'
+            }
+            /** Capture the requested target gain. */
+            createGain() {
+                return {
+                    gain: {
+                        value: 1,
+                        /** Record the initial level of a fade. */
+                        setValueAtTime(value) {
+                            this.value = value
+                        },
+                        /** Record the envelope target. */
+                        setTargetAtTime(value) {
+                            this.value = value
+                        }
+                    },
+                    /** Accept a destination. */
+                    connect() {}
+                }
+            }
+            /** Capture each sound actually started. */
+            createBufferSource() {
+                return {
+                    /** Record the channel's gain. */
+                    connect(node) {
+                        this.gain = node.gain
+                        return node
+                    },
+                    /** Record the region of the buffer being played. */
+                    start(when, offset, duration) {
+                        sources.push(this)
+                        this.offset = offset
+                        this.duration = duration
+                    },
+                    /** Record termination including scheduled fades. */
+                    stop(when = 0) {
+                        this.stopTime = when
+                    }
+                }
+            }
+        }
+    })
+    const player = new SoundPlayer(page)
+    player.configure(settings)
+    return { player, requests, sources, contexts, page }
+}
+
+test('one effects file serves all seven distinct cues and rapid repeats stay quiet', async () => {
+    const { player, requests, sources, contexts } = setup()
+    await player.play('notice')
+    assert.equal(contexts.length, 0)
+    assert.deepEqual(requests, [])
+    player.activate()
+    player.activate()
+    for (const name of [
+        'tap',
+        'tap',
+        'on',
+        'off',
+        'view',
+        'ready',
+        'notice',
+        'error',
+        'error'
+    ])
+        await player.play(name)
+    assert.equal(contexts.length, 1)
+    assert.deepEqual(requests, ['/audio/interface.wav'])
+    assert.equal(sources.length, 7)
+    assert.equal(new Set(sources.map((node) => node.offset)).size, 7)
+    assert.ok(
+        sources.every((node) => node.gain.value > 0 && node.gain.value < 1)
+    )
+})
+
+test('muted first interaction allocates nothing until unmuting and resumes only enabled channels', async () => {
+    const settings = { ...defaults, ambient: true }
+    const { player, requests, sources, contexts } = setup({
+        ...settings,
+        enabled: false
+    })
+    player.activate()
+    assert.deepEqual(requests, [])
+    assert.equal(contexts.length, 0)
+    player.configure(settings)
+    await player.play('on')
+    await settle()
+    assert.equal(sources.length, 2)
+    const loop = sources.find((node) => node.loop)
+    const gain = loop.gain.value
+    player.configure({ ...settings, effects: 0, level: 50 })
+    await player.play('notice')
+    assert.equal(sources.length, 2)
+    assert.ok(loop.gain.value > gain)
+    assert.equal(loop.stopTime, undefined)
+    player.configure({ ...settings, enabled: false })
+    assert.ok(sources.every((node) => node.stopTime === 0))
+    assert.equal(contexts[0].state, 'suspended')
+    player.configure(defaults)
+    await player.play('tap')
+    assert.equal(contexts[0].state, 'running')
+    assert.equal(sources.length, 3)
+    assert.equal(requests.length, 2)
+})
+
+test('a hidden page cancels pending effects and resumes a single ambient loop on return', async () => {
+    const { player, page, contexts, sources } = setup({
+        ...defaults,
+        ambient: true
+    })
+    player.activate()
+    const click = player.play('view')
+    page.hidden = true
+    page.notify({ type: 'visibilitychange' })
+    await click
+    await settle()
+    assert.equal(contexts[0].state, 'suspended')
+    assert.deepEqual(sources, [])
+    page.hidden = false
+    page.notify({ type: 'visibilitychange' })
+    player.activate()
+    await settle()
+    assert.equal(sources.length, 1)
+    assert.equal(sources[0].loop, true)
+    assert.ok(sources[0].loopEnd > sources[0].loopStart)
+    player.configure(defaults)
+    assert.equal(sources[0].gain.value, 0)
+    assert.ok(sources[0].stopTime > contexts[0].currentTime)
+    await player.play('tap')
+    assert.equal(sources.length, 2)
+})
+
+test('level zero permits ambience alone and a late download cannot undo mute', async () => {
+    const settings = { ...defaults, ambient: true, effects: 0 }
+    const { player, requests, sources } = setup(settings)
+    player.activate()
+    await player.play('ready')
+    player.configure({ ...settings, enabled: false })
+    await settle()
+    assert.deepEqual(requests, ['/audio/orbit.mp3'])
+    assert.deepEqual(sources, [])
+})
+
+test('offline sound files recover without reopening the document or fetching on every click', async () => {
+    let offline = true
+    const { player, requests, sources, page } = setup(
+        { ...defaults, ambient: true },
+        async () => {
+            if (offline) throw new Error('Disconnected')
+            return { ok: true, arrayBuffer: async () => ({}) }
+        }
+    )
+    player.activate()
+    await player.play('tap')
+    player.activate()
+    await player.play('view')
+    assert.equal(requests.length, 2)
+    assert.deepEqual(sources, [])
+    offline = false
+    page.defaultView.dispatchEvent(new Event('online'))
+    await player.play('ready')
+    await settle()
+    assert.equal(requests.length, 4)
+    assert.equal(sources.length, 2)
+})
+
+test('missing or restricted Web Audio leaves the rest of the app operational', async () => {
+    const { player, page, requests } = setup()
+    delete page.defaultView.AudioContext
+    player.activate()
+    await player.play('error')
+    page.defaultView.AudioContext = class {
+        /** Simulate an unavailable device. */
+        constructor() {
+            throw new Error('Unavailable')
+        }
+    }
+    player.activate()
+    await player.play('ready')
+    assert.deepEqual(requests, [])
+})
+
+test('the first cue waits for a slow audio device and still respects mute', async () => {
+    for (const muted of [false, true]) {
+        const { player, page, sources } = setup()
+        let resume
+        const ready = new Promise((resolve) => {
+            resume = resolve
+        })
+        page.defaultView.AudioContext = class extends (
+            page.defaultView.AudioContext
+        ) {
+            state = 'suspended'
+            /** Complete the resume only after the sound file has arrived. */
+            async resume() {
+                await ready
+                this.state = 'running'
+            }
+        }
+        player.activate()
+        const cue = player.play('view')
+        await settle()
+        assert.deepEqual(sources, [])
+        if (muted) player.configure({ ...defaults, enabled: false })
+        resume()
+        await cue
+        assert.equal(sources.length, muted ? 0 : 1)
+    }
+})

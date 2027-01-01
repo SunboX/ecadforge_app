@@ -47,6 +47,8 @@ export class AppView {
     #brandHomeLink
     /** @type {AppViewStatusMessageController} */
     #statusMessages
+    /** @type {((notice: { message: string, status: string }) => void) | undefined} */
+    #onStatus
     /** @type {HTMLElement | null} */
     #versionNode
     /** @type {HTMLSelectElement | null} */
@@ -58,7 +60,7 @@ export class AppView {
     /** @type {AppViewSidebarRail} */
     #sidebarRail
     /** @type {object | null} */
-    #lastSnapshot
+    #lastSnapshot = null
     /** @type {AppViewRenderGraph} */
     #renderGraph
     /** @type {AppViewGerberRenderSelectionStore} */
@@ -84,20 +86,20 @@ export class AppView {
     #translate
 
     /** @type {import('./SchematicViewController.mjs').SchematicViewController | null} */
-    #schematicViewController
+    #schematicViewController = null
     /** @type {KicadSheetTreeController} */
     #sheets
 
     /** @type {import('./PcbViewController.mjs').PcbViewController | null} */
-    #pcbViewController
+    #pcbViewController = null
 
     #earlyDrawingPanel = new AppViewEarlyDrawingPanel()
 
     /** @type {((change: { documentId: string, componentKey: string, source?: string }) => void) | null} */
-    #pcbComponentSelectionCallback
+    #pcbComponentSelectionCallback = null
 
     /** @type {((change: { documentId: string, netName: string, source?: string }) => void) | null} */
-    #pcbNetSelectionCallback
+    #pcbNetSelectionCallback = null
 
     /** @type {AppViewPcbInteractionPreviewStore} */
     #pcbInteractionPreviewStore
@@ -106,7 +108,7 @@ export class AppView {
     #pcbInteractionPreviewUpdater
 
     /** @type {((change: { documentModel?: object, sessionAssets?: object[] }) => void) | null} */
-    #sessionAssetsResolvedCallback
+    #sessionAssetsResolvedCallback = null
 
     /** @type {AppViewComponentSelectionScrollGuard} */
     #componentSelectionScrollGuard
@@ -133,7 +135,7 @@ export class AppView {
 
     /**
      * @param {Document} documentRef
-     * @param {{ createScene3dController?: (viewportNode: HTMLElement, documentModel: any, options?: { documentId?: string, onComponentSelectionChange?: ((change: { documentId: string, componentKey: string, source?: string }) => void) | null, onSessionAssetsResolved?: ((change: { documentModel?: object, sessionAssets?: object[] }) => void) | null, sessionAssets?: any[], autoSearchMissingModels?: boolean, setLoadingVisible?: (visible: boolean) => void, translate?: ((key: string) => string) | null }) => any, translate?: ((key: string) => string) | null, storage?: Storage | null }} [options]
+     * @param {{ createScene3dController?: (viewportNode: HTMLElement, documentModel: any, options?: { documentId?: string, onComponentSelectionChange?: ((change: { documentId: string, componentKey: string, source?: string }) => void) | null, onSessionAssetsResolved?: ((change: { documentModel?: object, sessionAssets?: object[] }) => void) | null, sessionAssets?: any[], autoSearchMissingModels?: boolean, setLoadingVisible?: (visible: boolean) => void, translate?: ((key: string) => string) | null }) => any, translate?: ((key: string) => string) | null, storage?: Storage | null, onStatus?: (notice: { message: string, status: string }) => void }} [options]
      */
     constructor(documentRef, options = {}) {
         this.#document = documentRef
@@ -142,11 +144,11 @@ export class AppView {
         this.#dropZone = this.#document.querySelector('#dropZone')
         this.#brandHomeLink = this.#document.querySelector('#brandHomeLink')
         this.#statusMessages = new AppViewStatusMessageController(documentRef)
+        this.#onStatus = options.onStatus
         this.#versionNode = this.#document.querySelector('#appVersion')
         this.#localeSelect = this.#document.querySelector('#localeSelect')
         this.#viewerStageNode = this.#document.querySelector('#viewerStage')
         this.#documentRailNode = this.#document.querySelector('#documentRail')
-        this.#lastSnapshot = null
         this.#gerberRenderSelections = new AppViewGerberRenderSelectionStore()
         this.#sidebarFilterState = new AppViewSidebarFilterState()
         this.#contentNode = this.#document.querySelector('#viewContent')
@@ -158,15 +160,10 @@ export class AppView {
                 ? AppViewSupport.resolveBrowserStorage(this.#document)
                 : options.storage
         this.#translate = UiText.createTranslator(options.translate || null)
-        this.#schematicViewController = null
-        this.#pcbViewController = null
-        this.#pcbComponentSelectionCallback = null
-        this.#pcbNetSelectionCallback = null
         this.#pcbInteractionPreviewStore =
             new AppViewPcbInteractionPreviewStore()
         this.#pcbInteractionPreviewUpdater =
             new AppViewPcbInteractionPreviewUpdater(this.#translate)
-        this.#sessionAssetsResolvedCallback = null
         this.#componentSelectionScrollGuard =
             new AppViewComponentSelectionScrollGuard()
         this.#suppressNextNetScroll = false
@@ -280,6 +277,7 @@ export class AppView {
      */
     setStatus(value, status = 'ready') {
         this.#statusMessages.show(value, status)
+        this.#onStatus?.({ message: value, status })
     }
 
     /** @param {string} version App version. */

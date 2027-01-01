@@ -69,6 +69,18 @@
   selective atomic inputs and from-scratch-compatible trace reuse
 - `src/ui/AppViewStatusMessageController.mjs`: status messages in the box over
   the open document, or in the status line of the landing page
+- `src/ui/SoundControl.mjs` keeps the two channel levels, ambience switch
+  and master preference in `ecadforge.sound` in local storage. Changes stay
+  outside the drawing state and propagate through browser storage events.
+- `src/ui/InterfaceSoundEvents.mjs` maps trusted control activations,
+  settled load transitions and direct status messages to cues. Update
+  notifications fire once when offered. No message text is matched or stored.
+- `src/ui/SoundPlayer.mjs` uses one Web Audio context after interaction.
+  The viewer serves both original sound assets from its own release. The
+  effect offsets address a mono PCM WAV so encoder padding cannot move a
+  short click. The optional stereo MP3 contains a 21-second crossfaded loop
+  with one extra second at each end. Only a visible page with the background
+  enabled requests it. No third-party sound service runs in the app.
 - `src/ui/ViewerFullscreenController.mjs`: fullscreen button of the viewer tabs;
   the whole page enters the browser's fullscreen mode, so that messages and
   dialogs outside the viewer stay visible, and the body class
