@@ -321,9 +321,9 @@ Both pictures show the local app at 1440 x 900 on 2026-12-27; the texts of the s
    in GLTF and GLB files. Copper under the mask has the tint of the 3D view, as
    bodies and in the pictures, while pads and everything in an opening of the
    mask stay metal. The library splits the copper at these openings, so bodies
-   of two colors never share a place. What a board draws on its mask layers opens
-   the mask as well: KiCad boards bring it as notes on `F.Mask` and `B.Mask`,
-   Altium scenes as `detail.maskOpenings`. Without a color in the file the pictures
+   of two colors never share a place. What a board draws and writes on its mask
+   layers opens the mask as well: KiCad boards bring it as notes on `F.Mask` and
+   `B.Mask`, Altium scenes as `detail.maskOpenings` and `detail.maskTexts`. Without a color in the file the pictures
    and the plain board have different greens, and the copper follows the one
    that the export shows. Outlines of Altium pours are no copper, so the pictures
    leave them out. For components with several loaded

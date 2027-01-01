@@ -193,7 +193,8 @@ npm run build:static
   `tests/core/pcb-covered-copper-in-exports.test.mjs` covers the color of copper
   below the mask in these pictures and in the bodies above them.
   `tests/core/pcb-drawn-mask-openings.test.mjs` covers bare copper where KiCad and
-  Altium boards draw into their solder mask. To check model
+  Altium boards draw into their solder mask, `tests/core/pcb-mask-texts.test.mjs`
+  where they write into it. To check model
   visibility, select a footprint with two loaded models, hide one, then
   hide and restore the whole component. Only the other model should be
   visible until the first is shown again. Test long filenames in a narrow

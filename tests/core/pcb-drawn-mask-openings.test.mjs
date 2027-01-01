@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PcbAssemblyGeometryBuilder } from 'pcb-scene3d-viewer/scene3d'
-import { EcadParserService } from '../../src/core/ecad/EcadParserService.mjs'
-import { EcadScene3dService } from '../../src/core/ecad/EcadScene3dService.mjs'
-import { covers } from '../helpers/AssemblyExportTriangles.mjs'
+import { copperOf } from '../helpers/ExportedCopperPlaces.mjs'
 import { createNativePcbBuffer } from '../helpers/FakeNativePcbBuffers.mjs'
 import { FakeNativePcbDrawings } from '../helpers/FakeNativePcbDrawings.mjs'
 
@@ -94,49 +91,12 @@ function altiumBoard() {
     )
 }
 
-/**
- * Opens a board and exports its bodies.
- * @param {string} fileName File name.
- * @param {ArrayBuffer} content File.
- * @returns {Promise<(side: 'top' | 'bottom', x: number, y: number) => boolean[]>} Tells for each copper body at a place in millimeters from the upper left corner whether it is bare.
- */
-async function copperOf(fileName, content) {
-    const scene = await EcadScene3dService.prepare(
-        EcadParserService.parseArrayBuffer(fileName, content)
-    )
-    const { meshes } = await PcbAssemblyGeometryBuilder.build(scene, {
-        includeModels: false
-    })
-    return (side, x, y) => {
-        const point = [
-            (x - BOARD.width / 2) / MIL,
-            (BOARD.height / 2 - y) / MIL
-        ]
-        return meshes
-            .filter(
-                ({ name, faces, vertices }) =>
-                    name.startsWith('copper-' + side) &&
-                    faces.some((face) =>
-                        face.slice(2).some((_, index) =>
-                            covers(
-                                [0, index + 1, index + 2].map((corner) =>
-                                    vertices[face[corner]].slice(0, 2)
-                                ),
-                                point
-                            )
-                        )
-                    )
-            )
-            .map(({ name }) => name.includes('-bare-'))
-    }
-}
-
 for (const [format, fileName, content] of [
     ['KiCad', 'made.kicad_pcb', kicadBoard],
     ['Altium', 'made.PcbDoc', altiumBoard]
 ]) {
     test(`copper is bare where ${format} boards draw into their solder mask`, async () => {
-        const copperAt = await copperOf(fileName, content())
+        const copperAt = await copperOf(fileName, content(), BOARD)
         const top = (x, y) => copperAt('top', x, y)
         const bottom = (x, y) => copperAt('bottom', x, y)
 
