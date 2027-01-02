@@ -83,12 +83,13 @@
 - The activity indicator, export dialog, landing preview and current external
   worksheet report active work and any known fraction. `SoundPlayer` tracks
   these in a map and gives the newest measured bar priority over spinners.
-  One shared loop contains a quiet waiting click followed by silence.
-  Each five percentage points can trigger one dry click through the
-  same gain node. Both samples play at a fixed rate with at least 320 ms
-  between progress clicks. The optional ambience has its own gain. Holding the final percentage on screen after
-  completion does not extend the pulse. Hiding or muting the page cancels
-  pending starts as well as running loops.
+  One fixed-speed loop contains 17 short electronic ticks over 1.92 seconds.
+  Crossing a five percentage point boundary briefly raises the loop gain
+  by 38%. It returns to the current level with a 110 ms time constant.
+  Accents are at least 160 ms apart. They never start a second source.
+  The optional ambience has its own gain. Holding the final percentage
+  on screen after completion does not extend playback. Hiding or muting
+  the page cancels pending starts as well as running loops.
 - `src/ui/SoundPlayer.mjs` uses one Web Audio context after interaction.
   The viewer serves both original sound assets from its own release. The
   effect offsets address a mono PCM WAV so encoder padding cannot move a

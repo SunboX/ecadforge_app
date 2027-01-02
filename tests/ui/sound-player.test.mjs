@@ -44,8 +44,10 @@ function setup(
                 return {
                     gain: {
                         value: 1,
+                        levels: [],
                         /** Record the initial level of a fade. */
                         setValueAtTime(value) {
+                            this.levels.push(value)
                             this.value = value
                         },
                         /** Record the envelope target. */
@@ -358,39 +360,34 @@ test('nets and components have distinct hover and selection sounds in the same f
     assert.ok(componentSelect.duration > componentHover.duration)
 })
 
-test('progress steps use short fixed-speed clicks with a quiet interval between them', async () => {
+test('progress gently accents one continuous pattern without retriggering or speeding up', async () => {
     const { player, sources, contexts } = setup()
     player.activate()
     player.setLoading('activity', true, 0)
     await settle()
     const [scanner] = sources
+    const { gain } = scanner
+    const level = gain.value
     player.setLoading('activity', true, 0.03)
+    assert.deepEqual(gain.levels, [0])
+    player.setLoading('activity', true, 0.05)
+    const accent = gain.levels[1]
+    assert.ok(accent > level && accent < level * 1.5)
+    assert.equal(gain.value, level)
+    contexts[0].currentTime += 0.1
+    player.setLoading('activity', true, 0.25)
+    contexts[0].currentTime += 0.1
+    player.setLoading('activity', true, 0.26)
+    assert.deepEqual(gain.levels, [0, accent])
+    player.setLoading('activity', true, 0.94)
+    assert.deepEqual(gain.levels, [0, accent, accent])
     assert.equal(scanner.playbackRate.value, 1)
     assert.equal(sources.length, 1)
-    player.setLoading('activity', true, 0.05)
-    assert.equal(sources.length, 2)
-    const first = sources[1]
-    assert.equal(first.playbackRate.value, scanner.playbackRate.value)
-    assert.equal(first.gain, scanner.gain)
-    player.setLoading('activity', true, 0.25)
-    assert.equal(sources.length, 2)
-    contexts[0].currentTime += 0.25
-    player.setLoading('activity', true, 0.4)
-    assert.equal(sources.length, 2)
-    contexts[0].currentTime += 0.1
-    player.setLoading('activity', true, 0.4)
-    assert.equal(sources.length, 2)
-    player.setLoading('activity', true, 0.94)
-    assert.equal(sources.length, 3)
-    assert.equal(sources[2].playbackRate.value, 1)
-    assert.equal(sources[2].offset, first.offset)
-    assert.equal(scanner.playbackRate.value, 1)
-    assert.equal(sources.filter((node) => node.loop).length, 1)
     player.setLoading('activity', false)
-    assert.equal(first.gain.value, 0)
+    assert.equal(gain.value, 0)
 })
 
-test('a spinner shares the loading channel and muted progress clicks are never replayed', async () => {
+test('a spinner shares the loading channel and muted progress accents are never replayed', async () => {
     const { player, sources } = setup()
     player.activate()
     player.setLoading('export', true, 0.6)
@@ -404,6 +401,7 @@ test('a spinner shares the loading channel and muted progress clicks are never r
     await settle()
     assert.equal(sources.length, 2)
     assert.equal(sources[1].playbackRate.value, value)
+    assert.deepEqual(sources[1].gain.levels, [0])
     player.setLoading('export', false)
     assert.equal(sources.length, 2)
     assert.equal(sources[1].playbackRate.value, value)

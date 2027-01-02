@@ -43,9 +43,9 @@ confirmation. Try it on a drawing or in the sidebar. In 3D, the hover cue
 plays when the pointer enters a clickable area. Moving inside one target
 or dragging the drawing stays quiet.
 
-As the bar advances, you hear a quiet, dry click at five percentage point
-intervals. Rapid updates and jumps across several intervals produce a
-single click. A softer occasional tick accompanies waiting and spinners.
+While a bar fills or a spinner turns, you hear a soft electronic ticking
+sound about nine times a second. Its tone and spacing vary slightly.
+Progress briefly brings the ticking forward without speeding it up.
 A rising double tone confirms that the project is ready.
 
 The browser remembers your choices across projects and tabs. If it blocks
