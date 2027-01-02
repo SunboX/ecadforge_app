@@ -22,7 +22,10 @@
 - While loading, play one repeating pulse through the interface channel.
   Cover file scans, imports, preview and viewer spinners, 3D models,
   external worksheets and exports. Overlapping indicators and changes to
-  the progress percentage must not restart it. End it on completion, failure
+  the progress percentage must not restart it. Raise pitch and tempo with
+  the displayed bar. A forward jump across one or more 5% boundaries adds
+  at most one tick. Repeated values never add ticks. An indeterminate
+  spinner keeps a steady speed. End playback on completion, failure
   or cancellation. A late download must never revive a closed indicator.
 - Label the independent background channel **Ambience** in English and
   **Atmosphäre** in German. All new cues follow the interface level.

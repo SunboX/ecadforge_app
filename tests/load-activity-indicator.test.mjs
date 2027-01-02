@@ -274,7 +274,7 @@ test('loading reports one interval across overlapping jobs and excludes the 100%
         bar.node,
         (key) => key,
         () => bar.now,
-        (loading) => changes.push(loading)
+        (loading, fraction) => changes.push([loading, fraction])
     )
     activity.setFallback('opening')
     const first = activity.start('reading')
@@ -282,8 +282,37 @@ test('loading reports one interval across overlapping jobs and excludes the 100%
     second.update('rendering', 1, 1, '', 1)
     second.finish()
     activity.setFallback('')
-    assert.deepEqual(changes, [true])
+    assert.deepEqual(changes, [
+        [true, undefined],
+        [true, 1],
+        [true, undefined]
+    ])
     first.finish()
     assert.equal(bar.node.hidden, false)
-    assert.deepEqual(changes, [true, false])
+    assert.deepEqual(changes.slice(3), [[false, undefined]])
+})
+
+test('progress audio follows the visible fraction between reports without repeating a stationary value', () => {
+    const bar = new FakeLoadBar()
+    const changes = []
+    const activity = new LoadActivityIndicator(
+        bar.node,
+        (key) => key,
+        () => bar.now,
+        (loading, fraction) => changes.push(fraction)
+    )
+    const job = activity.start('reading')
+    job.update('reading', 1, 2, '', 0.1, { stepEnd: 0.9, rest: 9000 })
+    assert.deepEqual(changes, [undefined, 0.1])
+    bar.pass(1000)
+    assert.ok(changes.length > 3)
+    assert.equal(changes.at(-1), bar.progress.value)
+    assert.ok(changes.at(-1) > 0.18)
+    job.update('rendering', 1, 3, '', 0.52)
+    const count = changes.length
+    job.update('rendering', 2, 3, '', 0.52)
+    assert.equal(changes.length, count)
+    assert.equal(changes.at(-1), 0.52)
+    job.finish()
+    assert.equal(changes.at(-1), undefined)
 })

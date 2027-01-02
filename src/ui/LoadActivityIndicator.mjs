@@ -18,6 +18,7 @@ export class LoadActivityIndicator {
     #now
     #onLoadingChange
     #loading = false
+    #reportedFraction
     #locale
     #numberFormat
     #counter
@@ -39,7 +40,7 @@ export class LoadActivityIndicator {
      * @param {HTMLElement} node Persistent indicator outside the viewer panels.
      * @param {(key: string) => string} translate UI translator.
      * @param {() => number} [now] Clock in milliseconds.
-     * @param {(loading: boolean) => void} [onLoadingChange] Report work starting and finishing.
+     * @param {(loading: boolean, fraction?: number) => void} [onLoadingChange] Work and its visible progress.
      */
     constructor(
         node,
@@ -203,12 +204,16 @@ export class LoadActivityIndicator {
 
     /** Count unfinished work only. The final 100% can linger after completion. */
     #reportLoading() {
-        const loading =
-            Boolean(this.#fallback) ||
-            [...this.#jobs.values()].some((job) => !job.finished)
-        if (loading === this.#loading) return
+        const job = [...this.#jobs.values()].findLast((item) => !item.finished)
+        const loading = Boolean(job || this.#fallback)
+        const fraction = job?.isMeasured
+            ? Math.max(job.fraction, job.glide.at(this.#now()))
+            : undefined
+        if (loading === this.#loading && fraction === this.#reportedFraction)
+            return
         this.#loading = loading
-        this.#onLoadingChange?.(loading)
+        this.#reportedFraction = fraction
+        this.#onLoadingChange?.(loading, fraction)
     }
 
     /** Updates the visible phase and count, and asks for the next picture of the bar. */
@@ -282,6 +287,8 @@ export class LoadActivityIndicator {
         }
 
         const fraction = Math.max(job?.fraction ?? 0, glide.at(now))
+        // The displayed percentage also advances between worker reports.
+        this.#reportLoading()
         this.#bar.max = 1
         this.#bar.value = fraction
         // A download or a search cannot tell how far it is. The style sheet

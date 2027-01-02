@@ -57,13 +57,13 @@ async function bootstrap() {
     const modelSearchService =
         Scene3dControllerFactory.createModelSearchService()
     const player = new SoundPlayer(document)
-    const onLoadingChange = (source, visible) =>
-        player.setLoading(source, visible)
+    const onLoadingChange = (source, visible, fraction) =>
+        player.setLoading(source, visible, fraction)
     const activity = new LoadActivityIndicator(
         document.querySelector('#loadActivity'),
         (key) => i18n.translate(key),
         undefined,
-        (visible) => onLoadingChange('activity', visible)
+        (visible, fraction) => onLoadingChange('activity', visible, fraction)
     )
     state.subscribe((snapshot) =>
         activity.setFallback(

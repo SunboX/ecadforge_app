@@ -81,9 +81,12 @@
   shared between the drawings and the sidebar. All hover sounds share a
   short rate limit and yield to pending clicks and messages.
 - The activity indicator, export dialog, landing preview and current external
-  worksheet each report whether work is active. `SoundPlayer` tracks these
-  sources in a set. They share one loop in the effects file, independent
-  of the optional ambience. Holding the final percentage on screen after
+  worksheet report active work and any known fraction. `SoundPlayer` tracks
+  these in a map and gives the newest measured bar priority over spinners.
+  Reports and the movement between them adjust the playback rate of one
+  shared loop. Each five percentage points can trigger one short accent
+  through the same gain node, with at least 100 ms between accents.
+  The optional ambience has its own gain. Holding the final percentage on screen after
   completion does not extend the pulse. Hiding or muting the page cancels
   pending starts as well as running loops.
 - `src/ui/SoundPlayer.mjs` uses one Web Audio context after interaction.

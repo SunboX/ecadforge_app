@@ -37,15 +37,17 @@ drawing. Use **All sounds** to mute everything without losing your settings.
   Its volume starts at 30% and changes independently of interface sounds.
 
 After your first click or key press, move the mouse over a button or link
-to hear a soft tick. Nets have a brighter electronic sound and components
-have a lower, mechanical one. Selecting either plays a longer version of
-its sound. Try it on a drawing or in the sidebar. In 3D, the hover cue
+to hear a soft tick. Nets have a bright electronic sound. Hovering over
+a component plays a softer glassy tone. Selecting either plays a longer
+confirmation. Try it on a drawing or in the sidebar. In 3D, the hover cue
 plays when the pointer enters a clickable area. Moving inside one target
 or dragging the drawing stays quiet.
 
-A gentle pulse repeats while a progress indicator is active. You hear one
-pulse pattern even when several operations overlap. Once the project opens,
-a rising double tone confirms it is ready.
+Listen to the progress bar as it fills. The sound rises in pitch and speeds
+up, with a short tick at five percentage point intervals. A jump across
+several intervals produces one tick. A spinner with no percentage has a
+steady rhythm. Overlapping indicators share one sound. A rising double
+tone confirms that the project is ready.
 
 The browser remembers your choices across projects and tabs. If it blocks
 storage, the settings last for the current page. Playback requires an

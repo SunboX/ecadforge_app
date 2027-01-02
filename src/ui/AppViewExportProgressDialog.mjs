@@ -18,9 +18,12 @@ export class AppViewExportProgressDialog {
     /** @type {HTMLProgressElement | null} */
     #progressNode
 
+    /** @type {number | undefined | null} Percent, undefined while indeterminate, null while closed. */
+    #percent = null
+
     /**
      * @param {Document} documentRef Browser document.
-     * @param {{ onLoadingChange?: (visible: boolean) => void }} [options] Progress visibility observer.
+     * @param {{ onLoadingChange?: (visible: boolean, fraction?: number) => void }} [options] Reports the displayed share from zero to one when known.
      */
     constructor(documentRef, options = {}) {
         this.#document = documentRef
@@ -37,10 +40,6 @@ export class AppViewExportProgressDialog {
      * @returns {void}
      */
     show(progress = {}) {
-        if (!this.#node) {
-            this.#create()
-        }
-
         this.update(progress)
     }
 
@@ -63,13 +62,19 @@ export class AppViewExportProgressDialog {
             this.#messageNode.textContent = String(progress.message || '')
         }
 
-        if (this.#progressNode) {
-            const value = AppViewExportProgressDialog.#clampProgress(
-                progress.value
-            )
-            this.#progressNode.value = value
-            this.#progressNode.max = 100
-            this.#progressNode.setAttribute('aria-valuenow', String(value))
+        const percent = AppViewExportProgressDialog.#clampProgress(
+            progress.value
+        )
+        if (percent === this.#percent) return
+        this.#percent = percent
+        if (percent === undefined) {
+            this.#progressNode.removeAttribute('value')
+            this.#progressNode.removeAttribute('aria-valuenow')
+            this.#onLoadingChange?.(true)
+        } else {
+            this.#progressNode.value = percent
+            this.#progressNode.setAttribute('aria-valuenow', String(percent))
+            this.#onLoadingChange?.(true, percent / 100)
         }
     }
 
@@ -84,6 +89,7 @@ export class AppViewExportProgressDialog {
         this.#titleNode = null
         this.#messageNode = null
         this.#progressNode = null
+        this.#percent = null
         this.#onLoadingChange?.(false)
     }
 
@@ -115,7 +121,6 @@ export class AppViewExportProgressDialog {
         progress.setAttribute('aria-valuemin', '0')
         progress.setAttribute('aria-valuemax', '100')
         progress.max = 100
-        progress.value = 0
 
         panel.appendChild(title)
         panel.appendChild(message)
@@ -134,7 +139,6 @@ export class AppViewExportProgressDialog {
         this.#titleNode = title
         this.#messageNode = message
         this.#progressNode = progress
-        this.#onLoadingChange?.(true)
     }
 
     /**
@@ -151,10 +155,10 @@ export class AppViewExportProgressDialog {
     /**
      * Clamps a progress value to the progress element range.
      * @param {number | undefined} value Candidate progress value.
-     * @returns {number}
+     * @returns {number | undefined} Displayed percentage or no estimate.
      */
     static #clampProgress(value) {
-        const number = Number(value || 0)
-        return Math.min(Math.max(Math.round(number), 0), 100)
+        if (!Number.isFinite(value)) return undefined
+        return Math.min(Math.max(Math.round(value), 0), 100)
     }
 }

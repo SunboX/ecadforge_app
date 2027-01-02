@@ -20,6 +20,7 @@ const AMBIENCE = '/audio/orbit.mp3'
 // The progress pulse loops between the UI and drawing cues. The ambience
 // file duplicates a second at each edge to keep codec padding out of the loop.
 const PULSE = { url: EFFECTS, start: 1.61, end: 3.53, attack: 0.003 }
+const ADVANCE = { start: 4.07, length: 0.11 }
 const BACKGROUND = { url: AMBIENCE, start: 1, end: 22, attack: 0.28 }
 
 /** One Web Audio context for the page, created inside a user gesture. */
@@ -35,7 +36,8 @@ export class SoundPlayer {
     #failed = new Set()
     #voices = new Set()
     #loops = new Map()
-    #loading = new Set()
+    /** @type {Map<string, number | undefined>} Active bars and indeterminate spinners. */
+    #loading = new Map()
     #pending = null
     #lastCue = new Map()
 
@@ -118,13 +120,61 @@ export class SoundPlayer {
      * the last one finishes, regardless of progress reports or DOM moves.
      * @param {string} source Indicator identity.
      * @param {boolean} loading Whether this indicator is active.
+     * @param {number} [fraction] Overall bar position, absent for spinners.
      */
-    setLoading(source, loading) {
-        if (this.#loading.has(source) === loading) return
-        if (loading) this.#loading.add(source)
+    setLoading(source, loading, fraction) {
+        const value = Number.isFinite(fraction)
+            ? Math.min(1, Math.max(0, fraction))
+            : undefined
+        if (
+            this.#loading.has(source) === loading &&
+            this.#loading.get(source) === value
+        )
+            return
+        if (loading) this.#loading.set(source, value)
         else this.#loading.delete(source)
-        if (this.#context)
-            this.#syncLoop(PULSE, this.#loading.size ? this.#effects : 0)
+        if (!this.#context) return
+        this.#syncLoop(PULSE, this.#loading.size ? this.#effects : 0)
+        const track = this.#loops.get(PULSE)
+        if (track?.source) {
+            try {
+                this.#followBar(track)
+            } catch {
+                // A disconnected device must never interrupt the job.
+            }
+        }
+    }
+
+    /**
+     * The newest measured bar sets the pitch and rhythm. A spinner never
+     * overrides a bar. Add a short accent as each 5% boundary is crossed,
+     * collapsing jumps into one sound instead of playing missed steps.
+     * @param {{source: AudioBufferSourceNode, gain: GainNode, owner?: string, step?: number, lastTick?: number}} track Active scanner.
+     */
+    #followBar(track) {
+        const bar = [...this.#loading].findLast(([, value]) =>
+            Number.isFinite(value)
+        )
+        const [owner, fraction] = bar || []
+        const now = this.#context.currentTime
+        const rate = bar ? 0.73 + fraction * 0.79 : 0.92
+        const pitch = track.source.playbackRate
+        if (track.step === undefined) pitch.value = rate
+        else pitch.setTargetAtTime(rate, now, 0.035)
+
+        const step = bar ? Math.floor(fraction * 20) : 0
+        const advanced =
+            (!track.owner || owner === track.owner) && step > track.step
+        track.owner = owner
+        track.step = step
+        if (!advanced || now - track.lastTick < 0.1) return
+        track.lastTick = now
+        // Share the scanner gain so ending or muting the job silences both.
+        const tick = this.#context.createBufferSource()
+        tick.buffer = track.source.buffer
+        tick.playbackRate.value = rate
+        tick.connect(track.gain)
+        tick.start(0, ADVANCE.start, ADVANCE.length)
     }
 
     /** Unlock playback on real gestures. Audio support is optional for the viewer. */
@@ -267,7 +317,7 @@ export class SoundPlayer {
      * @param {number} level Initial gain. May change during decoding.
      */
     async #startLoop(clip, level) {
-        const track = { level }
+        const track = { level, lastTick: -Infinity }
         this.#loops.set(clip, track)
         const buffer = await this.#load(clip.url)
         if (this.#loops.get(clip) !== track) return
@@ -290,9 +340,10 @@ export class SoundPlayer {
             source.loopStart = clip.start
             source.loopEnd = clip.end
             source.connect(gain).connect(context.destination)
-            source.start(0, clip.start)
             track.source = source
             track.gain = gain
+            if (clip === PULSE) this.#followBar(track)
+            source.start(0, clip.start)
         } catch {
             // A device without loop support can still play individual effects.
             this.#loops.delete(clip)

@@ -135,7 +135,7 @@ export class AppView {
 
     /**
      * @param {Document} documentRef
-     * @param {{ createScene3dController?: (viewportNode: HTMLElement, documentModel: any, options?: { documentId?: string, onComponentSelectionChange?: ((change: { documentId: string, componentKey: string, source?: string }) => void) | null, onSessionAssetsResolved?: ((change: { documentModel?: object, sessionAssets?: object[] }) => void) | null, sessionAssets?: any[], autoSearchMissingModels?: boolean, setLoadingVisible?: (visible: boolean) => void, translate?: ((key: string) => string) | null }) => any, translate?: ((key: string) => string) | null, storage?: Storage | null, onStatus?: (notice: { message: string, status: string }) => void, onLoadingChange?: (source: 'preview' | 'export', visible: boolean) => void }} [options]
+     * @param {{ createScene3dController?: (viewportNode: HTMLElement, documentModel: any, options?: { documentId?: string, onComponentSelectionChange?: ((change: { documentId: string, componentKey: string, source?: string }) => void) | null, onSessionAssetsResolved?: ((change: { documentModel?: object, sessionAssets?: object[] }) => void) | null, sessionAssets?: any[], autoSearchMissingModels?: boolean, setLoadingVisible?: (visible: boolean) => void, translate?: ((key: string) => string) | null }) => any, translate?: ((key: string) => string) | null, storage?: Storage | null, onStatus?: (notice: { message: string, status: string }) => void, onLoadingChange?: (source: 'preview' | 'export', visible: boolean, fraction?: number) => void }} [options]
      */
     constructor(documentRef, options = {}) {
         this.#document = documentRef
@@ -192,8 +192,8 @@ export class AppView {
         this.#exportProgressDialog = new AppViewExportProgressDialog(
             documentRef,
             {
-                onLoadingChange: (visible) =>
-                    options.onLoadingChange?.('export', visible)
+                onLoadingChange: (visible, fraction) =>
+                    options.onLoadingChange?.('export', visible, fraction)
             }
         )
         const entryModuleUrl = new URL('../main.mjs', import.meta.url).href

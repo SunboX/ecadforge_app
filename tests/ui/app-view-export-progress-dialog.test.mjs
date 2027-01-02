@@ -60,6 +60,11 @@ class FakeNode {
         this.#attributes.set(name, String(value))
     }
 
+    /** Removes an attribute as a native indeterminate progress bar does. */
+    removeAttribute(name) {
+        this.#attributes.delete(name)
+    }
+
     /**
      * @param {string} name Attribute name.
      * @returns {string | null}
@@ -164,20 +169,60 @@ test('AppViewExportProgressDialog renders and updates an accessible progressbar'
     assert.equal(node.removed, true)
 })
 
-test('export progress reports one visibility change per mount and removal', () => {
+test('export progress reports each distinct displayed percentage and stops on hide', () => {
     const changes = []
-    const dialog = new AppViewExportProgressDialog(new FakeDocument(), {
-        onLoadingChange: (visible) => changes.push(visible)
+    const documentRef = new FakeDocument()
+    const dialog = new AppViewExportProgressDialog(documentRef, {
+        onLoadingChange: (visible, fraction) =>
+            changes.push([visible, fraction])
     })
     dialog.hide()
-    dialog.show()
-    dialog.show({ value: 10 })
-    dialog.update({ value: 75 })
-    assert.deepEqual(changes, [true])
+    dialog.show({ value: -4 })
+    dialog.show({ value: 0 })
+    dialog.update({ value: 74.6 })
+    dialog.update({ value: 75, message: 'New stage' })
+    const node = documentRef.body.children[0]
+    assert.equal(node.querySelector('[data-export-progress-bar]').value, 75)
+    assert.equal(
+        node.querySelector('[data-export-progress-message]').textContent,
+        'New stage'
+    )
+    dialog.update({ value: 104 })
     dialog.hide()
     dialog.hide()
-    assert.deepEqual(changes, [true, false])
     dialog.update({ value: 5 })
     dialog.hide()
-    assert.deepEqual(changes, [true, false, true, false])
+    assert.deepEqual(changes, [
+        [true, 0],
+        [true, 0.75],
+        [true, 1],
+        [false, undefined],
+        [true, 0.05],
+        [false, undefined]
+    ])
+})
+
+test('indeterminate export stages are distinct from a measured zero percent', () => {
+    const changes = []
+    const documentRef = new FakeDocument()
+    const dialog = new AppViewExportProgressDialog(documentRef, {
+        onLoadingChange: (visible, fraction) =>
+            changes.push([visible, fraction])
+    })
+    dialog.show()
+    dialog.update({ value: 0 })
+    const bar = documentRef.body.children[0].querySelector(
+        '[data-export-progress-bar]'
+    )
+    assert.equal(bar.getAttribute('aria-valuenow'), '0')
+    dialog.update({ message: 'Preparing geometry' })
+    dialog.update({ value: Number.NaN })
+    assert.equal(bar.getAttribute('aria-valuenow'), null)
+    dialog.hide()
+    assert.deepEqual(changes, [
+        [true, undefined],
+        [true, 0],
+        [true, undefined],
+        [false, undefined]
+    ])
 })
