@@ -20,7 +20,7 @@
     "app.requestSupport": "请求支持",
     "app.subtitle": "面向 Altium、KiCad、Gerber 与 CircuitJSON 的私密 ECAD 查看器。",
     "app.supportNewTab": "（GitHub Issues，在新标签页中打开）",
-    "sound.ambient": "飞船环境音",
+    "sound.ambient": "环境音",
     "sound.effects": "界面音效",
     "sound.level": "环境音量",
     "sound.master": "所有声音",

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { HeroPreviewDemoLoader } from '../../src/HeroPreviewDemoLoader.mjs'
 import { AppView } from '../../src/ui/AppView.mjs'
 
 /**
@@ -571,22 +572,25 @@ test('AppView mounts the renderer-backed 3D landing preview', () => {
 
 /**
  * Creates an app view whose texts name their key and the current language.
- * @returns {{ view: AppView, screen: FakeHeroPreviewScreenNode, chips: FakeHeroViewChipsNode, scenes: { documentModel: object, sessionAssets: object[], disposed: boolean }[], speak: (locale: string, documentModel?: object | null) => void }}
+ * @returns {{ view: AppView, screen: FakeHeroPreviewScreenNode, chips: FakeHeroViewChipsNode, scenes: { documentModel: object, sessionAssets: object[], disposed: boolean, setLoadingVisible: (visible: boolean) => void }[], loading: [string, boolean][], speak: (locale: string, documentModel?: object | null) => void }}
  */
 function createSpeakingView() {
     const fakeDocument = new FakeDocument()
     const scenes = []
+    const loading = []
     let language = 'en'
     const view = new AppView(fakeDocument, {
         translate: (key) => language + ':' + key,
+        onLoadingChange: (source, visible) => loading.push([source, visible]),
         createScene3dController: (
             _viewport,
             documentModel,
-            { sessionAssets }
+            { sessionAssets, setLoadingVisible }
         ) => {
             const scene = {
                 documentModel,
                 sessionAssets,
+                setLoadingVisible,
                 disposed: false,
                 /** Marks the runtime as ended. */
                 dispose() {
@@ -602,6 +606,7 @@ function createSpeakingView() {
         screen: fakeDocument.querySelector('#heroPreviewScreen'),
         chips: fakeDocument.querySelector('#heroViewChips'),
         scenes,
+        loading,
         speak(locale, documentModel = null) {
             language = locale
             view.render({
@@ -726,8 +731,76 @@ test('a tab chosen before the demo is ready stays selected', () => {
     assert.equal(chips.getChip('pcb').getAttribute('aria-pressed'), 'false')
 })
 
+test('one preview load spans waiting for documents, 3D assets and a remounted scene', async () => {
+    const { view, chips, scenes, speak, loading } = createSpeakingView()
+    speak('en')
+    assert.deepEqual(loading, [])
+    chips.clickChip('3d')
+    assert.deepEqual(loading, [['preview', true]])
+    view.setHeroPreviewDocuments(createHeroPreviewDocuments(), async () => [])
+    await Promise.resolve()
+    scenes[0].setLoadingVisible(true)
+    speak('de')
+    assert.ok(scenes[0].disposed)
+    scenes[0].setLoadingVisible(false)
+    assert.deepEqual(loading, [['preview', true]])
+    scenes[1].setLoadingVisible(false)
+    scenes[1].setLoadingVisible(false)
+    chips.clickChip('pcb')
+    scenes[1].setLoadingVisible(true)
+    assert.deepEqual(loading, [
+        ['preview', true],
+        ['preview', false]
+    ])
+})
+
+test('opening a document silences the preview until a pending demo is visible again', () => {
+    const { view, chips, speak, loading } = createSpeakingView()
+    const models = createHeroPreviewDocuments()
+    chips.clickChip('diagnostics')
+    speak('en', models[1])
+    assert.deepEqual(loading, [
+        ['preview', true],
+        ['preview', false]
+    ])
+    speak('en')
+    view.setHeroPreviewDocuments(models)
+    assert.deepEqual(loading, [
+        ['preview', true],
+        ['preview', false],
+        ['preview', true],
+        ['preview', false]
+    ])
+})
+
+test('failed demo parsing ends the visible preview load without disabling a retry', async () => {
+    const { view, chips, screen, loading } = createSpeakingView()
+    let available = false
+    chips.clickChip('3d')
+    const options = {
+        fetcher: async () => new Response('demo'),
+        parser: {
+            /** Simulates the parser recovering on a later attempt. */
+            parseEntries() {
+                if (!available) throw new Error('Demo unavailable')
+                return { documents: createHeroPreviewDocuments() }
+            }
+        }
+    }
+    assert.equal(await HeroPreviewDemoLoader.load(view, options), false)
+    assert.match(screen.innerHTML, /en:preview\.unavailable/)
+    chips.clickChip('pcb')
+    assert.deepEqual(loading, [
+        ['preview', true],
+        ['preview', false]
+    ])
+    available = true
+    assert.equal(await HeroPreviewDemoLoader.load(view, options), true)
+    assert.match(screen.innerHTML, /hero-proof__svg--pcb/)
+})
+
 test('3D reuses the PCB and caches the models after a cancelled download', async () => {
-    const { view, chips, screen, scenes } = createSpeakingView()
+    const { view, chips, screen, scenes, loading } = createSpeakingView()
     const requests = []
     const documents = createHeroPreviewDocuments()
     const assets = [{ name: 'models/block.wrl', bytes: new Uint8Array([1]) }]
@@ -745,6 +818,10 @@ test('3D reuses the PCB and caches the models after a cancelled download', async
     requests[0].resolve([{ name: 'stale.wrl' }])
     await Promise.resolve()
     assert.equal(scenes.length, 0)
+    assert.deepEqual(loading, [
+        ['preview', true],
+        ['preview', false]
+    ])
     assert.match(screen.innerHTML, /hero-proof__diagnostics/)
     assert.match(screen.innerHTML, /hero-proof__backdrop" aria-hidden="true"/)
     chips.clickChip('3d')
@@ -764,7 +841,7 @@ test('3D reuses the PCB and caches the models after a cancelled download', async
 })
 
 test('failed model loading keeps the local board and opening a project releases its canvas', async () => {
-    const { view, chips, screen, scenes, speak } = createSpeakingView()
+    const { view, chips, screen, scenes, speak, loading } = createSpeakingView()
     const models = createHeroPreviewDocuments()
     view.setHeroPreviewDocuments(models, async () => {
         throw new Error('Demo unavailable')
@@ -783,4 +860,8 @@ test('failed model loading keeps the local board and opening a project releases 
     assert.match(screen.innerHTML, /hero-proof__svg--pcb/)
     assert.equal(chips.getChip('pcb').getAttribute('aria-pressed'), 'true')
     assert.equal(scenes.length, 1)
+    assert.deepEqual(loading, [
+        ['preview', true],
+        ['preview', false]
+    ])
 })

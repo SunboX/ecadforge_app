@@ -29,10 +29,14 @@ export class HeroPreviewController {
     #loadModelAssets
     #sessionAssets = null
     #pendingAssets = null
+    #onLoadingChange
+    #active = true
+    #loading = false
+    #sceneLoadingNode = null
 
     /**
      * @param {Document} documentRef Browser document.
-     * @param {{ createScene3dController?: (viewportNode: HTMLElement, documentModel: any, options?: { boardColors?: object, sessionAssets?: any[], setLoadingVisible?: (visible: boolean) => void, translate?: ((key: string) => string) | null }) => { dispose?: () => void }, translate?: ((key: string) => string) | null }} [options]
+     * @param {{ createScene3dController?: (viewportNode: HTMLElement, documentModel: any, options?: { boardColors?: object, sessionAssets?: any[], setLoadingVisible?: (visible: boolean) => void, translate?: ((key: string) => string) | null }) => { dispose?: () => void }, translate?: ((key: string) => string) | null, onLoadingChange?: (visible: boolean) => void }} [options]
      */
     constructor(documentRef, options = {}) {
         this.#previewNode = documentRef.querySelector('#heroPreviewScreen')
@@ -44,6 +48,7 @@ export class HeroPreviewController {
             options.createScene3dController || (() => ({ dispose() {} }))
         this.#scene3dController = null
         this.#translate = options.translate || null
+        this.#onLoadingChange = options.onLoadingChange
         this.#locale = ''
         this.#bindSelection()
     }
@@ -103,13 +108,28 @@ export class HeroPreviewController {
     /**
      * Release the landing page canvas before a project opens. The start view
      * takes its place, so a return to the landing page shows the board again.
+     * @param {boolean} active Whether the preview can load on the landing page.
      * @returns {void}
      */
-    leaveScene() {
-        if (this.#isLive && this.#activeView === '3d') {
+    setActive(active) {
+        if (this.#active !== active) {
+            this.#active = active
+            if (this.#loading) this.#onLoadingChange?.(active)
+        }
+        if (!active && this.#isLive && this.#activeView === '3d') {
             this.#activeView = HeroPreviewController.#START_VIEW
             this.#render()
         }
+    }
+
+    /**
+     * Count a placeholder followed by a 3D spinner as one continuous load.
+     * @param {boolean} visible Whether the current preview shows a loading indicator.
+     */
+    #setLoading(visible) {
+        if (this.#loading === visible) return
+        this.#loading = visible
+        if (this.#active) this.#onLoadingChange?.(visible)
     }
 
     /** Renders the selected preview without touching main viewer state. */
@@ -130,6 +150,7 @@ export class HeroPreviewController {
                 this.#activeView,
                 this.#translate
             )
+            this.#setLoading(true)
             if (needsModels) this.#prepareModelAssets()
             return
         }
@@ -142,6 +163,8 @@ export class HeroPreviewController {
 
         if (this.#activeView === '3d') {
             this.#attachScene3dController()
+        } else {
+            this.#setLoading(false)
         }
     }
 
@@ -186,16 +209,19 @@ export class HeroPreviewController {
             '[data-scene-3d-viewport]'
         )
         if (!documentModel || !viewportNode) {
+            this.#setLoading(false)
             return
         }
 
         const loadingNode = this.#previewNode?.querySelector(
             '[data-scene-3d-loading]'
         )
+        this.#sceneLoadingNode = loadingNode
         const setLoadingVisible = (visible) => {
-            if (!loadingNode) {
-                return
-            }
+            // A disposed runtime may still finish after a replacement mounts.
+            if (loadingNode !== this.#sceneLoadingNode) return
+            this.#setLoading(Boolean(visible && loadingNode))
+            if (!loadingNode) return
 
             if (visible) {
                 loadingNode.removeAttribute?.('hidden')
@@ -223,6 +249,7 @@ export class HeroPreviewController {
     #disposeScene3dController() {
         this.#pendingAssets?.abort()
         this.#pendingAssets = null
+        this.#sceneLoadingNode = null
         this.#scene3dController?.dispose?.()
         this.#scene3dController = null
     }

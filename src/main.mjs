@@ -56,22 +56,24 @@ async function bootstrap() {
     )
     const modelSearchService =
         Scene3dControllerFactory.createModelSearchService()
+    const player = new SoundPlayer(document)
+    const onLoadingChange = (source, visible) =>
+        player.setLoading(source, visible)
     const activity = new LoadActivityIndicator(
         document.querySelector('#loadActivity'),
-        (key) => i18n.translate(key)
+        (key) => i18n.translate(key),
+        undefined,
+        (visible) => onLoadingChange('activity', visible)
     )
     state.subscribe((snapshot) =>
         activity.setFallback(
             snapshot.parseStatus === 'loading' ? snapshot.statusMessage : ''
         )
     )
-    const player = new SoundPlayer(document)
     new SoundControl(document, { storage: resolveBrowserStorage(), player })
-    const soundEvents = new InterfaceSoundEvents(document, state, {
-        activate: () => player.activate(),
-        play: (cue) => player.play(cue)
-    })
+    const soundEvents = new InterfaceSoundEvents(document, state, player)
     const view = new AppView(document, {
+        onLoadingChange,
         onStatus: (notice) => soundEvents.notify(notice),
         createScene3dController: Scene3dControllerFactory.create(
             import.meta.url,

@@ -36,10 +36,12 @@ export class SoundControl {
         this.#panel.addEventListener('input', () => this.#update())
         this.#panel.addEventListener('change', (event) => {
             this.#save()
-            if (
-                !this.#preview.disabled &&
-                (event.target === this.#master ||
-                    event.target === this.#effects)
+            if (this.#preview.disabled) return
+            if (event.target === this.#ambient)
+                this.#player.play(this.#ambient.checked ? 'on' : 'off')
+            else if (
+                event.target === this.#master ||
+                event.target === this.#effects
             )
                 this.#player.play('on')
         })
@@ -57,9 +59,14 @@ export class SoundControl {
 
     /** @param {Document} documentRef Root for outside clicks and keyboard focus. */
     #bindPanel(documentRef) {
-        this.#button.addEventListener('click', () =>
-            this.#show(this.#panel.hidden)
-        )
+        this.#button.addEventListener('click', () => {
+            // A mouse click in WebKit need not focus a button. Keep Escape
+            // and subsequent Tab presses inside the mixer after opening.
+            const open = this.#panel.hidden
+            this.#show(open)
+            if (open) this.#button.focus()
+            this.#player.play('tap')
+        })
         this.#root.addEventListener('keydown', (event) => {
             if (event.key !== 'Escape' || this.#panel.hidden) return
             event.preventDefault()

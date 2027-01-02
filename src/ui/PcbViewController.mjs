@@ -5,6 +5,7 @@ import {
     PcbCandidateSelectionModel,
     PcbDiagnosticFocusModel
 } from 'circuitjson-toolkit/extensions'
+import { BoardObjectEvents } from './BoardObjectEvents.mjs'
 import { PcbBoardClickGuard } from './PcbBoardClickGuard.mjs'
 import { PcbDiagnosticNavigationController } from './PcbDiagnosticNavigationController.mjs'
 import { PcbGerberFileChoice } from './PcbGerberFileChoice.mjs'
@@ -51,6 +52,7 @@ export class PcbViewController {
     #selectedComponentKey
     #selectedNetName
     #hoveredNetName
+    #objectEvents
     #focusedDiagnosticId
     #traceLengthToggle
     #viewportToolbar
@@ -82,6 +84,7 @@ export class PcbViewController {
      */
     constructor(contentNode, documentModel, options = {}) {
         this.#contentNode = contentNode
+        this.#objectEvents = new BoardObjectEvents(contentNode)
         this.#mount = options.mount || new PcbViewMount(contentNode)
         this.#documentModel = documentModel
         this.#documentId = String(options.documentId || '')
@@ -451,10 +454,6 @@ export class PcbViewController {
             return
         }
 
-        if (this.#measurement.handleBoardClick(event)) {
-            return
-        }
-
         this.#selectBoardHit(event)
     }
     /**
@@ -521,18 +520,25 @@ export class PcbViewController {
             return
         }
 
-        if (this.#measurement.handleBoardClick(tap)) {
-            return
-        }
-
-        this.#selectBoardHit(tap)
+        this.#selectBoardHit(tap, event)
     }
     /**
      * Selects the highest-priority PCB hit candidate for one event point.
      * @param {Event | { target?: unknown, clientX?: number, clientY?: number }} event Selection event.
+     * @param {Event} [source] Original click or touchend event.
      * @returns {void}
      */
-    #selectBoardHit(event) {
+    #selectBoardHit(event, source = event) {
+        // A stationary touch was already handled before its compatibility click.
+        const direct =
+            source.isTrusted &&
+            (source.type === 'touchend' ||
+                (source.pointerType !== 'touch' &&
+                    !source.sourceCapabilities?.firesTouchEvents))
+        if (this.#measurement.handleBoardClick(event)) {
+            if (direct) this.#objectEvents.measure()
+            return
+        }
         const hit = this.#resolveBoardHit(event)
         if (!hit) {
             if (SvgClientBoundsGuard.isInteractiveSvg(event.target)) {
@@ -550,6 +556,7 @@ export class PcbViewController {
         const selectedCandidate = PcbCandidateSelectionModel.selectedCandidate(
             hit.candidates
         )
+        if (direct) this.#objectEvents.select(componentCandidate, netCandidate)
         this.#emitInteractionCandidates(
             hit.point,
             hit.candidates,
@@ -569,6 +576,7 @@ export class PcbViewController {
         if (this.#svgViewportController?.isMoving) return
         if (this.#measurement.isActive()) {
             this.#setHoveredNetName('')
+            this.#objectEvents.leave()
             this.#setCursor('crosshair', event.target)
             return
         }
@@ -587,6 +595,7 @@ export class PcbViewController {
             ? PcbCandidateSelectionModel.netCandidate(hit.candidates)
             : null
         const clickable = Boolean(componentCandidate || netCandidate)
+        this.#objectEvents.hover(event, componentCandidate, netCandidate)
 
         if (EcadFormatRegistry.isCircuitJsonDocument(this.#documentModel)) {
             this.#setHoveredNetName(
@@ -669,6 +678,7 @@ export class PcbViewController {
      * @returns {void}
      */
     #clearCursor() {
+        this.#objectEvents.leave()
         this.#setCursor('', null)
     }
     /**

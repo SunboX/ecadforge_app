@@ -8,8 +8,24 @@
 - Let users hear a preview and set either channel to zero. Muting all sound
   stops current and pending playback and preserves each channel's settings.
 - Give distinct feedback for a press, switch on and off, a new view, a project
-  opening successfully, a notice and an error. Keep progress, hover, redraws
-  and repeated update checks silent. Keep all visual messages.
+  opening successfully, a notice and an error. Keep all visual messages.
+- After activation, play one quiet tick when the mouse enters a clickable
+  control or drawing target. Share the target across text, icons and labels,
+  schematic shapes of the same symbol or net, and each clickable 3D region.
+  Ignore dragging, touch, disabled controls and redraws under a still pointer.
+  Rate-limit rapid entries without dropping clicks or messages.
+- Distinguish net and component hover from each other and from ordinary
+  controls. Give each object type a separate selection confirmation in
+  the schematic, PCB and sidebar. Match the component cues in the 3D
+  viewer. Avoid duplicate generic button cues on selection. A measurement
+  endpoint has its own tap even when placed over a component.
+- While loading, play one repeating pulse through the interface channel.
+  Cover file scans, imports, preview and viewer spinners, 3D models,
+  external worksheets and exports. Overlapping indicators and changes to
+  the progress percentage must not restart it. End it on completion, failure
+  or cancellation. A late download must never revive a closed indicator.
+- Label the independent background channel **Ambience** in English and
+  **Atmosphäre** in German. All new cues follow the interface level.
 - Play at most one ambient loop while the page is visible. Silence hidden
   pages and discard pending effects on hide.
 - Persist choices in browser storage across projects and visits, including

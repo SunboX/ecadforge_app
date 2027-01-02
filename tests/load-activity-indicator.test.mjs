@@ -266,3 +266,24 @@ test('a hidden indicator is not searched a place for', () => {
     activity.place()
     assert.equal(searches, 0)
 })
+
+test('loading reports one interval across overlapping jobs and excludes the 100% hold', () => {
+    const bar = new FakeLoadBar()
+    const changes = []
+    const activity = new LoadActivityIndicator(
+        bar.node,
+        (key) => key,
+        () => bar.now,
+        (loading) => changes.push(loading)
+    )
+    activity.setFallback('opening')
+    const first = activity.start('reading')
+    const second = activity.start('rendering')
+    second.update('rendering', 1, 1, '', 1)
+    second.finish()
+    activity.setFallback('')
+    assert.deepEqual(changes, [true])
+    first.finish()
+    assert.equal(bar.node.hidden, false)
+    assert.deepEqual(changes, [true, false])
+})

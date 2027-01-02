@@ -4,6 +4,7 @@
 export class AppViewExportProgressDialog {
     /** @type {Document} */
     #document
+    #onLoadingChange
 
     /** @type {HTMLElement | null} */
     #node
@@ -19,9 +20,11 @@ export class AppViewExportProgressDialog {
 
     /**
      * @param {Document} documentRef Browser document.
+     * @param {{ onLoadingChange?: (visible: boolean) => void }} [options] Progress visibility observer.
      */
-    constructor(documentRef) {
+    constructor(documentRef, options = {}) {
         this.#document = documentRef
+        this.#onLoadingChange = options.onLoadingChange
         this.#node = null
         this.#titleNode = null
         this.#messageNode = null
@@ -75,11 +78,13 @@ export class AppViewExportProgressDialog {
      * @returns {void}
      */
     hide() {
-        this.#node?.remove?.()
+        if (!this.#node) return
+        this.#node.remove?.()
         this.#node = null
         this.#titleNode = null
         this.#messageNode = null
         this.#progressNode = null
+        this.#onLoadingChange?.(false)
     }
 
     /**
@@ -129,6 +134,7 @@ export class AppViewExportProgressDialog {
         this.#titleNode = title
         this.#messageNode = message
         this.#progressNode = progress
+        this.#onLoadingChange?.(true)
     }
 
     /**

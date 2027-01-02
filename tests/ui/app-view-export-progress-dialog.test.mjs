@@ -163,3 +163,21 @@ test('AppViewExportProgressDialog renders and updates an accessible progressbar'
 
     assert.equal(node.removed, true)
 })
+
+test('export progress reports one visibility change per mount and removal', () => {
+    const changes = []
+    const dialog = new AppViewExportProgressDialog(new FakeDocument(), {
+        onLoadingChange: (visible) => changes.push(visible)
+    })
+    dialog.hide()
+    dialog.show()
+    dialog.show({ value: 10 })
+    dialog.update({ value: 75 })
+    assert.deepEqual(changes, [true])
+    dialog.hide()
+    dialog.hide()
+    assert.deepEqual(changes, [true, false])
+    dialog.update({ value: 5 })
+    dialog.hide()
+    assert.deepEqual(changes, [true, false, true, false])
+})

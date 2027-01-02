@@ -44,11 +44,13 @@ function setup(storage = new Map()) {
 }
 
 test('mixer opens from the header and closes on Escape or when moving outside', () => {
-    const { node, page } = setup()
+    const { node, page, played } = setup()
     const button = node('soundButton')
     const panel = node('soundPanel')
     assert.ok(panel.hidden)
     button.click()
+    assert.equal(page.activeElement, button)
+    assert.deepEqual(played, ['tap'])
     assert.equal(button.getAttribute('aria-expanded'), 'true')
     node('soundEnabled').dispatch('focusin')
     assert.equal(panel.hidden, false)
@@ -76,7 +78,7 @@ test('global mute remembers both levels and the ambience choice across reloads',
     ui.set('soundAmbienceLevel', 42)
     ui.set('soundEffects', 16)
     ui.set('soundEnabled', false)
-    assert.deepEqual(ui.played, ['ready', 'on'])
+    assert.deepEqual(ui.played, ['ready', 'on', 'on'])
     const restored = setup(storage)
     for (const control of [
         'soundEffects',
@@ -134,4 +136,13 @@ test('a different tab can mute playback, invalid levels fall back and denied sto
     const local = setup({ get: deny, set: deny })
     local.set('soundEnabled', false)
     assert.equal(local.mixer.at(-1).enabled, false)
+})
+
+test('the ambience switch confirms its direction and respects the effects level', () => {
+    const ui = setup()
+    ui.set('soundAmbient', true)
+    ui.set('soundAmbient', false)
+    ui.set('soundEffects', 0)
+    ui.set('soundAmbient', true)
+    assert.deepEqual(ui.played, ['on', 'off'])
 })

@@ -6,11 +6,21 @@ const CUES = new Map([
     ['view', [0.32, 0.18]],
     ['ready', [0.5, 0.44]],
     ['notice', [0.94, 0.27]],
-    ['error', [1.21, 0.35]]
+    ['error', [1.21, 0.35]],
+    ['hover', [1.56, 0.05]],
+    ['netHover', [3.53, 0.07]],
+    ['netSelect', [3.6, 0.18]],
+    ['componentHover', [3.78, 0.08]],
+    ['componentSelect', [3.86, 0.21]]
 ])
 
 const EFFECTS = '/audio/interface.wav'
 const AMBIENCE = '/audio/orbit.mp3'
+
+// The progress pulse loops between the UI and drawing cues. The ambience
+// file duplicates a second at each edge to keep codec padding out of the loop.
+const PULSE = { url: EFFECTS, start: 1.61, end: 3.53, attack: 0.003 }
+const BACKGROUND = { url: AMBIENCE, start: 1, end: 22, attack: 0.28 }
 
 /** One Web Audio context for the page, created inside a user gesture. */
 export class SoundPlayer {
@@ -24,7 +34,8 @@ export class SoundPlayer {
     #buffers = new Map()
     #failed = new Set()
     #voices = new Set()
-    #ambience = null
+    #loops = new Map()
+    #loading = new Set()
     #pending = null
     #lastCue = new Map()
 
@@ -93,27 +104,27 @@ export class SoundPlayer {
             for (const voice of this.#voices) voice.stop()
             this.#voices.clear()
         }
-        if (!this.#level && this.#ambience) {
-            const { source, gain } = this.#ambience
-            this.#ambience = null
-            if (source && !this.#effects) source.stop()
-            else if (source) {
-                gain.gain.setTargetAtTime(0, context.currentTime, 0.012)
-                source.stop(context.currentTime + 0.08)
-            }
-        }
+        this.#syncLoops()
         if (!this.#level && !this.#effects) {
             this.#paused = true
             void context.suspend().catch(() => {})
             return
         }
         this.activate()
-        if (this.#ambience?.gain)
-            this.#ambience.gain.gain.setTargetAtTime(
-                this.#level,
-                context.currentTime,
-                0.035
-            )
+    }
+
+    /**
+     * Multiple indicators can represent a single job. Share one sound until
+     * the last one finishes, regardless of progress reports or DOM moves.
+     * @param {string} source Indicator identity.
+     * @param {boolean} loading Whether this indicator is active.
+     */
+    setLoading(source, loading) {
+        if (this.#loading.has(source) === loading) return
+        if (loading) this.#loading.add(source)
+        else this.#loading.delete(source)
+        if (this.#context)
+            this.#syncLoop(PULSE, this.#loading.size ? this.#effects : 0)
     }
 
     /** Unlock playback on real gestures. Audio support is optional for the viewer. */
@@ -126,6 +137,7 @@ export class SoundPlayer {
                     this.#window.AudioContext || this.#window.webkitAudioContext
                 if (!Audio) return
                 this.#context = new Audio()
+                this.#syncLoops()
             }
             if (this.#paused || this.#context.state !== 'running') {
                 this.#paused = false
@@ -133,8 +145,6 @@ export class SoundPlayer {
             }
             if (this.#effects && !this.#buffers.has(EFFECTS))
                 void this.#load(EFFECTS)
-            if (this.#level && !this.#ambience && !this.#failed.has(AMBIENCE))
-                void this.#startAmbience()
         } catch {
             // A restricted browser can deny audio even on a trusted gesture.
         }
@@ -179,20 +189,30 @@ export class SoundPlayer {
         const context = this.#context
         const cue = CUES.get(name)
         if (!context || !cue || !this.#effects) return
+        // A passing pointer must not replace a click or message still decoding.
+        const hover = ['hover', 'netHover', 'componentHover'].includes(name)
+        if (hover && this.#pending) return
         const time = performance.now()
-        const previous = this.#lastCue.get(name)
-        const cooldown = ['ready', 'notice', 'error'].includes(name) ? 240 : 55
+        // Keep one rate limit across targets when crossing a dense board.
+        const group = hover ? 'hover' : name
+        const previous = this.#lastCue.get(group)
+        const cooldown = hover
+            ? 85
+            : ['ready', 'notice', 'error'].includes(name)
+              ? 240
+              : 55
         if (previous !== undefined && time - previous < cooldown) return
-        this.#lastCue.set(name, time)
+        this.#lastCue.set(group, time)
         const request = {}
         this.#pending = request
         const buffer = await this.#load(EFFECTS)
         // Firefox can finish decoding the first cue before the audio device
         // is ready. Keep the same freshness and mute checks after resuming.
         if (context.state !== 'running') await this.#resuming
+        if (this.#pending !== request) return
+        this.#pending = null
         if (
             !buffer ||
-            this.#pending !== request ||
             context.state !== 'running' ||
             !this.#effects ||
             performance.now() - time > 300
@@ -212,14 +232,47 @@ export class SoundPlayer {
         }
     }
 
-    /** Fade in the crossfaded loop, skipping the codec padding on both ends. */
-    async #startAmbience() {
-        const track = {}
-        this.#ambience = track
-        const buffer = await this.#load(AMBIENCE)
-        if (this.#ambience !== track || !this.#level) return
+    /** Apply both mixer channels when activating, hiding or changing settings. */
+    #syncLoops() {
+        this.#syncLoop(BACKGROUND, this.#level)
+        this.#syncLoop(PULSE, this.#loading.size ? this.#effects : 0)
+    }
+
+    /**
+     * @param {typeof PULSE} clip Loop segment and fade time.
+     * @param {number} level Current gain, or zero to cancel playback.
+     */
+    #syncLoop(clip, level) {
+        const track = this.#loops.get(clip)
+        if (!track) {
+            if (level && !this.#failed.has(clip.url))
+                void this.#startLoop(clip, level)
+            return
+        }
+        if (track.level === level) return
+        track.level = level
+        if (!level) this.#loops.delete(clip)
+        if (!track.source) return
+        const now = this.#context.currentTime
+        if (level) track.gain.gain.setTargetAtTime(level, now, 0.035)
+        else if (!this.#effects) track.source.stop()
+        else {
+            track.gain.gain.setTargetAtTime(0, now, 0.012)
+            track.source.stop(now + 0.08)
+        }
+    }
+
+    /**
+     * @param {typeof PULSE} clip A loop within a release-local file.
+     * @param {number} level Initial gain. May change during decoding.
+     */
+    async #startLoop(clip, level) {
+        const track = { level }
+        this.#loops.set(clip, track)
+        const buffer = await this.#load(clip.url)
+        if (this.#loops.get(clip) !== track) return
         if (!buffer) {
-            this.#ambience = null
+            this.#loops.delete(clip)
             return
         }
         try {
@@ -227,19 +280,22 @@ export class SoundPlayer {
             const source = context.createBufferSource()
             const gain = context.createGain()
             gain.gain.setValueAtTime(0, context.currentTime)
-            gain.gain.setTargetAtTime(this.#level, context.currentTime, 0.28)
+            gain.gain.setTargetAtTime(
+                track.level,
+                context.currentTime,
+                clip.attack
+            )
             source.buffer = buffer
             source.loop = true
-            // The first and last second duplicate the opposite edge of the loop.
-            source.loopStart = 1
-            source.loopEnd = 22
+            source.loopStart = clip.start
+            source.loopEnd = clip.end
             source.connect(gain).connect(context.destination)
-            source.start(0, source.loopStart)
+            source.start(0, clip.start)
             track.source = source
             track.gain = gain
         } catch {
-            // Effects remain usable if this device cannot play the background.
-            this.#ambience = null
+            // A device without loop support can still play individual effects.
+            this.#loops.delete(clip)
         }
     }
 }

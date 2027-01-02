@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { BoardHoverFeedback } from '../../src/ui/BoardHoverFeedback.mjs'
 import { PcbViewController } from '../../src/ui/PcbViewController.mjs'
 import { FakePcbDrawing } from '../helpers/FakePcbDrawing.mjs'
 
@@ -889,5 +890,108 @@ test('PcbViewController clears PCB net selection when clicking empty board space
         }
     ])
 
+    controller.dispose()
+})
+
+/** @returns {object} A board with a trace extending beyond the component. */
+function createInteractiveBoard() {
+    const page = new FakeDocument()
+    const content = new FakeContentNode(page)
+    const calls = []
+    new BoardHoverFeedback((cue) => calls.push(cue)).bind(page)
+    content.dispatchEvent = (event) => {
+        assert.equal(event.bubbles, true)
+        page.dispatch(event.type, event)
+    }
+    const model = PcbViewControllerFixture.createSelectableAltiumPcbDocument()
+    model.pcb.tracks[0].x2 = 350
+    const controller = new PcbViewController(content, model)
+    const target = content.querySelector('.pcb-svg')
+    target.setAttribute('viewBox', '0 0 400 100')
+    /** Completes a stationary tap on the current drawing. */
+    function tap() {
+        const target = content.querySelector('.pcb-svg')
+        const point = { clientX: 300, clientY: 100 }
+        content.dispatch('touchstart', { target, touches: [point] })
+        content.dispatch('touchend', {
+            target,
+            type: 'touchend',
+            isTrusted: true,
+            touches: [],
+            changedTouches: [point]
+        })
+    }
+    return { content, calls, controller, target, tap }
+}
+
+test('PCB hover reports each clickable component and net once per mouse entry', () => {
+    const { content, calls, controller, target, tap } = createInteractiveBoard()
+    /** Moves along a trace through a component and across empty space. */
+    function move(clientX, options = {}) {
+        content.dispatch('mousemove', {
+            target,
+            clientX,
+            clientY: 100,
+            isTrusted: true,
+            ...options
+        })
+    }
+
+    move(300, { buttons: 1 })
+    move(300, { isTrusted: false })
+    move(300, { sourceCapabilities: { firesTouchEvents: true } })
+    assert.deepEqual(calls, [])
+    move(300)
+    move(305)
+    move(50)
+    move(51)
+    move(300)
+    assert.deepEqual(calls, ['netHover', 'componentHover', 'netHover'])
+    move(300, { clientY: 10 })
+    move(300)
+    move(410)
+    move(300)
+    content.dispatch('mouseleave')
+    move(300)
+    assert.deepEqual(calls.slice(3), ['netHover', 'netHover', 'netHover'])
+
+    calls.length = 0
+    const measure = new FakeNode()
+    measure.setAttribute('data-pcb-measure-tool', 'distance')
+    measure.closest = (selector) =>
+        selector === '[data-pcb-measure-tool]' ? measure : null
+    content.dispatch('click', { target: measure })
+    const measuring = content.querySelector('.pcb-svg')
+    measuring.setAttribute('viewBox', '0 0 400 100')
+    move(50, { target: measuring })
+    assert.equal(measuring.style.cursor, 'crosshair')
+    assert.deepEqual(calls, [])
+    content.dispatch('click', {
+        target: measuring,
+        isTrusted: true,
+        clientX: 50,
+        clientY: 100
+    })
+    tap()
+    assert.deepEqual(calls, ['tap', 'tap'])
+    controller.dispose()
+})
+
+test('PCB selection cues follow hits and ignore drags and touch compatibility clicks', () => {
+    const { content, calls, controller, target, tap } = createInteractiveBoard()
+    const point = { target, clientX: 300, clientY: 100, isTrusted: true }
+
+    content.dispatch('click', { ...point, isTrusted: false })
+    content.dispatch('click', { ...point, clientY: 10 })
+    content.dispatch('mousedown', { ...point, button: 0 })
+    content.dispatch('click', { ...point, clientX: 50 })
+    assert.deepEqual(calls, [])
+    content.dispatch('click', point)
+    content.dispatch('click', { ...point, clientX: 50 })
+    assert.deepEqual(calls, ['netSelect', 'componentSelect'])
+
+    tap()
+    content.dispatch('click', { ...point, pointerType: 'touch' })
+    assert.deepEqual(calls, ['netSelect', 'componentSelect', 'netSelect'])
     controller.dispose()
 })

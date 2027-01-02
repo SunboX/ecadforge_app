@@ -61,7 +61,7 @@ export class SchematicComponentSelectionBinder {
             }
 
             SchematicComponentSelectionBinder.#emitSelection(
-                tap,
+                { target: tap.target, isTrusted: event.isTrusted },
                 documentId,
                 componentCallback,
                 netCallback,
@@ -93,7 +93,7 @@ export class SchematicComponentSelectionBinder {
 
     /**
      * Emits schematic component and net selection changes from one hit target.
-     * @param {{ target?: any }} event Selection event.
+     * @param {{ target?: any, isTrusted?: boolean, pointerType?: string, sourceCapabilities?: { firesTouchEvents?: boolean } }} event Selection event.
      * @param {string} documentId Active document id.
      * @param {((change: { documentId: string, componentKey: string, source: string }, options: { isFollowed: boolean }) => void) | null} componentCallback Component selection callback.
      * @param {((change: { documentId: string, netName: string, source: string }) => void) | null} netCallback Net selection callback.
@@ -114,6 +114,27 @@ export class SchematicComponentSelectionBinder {
         const sheetFile = componentNode?.getAttribute?.(
             'data-schematic-sheet-file'
         )
+        // Report only an accepted gesture, before the callbacks replace the
+        // SVG. A compatibility click following a touch tap adds no second cue.
+        if (
+            event.isTrusted &&
+            event.pointerType !== 'touch' &&
+            !event.sourceCapabilities?.firesTouchEvents
+        ) {
+            const kind = sheetFile
+                ? sheetCallback && 'sheet'
+                : componentNode && componentCallback
+                  ? 'component'
+                  : netNode && netCallback && 'net'
+            if (kind) {
+                event.target.dispatchEvent(
+                    new CustomEvent('schematic-object-select', {
+                        bubbles: true,
+                        detail: kind
+                    })
+                )
+            }
+        }
         if (sheetFile) {
             sheetCallback?.(sheetFile)
             return

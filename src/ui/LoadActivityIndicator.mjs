@@ -16,6 +16,8 @@ export class LoadActivityIndicator {
     #bar
     #fill
     #now
+    #onLoadingChange
+    #loading = false
     #locale
     #numberFormat
     #counter
@@ -37,8 +39,15 @@ export class LoadActivityIndicator {
      * @param {HTMLElement} node Persistent indicator outside the viewer panels.
      * @param {(key: string) => string} translate UI translator.
      * @param {() => number} [now] Clock in milliseconds.
+     * @param {(loading: boolean) => void} [onLoadingChange] Report work starting and finishing.
      */
-    constructor(node, translate, now = () => performance.now()) {
+    constructor(
+        node,
+        translate,
+        now = () => performance.now(),
+        onLoadingChange
+    ) {
+        this.#onLoadingChange = onLoadingChange
         this.#node = node
         this.#home = node.parentElement
         this.#content = node.ownerDocument?.getElementById('viewContent')
@@ -103,6 +112,7 @@ export class LoadActivityIndicator {
                 }
                 if (job.fraction === 1) {
                     job.finished = true
+                    this.#reportLoading()
                     setTimeout(remove, 550)
                 } else remove()
             }
@@ -191,8 +201,19 @@ export class LoadActivityIndicator {
         })
     }
 
+    /** Count unfinished work only. The final 100% can linger after completion. */
+    #reportLoading() {
+        const loading =
+            Boolean(this.#fallback) ||
+            [...this.#jobs.values()].some((job) => !job.finished)
+        if (loading === this.#loading) return
+        this.#loading = loading
+        this.#onLoadingChange?.(loading)
+    }
+
     /** Updates the visible phase and count, and asks for the next picture of the bar. */
     #render() {
+        this.#reportLoading()
         const job = [...this.#jobs.values()].at(-1)
         const label = job ? this.#translate(job.key) : this.#fallback
         if (label && (this.#node.hidden || !this.#node.isConnected))

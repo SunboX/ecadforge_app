@@ -1,3 +1,5 @@
+import { BoardObjectEvents } from './BoardObjectEvents.mjs'
+
 /**
  * Binds the 3D scene controller to freshly rendered viewport markup.
  */
@@ -39,13 +41,18 @@ export class AppViewScene3dControllerBinder {
         }
         setLoadingVisible(true)
 
+        const objects = new BoardObjectEvents(viewportNode)
         const controller = options.createScene3dController(
             viewportNode,
             options.documentModel,
             {
                 documentId: options.documentId || '',
-                onComponentSelectionChange:
-                    options.onComponentSelectionChange || null,
+                // Only direct picks reach this hook. Restoring a saved selection
+                // uses setSelectedComponent and must stay silent.
+                onComponentSelectionChange: (change) => {
+                    if (change.source === '3d-scene') objects.select(change)
+                    options.onComponentSelectionChange?.(change)
+                },
                 onSessionAssetsResolved:
                     options.onSessionAssetsResolved || null,
                 sessionAssets: options.sessionAssets || [],

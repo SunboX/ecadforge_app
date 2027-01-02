@@ -31,10 +31,21 @@ Open the speaker next to the theme switch on the start page or above a
 drawing. Use **All sounds** to mute everything without losing your settings.
 
 - **Interface sounds** starts at 35%. Press the play button to preview the
-  project opening sound. Set the slider to zero to silence controls and
-  notifications while leaving the background audible.
-- **Spacecraft ambience** starts off. Switch it on for a soft stereo hum.
+  project opening sound. Set the slider to zero to silence controls, loading
+  sounds and notifications while leaving the background audible.
+- **Ambience** starts off. Switch it on for a soft stereo hum.
   Its volume starts at 30% and changes independently of interface sounds.
+
+After your first click or key press, move the mouse over a button or link
+to hear a soft tick. Nets have a brighter electronic sound and components
+have a lower, mechanical one. Selecting either plays a longer version of
+its sound. Try it on a drawing or in the sidebar. In 3D, the hover cue
+plays when the pointer enters a clickable area. Moving inside one target
+or dragging the drawing stays quiet.
+
+A gentle pulse repeats while a progress indicator is active. You hear one
+pulse pattern even when several operations overlap. Once the project opens,
+a rising double tone confirms it is ready.
 
 The browser remembers your choices across projects and tabs. If it blocks
 storage, the settings last for the current page. Playback requires an

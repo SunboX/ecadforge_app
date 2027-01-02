@@ -20,7 +20,7 @@
     "app.requestSupport": "Demander de l’aide",
     "app.subtitle": "Visionneuse ECAD privée pour Altium, KiCad, Gerber et CircuitJSON.",
     "app.supportNewTab": "(GitHub Issues, ouvre un nouvel onglet)",
-    "sound.ambient": "Ambiance de vaisseau spatial",
+    "sound.ambient": "Ambiance",
     "sound.effects": "Sons de l’interface",
     "sound.level": "Volume de l’ambiance",
     "sound.master": "Tous les sons",

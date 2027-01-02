@@ -30,7 +30,7 @@ export class HeroPreviewDemoLoader {
     #delivered = false
 
     /**
-     * @param {{ setHeroPreviewDocuments: DeliverPreview }} view App view.
+     * @param {{ setHeroPreviewDocuments: DeliverPreview, showHeroPreviewUnavailable?: () => void }} view App view.
      * @param {PreviewLoaderOptions} options Loader dependencies.
      */
     constructor(view, options) {
@@ -41,7 +41,7 @@ export class HeroPreviewDemoLoader {
     /**
      * Schedules preview work when no document or foreground import is active.
      * With no state source, retains the original one-shot startup scheduling.
-     * @param {{ setHeroPreviewDocuments?: DeliverPreview }} view App view.
+     * @param {{ setHeroPreviewDocuments?: DeliverPreview, showHeroPreviewUnavailable?: () => void }} view App view.
      * @param {PreviewLoaderOptions} [options] Loader options, retained for this view.
      * @returns {boolean}
      */
@@ -59,7 +59,7 @@ export class HeroPreviewDemoLoader {
     /**
      * Loads immediately if landing is eligible, sharing pending or cached work.
      * Returns false when delivery is deferred or the load fails.
-     * @param {{ setHeroPreviewDocuments?: DeliverPreview }} view App view.
+     * @param {{ setHeroPreviewDocuments?: DeliverPreview, showHeroPreviewUnavailable?: () => void }} view App view.
      * @param {PreviewLoaderOptions} [options] Loader options, retained for this view.
      * @returns {Promise<boolean>}
      */
@@ -76,7 +76,7 @@ export class HeroPreviewDemoLoader {
 
     /**
      * Resolves a single owner for a view's preview work and parsed documents.
-     * @param {{ setHeroPreviewDocuments?: DeliverPreview }} view App view.
+     * @param {{ setHeroPreviewDocuments?: DeliverPreview, showHeroPreviewUnavailable?: () => void }} view App view.
      * @param {PreviewLoaderOptions} options Loader options.
      * @returns {HeroPreviewDemoLoader | null}
      */
@@ -163,6 +163,7 @@ export class HeroPreviewDemoLoader {
         } catch (_error) {
             // A later landing transition can retry without a scheduling loop.
             this.#scheduled = null
+            this.#view.showHeroPreviewUnavailable?.()
         }
     }
 
@@ -224,6 +225,7 @@ export class HeroPreviewDemoLoader {
                     ? globalThis.fetch.bind(globalThis)
                     : null)
             if (!fetcher || !this.#demo) {
+                this.#view.showHeroPreviewUnavailable?.()
                 return false
             }
             const entries = await Promise.all(
@@ -253,6 +255,9 @@ export class HeroPreviewDemoLoader {
             return this.#deliver()
         } catch (_error) {
             task.controller?.abort()
+            if (!task.aborted && this.#eligible) {
+                this.#view.showHeroPreviewUnavailable?.()
+            }
             return false
         }
     }
@@ -274,6 +279,7 @@ export class HeroPreviewDemoLoader {
             this.#unsubscribe = null
             return true
         } catch (_error) {
+            this.#view.showHeroPreviewUnavailable?.()
             return false
         }
     }

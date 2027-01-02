@@ -15,7 +15,7 @@ LIVE: [https://ecadforge.app/](https://ecadforge.app/)
 
 ## Features
 
-- [Sound settings](docs/getting-started.md#sound) with short interface cues, an optional spacecraft hum and a global mute
+- [Sound settings](docs/getting-started.md#sound) with short hover and loading cues, optional ambience and a global mute
 - Client-side parsing for Altium, KiCad, Gerber/Excellon, and CircuitJSON files with no server-side preprocessing
 - Bundled Altium and KiCad demo projects with preserved third-party license notices
 - GitHub raw/blob URL loading for supported ECAD files, Gerber/Excellon files, CircuitJSON JSON, and KiCad project triplets

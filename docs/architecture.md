@@ -72,9 +72,20 @@
 - `src/ui/SoundControl.mjs` keeps the two channel levels, ambience switch
   and master preference in `ecadforge.sound` in local storage. Changes stay
   outside the drawing state and propagate through browser storage events.
-- `src/ui/InterfaceSoundEvents.mjs` maps trusted control activations,
-  settled load transitions and direct status messages to cues. Update
-  notifications fire once when offered. No message text is matched or stored.
+- `src/ui/InterfaceSoundEvents.mjs` maps control activations, mouse entry,
+  project readiness and direct status messages to cues. It waits for mouse
+  movement so redrawing a control under a stationary cursor stays quiet.
+  `BoardHoverFeedback` uses existing component and net picks in the PCB
+  viewer and the 3D canvas cursor state. No second hit test is needed.
+  Nets and components each have a hover sound and a selection sound,
+  shared between the drawings and the sidebar. All hover sounds share a
+  short rate limit and yield to pending clicks and messages.
+- The activity indicator, export dialog, landing preview and current external
+  worksheet each report whether work is active. `SoundPlayer` tracks these
+  sources in a set. They share one loop in the effects file, independent
+  of the optional ambience. Holding the final percentage on screen after
+  completion does not extend the pulse. Hiding or muting the page cancels
+  pending starts as well as running loops.
 - `src/ui/SoundPlayer.mjs` uses one Web Audio context after interaction.
   The viewer serves both original sound assets from its own release. The
   effect offsets address a mono PCM WAV so encoder padding cannot move a

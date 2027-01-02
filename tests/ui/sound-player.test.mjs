@@ -84,7 +84,7 @@ function setup(
     return { player, requests, sources, contexts, page }
 }
 
-test('one effects file serves all seven distinct cues and rapid repeats stay quiet', async () => {
+test('one effects file serves interface controls and messages and rapid repeats stay quiet', async () => {
     const { player, requests, sources, contexts } = setup()
     await player.play('notice')
     assert.equal(contexts.length, 0)
@@ -94,6 +94,8 @@ test('one effects file serves all seven distinct cues and rapid repeats stay qui
     for (const name of [
         'tap',
         'tap',
+        'hover',
+        'hover',
         'on',
         'off',
         'view',
@@ -105,8 +107,8 @@ test('one effects file serves all seven distinct cues and rapid repeats stay qui
         await player.play(name)
     assert.equal(contexts.length, 1)
     assert.deepEqual(requests, ['/audio/interface.wav'])
-    assert.equal(sources.length, 7)
-    assert.equal(new Set(sources.map((node) => node.offset)).size, 7)
+    assert.equal(sources.length, 8)
+    assert.equal(new Set(sources.map((node) => node.offset)).size, 8)
     assert.ok(
         sources.every((node) => node.gain.value > 0 && node.gain.value < 1)
     )
@@ -245,4 +247,106 @@ test('the first cue waits for a slow audio device and still respects mute', asyn
         await cue
         assert.equal(sources.length, muted ? 0 : 1)
     }
+})
+
+test('hover never replaces a pending notification or queues a burst of pointer entries', async () => {
+    const { player, sources } = setup()
+    player.activate()
+    await Promise.all([player.play('error'), player.play('hover')])
+    assert.equal(sources.length, 1)
+    assert.equal(sources[0].offset, 1.21)
+    await player.play('hover')
+    await player.play('hover')
+    assert.equal(sources.length, 2)
+    assert.equal(sources[1].duration, 0.05)
+})
+
+test('overlapping spinners share one pulse on the effects channel until the last job finishes', async () => {
+    const { player, requests, sources, contexts } = setup()
+    player.setLoading('preview', true)
+    assert.deepEqual(requests, [])
+    player.activate()
+    player.setLoading('activity', true)
+    player.setLoading('activity', true)
+    await settle()
+    await player.play('hover')
+    assert.deepEqual(requests, ['/audio/interface.wav'])
+    assert.equal(sources.length, 2)
+    const [pulse, hover] = sources
+    assert.ok(pulse.loop && !hover.loop)
+    assert.equal(pulse.offset, pulse.loopStart)
+    assert.ok(pulse.loopStart >= hover.offset + hover.duration)
+    assert.ok(pulse.loopEnd - pulse.loopStart > 1)
+    player.setLoading('preview', false)
+    player.configure({ ...defaults, effects: 17 })
+    assert.ok(pulse.gain.value < hover.gain.value)
+    assert.equal(pulse.stopTime, undefined)
+    player.setLoading('activity', false)
+    assert.equal(pulse.gain.value, 0)
+    assert.ok(pulse.stopTime < contexts[0].currentTime + 0.1)
+})
+
+test('hiding, disabling effects or muting stops the pulse without losing the job', async () => {
+    const settings = { ...defaults, ambient: true }
+    const { player, page, sources } = setup(settings)
+    player.activate()
+    player.setLoading('export', true)
+    await settle()
+    const [background, pulse] = sources
+    assert.equal(sources.length, 2)
+    player.configure({ ...settings, effects: 0 })
+    assert.equal(pulse.stopTime, 0)
+    assert.equal(background.stopTime, undefined)
+    player.configure(settings)
+    await settle()
+    assert.equal(sources.length, 3)
+    page.hidden = true
+    page.notify({ type: 'visibilitychange' })
+    assert.ok(sources.every((node) => node.stopTime === 0))
+    page.hidden = false
+    page.notify({ type: 'visibilitychange' })
+    await settle()
+    assert.equal(sources.length, 5)
+    player.configure({ ...settings, enabled: false })
+    assert.ok(sources.every((node) => node.stopTime === 0))
+    player.setLoading('export', false)
+    player.configure(defaults)
+    await settle()
+    assert.equal(sources.length, 5)
+})
+
+test('a late effects download cannot start a pulse after the spinner has closed', async () => {
+    const { player, sources } = setup()
+    player.activate()
+    player.setLoading('activity', true)
+    player.setLoading('activity', false)
+    await settle()
+    assert.deepEqual(sources, [])
+})
+
+test('nets and components have distinct hover and selection sounds in the same file', async () => {
+    const { player, requests, sources } = setup()
+    player.activate()
+    await player.play('netHover')
+    await player.play('componentHover')
+    await player.play('hover')
+    assert.equal(sources.length, 1)
+    await player.play('netSelect')
+    await player.play('componentSelect')
+    assert.equal(sources.length, 3)
+    assert.deepEqual(requests, ['/audio/interface.wav'])
+
+    const other = setup()
+    other.player.activate()
+    await other.player.play('componentHover')
+    await other.player.play('componentSelect')
+    assert.equal(other.sources.length, 2)
+    const [netHover, netSelect, componentSelect] = sources
+    const [componentHover] = other.sources
+    const offsets = [netHover, netSelect, componentHover, componentSelect].map(
+        (node) => node.offset
+    )
+    assert.equal(new Set(offsets).size, 4)
+    assert.ok(netSelect.duration > netHover.duration)
+    assert.ok(componentSelect.duration > componentHover.duration)
 })

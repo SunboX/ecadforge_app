@@ -135,7 +135,7 @@ export class AppView {
 
     /**
      * @param {Document} documentRef
-     * @param {{ createScene3dController?: (viewportNode: HTMLElement, documentModel: any, options?: { documentId?: string, onComponentSelectionChange?: ((change: { documentId: string, componentKey: string, source?: string }) => void) | null, onSessionAssetsResolved?: ((change: { documentModel?: object, sessionAssets?: object[] }) => void) | null, sessionAssets?: any[], autoSearchMissingModels?: boolean, setLoadingVisible?: (visible: boolean) => void, translate?: ((key: string) => string) | null }) => any, translate?: ((key: string) => string) | null, storage?: Storage | null, onStatus?: (notice: { message: string, status: string }) => void }} [options]
+     * @param {{ createScene3dController?: (viewportNode: HTMLElement, documentModel: any, options?: { documentId?: string, onComponentSelectionChange?: ((change: { documentId: string, componentKey: string, source?: string }) => void) | null, onSessionAssetsResolved?: ((change: { documentModel?: object, sessionAssets?: object[] }) => void) | null, sessionAssets?: any[], autoSearchMissingModels?: boolean, setLoadingVisible?: (visible: boolean) => void, translate?: ((key: string) => string) | null }) => any, translate?: ((key: string) => string) | null, storage?: Storage | null, onStatus?: (notice: { message: string, status: string }) => void, onLoadingChange?: (source: 'preview' | 'export', visible: boolean) => void }} [options]
      */
     constructor(documentRef, options = {}) {
         this.#document = documentRef
@@ -190,7 +190,11 @@ export class AppView {
             }
         )
         this.#exportProgressDialog = new AppViewExportProgressDialog(
-            this.#document
+            documentRef,
+            {
+                onLoadingChange: (visible) =>
+                    options.onLoadingChange?.('export', visible)
+            }
         )
         const entryModuleUrl = new URL('../main.mjs', import.meta.url).href
         this.#createScene3dController =
@@ -200,13 +204,12 @@ export class AppView {
             this.#createScene3dController.preload,
             entryModuleUrl
         )
-        this.#heroPreviewController = new HeroPreviewController(
-            this.#document,
-            {
-                createScene3dController: this.#createScene3dController,
-                translate: this.#translate
-            }
-        )
+        this.#heroPreviewController = new HeroPreviewController(documentRef, {
+            createScene3dController: this.#createScene3dController,
+            translate: this.#translate,
+            onLoadingChange: (visible) =>
+                options.onLoadingChange?.('preview', visible)
+        })
         this.#renderGraph = new AppViewRenderGraph({
             document: this.#document,
             statusNode: this.#document.querySelector('#statusMessage'),
@@ -248,12 +251,10 @@ export class AppView {
      * @param {PropertyKey[][] | null} [changedPaths] Changed state paths, or null when unknown.
      */
     render(snapshot, changedPaths = null) {
-        if (
-            snapshot.parseStatus === 'loading' ||
-            ViewerModeClassRenderer.isViewerMode(snapshot)
-        ) {
-            this.#heroPreviewController.leaveScene()
-        }
+        this.#heroPreviewController.setActive(
+            snapshot.parseStatus !== 'loading' &&
+                !ViewerModeClassRenderer.isViewerMode(snapshot)
+        )
         const renderSnapshot = this.#pcbInteractionPreviewStore.withPreview(
             this.#withGerberRenderSelections(snapshot)
         )
@@ -289,15 +290,17 @@ export class AppView {
 
     /**
      * Stores the parsed demo documents used by the landing preview.
-     * @param {any[]} documentModels Parsed demo document models.
+     * @param {any[]} models Parsed demo document models.
      * @param {(signal: AbortSignal) => Promise<object[]>} [loadModelAssets] Lazy 3D models for this demo.
      * @returns {void}
      */
-    setHeroPreviewDocuments(documentModels, loadModelAssets) {
-        this.#heroPreviewController.setDocuments(
-            documentModels,
-            loadModelAssets
-        )
+    setHeroPreviewDocuments(models, loadModelAssets) {
+        this.#heroPreviewController.setDocuments(models, loadModelAssets)
+    }
+
+    /** Replace a pending preview with its localized unavailable state. */
+    showHeroPreviewUnavailable() {
+        this.#heroPreviewController.setDocuments([])
     }
 
     /**
