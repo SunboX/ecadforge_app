@@ -146,10 +146,10 @@ export class SoundPlayer {
     }
 
     /**
-     * The newest measured bar sets the pitch and rhythm. A spinner never
-     * overrides a bar. Add a short accent as each 5% boundary is crossed,
-     * collapsing jumps into one sound instead of playing missed steps.
-     * @param {{source: AudioBufferSourceNode, gain: GainNode, owner?: string, step?: number, lastTick?: number}} track Active scanner.
+     * Give the most recent measured bar one dry click when crossing a 5%
+     * boundary. Keep the sample at its natural speed. A jump or several
+     * rapid updates must never turn into a burst of clicks.
+     * @param {{source: AudioBufferSourceNode, gain: GainNode, owner?: string, step?: number, lastTick?: number}} track Loading channel.
      */
     #followBar(track) {
         const bar = [...this.#loading].findLast(([, value]) =>
@@ -157,22 +157,16 @@ export class SoundPlayer {
         )
         const [owner, fraction] = bar || []
         const now = this.#context.currentTime
-        const rate = bar ? 0.73 + fraction * 0.79 : 0.92
-        const pitch = track.source.playbackRate
-        if (track.step === undefined) pitch.value = rate
-        else pitch.setTargetAtTime(rate, now, 0.035)
-
         const step = bar ? Math.floor(fraction * 20) : 0
         const advanced =
             (!track.owner || owner === track.owner) && step > track.step
         track.owner = owner
         track.step = step
-        if (!advanced || now - track.lastTick < 0.1) return
+        if (!advanced || now - track.lastTick < 0.32) return
         track.lastTick = now
-        // Share the scanner gain so ending or muting the job silences both.
+        // Share the loading gain so ending or muting the job silences both.
         const tick = this.#context.createBufferSource()
         tick.buffer = track.source.buffer
-        tick.playbackRate.value = rate
         tick.connect(track.gain)
         tick.start(0, ADVANCE.start, ADVANCE.length)
     }

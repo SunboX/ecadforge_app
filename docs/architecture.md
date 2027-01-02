@@ -83,10 +83,10 @@
 - The activity indicator, export dialog, landing preview and current external
   worksheet report active work and any known fraction. `SoundPlayer` tracks
   these in a map and gives the newest measured bar priority over spinners.
-  Reports and the movement between them adjust the playback rate of one
-  shared loop. Each five percentage points can trigger one short accent
-  through the same gain node, with at least 100 ms between accents.
-  The optional ambience has its own gain. Holding the final percentage on screen after
+  One shared loop contains a quiet waiting click followed by silence.
+  Each five percentage points can trigger one dry click through the
+  same gain node. Both samples play at a fixed rate with at least 320 ms
+  between progress clicks. The optional ambience has its own gain. Holding the final percentage on screen after
   completion does not extend the pulse. Hiding or muting the page cancels
   pending starts as well as running loops.
 - `src/ui/SoundPlayer.mjs` uses one Web Audio context after interaction.

@@ -358,15 +358,14 @@ test('nets and components have distinct hover and selection sounds in the same f
     assert.ok(componentSelect.duration > componentHover.duration)
 })
 
-test('pitch follows each progress update and a step accent marks forward movement', async () => {
+test('progress steps use short fixed-speed clicks with a quiet interval between them', async () => {
     const { player, sources, contexts } = setup()
     player.activate()
     player.setLoading('activity', true, 0)
     await settle()
     const [scanner] = sources
-    const initial = scanner.playbackRate.value
     player.setLoading('activity', true, 0.03)
-    assert.ok(scanner.playbackRate.value > initial)
+    assert.equal(scanner.playbackRate.value, 1)
     assert.equal(sources.length, 1)
     player.setLoading('activity', true, 0.05)
     assert.equal(sources.length, 2)
@@ -376,17 +375,22 @@ test('pitch follows each progress update and a step accent marks forward movemen
     player.setLoading('activity', true, 0.25)
     assert.equal(sources.length, 2)
     contexts[0].currentTime += 0.25
-    player.setLoading('activity', true, 0.25)
+    player.setLoading('activity', true, 0.4)
+    assert.equal(sources.length, 2)
+    contexts[0].currentTime += 0.1
+    player.setLoading('activity', true, 0.4)
     assert.equal(sources.length, 2)
     player.setLoading('activity', true, 0.94)
     assert.equal(sources.length, 3)
-    assert.ok(sources[2].playbackRate.value > first.playbackRate.value)
+    assert.equal(sources[2].playbackRate.value, 1)
+    assert.equal(sources[2].offset, first.offset)
+    assert.equal(scanner.playbackRate.value, 1)
     assert.equal(sources.filter((node) => node.loop).length, 1)
     player.setLoading('activity', false)
     assert.equal(first.gain.value, 0)
 })
 
-test('an overlapping spinner preserves the bar pitch and muted updates are not replayed', async () => {
+test('a spinner shares the loading channel and muted progress clicks are never replayed', async () => {
     const { player, sources } = setup()
     player.activate()
     player.setLoading('export', true, 0.6)
@@ -399,10 +403,10 @@ test('an overlapping spinner preserves the bar pitch and muted updates are not r
     player.configure(defaults)
     await settle()
     assert.equal(sources.length, 2)
-    assert.ok(sources[1].playbackRate.value > value)
+    assert.equal(sources[1].playbackRate.value, value)
     player.setLoading('export', false)
     assert.equal(sources.length, 2)
-    assert.ok(sources[1].playbackRate.value < value)
+    assert.equal(sources[1].playbackRate.value, value)
     player.setLoading('preview', false)
     assert.equal(sources[1].gain.value, 0)
 })

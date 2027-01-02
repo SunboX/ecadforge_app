@@ -19,13 +19,13 @@
   the schematic, PCB and sidebar. Match the component cues in the 3D
   viewer. Avoid duplicate generic button cues on selection. A measurement
   endpoint has its own tap even when placed over a component.
-- While loading, play one repeating pulse through the interface channel.
+- While loading, share one quiet waiting tick on the interface channel.
   Cover file scans, imports, preview and viewer spinners, 3D models,
   external worksheets and exports. Overlapping indicators and changes to
-  the progress percentage must not restart it. Raise pitch and tempo with
-  the displayed bar. A forward jump across one or more 5% boundaries adds
-  at most one tick. Repeated values never add ticks. An indeterminate
-  spinner keeps a steady speed. End playback on completion, failure
+  the progress percentage must not restart it. Play only brief unpitched
+  clicks at fixed speed. A jump across one or more 5% boundaries adds
+  at most one progress click, with at least 320 ms between clicks.
+  Repeated percentages add no ticks. End playback on completion, failure
   or cancellation. A late download must never revive a closed indicator.
 - Label the independent background channel **Ambience** in English and
   **Atmosphäre** in German. All new cues follow the interface level.

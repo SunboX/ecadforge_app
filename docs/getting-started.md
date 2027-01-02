@@ -43,11 +43,10 @@ confirmation. Try it on a drawing or in the sidebar. In 3D, the hover cue
 plays when the pointer enters a clickable area. Moving inside one target
 or dragging the drawing stays quiet.
 
-Listen to the progress bar as it fills. The sound rises in pitch and speeds
-up, with a short tick at five percentage point intervals. A jump across
-several intervals produces one tick. A spinner with no percentage has a
-steady rhythm. Overlapping indicators share one sound. A rising double
-tone confirms that the project is ready.
+As the bar advances, you hear a quiet, dry click at five percentage point
+intervals. Rapid updates and jumps across several intervals produce a
+single click. A softer occasional tick accompanies waiting and spinners.
+A rising double tone confirms that the project is ready.
 
 The browser remembers your choices across projects and tabs. If it blocks
 storage, the settings last for the current page. Playback requires an
